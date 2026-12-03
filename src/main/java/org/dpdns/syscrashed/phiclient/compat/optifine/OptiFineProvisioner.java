@@ -10,6 +10,8 @@ import java.net.URLClassLoader;
 import net.minecraft.launchwrapper.LaunchClassLoader;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+import org.dpdns.syscrashed.phiclient.utils.IoUtils;
+import org.dpdns.syscrashed.phiclient.utils.PhiConstants;
 
 /**
  * Extracts the OptiFine jar bundled inside the PhiClient jar and mounts it as a <strong>jar file</strong>
@@ -36,7 +38,7 @@ import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
  * With {@code --tweakClass optifine.OptiFineTweaker} the excluded prefix is {@code optifine}, so all
  * {@code optifine.*} load from the <strong>parent (system classpath)</strong> loader - and a normal
  * {@code URLClassLoader} yields a {@code file:/.../OptiFine.jar} CodeSource, which resolves correctly.
- * This class makes OptiFine's jar appear where the parent loader can see it; {@link OptiFineCompat#hook}
+ * This class makes OptiFine's jar appear where the parent loader can see it; {@link OptiFineHook#hook}
  * adds the {@code addClassLoaderExclusion} part.</p>
  *
  * <p>Provided methods:</p>
@@ -97,7 +99,7 @@ public final class OptiFineProvisioner {
         } catch (Throwable throwable) {
             PhiLogger.error("Failed to provision OptiFine.", throwable);
         } finally {
-            closeQuietly(stream);
+            IoUtils.closeQuietly(stream);
         }
 
         return null;
@@ -126,7 +128,7 @@ public final class OptiFineProvisioner {
      */
     static boolean isVisibleToSystemClassLoader() {
         try {
-            return ClassLoader.getSystemClassLoader().getResource(OptiFineCompat.RESOURCE_TRANSFORMER) != null;
+            return ClassLoader.getSystemClassLoader().getResource(OptiFineDetector.RESOURCE_TRANSFORMER) != null;
         } catch (Throwable ignored) {
             return false;
         }
@@ -154,21 +156,13 @@ public final class OptiFineProvisioner {
     private static void copy(InputStream stream, File target) throws Exception {
         OutputStream out = new FileOutputStream(target);
         try {
-            byte[] buffer = new byte[8192];
+            byte[] buffer = new byte[PhiConstants.BUFFER_SIZE];
             int read;
             while ((read = stream.read(buffer)) > 0) {
                 out.write(buffer, 0, read);
             }
         } finally {
-            out.close();
-        }
-    }
-
-    private static void closeQuietly(InputStream stream) {
-        try {
-            stream.close();
-        } catch (Throwable ignored) {
-            // ignore
+            IoUtils.closeQuietly(out);
         }
     }
 }
