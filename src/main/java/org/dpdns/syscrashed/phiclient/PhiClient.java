@@ -7,6 +7,7 @@ import org.dpdns.syscrashed.phiclient.gui.music.PhiMusicManager;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.i18n.PhiLanguageConfig;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+import org.dpdns.syscrashed.phiclient.management.event.EventBusHolder;
 import org.dpdns.syscrashed.phiclient.management.event.EventManager;
 
 /**
@@ -45,6 +46,9 @@ public final class PhiClient {
     private boolean running;
 
     private PhiClient() {
+        // Inject the event bus before any PhiEvent.call() can run: the event package must not
+        // depend on the root package (the previous PhiEvent -> PhiClient cycle).
+        EventBusHolder.set(eventManager);
     }
 
     /**

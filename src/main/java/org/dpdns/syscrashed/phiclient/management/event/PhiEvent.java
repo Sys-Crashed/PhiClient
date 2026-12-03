@@ -1,7 +1,5 @@
 package org.dpdns.syscrashed.phiclient.management.event;
 
-import org.dpdns.syscrashed.phiclient.PhiClient;
-
 /**
  * Base class for all events (package {@code org.dpdns.syscrashed.phiclient.management.event}).
  *
@@ -48,6 +46,6 @@ public abstract class PhiEvent {
      * @return this event, for chaining.
      */
     public PhiEvent call() {
-        return PhiClient.getInstance().getEventManager().call(this);
+        return EventBusHolder.get().call(this);
     }
 }
