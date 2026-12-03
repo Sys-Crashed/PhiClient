@@ -3,17 +3,19 @@ package org.dpdns.syscrashed.phiclient.gui.component;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
+import org.dpdns.syscrashed.phiclient.gui.component.overlay.PlaylistHitTest;
+import org.dpdns.syscrashed.phiclient.gui.component.overlay.PlaylistModeState;
+import org.dpdns.syscrashed.phiclient.gui.component.overlay.PlaylistRowRenderer;
+import org.dpdns.syscrashed.phiclient.gui.component.overlay.PlaylistRowRenderer.Row;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
-import org.dpdns.syscrashed.phiclient.management.music.PhiTrack;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
-import org.dpdns.syscrashed.phiclient.gui.widget.PhiScrollState;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
+import org.dpdns.syscrashed.phiclient.management.music.PhiTrack;
 
 /**
  * The playlist dialog of the music page (package {@code org.dpdns.syscrashed.phiclient.gui.component}).
@@ -36,9 +38,6 @@ import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
  * with one shape family for both hover and click.</p>
  */
 public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
-
-    /** The mode of the dialog. */
-    public enum Mode { CREATE, ADD, MANAGE }
 
     /** The actions the dialog offers to the music page. */
     public interface Listener {
@@ -82,67 +81,18 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
         void onRemoveFromPlaylist(String playlistName, String trackId);
     }
 
-    /** One row of the list, interpreted according to the mode. */
-    private static final class Row {
-        private String title = "";
-        private String trackId = "";
-        private String playlistName = "";
-        private boolean checked;
-        private float hoverAmount;
-        private float removeHover;
-        private final PhiSheen sheen = new PhiSheen();
-    }
-
     private final float uiScale;
 
-    private final PhiSearchField nameField;
+    /** The mode of the dialog and the fields that only exist in one of them. */
+    private final PlaylistModeState state;
 
-    private final PhiScrollState scrollState = new PhiScrollState();
+    /** The geometry of the dialog and the hit tests. */
+    private final PlaylistHitTest hitTest;
 
-    private Mode mode = Mode.CREATE;
+    /** The rows of the list. */
+    private final PlaylistRowRenderer rowRenderer;
 
     private Listener listener;
-
-    /** MANAGE: the name of the playlist the dialog acts on. */
-    private String playlistName = "";
-
-    /** ADD: the track that the confirm adds. */
-    private String pickTrackId = "";
-
-    private final List<Row> rows = new ArrayList<Row>();
-
-    /** ADD: the selected playlist name (empty = no selection). */
-    private String selectedPlaylistName = "";
-
-    // Geometry of the last frame (the hit tests reuse it).
-    /** The inset of the dialog: every element keeps this distance to the slanted edges. */
-    private float padding;
-    private float listTop;
-    private float listBottom;
-    private float rowHeight;
-    private float rowGap;
-
-    private float closeX;
-    private float closeY;
-    private float closeSize;
-
-    private float confirmX;
-    private float confirmY;
-    private float confirmWidth;
-    private float confirmHeight;
-    private float cancelX;
-    private float cancelY;
-    private float cancelWidth;
-    private float cancelHeight;
-
-    private float renameX;
-    private float renameY;
-    private float renameWidth;
-    private float renameHeight;
-    private float deleteX;
-    private float deleteY;
-    private float deleteWidth;
-    private float deleteHeight;
 
     private final PhiSheen confirmSheen = new PhiSheen();
     private final PhiSheen cancelSheen = new PhiSheen();
@@ -168,12 +118,9 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
         super(x, y, width, height);
         this.uiScale = uiScale;
 
-        float fieldHeight = 26.0F * uiScale;
-        this.nameField = new PhiSearchField(0.0F, 0.0F, 0.0F, fieldHeight, uiScale);
-        // It is a plain name field: no search icon and no submit listener - the text is only read
-        // when the confirm / rename button is pressed, so return or focus loss never applies it.
-        this.nameField.setShowIcon(false);
-        this.nameField.setPlaceholder(PhiI18n.get("music.playlist.name_hint"));
+        this.state = new PlaylistModeState(uiScale);
+        this.hitTest = new PlaylistHitTest(x, y, width, height);
+        this.rowRenderer = new PlaylistRowRenderer(uiScale);
     }
 
     /**
@@ -189,18 +136,18 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
      * @param allTracks the full library (every track, in sort order).
      */
     public void showCreate(List<PhiTrack> allTracks) {
-        this.mode = Mode.CREATE;
-        this.playlistName = "";
-        this.nameField.setText("");
-        this.scrollState.reset();
-        this.rows.clear();
+        this.state.setMode(PlaylistModeState.Mode.CREATE);
+        this.state.setPlaylistName("");
+        this.state.nameField().setText("");
+        this.state.scrollState().reset();
+        this.state.rows().clear();
         if (allTracks != null) {
             for (PhiTrack track : allTracks) {
                 Row row = new Row();
                 row.trackId = track.getId();
                 row.title = track.getTitle();
                 row.checked = false;
-                this.rows.add(row);
+                this.state.rows().add(row);
             }
         }
     }
@@ -212,19 +159,19 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
      * @param trackId       the track the confirm adds.
      */
     public void showAdd(List<String> playlistNames, String trackId) {
-        this.mode = Mode.ADD;
-        this.playlistName = "";
-        this.pickTrackId = trackId != null ? trackId : "";
-        this.selectedPlaylistName = "";
-        this.nameField.setText("");
-        this.scrollState.reset();
-        this.rows.clear();
+        this.state.setMode(PlaylistModeState.Mode.ADD);
+        this.state.setPlaylistName("");
+        this.state.setPickTrackId(trackId);
+        this.state.setSelectedPlaylistName("");
+        this.state.nameField().setText("");
+        this.state.scrollState().reset();
+        this.state.rows().clear();
         if (playlistNames != null) {
             for (String target : playlistNames) {
                 Row row = new Row();
                 row.playlistName = target;
                 row.title = target;
-                this.rows.add(row);
+                this.state.rows().add(row);
             }
         }
     }
@@ -236,17 +183,17 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
      * @param members the current members (may be empty).
      */
     public void showManage(String name, List<PhiTrack> members) {
-        this.mode = Mode.MANAGE;
-        this.playlistName = name != null ? name : "";
-        this.nameField.setText(this.playlistName);
-        this.scrollState.reset();
-        this.rows.clear();
+        this.state.setMode(PlaylistModeState.Mode.MANAGE);
+        this.state.setPlaylistName(name);
+        this.state.nameField().setText(this.state.playlistName());
+        this.state.scrollState().reset();
+        this.state.rows().clear();
         if (members != null) {
             for (PhiTrack track : members) {
                 Row row = new Row();
                 row.trackId = track.getId();
                 row.title = track.getTitle();
-                this.rows.add(row);
+                this.state.rows().add(row);
             }
         }
     }
@@ -257,13 +204,13 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
      * @param members the current members.
      */
     public void rebuildMembers(List<PhiTrack> members) {
-        this.rows.clear();
+        this.state.rows().clear();
         if (members != null) {
             for (PhiTrack track : members) {
                 Row row = new Row();
                 row.trackId = track.getId();
                 row.title = track.getTitle();
-                this.rows.add(row);
+                this.state.rows().add(row);
             }
         }
     }
@@ -271,22 +218,22 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
     /**
      * @return the mode of the dialog.
      */
-    public Mode getMode() {
-        return this.mode;
+    public PlaylistModeState.Mode getMode() {
+        return this.state.mode();
     }
 
     /**
      * @return the name field text of the dialog (read by the owner when confirming).
      */
     public String getNameText() {
-        return this.nameField.getText();
+        return this.state.nameField().getText();
     }
 
     /**
      * @return the selected playlist name (ADD mode; empty when nothing is selected).
      */
     public String getSelectedPlaylistName() {
-        return this.selectedPlaylistName;
+        return this.state.selectedPlaylistName();
     }
 
     @Override
@@ -296,11 +243,11 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
         }
         // One wheel notch glides a fixed two rows with a CubicOut ease, so the movement is smooth
         // and predictable and every row can be selected. The step uses the row height of the mode.
-        float rowH = (this.mode == Mode.MANAGE
+        float rowH = (this.state.mode() == PlaylistModeState.Mode.MANAGE
                 ? PhiMetrics.MANAGE_ROW_HEIGHT : PhiMetrics.SONG_ROW_HEIGHT) * this.uiScale;
         float step = notches * PhiMetrics.WHEEL_ROWS_PER_NOTCH
                 * (rowH + PhiMetrics.SONG_ROW_SPACING * this.uiScale);
-        this.scrollState.wheelStep(step);
+        this.state.scrollState().wheelStep(step);
         return true;
     }
 
@@ -311,133 +258,82 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
         this.lastFrame = now;
 
         float radius = PhiMetrics.CORNER_RADIUS * this.uiScale;
-        this.padding = 16.0F * this.uiScale;
-        float padding = this.padding;
         float titleSize = PhiMetrics.FONT_TITLE * this.uiScale;
         float bodySize = PhiMetrics.FONT_BODY * this.uiScale;
-        float buttonHeight = 26.0F * this.uiScale;
-        float fieldHeight = 26.0F * this.uiScale;
         float buttonRadius = PhiMetrics.NAV_ITEM_RADIUS * this.uiScale;
+        PlaylistModeState.Mode mode = this.state.mode();
+
+        // The geometry of the current mode: the two slanted edges, the name field, the row list and
+        // the action buttons. They are derived from the rectangle of the dialog, so the drawn
+        // content and the hit tests always share one geometry.
+        this.hitTest.layout(mode, this.uiScale, titleSize,
+                nvg.textWidth(PhiI18n.get("music.confirm.yes"), bodySize, Fonts.REGULAR),
+                nvg.textWidth(PhiI18n.get("music.confirm.no"), bodySize, Fonts.REGULAR),
+                nvg.textWidth(PhiI18n.get("music.playlist.rename"), bodySize, Fonts.REGULAR),
+                nvg.textWidth(PhiI18n.get("music.playlist.delete"), bodySize, Fonts.REGULAR));
+        float padding = this.hitTest.padding();
 
         nvg.drawSkewRect(this.x, this.y, this.width, this.height, radius, PhiTheme.level2());
 
         // Title row: the title on the left, the close icon pinned to the slanted right edge.
-        this.closeSize = PhiMetrics.PLAYLIST_CLOSE_SIZE * this.uiScale;
-        this.closeY = this.y + padding * 0.8F;
-        this.closeX = PhiSkew.rightEdgeAt(this.x, this.width, this.y, this.height,
-                this.closeY + this.closeSize * 0.5F) - padding * 0.8F - this.closeSize;
-
-        boolean closeHovered = insideBox(mouseX, mouseY, this.closeX, this.closeY, this.closeSize);
-        this.closeHover = approach(this.closeHover, closeHovered, deltaMs);
-        drawCross(nvg, this.closeX + this.closeSize * 0.5F, this.closeY + this.closeSize * 0.5F,
-                this.closeSize * (0.5F + 0.05F * this.closeHover),
+        boolean closeHovered = this.hitTest.insideClose(mouseX, mouseY);
+        this.closeHover = PlaylistRowRenderer.approach(this.closeHover, closeHovered, deltaMs);
+        PlaylistRowRenderer.drawCross(nvg, this.hitTest.closeX() + this.hitTest.closeSize() * 0.5F,
+                this.hitTest.closeY() + this.hitTest.closeSize() * 0.5F,
+                this.hitTest.closeSize() * (0.5F + 0.05F * this.closeHover),
                 PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), this.closeHover));
 
         String title = PhiI18n.get(modeTitleKey());
         // The title shares the slanted left line of the dialog: its left end keeps the inset to
         // the edge of the dialog at the height of the text.
-        float titleLeft = edgeLeft(this.closeY + titleSize);
-        float titleRight = this.closeX - padding * 0.5F;
-        FittedText.draw(nvg, title, titleLeft, this.closeY, Math.max(0.0F, titleRight - titleLeft),
-                PhiTheme.textPrimary(), titleSize, Fonts.REGULAR);
+        float titleLeft = this.hitTest.edgeLeft(this.hitTest.closeY() + titleSize);
+        float titleRight = this.hitTest.closeX() - padding * 0.5F;
+        FittedText.draw(nvg, title, titleLeft, this.hitTest.closeY(),
+                Math.max(0.0F, titleRight - titleLeft), PhiTheme.textPrimary(), titleSize, Fonts.REGULAR);
 
-        // Name field (CREATE) and the rename field (MANAGE). The field is inscribed into the
-        // slanted band of the dialog like the rows below it, so its right end is on the same
-        // slanted line as theirs and both have the same length. MANAGE reserves the width of the
-        // rename button on the right of the field.
-        float fieldY = this.y + padding * 0.8F + titleSize + padding * 0.7F;
-        float fieldBottom = fieldY + fieldHeight;
-        float fieldX = edgeLeft(fieldBottom);
-        float fieldWidth = Math.max(20.0F, edgeRight(fieldBottom) - fieldX);
-        if (this.mode == Mode.MANAGE) {
-            String renameLabel = PhiI18n.get("music.playlist.rename");
-            this.renameWidth = nvg.textWidth(renameLabel, bodySize, Fonts.REGULAR) + padding * 1.4F
-                    + PhiSkew.offset(buttonHeight);
-            this.renameHeight = buttonHeight;
-            this.renameY = fieldY;
-            this.renameX = edgeRight(fieldBottom) - this.renameWidth;
-            fieldWidth = Math.max(20.0F, this.renameX - padding * 0.5F - fieldX);
-        }
-
-        if (this.mode == Mode.CREATE || this.mode == Mode.MANAGE) {
-            this.nameField.setX(fieldX);
-            this.nameField.setY(fieldY);
-            this.nameField.setWidth(fieldWidth);
-            this.nameField.setHeight(fieldHeight);
-            this.nameField.draw(nvg, mouseX, mouseY, partialTicks);
+        // Name field (CREATE) and the rename field (MANAGE).
+        if (mode == PlaylistModeState.Mode.CREATE || mode == PlaylistModeState.Mode.MANAGE) {
+            this.state.nameField().setX(this.hitTest.fieldX());
+            this.state.nameField().setY(this.hitTest.fieldY());
+            this.state.nameField().setWidth(this.hitTest.fieldWidth());
+            this.state.nameField().setHeight(this.hitTest.fieldHeight());
+            this.state.nameField().draw(nvg, mouseX, mouseY, partialTicks);
         }
 
         // The row list, clipped to the panel. The rows use the same metrics as the library list of
         // the music page, so both lists share one relaxed rhythm.
-        // The manage dialog is a dense track list, so its rows are lower than the library rows.
-        this.rowHeight = (this.mode == Mode.MANAGE
-                ? PhiMetrics.MANAGE_ROW_HEIGHT : PhiMetrics.SONG_ROW_HEIGHT) * this.uiScale;
-        this.rowGap = PhiMetrics.SONG_ROW_SPACING * this.uiScale;
-        this.listTop = fieldY + (this.mode == Mode.CREATE || this.mode == Mode.MANAGE
-                ? fieldHeight + padding * 0.6F : padding * 0.4F);
+        float rowStride = this.hitTest.rowHeight() + this.hitTest.rowGap();
+        this.state.scrollState().setContentSize(
+                Math.max(0.0F, this.state.rows().size() * rowStride - this.hitTest.rowGap()),
+                Math.max(0.0F, this.hitTest.listBottom() - this.hitTest.listTop()));
+        this.state.scrollState().update(deltaMs);
 
-        // Bottom action row: confirm / cancel (CREATE, ADD) or the delete button (MANAGE).
-        this.confirmWidth = 0.0F;
-        this.cancelWidth = 0.0F;
-        this.deleteWidth = 0.0F;
-        float buttonY = this.y + this.height - padding * 0.8F - buttonHeight;
-        float buttonBottom = buttonY + buttonHeight;
-
-        if (this.mode == Mode.CREATE || this.mode == Mode.ADD) {
-            this.confirmHeight = buttonHeight;
-            this.cancelHeight = buttonHeight;
-            this.confirmY = buttonY;
-            this.cancelY = buttonY;
-            String confirmLabel = PhiI18n.get("music.confirm.yes");
-            String cancelLabel = PhiI18n.get("music.confirm.no");
-            this.confirmWidth = nvg.textWidth(confirmLabel, bodySize, Fonts.REGULAR) + padding * 1.4F
-                    + PhiSkew.offset(buttonHeight);
-            this.cancelWidth = nvg.textWidth(cancelLabel, bodySize, Fonts.REGULAR) + padding * 1.4F
-                    + PhiSkew.offset(buttonHeight);
-            // The buttons sit on the slanted right line of the dialog, so their right end keeps the
-            // same inset to the border as the rows above them.
-            this.confirmX = edgeRight(buttonBottom) - this.confirmWidth;
-            this.cancelX = this.confirmX - this.cancelWidth - padding * 0.5F;
-        } else if (this.mode == Mode.MANAGE) {
-            this.deleteHeight = buttonHeight;
-            this.deleteY = buttonY;
-            String deleteLabel = PhiI18n.get("music.playlist.delete");
-            this.deleteWidth = nvg.textWidth(deleteLabel, bodySize, Fonts.REGULAR) + padding * 1.4F
-                    + PhiSkew.offset(buttonHeight);
-            this.deleteX = edgeRight(buttonBottom) - this.deleteWidth;
-        }
-
-        this.listBottom = buttonY - padding * 0.6F;
-
-        float rowStride = this.rowHeight + this.rowGap;
-        this.scrollState.setContentSize(Math.max(0.0F, this.rows.size() * rowStride - this.rowGap),
-                Math.max(0.0F, this.listBottom - this.listTop));
-        this.scrollState.update(deltaMs);
-
-        float offset = this.scrollState.getOffset();
+        float offset = this.state.scrollState().getOffset();
 
         // The rows follow the slanted left edge and scroll along the diagonal, like the change log.
         // A scissor rectangle is axis aligned, so the slanted band is clipped by its bounding box:
         // a row leans to the right on the top and to the left on the bottom, so the box has to
         // reach SLOPE * rowHeight beyond the band on the slanted sides.
-        float rowWidth = this.width - padding * 2.0F;
-        float clipLeft = PhiSkew.leftEdgeAt(this.x, this.y, this.height, this.listBottom) + padding - 1.0F;
-        float clipRight = PhiSkew.rightEdgeAt(this.x, this.width, this.y, this.height, this.listTop)
-                + PhiSkew.offset(this.rowHeight) - padding + 1.0F;
+        float clipLeft = PhiSkew.leftEdgeAt(this.x, this.y, this.height, this.hitTest.listBottom())
+                + padding - 1.0F;
+        float clipRight = PhiSkew.rightEdgeAt(this.x, this.width, this.y, this.height,
+                this.hitTest.listTop()) + PhiSkew.offset(this.hitTest.rowHeight()) - padding + 1.0F;
         nvg.save();
-        nvg.scissor(clipLeft, this.listTop, clipRight - clipLeft,
-                Math.max(0.0F, this.listBottom - this.listTop));
+        nvg.scissor(clipLeft, this.hitTest.listTop(), clipRight - clipLeft,
+                Math.max(0.0F, this.hitTest.listBottom() - this.hitTest.listTop()));
 
-        if (this.rows.isEmpty()) {
-            String empty = PhiI18n.get(this.mode == Mode.ADD ? "music.playlist.empty"
+        if (this.state.rows().isEmpty()) {
+            String empty = PhiI18n.get(mode == PlaylistModeState.Mode.ADD ? "music.playlist.empty"
                     : "music.playlist.tracks.empty");
             nvg.drawTextCentered(empty, this.x + this.width * 0.5F + PhiSkew.offset(this.height) * 0.5F,
-                    this.listTop + (this.listBottom - this.listTop) * 0.4F,
+                    this.hitTest.listTop()
+                            + (this.hitTest.listBottom() - this.hitTest.listTop()) * 0.4F,
                     PhiTheme.textSecondary(), bodySize, Fonts.REGULAR);
         } else {
-            for (int i = 0; i < this.rows.size(); i++) {
-                float rowY = this.listTop + i * rowStride - offset;
-                if (rowY + this.rowHeight < this.listTop || rowY > this.listBottom) {
+            for (int i = 0; i < this.state.rows().size(); i++) {
+                float rowY = this.hitTest.listTop() + i * rowStride - offset;
+                if (rowY + this.hitTest.rowHeight() < this.hitTest.listTop()
+                        || rowY > this.hitTest.listBottom()) {
                     continue;
                 }
                 // The row is inscribed into the slanted band of the dialog: its bottom left corner
@@ -445,8 +341,10 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
                 // edge, so the right end is no closer to the border than the left end. The anchor
                 // follows the scrolled row, so the rows travel along the diagonal.
                 float anchorX = PhiSkew.leftEdgeAt(this.x, this.y, this.height,
-                        rowY + this.rowHeight) + padding;
-                drawRow(nvg, this.rows.get(i), anchorX, rowY, bodySize, mouseX, mouseY, deltaMs);
+                        rowY + this.hitTest.rowHeight()) + padding;
+                this.rowRenderer.drawRow(nvg, this.state.rows().get(i), mode,
+                        this.state.selectedPlaylistName(), anchorX, rowY, this.hitTest.rowHeight(),
+                        this.width, bodySize, mouseX, mouseY, deltaMs);
             }
         }
 
@@ -454,48 +352,36 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
 
         // Action buttons.
         updateButtonHover(mouseX, mouseY, deltaMs);
-        if (this.mode == Mode.CREATE || this.mode == Mode.ADD) {
-            drawButton(nvg, PhiI18n.get("music.confirm.no"), this.cancelX, this.cancelY,
-                    this.cancelWidth, this.cancelHeight, buttonRadius, bodySize, padding,
+        if (mode == PlaylistModeState.Mode.CREATE || mode == PlaylistModeState.Mode.ADD) {
+            PlaylistRowRenderer.drawButton(nvg, PhiI18n.get("music.confirm.no"),
+                    this.hitTest.cancelX(), this.hitTest.cancelY(), this.hitTest.cancelWidth(),
+                    this.hitTest.cancelHeight(), buttonRadius, bodySize, padding,
                     this.cancelHover, this.cancelSheen, false,
                     PhiTheme.textSecondary(), PhiTheme.textPrimary());
-            drawButton(nvg, PhiI18n.get("music.confirm.yes"), this.confirmX, this.confirmY,
-                    this.confirmWidth, this.confirmHeight, buttonRadius, bodySize, padding,
+            PlaylistRowRenderer.drawButton(nvg, PhiI18n.get("music.confirm.yes"),
+                    this.hitTest.confirmX(), this.hitTest.confirmY(), this.hitTest.confirmWidth(),
+                    this.hitTest.confirmHeight(), buttonRadius, bodySize, padding,
                     this.confirmHover, this.confirmSheen, true,
                     PhiTheme.accent(), PhiTheme.accent());
-        } else if (this.mode == Mode.MANAGE) {
-            drawButton(nvg, PhiI18n.get("music.playlist.rename"), this.renameX, this.renameY,
-                    this.renameWidth, this.renameHeight, buttonRadius, bodySize, padding,
+        } else if (mode == PlaylistModeState.Mode.MANAGE) {
+            PlaylistRowRenderer.drawButton(nvg, PhiI18n.get("music.playlist.rename"),
+                    this.hitTest.renameX(), this.hitTest.renameY(), this.hitTest.renameWidth(),
+                    this.hitTest.renameHeight(), buttonRadius, bodySize, padding,
                     this.renameHover, this.renameSheen, false,
                     PhiTheme.textSecondary(), PhiTheme.textPrimary());
-            drawButton(nvg, PhiI18n.get("music.playlist.delete"), this.deleteX, this.deleteY,
-                    this.deleteWidth, this.deleteHeight, buttonRadius, bodySize, padding,
+            PlaylistRowRenderer.drawButton(nvg, PhiI18n.get("music.playlist.delete"),
+                    this.hitTest.deleteX(), this.hitTest.deleteY(), this.hitTest.deleteWidth(),
+                    this.hitTest.deleteHeight(), buttonRadius, bodySize, padding,
                     this.deleteHover, this.deleteSheen, false,
                     PhiTheme.textSecondary(), PhiTheme.danger());
         }
     }
 
     /**
-     * @return the x of the left slanted edge of the dialog at the given y, plus the inset. Every
-     *         element of the dialog uses this line as its left boundary, so all of them share one
-     *         slanted baseline.
-     */
-    private float edgeLeft(float pointY) {
-        return PhiSkew.leftEdgeAt(this.x, this.y, this.height, pointY) + this.padding;
-    }
-
-    /**
-     * @return the x of the right slanted edge of the dialog at the given y, minus the inset.
-     */
-    private float edgeRight(float pointY) {
-        return PhiSkew.rightEdgeAt(this.x, this.width, this.y, this.height, pointY) - this.padding;
-    }
-
-    /**
      * @return the i18n key of the dialog title of the current mode.
      */
     private String modeTitleKey() {
-        switch (this.mode) {
+        switch (this.state.mode()) {
             case ADD:
                 return "music.playlist.add";
             case MANAGE:
@@ -506,142 +392,28 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
         }
     }
 
-    /**
-     * Draws one row of the list. The row starts at the slanted left edge and runs along the diagonal.
-     */
-    private void drawRow(NanoVGManager nvg, Row row, float rowX, float rowY, float bodySize,
-                         int mouseX, int mouseY, float deltaMs) {
-        float padding = 16.0F * this.uiScale;
-        // The row spans the dialog between its two slanted edges: the width is the width of the
-        // dialog minus the two insets, so the right end keeps the same distance to the right edge
-        // as the left end keeps to the left edge - at every row and at every scroll position.
-        float rowWidth = this.width - padding * 2.0F;
-        float radius = PhiMetrics.NAV_ITEM_RADIUS * this.uiScale;
 
-        boolean selected = this.mode == Mode.ADD && row.playlistName.equals(this.selectedPlaylistName);
-        boolean hovered = PhiSkew.contains(mouseX, mouseY, rowX, rowY, rowWidth, this.rowHeight);
-        row.hoverAmount = approach(row.hoverAmount, hovered, deltaMs);
-        row.sheen.update(hovered);
-
-        int background = selected ? PhiTheme.level5()
-                : PhiTheme.mix(PhiTheme.level3(), PhiTheme.level4(), row.hoverAmount);
-        nvg.drawSkewRect(rowX, rowY, rowWidth, this.rowHeight, radius, background);
-        row.sheen.drawSkew(nvg, rowX, rowY, rowWidth, this.rowHeight, radius,
-                row.hoverAmount, PhiTheme.sheen());
-
-        int textColor = selected ? PhiTheme.accent()
-                : PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), row.hoverAmount);
-        float textY = rowY + (this.rowHeight - bodySize) * 0.5F;
-        // Every element of the row follows the slanted edges of the row, so nothing can leave it.
-        float textLeft = PhiSkew.leftEdgeAt(rowX, rowY, this.rowHeight, textY) + padding * 0.6F;
-
-        if (this.mode == Mode.CREATE) {
-            float checkSize = PhiMetrics.PLAYLIST_CHECK_SIZE * this.uiScale;
-            float checkY = rowY + (this.rowHeight - checkSize) * 0.5F;
-            float checkX = PhiSkew.leftEdgeAt(rowX, rowY, this.rowHeight, checkY) + padding * 0.6F;
-            drawCheckbox(nvg, checkX, checkY, checkSize, row.checked, textColor);
-            float checkRight = checkX + checkSize;
-            // The text ends before the slanted right edge of the row, not before its lower corner.
-            float textRight = PhiSkew.rightEdgeAt(rowX, rowWidth, rowY, this.rowHeight, textY)
-                    - padding * 0.6F;
-            FittedText.draw(nvg, row.title, checkRight + padding * 0.6F, textY,
-                    Math.max(0.0F, textRight - (checkRight + padding * 0.6F)),
-                    textColor, bodySize, Fonts.REGULAR);
-            return;
-        }
-
-        if (this.mode == Mode.MANAGE) {
-            float removeSize = PhiMetrics.PLAYLIST_REMOVE_SIZE * this.uiScale;
-            float centerY = rowY + this.rowHeight * 0.5F;
-            float removeCenterX = PhiSkew.rightEdgeAt(rowX, rowWidth, rowY, this.rowHeight,
-                    centerY) - padding * 0.8F - removeSize * 0.5F;
-            boolean removeHovered = insideBox(mouseX, mouseY,
-                    removeCenterX - removeSize * 0.5F, centerY - removeSize * 0.5F, removeSize);
-            row.removeHover = approach(row.removeHover, removeHovered, deltaMs);
-            // A trash can instead of a cross: it is the same icon the song rows of the library use.
-            PhiIcons.DELETE.draw(nvg, removeCenterX, centerY,
-                    removeSize * (1.0F + 0.10F * row.removeHover),
-                    PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.danger(), row.removeHover));
-            float textRight = removeCenterX - removeSize * 0.5F - padding * 0.6F;
-            FittedText.draw(nvg, row.title, textLeft, textY,
-                    Math.max(0.0F, textRight - textLeft),
-                    textColor, bodySize, Fonts.REGULAR);
-            return;
-        }
-
-        // ADD: a plain selectable row.
-        float addTextRight = PhiSkew.rightEdgeAt(rowX, rowWidth, rowY, this.rowHeight, textY)
-                - padding * 0.6F;
-        FittedText.draw(nvg, row.title, textLeft, textY,
-                Math.max(0.0F, addTextRight - textLeft),
-                textColor, bodySize, Fonts.REGULAR);
-    }
-
-    /**
-     * Draws a checkbox (an upright rounded square with a check mark when selected).
-     */
-    private static void drawCheckbox(NanoVGManager nvg, float x, float y, float size, boolean checked,
-                                     int color) {
-        float radius = size * 0.25F;
-        if (checked) {
-            nvg.drawRoundedRect(x, y, size, size, radius, PhiTheme.accent());
-            float w = Math.max(1.0F, size * 0.13F);
-            nvg.drawLine(x + size * 0.24F, y + size * 0.52F, x + size * 0.42F, y + size * 0.70F,
-                    PhiTheme.textPrimary(), w);
-            nvg.drawLine(x + size * 0.42F, y + size * 0.70F, x + size * 0.78F, y + size * 0.30F,
-                    PhiTheme.textPrimary(), w);
-        } else {
-            nvg.drawRoundedRectOutline(x, y, size, size, radius, Math.max(1.0F, size * 0.10F), color);
-        }
-    }
-
-    /**
-     * Draws a button with the shared sheen hover template.
-     */
-    private void drawButton(NanoVGManager nvg, String label, float bx, float by, float bw, float bh,
-                            float radius, float bodySize, float padding, float hover,
-                            PhiSheen sheen, boolean primary, int textColor, int textHoverColor) {
-        int base = primary ? PhiTheme.level4() : PhiTheme.level3();
-        int hovered = primary ? PhiTheme.level5() : PhiTheme.level4();
-        nvg.drawSkewRect(bx, by, bw, bh, radius, PhiTheme.mix(base, hovered, hover));
-        sheen.drawSkew(nvg, bx, by, bw, bh, radius, hover, PhiTheme.sheen());
-        nvg.drawText(label, PhiSkew.contentLeft(bx, bh, padding * 0.7F),
-                by + (bh - bodySize) * 0.5F, PhiTheme.mix(textColor, textHoverColor, hover),
-                bodySize, Fonts.REGULAR);
-    }
 
     /**
      * Updates the hover state of the action buttons (after their geometry was computed).
      */
     private void updateButtonHover(int mouseX, int mouseY, float deltaMs) {
-        if (this.mode == Mode.CREATE || this.mode == Mode.ADD) {
-            boolean confirmHovered = PhiSkew.contains(mouseX, mouseY, this.confirmX, this.confirmY,
-                    this.confirmWidth, this.confirmHeight);
-            boolean cancelHovered = PhiSkew.contains(mouseX, mouseY, this.cancelX, this.cancelY,
-                    this.cancelWidth, this.cancelHeight);
-            this.confirmHover = approach(this.confirmHover, confirmHovered, deltaMs);
-            this.cancelHover = approach(this.cancelHover, cancelHovered, deltaMs);
+        if (this.state.mode() == PlaylistModeState.Mode.CREATE
+                || this.state.mode() == PlaylistModeState.Mode.ADD) {
+            boolean confirmHovered = this.hitTest.insideConfirm(mouseX, mouseY);
+            boolean cancelHovered = this.hitTest.insideCancel(mouseX, mouseY);
+            this.confirmHover = PlaylistRowRenderer.approach(this.confirmHover, confirmHovered, deltaMs);
+            this.cancelHover = PlaylistRowRenderer.approach(this.cancelHover, cancelHovered, deltaMs);
             this.confirmSheen.update(confirmHovered);
             this.cancelSheen.update(cancelHovered);
-        } else if (this.mode == Mode.MANAGE) {
-            boolean renameHovered = PhiSkew.contains(mouseX, mouseY, this.renameX, this.renameY,
-                    this.renameWidth, this.renameHeight);
-            boolean deleteHovered = PhiSkew.contains(mouseX, mouseY, this.deleteX, this.deleteY,
-                    this.deleteWidth, this.deleteHeight);
-            this.renameHover = approach(this.renameHover, renameHovered, deltaMs);
-            this.deleteHover = approach(this.deleteHover, deleteHovered, deltaMs);
+        } else if (this.state.mode() == PlaylistModeState.Mode.MANAGE) {
+            boolean renameHovered = this.hitTest.insideRename(mouseX, mouseY);
+            boolean deleteHovered = this.hitTest.insideDelete(mouseX, mouseY);
+            this.renameHover = PlaylistRowRenderer.approach(this.renameHover, renameHovered, deltaMs);
+            this.deleteHover = PlaylistRowRenderer.approach(this.deleteHover, deleteHovered, deltaMs);
             this.renameSheen.update(renameHovered);
             this.deleteSheen.update(deleteHovered);
         }
-    }
-
-    /**
-     * Moves a hover amount toward its target (120 ms in, 420 ms out).
-     */
-    private static float approach(float current, boolean hovered, float deltaMs) {
-        return hovered
-                ? Math.min(1.0F, current + deltaMs / 120.0F)
-                : Math.max(0.0F, current - deltaMs / 420.0F);
     }
 
     @Override
@@ -656,75 +428,66 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
         }
 
         // Close icon.
-        if (insideBox(mouseX, mouseY, this.closeX, this.closeY, this.closeSize)) {
+        if (this.hitTest.insideClose(mouseX, mouseY)) {
             this.listener.onClose();
             return;
         }
 
         // Forward to the name field (focus handling).
-        this.nameField.mouseClicked(mouseX, mouseY, mouseButton);
+        this.state.nameField().mouseClicked(mouseX, mouseY, mouseButton);
 
         // Action buttons.
-        if (this.mode == Mode.CREATE || this.mode == Mode.ADD) {
-            if (insideButton(mouseX, mouseY, this.confirmX, this.confirmY, this.confirmWidth, this.confirmHeight)) {
+        PlaylistModeState.Mode mode = this.state.mode();
+        if (mode == PlaylistModeState.Mode.CREATE || mode == PlaylistModeState.Mode.ADD) {
+            if (this.hitTest.insideConfirm(mouseX, mouseY)) {
                 this.confirmSheen.restart();
                 onConfirm();
                 return;
             }
-            if (insideButton(mouseX, mouseY, this.cancelX, this.cancelY, this.cancelWidth, this.cancelHeight)) {
+            if (this.hitTest.insideCancel(mouseX, mouseY)) {
                 this.cancelSheen.restart();
                 this.listener.onClose();
                 return;
             }
-        } else if (this.mode == Mode.MANAGE) {
-            if (insideButton(mouseX, mouseY, this.renameX, this.renameY, this.renameWidth, this.renameHeight)) {
+        } else if (mode == PlaylistModeState.Mode.MANAGE) {
+            if (this.hitTest.insideRename(mouseX, mouseY)) {
                 this.renameSheen.restart();
                 if (this.listener != null) {
-                    this.listener.onRename(this.playlistName, this.nameField.getText());
+                    this.listener.onRename(this.state.playlistName(), this.state.nameField().getText());
                 }
                 return;
             }
-            if (insideButton(mouseX, mouseY, this.deleteX, this.deleteY, this.deleteWidth, this.deleteHeight)) {
+            if (this.hitTest.insideDelete(mouseX, mouseY)) {
                 this.deleteSheen.restart();
-                this.listener.onDeletePlaylist(this.playlistName);
+                this.listener.onDeletePlaylist(this.state.playlistName());
                 return;
             }
         }
 
         // Rows.
-        if (mouseY < this.listTop || mouseY > this.listBottom) {
+        float offset = this.state.scrollState().getOffset();
+        int index = this.hitTest.rowIndexAt(mouseY, offset, this.state.rows().size());
+        if (index < 0) {
             return;
         }
-        int index = (int) ((mouseY - this.listTop + this.scrollState.getOffset())
-                / (this.rowHeight + this.rowGap));
-        if (index < 0 || index >= this.rows.size()) {
-            return;
-        }
-        Row row = this.rows.get(index);
+        Row row = this.state.rows().get(index);
 
-        if (this.mode == Mode.CREATE) {
+        if (mode == PlaylistModeState.Mode.CREATE) {
             row.checked = !row.checked;
             return;
         }
-        if (this.mode == Mode.ADD) {
-            this.selectedPlaylistName = row.playlistName;
+        if (mode == PlaylistModeState.Mode.ADD) {
+            this.state.setSelectedPlaylistName(row.playlistName);
             return;
         }
-        if (this.mode == Mode.MANAGE) {
+        if (mode == PlaylistModeState.Mode.MANAGE) {
             // The remove icon at the right end of the row - the same geometry the row is drawn with.
-            float padding = 16.0F * this.uiScale;
-            float rowStride = this.rowHeight + this.rowGap;
-            float rowY = this.listTop + index * rowStride - this.scrollState.getOffset();
-            float rowX = PhiSkew.leftEdgeAt(this.x, this.y, this.height, rowY + this.rowHeight)
-                    + padding;
-            float rowWidth = this.width - padding * 2.0F;
             float removeSize = PhiMetrics.PLAYLIST_REMOVE_SIZE * this.uiScale;
-            float centerY = rowY + this.rowHeight * 0.5F;
-            float removeCenterX = PhiSkew.rightEdgeAt(rowX, rowWidth, rowY, this.rowHeight,
-                    centerY) - padding * 0.8F - removeSize * 0.5F;
-            if (insideBox(mouseX, mouseY, removeCenterX - removeSize * 0.5F, centerY - removeSize * 0.5F,
+            if (PlaylistRowRenderer.insideBox(mouseX, mouseY,
+                    this.hitTest.removeIconLeft(index, offset, this.uiScale),
+                    this.hitTest.removeIconTop(index, offset, this.uiScale),
                     removeSize)) {
-                this.listener.onRemoveFromPlaylist(this.playlistName, row.trackId);
+                this.listener.onRemoveFromPlaylist(this.state.playlistName(), row.trackId);
             }
         }
     }
@@ -736,18 +499,18 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
         if (this.listener == null) {
             return;
         }
-        if (this.mode == Mode.CREATE) {
+        if (this.state.mode() == PlaylistModeState.Mode.CREATE) {
             List<String> checked = new ArrayList<String>();
-            for (Row row : this.rows) {
+            for (Row row : this.state.rows()) {
                 if (row.checked) {
                     checked.add(row.trackId);
                 }
             }
-            this.listener.onCreate(this.nameField.getText(), checked);
+            this.listener.onCreate(this.state.nameField().getText(), checked);
             return;
         }
-        if (this.mode == Mode.ADD) {
-            this.listener.onAddToPlaylist(this.selectedPlaylistName, this.pickTrackId);
+        if (this.state.mode() == PlaylistModeState.Mode.ADD) {
+            this.listener.onAddToPlaylist(this.state.selectedPlaylistName(), this.state.pickTrackId());
         }
     }
 
@@ -759,23 +522,6 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
             }
             return;
         }
-        this.nameField.keyTyped(typedChar, keyCode);
-    }
-
-    /**
-     * Draws a small cross (the close / remove icon).
-     */
-    private static void drawCross(NanoVGManager nvg, float centerX, float centerY, float half, int color) {
-        float w = Math.max(1.0F, half * 0.22F);
-        nvg.drawLine(centerX - half, centerY - half, centerX + half, centerY + half, color, w);
-        nvg.drawLine(centerX - half, centerY + half, centerX + half, centerY - half, color, w);
-    }
-
-    private static boolean insideBox(float pointX, float pointY, float boxX, float boxY, float size) {
-        return pointX >= boxX && pointX <= boxX + size && pointY >= boxY && pointY <= boxY + size;
-    }
-
-    private static boolean insideButton(float pointX, float pointY, float bx, float by, float bw, float bh) {
-        return PhiSkew.contains(pointX, pointY, bx, by, bw, bh);
+        this.state.nameField().keyTyped(typedChar, keyCode);
     }
 }
