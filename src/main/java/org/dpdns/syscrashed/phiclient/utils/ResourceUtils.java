@@ -2,9 +2,7 @@ package org.dpdns.syscrashed.phiclient.utils;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.nio.Buffer;
 import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
@@ -51,12 +49,12 @@ public final class ResourceUtils {
             return null;
         }
         try {
-            return toDirectBuffer(readAll(in));
+            return IoUtils.toDirectBuffer(readAll(in));
         } catch (Exception e) {
             PhiLogger.error("Failed to read classpath resource: " + path, e);
             return null;
         } finally {
-            closeQuietly(in);
+            IoUtils.closeQuietly(in);
         }
     }
 
@@ -83,7 +81,7 @@ public final class ResourceUtils {
             PhiLogger.error("Failed to read classpath text resource: " + path, e);
             return null;
         } finally {
-            closeQuietly(in);
+            IoUtils.closeQuietly(in);
         }
     }
 
@@ -108,34 +106,6 @@ public final class ResourceUtils {
     }
 
     /**
-     * Closes a stream and swallows any failure.
-     *
-     * @param in the stream to close, may be {@code null}.
-     */
-    private static void closeQuietly(InputStream in) {
-        if (in != null) {
-            try {
-                in.close();
-            } catch (Exception ignored) {
-                // ignore
-            }
-        }
-    }
-
-    /**
-     * Wraps raw bytes into a direct, native-ordered buffer and flips it for reading.
-     *
-     * @param bytes the raw resource bytes.
-     * @return a direct buffer ready to be read from the start.
-     */
-    private static ByteBuffer toDirectBuffer(byte[] bytes) {
-        ByteBuffer data = ByteBuffer.allocateDirect(bytes.length).order(ByteOrder.nativeOrder());
-        data.put(bytes);
-        ((Buffer) data).flip();
-        return data;
-    }
-
-    /**
      * Fully drains an {@link InputStream} into a byte array.
      *
      * @param in the stream to read.
@@ -144,7 +114,7 @@ public final class ResourceUtils {
      */
     private static byte[] readAll(InputStream in) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(1024, in.available()));
-        byte[] buffer = new byte[8192];
+        byte[] buffer = new byte[PhiConstants.BUFFER_SIZE];
         int read;
         while ((read = in.read(buffer)) > 0) {
             out.write(buffer, 0, read);

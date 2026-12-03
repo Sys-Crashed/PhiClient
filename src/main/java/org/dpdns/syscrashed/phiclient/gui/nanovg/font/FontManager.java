@@ -1,13 +1,10 @@
 package org.dpdns.syscrashed.phiclient.gui.nanovg.font;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.IOException;
-import java.io.InputStream;
 import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+import org.dpdns.syscrashed.phiclient.utils.IoUtils;
 import org.dpdns.syscrashed.phiclient.utils.ResourceUtils;
 import org.lwjgl.nanovg.NanoVG;
 
@@ -105,7 +102,7 @@ public final class FontManager {
             return;
         }
 
-        ByteBuffer buffer = readFileToNativeBuffer(fontFile);
+        ByteBuffer buffer = IoUtils.readFileToDirectBuffer(fontFile);
         if (buffer == null) {
             PhiLogger.warn("PhiI18n - failed to read system CJK font: " + fontFile);
             return;
@@ -164,45 +161,5 @@ public final class FontManager {
         }
 
         return null;
-    }
-
-    /**
-     * Reads a font file into a direct, native-ordered buffer (the layout NanoVG expects for
-     * {@code nvgCreateFontMem}).
-     *
-     * @param file the font file.
-     * @return the direct buffer, or {@code null} when the read fails.
-     */
-    private ByteBuffer readFileToNativeBuffer(File file) {
-        InputStream in = null;
-        try {
-            byte[] bytes = new byte[(int) file.length()];
-            in = new FileInputStream(file);
-            int offset = 0;
-
-            while (offset < bytes.length) {
-                int read = in.read(bytes, offset, bytes.length - offset);
-                if (read < 0) {
-                    break;
-                }
-                offset += read;
-            }
-
-            ByteBuffer buffer = ByteBuffer.allocateDirect(offset).order(ByteOrder.nativeOrder());
-            buffer.put(bytes, 0, offset);
-            buffer.flip();
-            return buffer;
-        } catch (IOException e) {
-            PhiLogger.warn("PhiI18n - failed to read font file: " + file);
-            return null;
-        } finally {
-            if (in != null) {
-                try {
-                    in.close();
-                } catch (IOException ignored) {
-                    // ignore
-                }
-            }
-        }
     }
 }

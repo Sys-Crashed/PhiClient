@@ -6,6 +6,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+import org.dpdns.syscrashed.phiclient.utils.IoUtils;
+import org.dpdns.syscrashed.phiclient.utils.PhiConstants;
 
 /**
  * LWJGL 3 native library installer - resolves the "same-name lwjgl.dll" conflict with LWJGL 2
@@ -144,7 +146,7 @@ public final class Lwjgl3NativeInstaller {
             }
 
             out = new FileOutputStream(target);
-            byte[] buffer = new byte[8192];
+            byte[] buffer = new byte[PhiConstants.BUFFER_SIZE];
             int read;
             while ((read = in.read(buffer)) > 0) {
                 out.write(buffer, 0, read);
@@ -154,18 +156,8 @@ public final class Lwjgl3NativeInstaller {
             PhiLogger.error("Failed to extract LWJGL 3 native: " + resource, e);
             return false;
         } finally {
-            close(in);
-            close(out);
-        }
-    }
-
-    private static void close(java.io.Closeable closeable) {
-        if (closeable != null) {
-            try {
-                closeable.close();
-            } catch (Exception ignored) {
-                // ignore
-            }
+            IoUtils.closeQuietly(in);
+            IoUtils.closeQuietly(out);
         }
     }
 }

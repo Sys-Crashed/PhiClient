@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
+import org.dpdns.syscrashed.phiclient.utils.PhiConstants;
+
 import com.jcraft.jogg.Page;
 import com.jcraft.jogg.Packet;
 import com.jcraft.jogg.StreamState;
@@ -38,10 +40,10 @@ import com.jcraft.jorbis.Info;
 public final class PhiVorbisDecoder {
 
     /** The output sample rate; matches {@link PhiAudioDecoder#SAMPLE_RATE}. */
-    public static final int OUTPUT_RATE = 44100;
+    public static final int OUTPUT_RATE = PhiConstants.PCM_SAMPLE_RATE;
 
     /** One output frame: 16-bit stereo little-endian. */
-    public static final int BYTES_PER_FRAME = 4;
+    public static final int BYTES_PER_FRAME = PhiConstants.PCM_BYTES_PER_FRAME;
 
     /** How many bytes are buffered per OGG read. */
     private static final int SYNC_BUFFER_BYTES = 4096;
@@ -204,7 +206,7 @@ public final class PhiVorbisDecoder {
      * @throws IOException when the underlying file read fails.
      */
     public void skipFrames(long frames) throws IOException {
-        byte[] discard = new byte[8192];
+        byte[] discard = new byte[PhiConstants.BUFFER_SIZE];
         long remaining = Math.max(0L, frames);
         while (remaining > 0L) {
             int want = (int) Math.min((long) discard.length, remaining * BYTES_PER_FRAME);

@@ -17,8 +17,8 @@ import javax.sound.sampled.LineUnavailableException;
 import javax.sound.sampled.SourceDataLine;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
-
-import net.minecraft.client.Minecraft;
+import org.dpdns.syscrashed.phiclient.utils.PhiConstants;
+import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
 /**
  * Decodes audio files to PCM with an external FFmpeg process and plays the PCM through a
@@ -51,13 +51,13 @@ import net.minecraft.client.Minecraft;
 public final class PhiAudioDecoder {
 
     /** The sample rate of the PCM written to the line. */
-    public static final int SAMPLE_RATE = 44100;
+    public static final int SAMPLE_RATE = PhiConstants.PCM_SAMPLE_RATE;
 
     /** The number of channels of the PCM written to the line (stereo). */
     public static final int CHANNELS = 2;
 
     /** The size of one PCM frame in bytes (16-bit stereo little-endian). */
-    public static final int BYTES_PER_FRAME = 4;
+    public static final int BYTES_PER_FRAME = PhiConstants.PCM_BYTES_PER_FRAME;
 
     /** The size of the internal buffer of the {@link SourceDataLine}. */
     private static final int LINE_BUFFER_BYTES = 65536;
@@ -69,8 +69,6 @@ public final class PhiAudioDecoder {
     private static final int SHUTDOWN_TIMEOUT_MS = 1000;
 
     private static final String FFMPEG_COMMAND = "ffmpeg";
-
-    private static final String BIN_FOLDER = "PhiClient" + File.separator + "bin";
 
     /** Cached result of the ffmpeg availability check; {@code null} until first probed. */
     private static volatile Boolean ffmpegWorks;
@@ -665,33 +663,24 @@ public final class PhiAudioDecoder {
      * @return the ffmpeg file, or {@code null} when only the PATH name can be used.
      */
     private static File resolveBinary() {
-        try {
-            File gameDir = Minecraft.getMinecraft().mcDataDir;
-            if (gameDir == null) {
-                return null;
-            }
-            File folder = new File(gameDir, BIN_FOLDER);
-            File windows = new File(folder, FFMPEG_COMMAND + ".exe");
-            if (windows.isFile()) {
-                return windows;
-            }
-            File plain = new File(folder, FFMPEG_COMMAND);
-            return plain.isFile() ? plain : null;
-        } catch (Throwable t) {
+        File gameDir = PhiPaths.gameDirOrNull();
+        if (gameDir == null) {
             return null;
         }
+        File folder = PhiPaths.binDir();
+        File windows = new File(folder, FFMPEG_COMMAND + ".exe");
+        if (windows.isFile()) {
+            return windows;
+        }
+        File plain = new File(folder, FFMPEG_COMMAND);
+        return plain.isFile() ? plain : null;
     }
 
     /**
      * @return the working directory used for the spawned process.
      */
     private static File resolveWorkingDirectory() {
-        try {
-            File gameDir = Minecraft.getMinecraft().mcDataDir;
-            return gameDir != null ? gameDir : new File(".").getAbsoluteFile();
-        } catch (Throwable t) {
-            return new File(".").getAbsoluteFile();
-        }
+        return PhiPaths.gameDir();
     }
 
     /**

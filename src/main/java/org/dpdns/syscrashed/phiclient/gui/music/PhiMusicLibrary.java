@@ -17,6 +17,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+import org.dpdns.syscrashed.phiclient.utils.PhiConstants;
 
 /**
  * The track library of the music subsystem (package {@code org.dpdns.syscrashed.phiclient.gui.music}).
@@ -34,7 +35,7 @@ import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 public final class PhiMusicLibrary {
 
     /** How often the music folder is checked for changes (in milliseconds). */
-    public static final long RESCAN_INTERVAL = 4000L;
+    public static final long RESCAN_INTERVAL = PhiConstants.MUSIC_RESCAN_INTERVAL_MS;
 
     private final File musicFolder;
 

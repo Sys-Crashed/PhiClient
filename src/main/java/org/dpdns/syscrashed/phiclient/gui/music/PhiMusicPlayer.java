@@ -9,6 +9,8 @@ import java.util.Random;
 
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+import org.dpdns.syscrashed.phiclient.utils.PhiConstants;
+import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.SoundCategory;
@@ -40,11 +42,8 @@ import net.minecraft.client.settings.GameSettings;
  */
 public class PhiMusicPlayer {
 
-    /** The folder with the music files, relative to the game directory. */
-    private static final String FOLDER = "PhiClient" + File.separator + "music";
-
     /** How often the music folder is checked for new files (in milliseconds). */
-    private static final long RELOAD_INTERVAL = 4000L;
+    private static final long RELOAD_INTERVAL = PhiConstants.MUSIC_RESCAN_INTERVAL_MS;
 
     private final File musicFolder;
 
@@ -88,7 +87,7 @@ public class PhiMusicPlayer {
      * Creates the engine and reads the music folder.
      */
     public PhiMusicPlayer() {
-        this.musicFolder = new File(Minecraft.getMinecraft().mcDataDir, FOLDER);
+        this.musicFolder = PhiPaths.musicDir();
         this.lastReload = 0L;
 
         reload();

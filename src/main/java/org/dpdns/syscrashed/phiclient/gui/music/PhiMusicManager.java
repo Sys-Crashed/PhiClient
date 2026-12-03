@@ -4,8 +4,7 @@ import java.io.File;
 import java.util.List;
 
 import org.dpdns.syscrashed.phiclient.gui.music.PhiMusicImporter.ImportResult;
-
-import net.minecraft.client.Minecraft;
+import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
 /**
  * The global singleton facade of the music subsystem
@@ -76,10 +75,9 @@ public final class PhiMusicManager {
     private long lastSave;
 
     private PhiMusicManager() {
-        File gameDir = Minecraft.getMinecraft().mcDataDir;
-        File musicFolder = new File(gameDir, "PhiClient" + File.separator + "music");
+        File musicFolder = PhiPaths.musicDir();
         this.library = new PhiMusicLibrary(musicFolder);
-        this.config = new PhiMusicConfig(gameDir);
+        this.config = new PhiMusicConfig();
         this.importer = new PhiMusicImporter(musicFolder);
 
         // Restore the persisted state.

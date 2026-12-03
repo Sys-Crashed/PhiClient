@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-import net.minecraft.client.Minecraft;
+import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
 /**
  * Reads tags and duration of an audio file through the external {@code ffprobe} binary
@@ -34,9 +34,6 @@ public final class PhiTrackMetadata {
 
     /** The duration in seconds, or {@code 0} when unknown. */
     public final double durationSeconds;
-
-    /** The folder the ffprobe executable is searched in, relative to the game directory. */
-    private static final String BIN_FOLDER = "PhiClient" + File.separator + "bin";
 
     /** The upper bound of the ffprobe stdout accepted by {@link #probe(File)}. */
     private static final int PROBE_LIMIT_BYTES = 262144;
@@ -148,21 +145,17 @@ public final class PhiTrackMetadata {
      * @return the ffprobe file, or {@code null}.
      */
     public static File resolveBinary() {
-        try {
-            File gameDir = Minecraft.getMinecraft().mcDataDir;
-            if (gameDir == null) {
-                return null;
-            }
-            File folder = new File(gameDir, BIN_FOLDER);
-            File windows = new File(folder, PROBE_COMMAND + ".exe");
-            if (windows.isFile()) {
-                return windows;
-            }
-            File plain = new File(folder, PROBE_COMMAND);
-            return plain.isFile() ? plain : null;
-        } catch (Throwable t) {
+        File gameDir = PhiPaths.gameDirOrNull();
+        if (gameDir == null) {
             return null;
         }
+        File folder = PhiPaths.binDir();
+        File windows = new File(folder, PROBE_COMMAND + ".exe");
+        if (windows.isFile()) {
+            return windows;
+        }
+        File plain = new File(folder, PROBE_COMMAND);
+        return plain.isFile() ? plain : null;
     }
 
     /**
@@ -170,12 +163,7 @@ public final class PhiTrackMetadata {
      *         current directory as a best effort).
      */
     private static File resolveWorkingDirectory() {
-        try {
-            File gameDir = Minecraft.getMinecraft().mcDataDir;
-            return gameDir != null ? gameDir : new File(".").getAbsoluteFile();
-        } catch (Throwable t) {
-            return new File(".").getAbsoluteFile();
-        }
+        return PhiPaths.gameDir();
     }
 
     /**

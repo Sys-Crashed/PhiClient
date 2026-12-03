@@ -16,6 +16,8 @@ import java.util.Properties;
 import java.util.Set;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+import org.dpdns.syscrashed.phiclient.utils.IoUtils;
+import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
 /**
  * Persists the music subsystem settings and the user data (package
@@ -29,21 +31,17 @@ import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
  */
 public final class PhiMusicConfig {
 
-    /** The config file path relative to the game directory. */
-    private static final String CONFIG_PATH = "PhiClient" + File.separator + "music.properties";
-
     /** Separator between track identifiers inside a property value. */
     private static final String SEPARATOR = ";";
 
     private final File configFile;
 
     /**
-     * Creates the config access for the given game directory.
-     *
-     * @param gameDir the game directory.
+     * Creates the config access for the {@code PhiClient/music.properties} file inside the game
+     * directory (the directory convention lives in {@link PhiPaths}).
      */
-    public PhiMusicConfig(File gameDir) {
-        this.configFile = new File(gameDir, CONFIG_PATH);
+    public PhiMusicConfig() {
+        this.configFile = PhiPaths.configFile("music.properties");
     }
 
     /**
@@ -93,7 +91,7 @@ public final class PhiMusicConfig {
             PhiLogger.warn("PhiMusicConfig - cannot read " + this.configFile.getName());
             return state;
         } finally {
-            closeQuietly(reader);
+            IoUtils.closeQuietly(reader);
         }
 
         state.volume = parseInt(properties.getProperty("music.volume"), state.volume);
@@ -146,7 +144,7 @@ public final class PhiMusicConfig {
         } catch (IOException e) {
             PhiLogger.error("PhiMusicConfig - cannot write " + this.configFile.getName());
         } finally {
-            closeQuietly(writer);
+            IoUtils.closeQuietly(writer);
         }
     }
 
@@ -229,26 +227,6 @@ public final class PhiMusicConfig {
             return LibraryView.valueOf(value.trim());
         } catch (IllegalArgumentException e) {
             return fallback;
-        }
-    }
-
-    private static void closeQuietly(Reader reader) {
-        if (reader != null) {
-            try {
-                reader.close();
-            } catch (IOException ignored) {
-                // best effort
-            }
-        }
-    }
-
-    private static void closeQuietly(Writer writer) {
-        if (writer != null) {
-            try {
-                writer.close();
-            } catch (IOException ignored) {
-                // best effort
-            }
         }
     }
 }
