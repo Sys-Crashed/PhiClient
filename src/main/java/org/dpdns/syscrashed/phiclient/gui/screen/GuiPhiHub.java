@@ -6,7 +6,7 @@ import java.util.List;
 
 import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.PhiGuiManager;
-import org.dpdns.syscrashed.phiclient.gui.input.PhiImeBridge;
+import org.dpdns.syscrashed.phiclient.platform.win32.Win32ImeBridge;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
@@ -593,17 +593,17 @@ public class GuiPhiHub extends GuiScreen {
      * the input method committed since the last poll into the focused field.
      */
     private void dispatchImeInput() {
-        int caretGuiX = PhiImeBridge.getCaretGuiX();
+        int caretGuiX = Win32ImeBridge.getCaretGuiX();
         if (caretGuiX >= 0) {
             // GUI coordinates scale to pixels with displayWidth / width (the hub is scaled by MC).
             double scaleX = (double) this.mc.displayWidth / this.width;
             double scaleY = (double) this.mc.displayHeight / this.height;
-            PhiImeBridge.setCaretScreenPosition(
+            Win32ImeBridge.setCaretScreenPosition(
                     Display.getX() + (int) Math.round(caretGuiX * scaleX),
-                    Display.getY() + (int) Math.round(PhiImeBridge.getCaretGuiY() * scaleY));
+                    Display.getY() + (int) Math.round(Win32ImeBridge.getCaretGuiY() * scaleY));
         }
 
-        String committed = PhiImeBridge.pollCommittedText();
+        String committed = Win32ImeBridge.pollCommittedText();
         if (committed == null || committed.isEmpty()) {
             return;
         }
@@ -631,8 +631,8 @@ public class GuiPhiHub extends GuiScreen {
         PhiMusicManager.get().setDropEnabled(false);
 
         // Drop the caret report so the IME candidate window is not repositioned for a closed hub.
-        PhiImeBridge.setCaretGuiPosition(-1, -1);
-        PhiImeBridge.setCaretScreenPosition(Integer.MIN_VALUE, Integer.MIN_VALUE);
+        Win32ImeBridge.setCaretGuiPosition(-1, -1);
+        Win32ImeBridge.setCaretScreenPosition(Integer.MIN_VALUE, Integer.MIN_VALUE);
     }
 
     /**

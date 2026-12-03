@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
-import org.lwjgl.Sys;
+import org.dpdns.syscrashed.phiclient.platform.UrlOpener;
 
 /**
  * The three import routes of the music subsystem (package
@@ -186,13 +186,11 @@ public final class PhiMusicImporter {
             desktopClass.getMethod("open", File.class).invoke(desktop, this.musicFolder);
             return true;
         } catch (Throwable t) {
-            try {
-                Sys.openURL(this.musicFolder.toURI().toString());
+            if (UrlOpener.open(this.musicFolder.toURI().toString())) {
                 return true;
-            } catch (Throwable t2) {
-                PhiLogger.warn("PhiMusicImporter - cannot open the music folder");
-                return false;
             }
+            PhiLogger.warn("PhiMusicImporter - cannot open the music folder");
+            return false;
         }
     }
 

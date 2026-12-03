@@ -17,7 +17,7 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiToast;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
-import org.dpdns.syscrashed.phiclient.utils.PhiGameInfo;
+import org.dpdns.syscrashed.phiclient.platform.GameState;
 
 import net.minecraft.client.Minecraft;
 
@@ -251,8 +251,8 @@ public class HomeCategory extends PhiCategory {
 
         @Override
         public void onClicked() {
-            String address = PhiGameInfo.getServerAddress();
-            boolean copied = PhiGameInfo.copy(address);
+            String address = GameState.get().getServerAddress();
+            boolean copied = GameState.get().copy(address);
 
             showToast(PhiI18n.get("toast.copy_ip.title"),
                     copied ? address : PhiI18n.get("toast.clipboard.unavailable"));
@@ -275,8 +275,8 @@ public class HomeCategory extends PhiCategory {
 
         @Override
         public void onClicked() {
-            String position = PhiGameInfo.getCoordinates();
-            boolean copied = PhiGameInfo.copy(position);
+            String position = GameState.get().getCoordinates();
+            boolean copied = GameState.get().copy(position);
 
             showToast(PhiI18n.get("toast.copy_coord.title"),
                     copied ? position : PhiI18n.get("toast.clipboard.unavailable"));
@@ -304,7 +304,7 @@ public class HomeCategory extends PhiCategory {
 
         @Override
         public String getValue() {
-            return PhiGameInfo.getTime();
+            return GameState.get().getTime();
         }
     }
 
@@ -313,7 +313,7 @@ public class HomeCategory extends PhiCategory {
 
         @Override
         public String getValue() {
-            return PhiGameInfo.getWeather();
+            return GameState.get().getWeather();
         }
     }
 
@@ -322,7 +322,7 @@ public class HomeCategory extends PhiCategory {
 
         @Override
         public String getValue() {
-            return PhiGameInfo.getDimension();
+            return GameState.get().getDimension();
         }
     }
 }

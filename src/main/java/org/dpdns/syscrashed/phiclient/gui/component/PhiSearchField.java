@@ -1,7 +1,7 @@
 package org.dpdns.syscrashed.phiclient.gui.component;
 
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
-import org.dpdns.syscrashed.phiclient.gui.input.PhiImeBridge;
+import org.dpdns.syscrashed.phiclient.platform.win32.Win32ImeBridge;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
@@ -215,9 +215,9 @@ public class PhiSearchField extends PhiComponent {
                     nvg.drawRect(caretX, textY, Math.max(1.0F, this.uiScale), bodySize,
                             PhiTheme.withAlpha(PhiTheme.accent(), this.focusAmount * (0.35F + 0.65F * pulse)));
                 }
-                PhiImeBridge.setCaretGuiPosition((int) caretX, (int) (textY + bodySize));
+                Win32ImeBridge.setCaretGuiPosition((int) caretX, (int) (textY + bodySize));
             } else {
-                PhiImeBridge.setCaretGuiPosition(-1, -1);
+                Win32ImeBridge.setCaretGuiPosition(-1, -1);
             }
         } else {
             String shown = nvg.limitText(this.text.toString(), bodySize, Fonts.REGULAR, textWidth);
@@ -235,9 +235,9 @@ public class PhiSearchField extends PhiComponent {
 
             // Report the caret so the IME candidate window follows it; cleared when the field blurs.
             if (this.focused) {
-                PhiImeBridge.setCaretGuiPosition((int) caretX, (int) (textY + bodySize));
+                Win32ImeBridge.setCaretGuiPosition((int) caretX, (int) (textY + bodySize));
             } else {
-                PhiImeBridge.setCaretGuiPosition(-1, -1);
+                Win32ImeBridge.setCaretGuiPosition(-1, -1);
             }
         }
 

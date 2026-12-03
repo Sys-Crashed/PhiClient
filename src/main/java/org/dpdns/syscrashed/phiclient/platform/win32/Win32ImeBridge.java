@@ -1,4 +1,4 @@
-package org.dpdns.syscrashed.phiclient.gui.input;
+package org.dpdns.syscrashed.phiclient.platform.win32;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
@@ -14,7 +14,7 @@ import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 
 /**
  * Windows IME bridge - makes CJK input (Chinese, Japanese, Korean) work in the hub text fields
- * (package {@code org.dpdns.syscrashed.phiclient.gui.input}).
+ * (package {@code org.dpdns.syscrashed.phiclient.platform.win32}).
  *
  * <p><b>Why this exists</b>: Minecraft 1.8.9 ships LWJGL 2.9.4-nightly-20150209, whose Windows
  * implementation does not handle {@code WM_IME_*} messages at all (verified against its sources:
@@ -42,7 +42,7 @@ import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
  *   <li>{@link #setCaretScreenPosition(int, int)} - the hub reports the converted screen position.</li>
  * </ul>
  */
-public final class PhiImeBridge {
+public final class Win32ImeBridge {
 
     /** ImmGetCompositionStringW index for the result string of the last composition. */
     private static final int GCS_RESULTSTR = 0x0800;
@@ -123,7 +123,7 @@ public final class PhiImeBridge {
     private static int placedX = Integer.MIN_VALUE;
     private static int placedY = Integer.MIN_VALUE;
 
-    private PhiImeBridge() {
+    private Win32ImeBridge() {
     }
 
     /**
@@ -143,10 +143,10 @@ public final class PhiImeBridge {
             imm32 = (Imm32) Native.loadLibrary("imm32", Imm32.class, W32APIOptions.UNICODE_OPTIONS);
             user32 = (User32) Native.loadLibrary("user32", User32.class, W32APIOptions.UNICODE_OPTIONS);
             state = STATE_READY;
-            PhiLogger.info("PhiImeBridge - Windows IME bridge ready (CJK input enabled)");
+            PhiLogger.info("Win32ImeBridge - Windows IME bridge ready (CJK input enabled)");
         } catch (Throwable t) {
             state = STATE_UNAVAILABLE;
-            PhiLogger.error("PhiImeBridge - cannot load the IME bridge, CJK input stays disabled", t);
+            PhiLogger.error("Win32ImeBridge - cannot load the IME bridge, CJK input stays disabled", t);
         }
     }
 
@@ -212,7 +212,7 @@ public final class PhiImeBridge {
             lastResultBytes = got;
             return new String(raw, StandardCharsets.UTF_16LE);
         } catch (Throwable t) {
-            PhiLogger.error("PhiImeBridge - IME poll failed", t);
+            PhiLogger.error("Win32ImeBridge - IME poll failed", t);
             return null;
         } finally {
             try {

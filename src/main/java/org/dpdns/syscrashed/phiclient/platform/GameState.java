@@ -1,4 +1,4 @@
-package org.dpdns.syscrashed.phiclient.utils;
+package org.dpdns.syscrashed.phiclient.platform;
 
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
@@ -8,24 +8,14 @@ import net.minecraft.util.BlockPos;
 import net.minecraft.world.storage.WorldInfo;
 
 /**
- * The values of the running game that the tip card shows
- * (package {@code org.dpdns.syscrashed.phiclient.utils}).
+ * The default {@link GameStateProvider}, reading the running game's world and player state
+ * (package {@code org.dpdns.syscrashed.phiclient.platform}).
  *
- * <p>Every method works without a world as well - the interface can be opened on the title screen of
- * the game, where there is no player and no world. In that case the methods return a placeholder
- * instead of throwing.</p>
- *
- * <p>Provided methods:</p>
- * <ul>
- *   <li>{@link #getTime()} - the time of the game world.</li>
- *   <li>{@link #getWeather()} - the weather of the game world.</li>
- *   <li>{@link #getDimension()} - the dimension the player is in.</li>
- *   <li>{@link #getCoordinates()} - the position of the player.</li>
- *   <li>{@link #getServerAddress()} - the address of the server.</li>
- *   <li>{@link #copy(String)} - copies a text into the clipboard.</li>
- * </ul>
+ * <p>This is the single place in the platform layer that references the Minecraft world, player and
+ * clipboard types. Every method works without a world as well - the interface can be queried on the
+ * title screen, where there is no player and no world, and returns a placeholder instead of throwing.</p>
  */
-public final class PhiGameInfo {
+public final class GameState implements GameStateProvider {
 
     /** The length of a day in ticks. */
     private static final long DAY_LENGTH = 24000L;
@@ -36,13 +26,20 @@ public final class PhiGameInfo {
     /** The text that is shown when the game is not running. */
     private static final String UNKNOWN = "-";
 
-    private PhiGameInfo() {
+    private static final GameStateProvider INSTANCE = new GameState();
+
+    private GameState() {
     }
 
     /**
-     * @return the time of the game world in the format {@code HH:mm}.
+     * @return the shared game-state provider.
      */
-    public static String getTime() {
+    public static GameStateProvider get() {
+        return INSTANCE;
+    }
+
+    @Override
+    public String getTime() {
         Minecraft mc = Minecraft.getMinecraft();
 
         if (mc.theWorld == null) {
@@ -56,10 +53,8 @@ public final class PhiGameInfo {
         return String.format("%02d:%02d", hours, minutes);
     }
 
-    /**
-     * @return the weather of the game world (clear, rain or thunderstorm).
-     */
-    public static String getWeather() {
+    @Override
+    public String getWeather() {
         Minecraft mc = Minecraft.getMinecraft();
 
         if (mc.theWorld == null) {
@@ -75,10 +70,8 @@ public final class PhiGameInfo {
         return info.isRaining() ? "Rain" : "Clear";
     }
 
-    /**
-     * @return the dimension the player is in (overworld, nether or end).
-     */
-    public static String getDimension() {
+    @Override
+    public String getDimension() {
         Minecraft mc = Minecraft.getMinecraft();
 
         if (mc.thePlayer == null) {
@@ -95,10 +88,8 @@ public final class PhiGameInfo {
         }
     }
 
-    /**
-     * @return the position of the player in the format {@code x, y, z}.
-     */
-    public static String getCoordinates() {
+    @Override
+    public String getCoordinates() {
         Minecraft mc = Minecraft.getMinecraft();
 
         if (mc.thePlayer == null) {
@@ -110,10 +101,8 @@ public final class PhiGameInfo {
         return position.getX() + ", " + position.getY() + ", " + position.getZ();
     }
 
-    /**
-     * @return the address of the server the player is on (or "Singleplayer").
-     */
-    public static String getServerAddress() {
+    @Override
+    public String getServerAddress() {
         Minecraft mc = Minecraft.getMinecraft();
 
         if (mc.isSingleplayer()) {
@@ -127,13 +116,8 @@ public final class PhiGameInfo {
         return mc.getCurrentServerData().serverIP;
     }
 
-    /**
-     * Copies a text into the clipboard of the system.
-     *
-     * @param text the text to copy.
-     * @return true if the text could be copied.
-     */
-    public static boolean copy(String text) {
+    @Override
+    public boolean copy(String text) {
         if (text == null || text.isEmpty()) {
             return false;
         }
