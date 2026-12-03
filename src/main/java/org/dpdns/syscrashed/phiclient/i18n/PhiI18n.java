@@ -1,25 +1,23 @@
 package org.dpdns.syscrashed.phiclient.i18n;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
-import org.dpdns.syscrashed.phiclient.utils.ResourceUtils;
 
 /**
- * The central internationalization lookup (package {@code org.dpdns.syscrashed.phiclient.i18n}).
+ * The central internationalization facade (package {@code org.dpdns.syscrashed.phiclient.i18n}).
  *
- * <p>All three bundled {@code .lang} files are loaded once into memory by {@link #init()} (one
- * immutable {@code Map} per language); switching the language only swaps the reference of
- * {@link #current}, no further I/O happens. Lookup is O(1) per draw call and argument-free calls
- * are zero-allocation. The fallback chain is {@code current language -> en_US -> the key itself}
- * (with a de-duplicated warning), so the UI can never go blank or crash on a missing key - unlike
- * SoarClient, which returns the string {@code "null"}.</p>
+ * <p>The translation tables are loaded and owned by {@link LanguageTable} and validated by
+ * {@link LanguageValidator}; this facade only keeps the active language, the listener registry and
+ * the lookup fallback chain. Switching the language only swaps the reference of {@code current}, no
+ * further I/O happens. Lookup is O(1) per draw call and argument-free calls are zero-allocation. The
+ * fallback chain is {@code current language -> en_US -> the key itself} (with a de-duplicated
+ * warning), so the UI can never go blank or crash on a missing key - unlike SoarClient, which
+ * returns the string {@code "null"}.</p>
  *
  * <p>Provided methods:</p>
  * <ul>
@@ -27,7 +25,7 @@ import org.dpdns.syscrashed.phiclient.utils.ResourceUtils;
  *   <li>{@link #get(String)} / {@link #tr(String, Object...)} - resolve a key in the current language.</li>
  *   <li>{@link #current()} / {@link #available()} - the active and the supported languages.</li>
  *   <li>{@link #setLanguage(PhiLanguage)} - switch language, persist it and notify listeners.</li>
- *   <li>{@link #addListener(LanguageListener)} - register a language-change listener.</li>
+ *   <li>{@link #addListener(LanguageListener)} / {@link #removeListener(LanguageListener)} - manage language-change listeners.</li>
  * </ul>
  */
 public final class PhiI18n {
@@ -41,9 +39,6 @@ public final class PhiI18n {
     }
 
     private static final String WARN_CATEGORY = "PhiI18n";
-
-    private static final EnumMap<PhiLanguage, Map<String, String>> TABLES =
-            new EnumMap<PhiLanguage, Map<String, String>>(PhiLanguage.class);
 
     private static final List<LanguageListener> LISTENERS = new ArrayList<LanguageListener>();
 
@@ -68,19 +63,15 @@ public final class PhiI18n {
         }
         initialized = true;
 
-        for (PhiLanguage language : PhiLanguage.values()) {
-            String content = ResourceUtils.readUtf8Text(language.getResourcePath(), PhiI18n.class);
-            TABLES.put(language, parse(content, language.getId()));
-        }
-
-        validate();
+        LanguageTable.load();
+        LanguageValidator.validate();
 
         // The stored language is restored only after all tables are loaded, so the fallback chain
         // is complete from the very first lookup.
         current = PhiLanguageConfig.load();
 
         PhiLogger.info("PhiI18n initialized: " + PhiLanguage.EN_US + " has "
-                + TABLES.get(PhiLanguage.EN_US).size() + " keys, language = " + current.getId());
+                + LanguageTable.keyCount(PhiLanguage.EN_US) + " keys, language = " + current.getId());
     }
 
     /**
@@ -93,20 +84,18 @@ public final class PhiI18n {
     public static String get(String key) {
         if (!initialized) {
             // Defensive: if something resolves before init, fall back to en_US so the UI still works.
-            String fallback = TABLES.get(PhiLanguage.EN_US).get(key);
+            String fallback = lookup(PhiLanguage.EN_US, key);
             if (fallback == null) {
                 warnMissing(key);
                 return key;
             }
             return fallback;
         }
-        Map<String, String> table = TABLES.get(current);
-        String value = table != null ? table.get(key) : null;
+        String value = lookup(current, key);
         if (value != null) {
             return value;
         }
-        Map<String, String> english = TABLES.get(PhiLanguage.EN_US);
-        value = english != null ? english.get(key) : null;
+        value = lookup(PhiLanguage.EN_US, key);
         if (value != null) {
             return value;
         }
@@ -167,7 +156,8 @@ public final class PhiI18n {
     }
 
     /**
-     * Registers a language-change listener. Registrations are permanent for the session.
+     * Registers a language-change listener. Registrations are permanent for the session unless
+     * removed via {@link #removeListener(LanguageListener)}.
      *
      * @param listener the listener, ignored if {@code null}.
      */
@@ -178,89 +168,27 @@ public final class PhiI18n {
     }
 
     /**
-     * Verifies that the key sets of {@code zh_CN} and {@code ja_JP} agree with the {@code en_US}
-     * baseline (which is the source of truth). Missing keys degrade to the English text; extra keys
-     * are reported so stale translations are cleaned up. Never throws.
+     * Removes a previously registered language-change listener. Safe to call with a listener that is
+     * not (or no longer) registered.
+     *
+     * @param listener the listener, ignored if {@code null}.
      */
-    public static void validate() {
-        Map<String, String> baseline = TABLES.get(PhiLanguage.EN_US);
-        if (baseline == null || baseline.isEmpty()) {
-            PhiLogger.error("PhiI18n validation skipped: en_US table is empty.");
-            return;
-        }
-        for (PhiLanguage language : PhiLanguage.values()) {
-            if (language == PhiLanguage.EN_US) {
-                continue;
-            }
-            Map<String, String> table = TABLES.get(language);
-            if (table == null) {
-                PhiLogger.error("PhiI18n validation: " + language.getId() + " table missing.");
-                continue;
-            }
-            Set<String> missing = new HashSet<String>(baseline.keySet());
-            missing.removeAll(table.keySet());
-            Set<String> extra = new HashSet<String>(table.keySet());
-            extra.removeAll(baseline.keySet());
-            if (!missing.isEmpty()) {
-                PhiLogger.error("PhiI18n validation: " + language.getId() + " misses "
-                        + missing.size() + " keys: " + abbreviate(missing));
-            }
-            if (!extra.isEmpty()) {
-                PhiLogger.warn(WARN_CATEGORY + " validation: " + language.getId() + " has "
-                        + extra.size() + " extra keys: " + abbreviate(extra));
-            }
+    public static void removeListener(LanguageListener listener) {
+        if (listener != null) {
+            LISTENERS.remove(listener);
         }
     }
 
     /**
-     * Parses a {@code .lang} file body into a key-value map. Lines are {@code key=value} pairs;
-     * {@code #} starts a comment and blank lines are skipped. Values may contain {@code \n} escapes
-     * and the first {@code =} splits key and value, so values may contain further {@code =} signs.
-     * Duplicate keys keep the first occurrence and warn.
+     * Looks up a key in a single language's table.
      *
-     * @param content   the file body, may be {@code null} (yields an empty map).
-     * @param resource  the resource name for log messages.
-     * @return the parsed map, never {@code null}.
+     * @param language the language.
+     * @param key      the translation key.
+     * @return the value, or {@code null} when the table or the key is missing.
      */
-    private static Map<String, String> parse(String content, String resource) {
-        Map<String, String> result = new HashMap<String, String>();
-        if (content == null) {
-            return result;
-        }
-        String[] lines = content.split("\\r?\\n");
-        int lineNumber = 0;
-        for (String raw : lines) {
-            lineNumber++;
-            String line = raw.trim();
-            if (line.isEmpty() || line.startsWith("#")) {
-                continue;
-            }
-            int separator = line.indexOf('=');
-            if (separator <= 0) {
-                PhiLogger.warn(WARN_CATEGORY + " - malformed line in " + resource + ":"
-                        + lineNumber + ": '" + line + "'");
-                continue;
-            }
-            String key = line.substring(0, separator).trim();
-            String value = unescape(line.substring(separator + 1));
-            if (result.containsKey(key)) {
-                PhiLogger.warn(WARN_CATEGORY + " - duplicate key '" + key + "' in " + resource
-                        + ":" + lineNumber + ", keeping the first value");
-            } else {
-                result.put(key, value);
-            }
-        }
-        return result;
-    }
-
-    /**
-     * Reverts the {@code \n} escapes stored in {@code .lang} files back to real newlines.
-     *
-     * @param value the raw value.
-     * @return the value with escapes resolved.
-     */
-    private static String unescape(String value) {
-        return value.replace("\\n", "\n");
+    private static String lookup(PhiLanguage language, String key) {
+        Map<String, String> table = LanguageTable.getTable(language);
+        return table != null ? table.get(key) : null;
     }
 
     /**
@@ -291,28 +219,5 @@ public final class PhiI18n {
                 PhiLogger.error(WARN_CATEGORY + " - language listener failed", e);
             }
         }
-    }
-
-    /**
-     * Formats a set of keys for a log line, truncating long lists.
-     *
-     * @param keys the keys to format.
-     * @return a comma-separated excerpt.
-     */
-    private static String abbreviate(Set<String> keys) {
-        StringBuilder builder = new StringBuilder();
-        int count = 0;
-        for (String key : keys) {
-            if (count > 0) {
-                builder.append(", ");
-            }
-            builder.append(key);
-            count++;
-            if (count >= 8) {
-                builder.append(", ...");
-                break;
-            }
-        }
-        return builder.toString();
     }
 }
