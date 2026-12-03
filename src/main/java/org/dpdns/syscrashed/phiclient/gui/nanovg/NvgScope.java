@@ -14,16 +14,44 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
  *
  * <p>Two entry points exist, because the origin of the sheared system is chosen differently:</p>
  * <ul>
- *   <li>{@link #pushSkewed(NanoVGManager, float, float)} - the origin is the top left corner of the
+ *   <li>{@link #pushSkewed(State, float, float)} - the origin is the top left corner of the
  *       shape. The scissor rectangles of the interface are expressed in this system (a scissor is
  *       axis aligned, so under the shear it loses {@code SLOPE * height} on the slanted sides).</li>
- *   <li>{@link #pushShape(NanoVGManager, float, float, float)} - the origin is the top left corner of
+ *   <li>{@link #pushShape(State, float, float, float)} - the origin is the top left corner of
  *       the <em>content</em> rectangle, that is the top left corner of the shape shifted by the shear
  *       offset. Everything that is drawn directly in the shape (its background, its text) uses this
  *       system, so that all of it shares one column.</li>
  * </ul>
  */
 public final class NvgScope {
+
+    /**
+     * The state operations of the NanoVG canvas.
+     *
+     * <p>The sheared coordinate system of the interface needs the save / restore pair and the two
+     * transformations. Both the facade and the shape renderer can enter that system, so the
+     * operations live in an interface instead of in one concrete class - the scope does not have to
+     * know which of them it is driving.</p>
+     */
+    public interface State {
+
+        /** Saves the current NanoVG state (push). */
+        void save();
+
+        /** Restores the last saved NanoVG state (pop). */
+        void restore();
+
+        /**
+         * @param x the x of the translation.
+         * @param y the y of the translation.
+         */
+        void translate(float x, float y);
+
+        /**
+         * @param degrees the angle of the shear.
+         */
+        void skewX(float degrees);
+    }
 
     private NvgScope() {
     }
@@ -35,7 +63,7 @@ public final class NvgScope {
      * @param x   the left x of the shape.
      * @param y   the top y of the shape.
      */
-    public static void pushSkewed(NanoVGManager nvg, float x, float y) {
+    public static void pushSkewed(State nvg, float x, float y) {
         nvg.save();
         skewTo(nvg, x, y);
     }
@@ -49,7 +77,7 @@ public final class NvgScope {
      * @param y      the top y of the shape.
      * @param height the height of the shape (the shear offset depends on it).
      */
-    public static void pushShape(NanoVGManager nvg, float x, float y, float height) {
+    public static void pushShape(State nvg, float x, float y, float height) {
         nvg.save();
         skewTo(nvg, x + PhiSkew.offset(height), y);
     }
@@ -61,7 +89,7 @@ public final class NvgScope {
      * @param x   the left x the system was entered with.
      * @param y   the top y the system was entered with.
      */
-    public static void popSkewed(NanoVGManager nvg, float x, float y) {
+    public static void popSkewed(State nvg, float x, float y) {
         unskewFrom(nvg, x, y);
     }
 
@@ -70,7 +98,7 @@ public final class NvgScope {
      *
      * @param nvg the NanoVG drawing context.
      */
-    public static void pop(NanoVGManager nvg) {
+    public static void pop(State nvg) {
         nvg.restore();
     }
 
@@ -81,7 +109,7 @@ public final class NvgScope {
      * @param x   the new origin x.
      * @param y   the new origin y.
      */
-    public static void skewTo(NanoVGManager nvg, float x, float y) {
+    public static void skewTo(State nvg, float x, float y) {
         nvg.translate(x, y);
         nvg.skewX(PhiSkew.SHEAR_DEGREES);
     }
@@ -93,7 +121,7 @@ public final class NvgScope {
      * @param x   the origin x the system was entered with.
      * @param y   the origin y the system was entered with.
      */
-    public static void unskewFrom(NanoVGManager nvg, float x, float y) {
+    public static void unskewFrom(State nvg, float x, float y) {
         nvg.skewX(-PhiSkew.SHEAR_DEGREES);
         nvg.translate(-x, -y);
     }
