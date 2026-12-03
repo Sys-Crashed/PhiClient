@@ -13,6 +13,7 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicImporter;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
+import org.dpdns.syscrashed.phiclient.gui.nanovg.NvgScope;
 import org.dpdns.syscrashed.phiclient.gui.navigation.PhiNavBar;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.HomeCategory;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.HudCategory;
@@ -385,9 +386,7 @@ public class GuiPhiHub extends GuiScreen {
         float radius = PhiMetrics.CORNER_RADIUS * this.layout.getUiScale();
         float bandWidth = this.layout.getBandWidth();
 
-        nvg.save();
-        nvg.translate(hubX + offset, hubY);
-        nvg.skewX(PhiSkew.SHEAR_DEGREES);
+        NvgScope.pushSkewed(nvg, hubX + offset, hubY);
 
         if (PhiTheme.isTransitioning()) {
             drawWiped(nvg, 0.0F, 0.0F, hubWidth, hubHeight, radius,
@@ -403,7 +402,7 @@ public class GuiPhiHub extends GuiScreen {
             nvg.drawRoundedRectVarying(0.0F, 0.0F, bandWidth, hubHeight, radius, 0.0F, 0.0F, radius, PhiTheme.level2());
         }
 
-        nvg.restore();
+        NvgScope.pop(nvg);
     }
 
     /**
@@ -421,11 +420,9 @@ public class GuiPhiHub extends GuiScreen {
      */
     private void applyWindowScissor(NanoVGManager nvg, float hubX, float hubY, float hubWidth,
             float hubHeight, float offset) {
-        nvg.translate(hubX + offset, hubY);
-        nvg.skewX(PhiSkew.SHEAR_DEGREES);
+        NvgScope.skewTo(nvg, hubX + offset, hubY);
         nvg.scissor(0.0F, 0.0F, hubWidth, hubHeight);
-        nvg.skewX(-PhiSkew.SHEAR_DEGREES);
-        nvg.translate(-(hubX + offset), -hubY);
+        NvgScope.unskewFrom(nvg, hubX + offset, hubY);
     }
 
     /**

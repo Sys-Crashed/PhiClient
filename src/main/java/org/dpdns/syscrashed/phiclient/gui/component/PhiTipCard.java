@@ -4,7 +4,7 @@ import java.util.List;
 
 import org.dpdns.syscrashed.phiclient.gui.component.text.PhiTypewriterText;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
-import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
+import org.dpdns.syscrashed.phiclient.gui.layout.SkewedRect;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
@@ -68,9 +68,10 @@ public class PhiTipCard extends PhiComponent {
         float lineHeight = bodySize * 1.35F;
 
         // The one content column of the card.
-        float contentLeft = PhiSkew.contentLeft(this.x, this.height, padding);
-        float contentRight = PhiSkew.contentRight(this.x, this.width, padding);
-        float contentWidth = contentRight - contentLeft;
+        SkewedRect content = new SkewedRect(this.x, this.y, this.width, this.height, padding);
+        float contentLeft = content.contentLeft();
+        float contentRight = content.contentRight();
+        float contentWidth = content.contentWidth();
 
         nvg.drawSkewRect(this.x, this.y, this.width, this.height, radius, PhiTheme.level3());
 

@@ -32,7 +32,9 @@ import org.dpdns.syscrashed.phiclient.management.music.PlayMode;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
+import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiIconFeedback;
+import org.dpdns.syscrashed.phiclient.gui.util.TimeFormat;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiTooltip;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.lwjgl.nanovg.NanoVG;
@@ -560,10 +562,10 @@ public class MusicCategory extends PhiCategory {
         // The texts are clipped before the transport buttons, so they can never run into them.
         float textWidth = Math.max(20.0F * s, Math.min(150.0F * s, this.playButton.getX() - textX - 10.0F * s));
 
-        nvg.drawText(nvg.limitText(title, titleSize, Fonts.REGULAR, textWidth), textX,
-                coverY + 2.0F * s, PhiTheme.textPrimary(), titleSize, Fonts.REGULAR);
-        nvg.drawText(nvg.limitText(artist, bodySize, Fonts.REGULAR, textWidth), textX,
-                coverY + titleSize * 1.30F, PhiTheme.textSecondary(), bodySize, Fonts.REGULAR);
+        FittedText.draw(nvg, title, textX, coverY + 2.0F * s, textWidth,
+                PhiTheme.textPrimary(), titleSize, Fonts.REGULAR);
+        FittedText.draw(nvg, artist, textX, coverY + titleSize * 1.30F, textWidth,
+                PhiTheme.textSecondary(), bodySize, Fonts.REGULAR);
 
         // Progress + time labels (the widgets themselves are components, drawn by super.draw).
         // While a seek is pending the bar keeps showing the requested position, so the time label
@@ -590,11 +592,11 @@ public class MusicCategory extends PhiCategory {
             position = pendingSeek * duration;
         }
 
-        nvg.drawTextAligned(formatTime(position), contentLeft + timeSlot,
+        nvg.drawTextAligned(TimeFormat.format(position), contentLeft + timeSlot,
                 trackY - (timeSize - this.progressBar.getHeight()) * 0.5F,
                 NanoVG.NVG_ALIGN_RIGHT | NanoVG.NVG_ALIGN_TOP,
                 PhiTheme.textSecondary(), timeSize, Fonts.REGULAR);
-        nvg.drawText(formatTime(duration),
+        nvg.drawText(TimeFormat.format(duration),
                 contentRight - timeSlot, trackY - (timeSize - this.progressBar.getHeight()) * 0.5F,
                 PhiTheme.textSecondary(), timeSize, Fonts.REGULAR);
     }
@@ -814,16 +816,6 @@ public class MusicCategory extends PhiCategory {
      */
     private void showToast(String title, String message) {
         PhiClient.getInstance().getGuiManager().getToast().show(title, message);
-    }
-
-    /**
-     * Formats a time in seconds as {@code m:ss}.
-     */
-    private static String formatTime(float seconds) {
-        int total = Math.max(0, (int) seconds);
-        int minutes = total / 60;
-        int rest = total % 60;
-        return minutes + ":" + (rest < 10 ? "0" + rest : Integer.toString(rest));
     }
 
     /** Routes the tab actions to the facade. */

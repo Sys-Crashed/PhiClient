@@ -9,6 +9,7 @@ import org.dpdns.syscrashed.phiclient.gui.component.text.PhiScrollableTextPanel;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
+import org.dpdns.syscrashed.phiclient.gui.nanovg.NvgScope;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
@@ -150,11 +151,9 @@ public class PhiChangeLogPanel extends PhiScrollableTextPanel {
         float shapeOffset = PhiSkew.offset(this.height);
         float listHeight = this.height - (listTop - this.y);
 
-        nvg.translate(this.x + shapeOffset, this.y);
-        nvg.skewX(PhiSkew.SHEAR_DEGREES);
+        NvgScope.skewTo(nvg, this.x + shapeOffset, this.y);
         nvg.scissor(0.0F, listTop - this.y, this.width, listHeight);
-        nvg.skewX(-PhiSkew.SHEAR_DEGREES);
-        nvg.translate(-(this.x + shapeOffset), -this.y);
+        NvgScope.unskewFrom(nvg, this.x + shapeOffset, this.y);
 
         float cursor = listTop - offset;
 
@@ -202,6 +201,6 @@ public class PhiChangeLogPanel extends PhiScrollableTextPanel {
             cursor += entryHeight + ENTRY_SPACING * this.uiScale;
         }
 
-        nvg.restore();
+        NvgScope.pop(nvg);
     }
 }

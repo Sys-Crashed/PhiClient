@@ -2,6 +2,7 @@ package org.dpdns.syscrashed.phiclient.gui.util;
 
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
+import org.dpdns.syscrashed.phiclient.gui.nanovg.NvgScope;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 
 /**
@@ -98,13 +99,11 @@ public final class PhiSheen {
             return;
         }
 
-        nvg.save();
-        nvg.translate(x + PhiSkew.offset(height), y);
-        nvg.skewX(PhiSkew.SHEAR_DEGREES);
+        NvgScope.pushShape(nvg, x, y, height);
 
         drawBand(nvg, width, height, radius, sweep, color);
 
-        nvg.restore();
+        NvgScope.pop(nvg);
     }
 
     /**

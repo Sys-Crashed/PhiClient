@@ -5,6 +5,7 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
+import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 
 /**
  * The hover tooltip of the PhiClient interface
@@ -130,9 +131,8 @@ public class PhiTooltip {
         float textY = top + (height - fontSize) * 0.5F - fontSize * 0.08F;
         float textX = PhiSkew.contentLeft(left, height, padding);
         float textWidth = PhiSkew.contentRight(left, width, padding) - textX;
-        nvg.drawText(nvg.limitText(this.text, fontSize, Fonts.REGULAR, textWidth),
-                textX, textY, PhiTheme.withAlpha(PhiTheme.textPrimary(), this.progress),
-                fontSize, Fonts.REGULAR);
+        FittedText.draw(nvg, this.text, textX, textY, textWidth,
+                PhiTheme.withAlpha(PhiTheme.textPrimary(), this.progress), fontSize, Fonts.REGULAR);
     }
 
     /**

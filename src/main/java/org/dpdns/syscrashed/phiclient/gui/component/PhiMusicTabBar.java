@@ -11,6 +11,7 @@ import org.dpdns.syscrashed.phiclient.management.music.PhiPlaylist;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
+import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 
@@ -162,13 +163,11 @@ public class PhiMusicTabBar extends PhiComponent {
             } else {
                 float textSize = PhiMetrics.FONT_BODY * this.uiScale;
                 float textX = PhiSkew.contentLeft(cursor, this.height, this.height * 0.35F);
-                String label = nvg.limitText(tab.label, textSize, Fonts.REGULAR,
-                        tab.width - this.height * 0.5F);
                 int color = PhiTheme.mix(
                         PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), tab.hoverAmount),
                         PhiTheme.accent(), tab.selectedAmount);
-                nvg.drawText(label, textX, this.y + (this.height - textSize) * 0.5F,
-                        color, textSize, Fonts.REGULAR);
+                FittedText.draw(nvg, tab.label, textX, this.y + (this.height - textSize) * 0.5F,
+                        tab.width - this.height * 0.5F, color, textSize, Fonts.REGULAR);
             }
 
             tab.x = cursor;

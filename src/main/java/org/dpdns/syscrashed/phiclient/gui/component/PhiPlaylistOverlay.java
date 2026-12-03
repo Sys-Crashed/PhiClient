@@ -10,6 +10,7 @@ import org.dpdns.syscrashed.phiclient.management.music.PhiTrack;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
+import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiScrollState;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
@@ -337,8 +338,8 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
         // the edge of the dialog at the height of the text.
         float titleLeft = edgeLeft(this.closeY + titleSize);
         float titleRight = this.closeX - padding * 0.5F;
-        nvg.drawText(nvg.limitText(title, titleSize, Fonts.REGULAR, Math.max(0.0F, titleRight - titleLeft)),
-                titleLeft, this.closeY, PhiTheme.textPrimary(), titleSize, Fonts.REGULAR);
+        FittedText.draw(nvg, title, titleLeft, this.closeY, Math.max(0.0F, titleRight - titleLeft),
+                PhiTheme.textPrimary(), titleSize, Fonts.REGULAR);
 
         // Name field (CREATE) and the rename field (MANAGE). The field is inscribed into the
         // slanted band of the dialog like the rows below it, so its right end is on the same
@@ -543,9 +544,9 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
             // The text ends before the slanted right edge of the row, not before its lower corner.
             float textRight = PhiSkew.rightEdgeAt(rowX, rowWidth, rowY, this.rowHeight, textY)
                     - padding * 0.6F;
-            nvg.drawText(nvg.limitText(row.title, bodySize, Fonts.REGULAR,
-                            Math.max(0.0F, textRight - (checkRight + padding * 0.6F))),
-                    checkRight + padding * 0.6F, textY, textColor, bodySize, Fonts.REGULAR);
+            FittedText.draw(nvg, row.title, checkRight + padding * 0.6F, textY,
+                    Math.max(0.0F, textRight - (checkRight + padding * 0.6F)),
+                    textColor, bodySize, Fonts.REGULAR);
             return;
         }
 
@@ -562,18 +563,18 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
                     removeSize * (1.0F + 0.10F * row.removeHover),
                     PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.danger(), row.removeHover));
             float textRight = removeCenterX - removeSize * 0.5F - padding * 0.6F;
-            nvg.drawText(nvg.limitText(row.title, bodySize, Fonts.REGULAR,
-                            Math.max(0.0F, textRight - textLeft)),
-                    textLeft, textY, textColor, bodySize, Fonts.REGULAR);
+            FittedText.draw(nvg, row.title, textLeft, textY,
+                    Math.max(0.0F, textRight - textLeft),
+                    textColor, bodySize, Fonts.REGULAR);
             return;
         }
 
         // ADD: a plain selectable row.
         float addTextRight = PhiSkew.rightEdgeAt(rowX, rowWidth, rowY, this.rowHeight, textY)
                 - padding * 0.6F;
-        nvg.drawText(nvg.limitText(row.title, bodySize, Fonts.REGULAR,
-                        Math.max(0.0F, addTextRight - textLeft)),
-                textLeft, textY, textColor, bodySize, Fonts.REGULAR);
+        FittedText.draw(nvg, row.title, textLeft, textY,
+                Math.max(0.0F, addTextRight - textLeft),
+                textColor, bodySize, Fonts.REGULAR);
     }
 
     /**

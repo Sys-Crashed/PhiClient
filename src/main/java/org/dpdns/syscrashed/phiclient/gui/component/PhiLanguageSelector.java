@@ -5,9 +5,11 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
+import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.i18n.PhiLanguage;
+import org.lwjgl.nanovg.NanoVG;
 
 /**
  * The language selector of the settings page (package {@code org.dpdns.syscrashed.phiclient.gui.component}).
@@ -100,12 +102,12 @@ public class PhiLanguageSelector extends PhiComponent {
             float textY = this.y + (this.height - textSize) * 0.5F;
             float maxWidth = Math.max(0.0F, segmentWidth - 8.0F * scale);
 
-            String label = nvg.limitText(languages[i].getDisplayName(), textSize, Fonts.REGULAR, maxWidth);
             int color = PhiTheme.mix(
                     PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), this.hoverAmounts[i]),
                     PhiTheme.accent(), this.selectedAmounts[i]);
 
-            nvg.drawTextCentered(label, centerX, textY, color, textSize, Fonts.REGULAR);
+            FittedText.drawAligned(nvg, languages[i].getDisplayName(), centerX, textY, maxWidth,
+                    NanoVG.NVG_ALIGN_CENTER | NanoVG.NVG_ALIGN_TOP, color, textSize, Fonts.REGULAR);
         }
     }
 

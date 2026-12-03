@@ -505,13 +505,9 @@ public final class NanoVGManager {
      * @param argb   the fill color.
      */
     public void drawSkewRect(float x, float y, float width, float height, float radius, int argb) {
-        float offset = PhiSkew.offset(height);
-
-        save();
-        translate(x + offset, y);
-        skewX(PhiSkew.SHEAR_DEGREES);
+        NvgScope.pushShape(this, x, y, height);
         drawRoundedRect(0.0F, 0.0F, width, height, radius, argb);
-        restore();
+        NvgScope.pop(this);
     }
 
     /**
@@ -526,15 +522,11 @@ public final class NanoVGManager {
      * @param to     the color at the bottom.
      */
     public void drawSkewRectGradient(float x, float y, float width, float height, float radius, int from, int to) {
-        float offset = PhiSkew.offset(height);
-
-        save();
-        translate(x + offset, y);
-        skewX(PhiSkew.SHEAR_DEGREES);
+        NvgScope.pushShape(this, x, y, height);
         beginPath();
         NanoVG.nvgRoundedRect(this.context, 0.0F, 0.0F, width, height, radius);
         fillPathGradient(from, to, 0.0F, 0.0F, 0.0F, height);
-        restore();
+        NvgScope.pop(this);
     }
 
     /**
@@ -554,15 +546,11 @@ public final class NanoVGManager {
      */
     public void drawSkewRectGradientDiagonal(float x, float y, float width, float height, float radius,
                                              int from, int to) {
-        float offset = PhiSkew.offset(height);
-
-        save();
-        translate(x + offset, y);
-        skewX(PhiSkew.SHEAR_DEGREES);
+        NvgScope.pushShape(this, x, y, height);
         beginPath();
         NanoVG.nvgRoundedRect(this.context, 0.0F, 0.0F, width, height, radius);
         fillPathGradient(from, to, 0.0F, 0.0F, width, height);
-        restore();
+        NvgScope.pop(this);
     }
 
     /**

@@ -9,6 +9,7 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiThemeUtils;
+import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.lwjgl.nanovg.NanoVG;
 
@@ -142,14 +143,14 @@ public class PhiPlayerCard extends PhiComponent {
         float clockWidth = nvg.textWidth(TIME_FORMAT.format(now), clockSize, Fonts.REGULAR);
         float nameWidth = Math.max(0.0F, this.contentRight - clockWidth - padding - nameX);
 
-        nvg.drawText(nvg.limitText(this.playerName, nameSize, Fonts.REGULAR, nameWidth),
-                nameX, nameY, PhiTheme.textPrimary(), nameSize, Fonts.REGULAR);
+        FittedText.draw(nvg, this.playerName, nameX, nameY, nameWidth,
+                PhiTheme.textPrimary(), nameSize, Fonts.REGULAR);
 
         if (!this.welcome.isEmpty()) {
             float welcomeY = nameY + nameSize * 1.25F;
 
-            nvg.drawText(nvg.limitText(this.welcome, bodySize, Fonts.REGULAR, nameWidth),
-                    nameX, welcomeY, PhiTheme.textSecondary(), bodySize, Fonts.REGULAR);
+            FittedText.draw(nvg, this.welcome, nameX, welcomeY, nameWidth,
+                    PhiTheme.textSecondary(), bodySize, Fonts.REGULAR);
         }
 
         // Clock and date on the right side of the card.

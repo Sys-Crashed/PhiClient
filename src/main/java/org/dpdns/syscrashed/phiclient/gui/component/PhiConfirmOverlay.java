@@ -5,6 +5,7 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
+import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.lwjgl.input.Keyboard;
@@ -109,10 +110,9 @@ public class PhiConfirmOverlay extends PhiComponent {
         float titleSize = PhiMetrics.FONT_TITLE * this.uiScale;
         float bodySize = PhiMetrics.FONT_BODY * this.uiScale;
 
-        nvg.drawText(nvg.limitText(this.title, titleSize, Fonts.REGULAR, contentWidth),
-                contentLeft, this.y + padding * 0.9F, PhiTheme.textPrimary(), titleSize, Fonts.REGULAR);
-        nvg.drawText(nvg.limitText(this.message, bodySize, Fonts.REGULAR, contentWidth),
-                contentLeft, this.y + padding * 0.9F + titleSize * 1.45F,
+        FittedText.draw(nvg, this.title, contentLeft, this.y + padding * 0.9F, contentWidth,
+                PhiTheme.textPrimary(), titleSize, Fonts.REGULAR);
+        FittedText.draw(nvg, this.message, contentLeft, this.y + padding * 0.9F + titleSize * 1.45F, contentWidth,
                 PhiTheme.textSecondary(), bodySize, Fonts.REGULAR);
 
         // The buttons at the bottom right: cancel first, confirm last.

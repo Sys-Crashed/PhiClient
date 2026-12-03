@@ -7,6 +7,7 @@ import org.dpdns.syscrashed.phiclient.gui.component.shape.PhiRoundedSquareShape;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
+import org.dpdns.syscrashed.phiclient.gui.nanovg.NvgScope;
 
 /**
  * The scrollable song list of the music page
@@ -120,9 +121,7 @@ public class PhiSongList extends PhiComponent implements PhiScrollable {
         // The visible area is the slanted band between the left and right edge of the hub, not the
         // axis aligned viewport: a card near the bottom leans further left. The scissor is therefore
         // expressed in the sheared coordinate system, exactly like the change log list.
-        nvg.save();
-        nvg.translate(this.x, this.y);
-        nvg.skewX(PhiSkew.SHEAR_DEGREES);
+        NvgScope.pushSkewed(nvg, this.x, this.y);
         // A scissor rectangle is axis aligned, so under the shear its bounding box loses
         // SLOPE * height on the slanted sides. A row is inscribed into the band: its bottom left
         // corner keeps the padding to the left edge of the hub and its top right corner the padding
@@ -131,8 +130,7 @@ public class PhiSongList extends PhiComponent implements PhiScrollable {
         // and ends that much after it - otherwise a row would be cut off on the slanted sides.
         nvg.scissor(-PhiSkew.offset(this.rowHeight) - 1.0F, 0.0F,
                 this.width + PhiSkew.offset(this.rowHeight) * 2.0F + 2.0F, this.height);
-        nvg.skewX(-PhiSkew.SHEAR_DEGREES);
-        nvg.translate(-this.x, -this.y);
+        NvgScope.popSkewed(nvg, this.x, this.y);
 
         float stride = this.rowHeight + this.rowGap;
         for (int i = 0; i < this.cards.size(); i++) {
@@ -156,7 +154,7 @@ public class PhiSongList extends PhiComponent implements PhiScrollable {
             card.draw(nvg, mouseX, mouseY, partialTicks);
         }
 
-        nvg.restore();
+        NvgScope.pop(nvg);
     }
 
     @Override

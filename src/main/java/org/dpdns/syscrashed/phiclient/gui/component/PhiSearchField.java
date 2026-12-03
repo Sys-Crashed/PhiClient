@@ -3,10 +3,11 @@ package org.dpdns.syscrashed.phiclient.gui.component;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
 import org.dpdns.syscrashed.phiclient.platform.win32.Win32ImeBridge;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
-import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
+import org.dpdns.syscrashed.phiclient.gui.layout.SkewedRect;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
+import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 import org.lwjgl.input.Keyboard;
 
 /**
@@ -192,8 +193,9 @@ public class PhiSearchField extends PhiComponent {
 
         float bodySize = PhiMetrics.FONT_BODY * this.uiScale;
         float padding = bodySize * 0.9F;
-        float contentLeft = PhiSkew.contentLeft(this.x, this.height, padding);
-        float contentRight = PhiSkew.contentRight(this.x, this.width, padding);
+        SkewedRect content = new SkewedRect(this.x, this.y, this.width, this.height, padding);
+        float contentLeft = content.contentLeft();
+        float contentRight = content.contentRight();
 
         // The search icon sits at the right end of the field (a plain name field has none).
         float iconSize = this.height * 0.52F;
@@ -205,8 +207,8 @@ public class PhiSearchField extends PhiComponent {
         if (this.text.length() == 0) {
             // The hint stays while the field is empty - focused or not - so the user always knows
             // what the field is for. The caret is drawn at the start while the field is focused.
-            nvg.drawText(nvg.limitText(this.placeholder, bodySize, Fonts.REGULAR, textWidth),
-                    contentLeft, textY, PhiTheme.textSecondary(), bodySize, Fonts.REGULAR);
+            FittedText.draw(nvg, this.placeholder, contentLeft, textY, textWidth,
+                    PhiTheme.textSecondary(), bodySize, Fonts.REGULAR);
 
             if (this.focused) {
                 float caretX = contentLeft + 1.0F;
@@ -220,7 +222,7 @@ public class PhiSearchField extends PhiComponent {
                 Win32ImeBridge.setCaretGuiPosition(-1, -1);
             }
         } else {
-            String shown = nvg.limitText(this.text.toString(), bodySize, Fonts.REGULAR, textWidth);
+            String shown = FittedText.limit(nvg, this.text.toString(), bodySize, Fonts.REGULAR, textWidth);
             int color = PhiTheme.mix(PhiTheme.textPrimary(), PhiTheme.accent(), this.focusAmount);
             nvg.drawText(shown, contentLeft, textY, color, bodySize, Fonts.REGULAR);
 

@@ -3,13 +3,15 @@ package org.dpdns.syscrashed.phiclient.gui.component;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcon;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
-import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
+import org.dpdns.syscrashed.phiclient.gui.layout.SkewedRect;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicManager;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicPlayer;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
+import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiIconFeedback;
+import org.dpdns.syscrashed.phiclient.gui.util.TimeFormat;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.lwjgl.nanovg.NanoVG;
 
@@ -80,8 +82,9 @@ public class PhiMusicControl extends PhiComponent {
         this.uiScale = uiScale;
 
         float padding = PhiMetrics.CARD_PADDING * uiScale;
-        float contentLeft = PhiSkew.contentLeft(x, height, padding);
-        float contentRight = PhiSkew.contentRight(x, width, padding);
+        SkewedRect content = new SkewedRect(x, y, width, height, padding);
+        float contentLeft = content.contentLeft();
+        float contentRight = content.contentRight();
 
         float coverSize = Math.min(PhiMetrics.COVER_SIZE * uiScale, height - padding * 2.0F);
         float coverY = y + padding * 0.9F;
@@ -149,8 +152,9 @@ public class PhiMusicControl extends PhiComponent {
         float timeSize = bodySize * 0.9F;
 
         // The one content column of the area.
-        float contentLeft = PhiSkew.contentLeft(this.x, this.height, padding);
-        float contentRight = PhiSkew.contentRight(this.x, this.width, padding);
+        SkewedRect content = new SkewedRect(this.x, this.y, this.width, this.height, padding);
+        float contentLeft = content.contentLeft();
+        float contentRight = content.contentRight();
 
         nvg.drawSkewRect(this.x, this.y, this.width, this.height, radius, PhiTheme.level2());
 
@@ -178,12 +182,12 @@ public class PhiMusicControl extends PhiComponent {
         float titleY = coverY + titleSize * 0.1F;
         float artistY = titleY + titleSize * 1.25F;
 
-        nvg.drawText(nvg.limitText(this.player.getTitle(), titleSize, Fonts.REGULAR,
-                Math.max(0.0F, textWidth - counterWidth - bodySize)), textX, titleY,
+        FittedText.draw(nvg, this.player.getTitle(), textX, titleY,
+                Math.max(0.0F, textWidth - counterWidth - bodySize),
                 PhiTheme.textPrimary(), titleSize, Fonts.REGULAR);
 
-        nvg.drawText(nvg.limitText(this.player.getArtist(), bodySize, Fonts.REGULAR, textWidth),
-                textX, artistY, PhiTheme.textSecondary(), bodySize, Fonts.REGULAR);
+        FittedText.draw(nvg, this.player.getArtist(), textX, artistY, textWidth,
+                PhiTheme.textSecondary(), bodySize, Fonts.REGULAR);
 
         // The number of tracks of the playlist at the end of the title row.
         nvg.drawTextAligned(counter, textRight, titleY,
@@ -215,11 +219,11 @@ public class PhiMusicControl extends PhiComponent {
             position = pendingSeek * duration;
         }
 
-        nvg.drawTextAligned(formatTime(position), contentLeft + timeSlot, timeY,
+        nvg.drawTextAligned(TimeFormat.format(position), contentLeft + timeSlot, timeY,
                 NanoVG.NVG_ALIGN_RIGHT | NanoVG.NVG_ALIGN_TOP,
                 PhiTheme.textSecondary(), timeSize, Fonts.REGULAR);
 
-        nvg.drawText(formatTime(duration), barRight + timeGap, timeY,
+        nvg.drawText(TimeFormat.format(duration), barRight + timeGap, timeY,
                 PhiTheme.textSecondary(), timeSize, Fonts.REGULAR);
 
         // Transport buttons, the button of the repository and the progress bar.
@@ -242,17 +246,4 @@ public class PhiMusicControl extends PhiComponent {
         this.nextButton.mouseClicked(mouseX, mouseY, mouseButton);
     }
 
-    /**
-     * Formats a time in seconds as {@code m:ss}.
-     *
-     * @param seconds the time in seconds.
-     * @return the formatted time.
-     */
-    private static String formatTime(float seconds) {
-        int total = Math.max(0, (int) seconds);
-        int minutes = total / 60;
-        int rest = total % 60;
-
-        return minutes + ":" + (rest < 10 ? "0" + rest : Integer.toString(rest));
-    }
 }

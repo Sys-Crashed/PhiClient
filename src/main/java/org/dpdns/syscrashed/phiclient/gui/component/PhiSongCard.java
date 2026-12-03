@@ -4,11 +4,13 @@ import org.dpdns.syscrashed.phiclient.gui.component.text.PhiStaticText;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
+import org.dpdns.syscrashed.phiclient.gui.layout.SkewedRect;
 import org.dpdns.syscrashed.phiclient.management.music.PhiTrack;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
+import org.dpdns.syscrashed.phiclient.gui.util.TimeFormat;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.lwjgl.nanovg.NanoVG;
 
@@ -191,8 +193,9 @@ public class PhiSongCard extends PhiComponent {
                 getHoverProgress(), PhiTheme.sheen());
 
         float padding = 12.0F * this.uiScale;
-        float contentLeft = PhiSkew.contentLeft(this.x, this.height, padding);
-        float contentRight = PhiSkew.contentRight(this.x, this.width, padding);
+        SkewedRect content = new SkewedRect(this.x, this.y, this.width, this.height, padding);
+        float contentLeft = content.contentLeft();
+        float contentRight = content.contentRight();
 
         // Cover (upright rounded square with the note placeholder).
         float coverSize = this.height - padding * 1.6F;
@@ -214,7 +217,7 @@ public class PhiSongCard extends PhiComponent {
         float titleSize = PhiMetrics.FONT_TITLE * this.uiScale * 0.88F;
         float bodySize = PhiMetrics.FONT_BODY * this.uiScale * 0.92F;
         float timeSize = bodySize * 0.95F;
-        String duration = formatTime(this.track.getDurationSeconds());
+        String duration = TimeFormat.formatTrack(this.track.getDurationSeconds());
         float durationRight = this.deleteX - padding * 0.6F;
 
         nvg.drawTextAligned(duration, durationRight, this.y + (this.height - timeSize) * 0.5F,
@@ -311,16 +314,4 @@ public class PhiSongCard extends PhiComponent {
                 : Math.max(0.0F, current - deltaMs / 240.0F);
     }
 
-    /**
-     * Formats a duration as {@code m:ss}; unknown durations show a placeholder.
-     */
-    private static String formatTime(double seconds) {
-        if (seconds <= 0.0D) {
-            return "--:--";
-        }
-        int total = (int) seconds;
-        int minutes = total / 60;
-        int rest = total % 60;
-        return minutes + ":" + (rest < 10 ? "0" + rest : Integer.toString(rest));
-    }
 }
