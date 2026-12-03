@@ -8,6 +8,7 @@ import org.dpdns.syscrashed.phiclient.gui.component.PhiComponent;
 import org.dpdns.syscrashed.phiclient.gui.component.PhiConfirmOverlay;
 import org.dpdns.syscrashed.phiclient.gui.component.PhiPlaylistOverlay;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
+import org.dpdns.syscrashed.phiclient.gui.util.EntranceAnimation;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.management.music.LibraryView;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicImporter;
@@ -173,7 +174,8 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
      * @return the eased progress of the modal layer (it drives the background blur).
      */
     public float modalProgress() {
-        return Math.max(ease(this.overlayVisibility), ease(this.confirmVisibility));
+        return Math.max(EntranceAnimation.easeOutCubic(this.overlayVisibility),
+                EntranceAnimation.easeOutCubic(this.confirmVisibility));
     }
 
     /**
@@ -187,7 +189,7 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
      * @return the eased progress of the confirmation layer.
      */
     public float secondaryProgress() {
-        return ease(this.confirmVisibility);
+        return EntranceAnimation.easeOutCubic(this.confirmVisibility);
     }
 
     /**
@@ -422,15 +424,6 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
     }
 
     /**
-     * @return the easeOutCubic of a linear visibility progress (the curve of the hub intro).
-     */
-    private static float ease(float value) {
-        float v = Math.max(0.0F, Math.min(1.0F, value));
-        float inverse = 1.0F - v;
-        return 1.0F - inverse * inverse * inverse;
-    }
-
-    /**
      * Draws an overlay with the same entrance as the hub window: it eases in with a small scale-up
      * (0.94 to 1.0), slides up by {@code 38 * uiScale} and fades in, all driven by the same eased
      * progress that also drives the background blur. The exit plays the same curve backwards.
@@ -445,11 +438,11 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
     private void drawOverlayFade(NanoVGManager nvg, PhiComponent overlay, float visibility,
                                  int mouseX, int mouseY, float partialTicks) {
         float value = Math.max(0.0F, Math.min(1.0F, visibility));
-        float eased = ease(value);
-        float scale = 0.94F + 0.06F * eased;
+        float eased = EntranceAnimation.easeOutCubic(value);
+        float scale = EntranceAnimation.scale(eased);
         float centerX = overlay.getX() + overlay.getWidth() * 0.5F;
         float centerY = overlay.getY() + overlay.getHeight() * 0.5F;
-        float shift = (1.0F - eased) * 38.0F * this.uiScale;
+        float shift = EntranceAnimation.rise(eased) * this.uiScale;
 
         nvg.save();
         nvg.translate(centerX, centerY);

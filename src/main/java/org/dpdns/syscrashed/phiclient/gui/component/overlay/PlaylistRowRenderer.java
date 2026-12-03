@@ -7,6 +7,7 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
+import org.dpdns.syscrashed.phiclient.gui.util.HoverTint;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
 
 /**
@@ -220,9 +221,7 @@ public final class PlaylistRowRenderer {
      * @return the new amount.
      */
     public static float approach(float current, boolean hovered, float deltaMs) {
-        return hovered
-                ? Math.min(1.0F, current + deltaMs / 120.0F)
-                : Math.max(0.0F, current - deltaMs / 420.0F);
+        return HoverTint.approach(current, hovered, deltaMs);
     }
 
     /**

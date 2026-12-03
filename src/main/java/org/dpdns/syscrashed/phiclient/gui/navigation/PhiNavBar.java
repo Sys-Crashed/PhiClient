@@ -9,6 +9,7 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.PhiCategory;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
+import org.dpdns.syscrashed.phiclient.gui.util.HoverTint;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiTooltip;
 
@@ -48,12 +49,6 @@ public class PhiNavBar {
 
     /** Duration of the press feedback. */
     private static final float PRESS_FEEDBACK_MS = 80.0F;
-
-    /** How long the hover reveal takes to cover the whole entry (milliseconds). */
-    private static final float HOVER_IN = 110.0F;
-
-    /** How long the hover reveal takes to fade out again (milliseconds). */
-    private static final float HOVER_OUT = 380.0F;
 
     /** The progress the reveal starts with, so a quick movement over the entry is visible. */
     private static final float HOVER_MIN_START = 0.18F;
@@ -187,11 +182,11 @@ public class PhiNavBar {
             }
 
             // The reveal grows quickly ...
-            this.hoverAmount = Math.min(1.0F, this.hoverAmount + deltaMs / HOVER_IN);
+            this.hoverAmount = HoverTint.navApproach(this.hoverAmount, true, deltaMs);
         } else {
             // ... and fades out slowly, so it stays visible long enough to be seen. The entry it
             // belongs to is kept until the reveal has faded away completely.
-            this.hoverAmount = Math.max(0.0F, this.hoverAmount - deltaMs / HOVER_OUT);
+            this.hoverAmount = HoverTint.navApproach(this.hoverAmount, false, deltaMs);
         }
 
         this.hoverIndexPrev = this.hoveredIndex;

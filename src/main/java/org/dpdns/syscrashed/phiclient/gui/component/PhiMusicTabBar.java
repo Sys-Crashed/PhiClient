@@ -12,6 +12,7 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
+import org.dpdns.syscrashed.phiclient.gui.util.HoverTint;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 
@@ -141,9 +142,7 @@ public class PhiMusicTabBar extends PhiComponent {
 
             boolean selected = !tab.createButton && isSelected(tab);
             tab.hovered = PhiSkew.contains(mouseX, mouseY, cursor, this.y, tab.width, this.height);
-            tab.hoverAmount = tab.hovered
-                    ? Math.min(1.0F, tab.hoverAmount + deltaMs / 120.0F)
-                    : Math.max(0.0F, tab.hoverAmount - deltaMs / 420.0F);
+            tab.hoverAmount = HoverTint.approach(tab.hoverAmount, tab.hovered, deltaMs);
             tab.selectedAmount = selected
                     ? Math.min(1.0F, tab.selectedAmount + deltaMs / 160.0F)
                     : Math.max(0.0F, tab.selectedAmount - deltaMs / 160.0F);
