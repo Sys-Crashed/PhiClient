@@ -43,7 +43,7 @@ public final class PhiMusicManager {
     /** How often the dirty config is written at most (in milliseconds). */
     private static final long SAVE_INTERVAL = 5000L;
 
-    private static final PhiMusicManager INSTANCE = new PhiMusicManager();
+    private static volatile PhiMusicManager INSTANCE;
 
     private final PhiMusicPlayer player = new PhiMusicPlayer();
 
@@ -116,7 +116,25 @@ public final class PhiMusicManager {
      * @return the singleton instance.
      */
     public static PhiMusicManager get() {
-        return INSTANCE;
+        PhiMusicManager local = INSTANCE;
+        if (local == null) {
+            synchronized (PhiMusicManager.class) {
+                local = INSTANCE;
+                if (local == null) {
+                    local = new PhiMusicManager();
+                    INSTANCE = local;
+                }
+            }
+        }
+        return local;
+    }
+
+    /**
+     * @return true when the singleton has already been created (used by the shutdown path to avoid
+     *         the otherwise unconditional initialization).
+     */
+    public static boolean isInitialized() {
+        return INSTANCE != null;
     }
 
     /**

@@ -1,5 +1,8 @@
 package org.dpdns.syscrashed.phiclient;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 import org.dpdns.syscrashed.phiclient.compat.lwjgl.Lwjgl3NativeInstaller;
 import org.dpdns.syscrashed.phiclient.compat.optifine.OptiFineCompat;
 import org.dpdns.syscrashed.phiclient.gui.PhiGuiManager;
@@ -43,6 +46,9 @@ public final class PhiClient {
     private final EventManager eventManager = new EventManager();
     private final PhiGuiManager guiManager = new PhiGuiManager();
 
+    /** Managers registered for lifecycle management, in registration order. */
+    private final Map<Class<?>, PhiLifecycle> services = new LinkedHashMap<Class<?>, PhiLifecycle>();
+
     private boolean running;
 
     private PhiClient() {
@@ -70,6 +76,25 @@ public final class PhiClient {
      */
     public PhiGuiManager getGuiManager() {
         return guiManager;
+    }
+
+    /**
+     * Registers a manager so {@link #start()} initializes it and {@link #stop()} releases it, in
+     * registration order.
+     *
+     * @param type    the manager's key type.
+     * @param service the manager.
+     */
+    public void registerService(Class<?> type, PhiLifecycle service) {
+        services.put(type, service);
+    }
+
+    /**
+     * @param type the manager's key type.
+     * @return the registered manager, or {@code null} when none is registered for the type.
+     */
+    public <T extends PhiLifecycle> T getService(Class<T> type) {
+        return type.cast(services.get(type));
     }
 
     /**
@@ -103,6 +128,7 @@ public final class PhiClient {
         PhiI18n.init();
 
         // GUI subsystem: NanoVG context + central screen (toggled with Right-Shift).
+        registerService(PhiGuiManager.class, guiManager);
         guiManager.init();
         eventManager.register(guiManager);
 
@@ -120,11 +146,16 @@ public final class PhiClient {
         }
         running = false;
 
-        guiManager.shutdown();
+        for (PhiLifecycle service : services.values()) {
+            service.shutdown();
+        }
 
         // Music: release the decoder process and the audio line (tick-driven stop only covers the
-        // main menu, this is the net for a shutdown that skips it).
-        PhiMusicManager.get().stopAndRelease();
+        // main menu, this is the net for a shutdown that skips it). Guarded so a shutdown that
+        // never ran a tick does not initialize the music subsystem.
+        if (PhiMusicManager.isInitialized()) {
+            PhiMusicManager.get().stopAndRelease();
+        }
 
         // Best-effort persistence: setLanguage already saves on every switch; this is the safety
         // net for a shutdown that skipped a switch (and future config state).

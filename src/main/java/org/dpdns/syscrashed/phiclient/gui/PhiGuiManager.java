@@ -1,5 +1,6 @@
 package org.dpdns.syscrashed.phiclient.gui;
 
+import org.dpdns.syscrashed.phiclient.PhiLifecycle;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.render.BlurRenderer;
@@ -30,7 +31,7 @@ import net.minecraft.client.settings.KeyBinding;
  *   <li>{@link #open()} / {@link #close()} - show / hide the hub screen.</li>
  * </ul>
  */
-public final class PhiGuiManager {
+public final class PhiGuiManager implements PhiLifecycle {
 
     private final Minecraft mc = Minecraft.getMinecraft();
 
@@ -69,6 +70,7 @@ public final class PhiGuiManager {
      * See {@link NanoVGManager} for the reason: {@code nvgCreate} binds its own shader program, while
      * MC's startup still uses the fixed pipeline to build the font atlas, so no program may be bound then.</p>
      */
+    @Override
     public void init() {
         PhiLogger.info("GUI subsystem ready (NanoVG context is created lazily on first draw).");
     }
@@ -76,6 +78,7 @@ public final class PhiGuiManager {
     /**
      * Releases the GUI resources (called on client shutdown).
      */
+    @Override
     public void shutdown() {
         blurRenderer.delete();
         nanoVGManager.shutdown();
