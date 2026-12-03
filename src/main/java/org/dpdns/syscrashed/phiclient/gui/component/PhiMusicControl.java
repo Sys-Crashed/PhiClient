@@ -1,19 +1,10 @@
 package org.dpdns.syscrashed.phiclient.gui.component;
 
-import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcon;
-import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
-import org.dpdns.syscrashed.phiclient.gui.layout.SkewedRect;
+import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
+import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicManager;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicPlayer;
-import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
-import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
-import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
-import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
-import org.dpdns.syscrashed.phiclient.gui.util.PhiIconFeedback;
-import org.dpdns.syscrashed.phiclient.gui.util.TimeFormat;
-import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
-import org.lwjgl.nanovg.NanoVG;
 
 /**
  * The music control area of the home page
@@ -32,42 +23,19 @@ import org.lwjgl.nanovg.NanoVG;
  * <p>The playback is real: the player reads the audio files of the folder {@code PhiClient/music} inside
  * the game directory (see {@link PhiMusicPlayer}). If the folder is empty, the area shows the path of
  * the folder instead of a fake track.</p>
+ *
+ * <p>The area is the home page's arrangement of the shared {@link PhiTransportBar}; the music page
+ * shows the same transport in its own arrangement.</p>
  */
 public class PhiMusicControl extends PhiComponent {
-
-    /** Edge length of a transport button. */
-    private static final float TRANSPORT_SIZE = 26.0F;
-
-    /** Horizontal distance between two transport buttons. */
-    private static final float TRANSPORT_GAP = 6.0F;
-
-    /** Horizontal distance between the cover and the texts. */
-    private static final float TEXT_GAP = 12.0F;
-
-    /** Horizontal distance between the texts and the transport buttons. */
-    private static final float CONTROL_GAP = 14.0F;
 
     private final float uiScale;
 
     /** The shared playback engine (the hub keeps playing after the GUI closes). */
     private final PhiMusicPlayer player = PhiMusicManager.get().getPlayer();
 
-    private final PhiIconButton previousButton;
-    private final PhiIconButton playButton;
-    private final PhiIconButton nextButton;
-
-    private final PhiProgressBar progressBar;
-
-    /** Play / pause icon morph (Cupertino replace + damped spring), driven by the playing state. */
-    private final PhiIconFeedback playFeedback = new PhiIconFeedback(PhiIcons.PLAY, PhiIcons.PAUSE, true);
-
-    /** Adapts the feedback animator to the icon slot of the play button. */
-    private final PhiIcon playIcon = new PhiIcon() {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            PhiMusicControl.this.playFeedback.draw(nvg, centerX, centerY, size, color);
-        }
-    };
+    /** The shared transport bar in the arrangement of the home page. */
+    private final PhiTransportBar transportBar;
 
     /**
      * @param x       the left x of the bounding box.
@@ -81,169 +49,70 @@ public class PhiMusicControl extends PhiComponent {
 
         this.uiScale = uiScale;
 
-        float padding = PhiMetrics.CARD_PADDING * uiScale;
-        SkewedRect content = new SkewedRect(x, y, width, height, padding);
-        float contentLeft = content.contentLeft();
-        float contentRight = content.contentRight();
-
-        float coverSize = Math.min(PhiMetrics.COVER_SIZE * uiScale, height - padding * 2.0F);
-        float coverY = y + padding * 0.9F;
-
-        // The three transport buttons are placed symmetrically around their centre.
-        float transportSize = TRANSPORT_SIZE * uiScale;
-        float transportGap = TRANSPORT_GAP * uiScale;
-        float transportWidth = transportSize * 3.0F + transportGap * 2.0F;
-        float transportX = contentRight - transportWidth;
-        float transportY = coverY + (coverSize - transportSize) * 0.5F;
-
-        this.previousButton = new PhiIconButton(transportX, transportY, transportSize, transportSize,
-                uiScale, PhiIcons.PREVIOUS);
-        this.playButton = new PhiIconButton(transportX + transportSize + transportGap, transportY,
-                transportSize, transportSize, uiScale, this.playIcon);
-        this.nextButton = new PhiIconButton(transportX + (transportSize + transportGap) * 2.0F, transportY,
-                transportSize, transportSize, uiScale, PhiIcons.NEXT);
-
-        this.previousButton.setAction(new PhiIconButton.Action() {
-            @Override
-            public void onClicked() {
-                PhiMusicControl.this.player.previous();
-            }
-        });
-        this.playButton.setAction(new PhiIconButton.Action() {
-            @Override
-            public void onClicked() {
-                PhiMusicControl.this.player.toggle();
-            }
-        });
-        this.nextButton.setAction(new PhiIconButton.Action() {
-            @Override
-            public void onClicked() {
-                PhiMusicControl.this.player.next();
-            }
-        });
-
-        // The progress bar runs between the two time labels at the bottom of the area.
-        float barHeight = PhiMetrics.PROGRESS_BAR_HEIGHT * uiScale;
-        float barY = y + height - padding - barHeight;
-
-        this.progressBar = new PhiProgressBar(contentLeft, barY, contentRight - contentLeft, barHeight, uiScale);
-        this.progressBar.setSeekListener(new PhiProgressBar.SeekListener() {
-            @Override
-            public void onSeek(float ratio) {
-                PhiMusicControl.this.player.seek(ratio);
-            }
-        });
-    }
-
-    @Override
-    public void mouseReleased(int mouseX, int mouseY, int mouseButton) {
-        this.progressBar.mouseReleased(mouseX, mouseY, mouseButton);
-        super.mouseReleased(mouseX, mouseY, mouseButton);
+        this.transportBar = new PhiTransportBar(x, y, width, height, uiScale, PhiTransportBar.Preset.HOME,
+                this.player, new TransportListener(), 0.0F);
     }
 
     @Override
     public void draw(NanoVGManager nvg, int mouseX, int mouseY, float partialTicks) {
-        // The engine is tick-driven by PhiMusicManager (no per-screen update here).
         float radius = PhiMetrics.CORNER_RADIUS * this.uiScale;
-        float padding = PhiMetrics.CARD_PADDING * this.uiScale;
-
-        float titleSize = PhiMetrics.FONT_TITLE * this.uiScale;
-        float bodySize = PhiMetrics.FONT_BODY * this.uiScale;
-        float timeSize = bodySize * 0.9F;
-
-        // The one content column of the area.
-        SkewedRect content = new SkewedRect(this.x, this.y, this.width, this.height, padding);
-        float contentLeft = content.contentLeft();
-        float contentRight = content.contentRight();
 
         nvg.drawSkewRect(this.x, this.y, this.width, this.height, radius, PhiTheme.level2());
 
-        // Album cover.
-        float coverSize = Math.min(PhiMetrics.COVER_SIZE * this.uiScale, this.height - padding * 2.0F);
-        float coverY = this.y + padding * 0.9F;
-
-        nvg.drawRoundedRect(contentLeft, coverY, coverSize, coverSize, radius * 0.6F, PhiTheme.level3());
-        PhiIcons.MUSIC.draw(nvg, contentLeft + coverSize * 0.5F, coverY + coverSize * 0.5F,
-                coverSize * 0.5F, PhiTheme.accent());
-
-        // Title and artist behind the cover. The column of the texts ends in front of the transport
-        // buttons, so the texts can never run into them.
-        float transportSize = TRANSPORT_SIZE * this.uiScale;
-        float transportGap = TRANSPORT_GAP * this.uiScale;
-        float transportWidth = transportSize * 3.0F + transportGap * 2.0F;
-
-        float textX = contentLeft + coverSize + TEXT_GAP * this.uiScale;
-        float textRight = contentRight - transportWidth - CONTROL_GAP * this.uiScale;
-        float textWidth = Math.max(0.0F, textRight - textX);
-
-        String counter = PhiI18n.tr("music.tracks", this.player.getTrackCount());
-        float counterWidth = nvg.textWidth(counter, bodySize, Fonts.REGULAR);
-
-        float titleY = coverY + titleSize * 0.1F;
-        float artistY = titleY + titleSize * 1.25F;
-
-        FittedText.draw(nvg, this.player.getTitle(), textX, titleY,
-                Math.max(0.0F, textWidth - counterWidth - bodySize),
-                PhiTheme.textPrimary(), titleSize, Fonts.REGULAR);
-
-        FittedText.draw(nvg, this.player.getArtist(), textX, artistY, textWidth,
-                PhiTheme.textSecondary(), bodySize, Fonts.REGULAR);
-
-        // The number of tracks of the playlist at the end of the title row.
-        nvg.drawTextAligned(counter, textRight, titleY,
-                NanoVG.NVG_ALIGN_RIGHT | NanoVG.NVG_ALIGN_TOP,
-                PhiTheme.textSecondary(), bodySize, Fonts.REGULAR);
-
-        // The time of the track at the two ends of the progress bar.
-        float barHeight = PhiMetrics.PROGRESS_BAR_HEIGHT * this.uiScale;
-        float barY = this.y + this.height - padding - barHeight;
-
-        // Both labels get the same slot, so the bar does not move while the track plays.
-        float timeSlot = nvg.textWidth("00:00", timeSize, Fonts.REGULAR);
-        float timeGap = 10.0F * this.uiScale;
-
-        float barX = contentLeft + timeSlot + timeGap;
-        float barRight = contentRight - timeSlot - timeGap;
-
-        this.progressBar.setX(barX);
-        this.progressBar.setY(barY);
-        this.progressBar.setWidth(Math.max(1.0F, barRight - barX));
-        this.progressBar.setHeight(barHeight);
-
-        float timeY = barY - (timeSize - barHeight) * 0.5F - timeSize * 0.08F;
-
-        float duration = this.player.getDurationSeconds();
-        float position = this.player.getPositionSeconds();
-        float pendingSeek = this.player.getPendingSeekRatio();
-        if (pendingSeek >= 0.0F) {
-            position = pendingSeek * duration;
-        }
-
-        nvg.drawTextAligned(TimeFormat.format(position), contentLeft + timeSlot, timeY,
-                NanoVG.NVG_ALIGN_RIGHT | NanoVG.NVG_ALIGN_TOP,
-                PhiTheme.textSecondary(), timeSize, Fonts.REGULAR);
-
-        nvg.drawText(TimeFormat.format(duration), barRight + timeGap, timeY,
-                PhiTheme.textSecondary(), timeSize, Fonts.REGULAR);
-
-        // Transport buttons, the button of the repository and the progress bar.
-        this.progressBar.setHeldRatio(pendingSeek);
-        this.progressBar.setProgress(this.player.getProgress());
-        this.playFeedback.setStateTarget(this.player.isPlaying() ? 1.0F : 0.0F);
-        this.playButton.setHighlighted(this.player.isPlaying());
-
-        this.previousButton.draw(nvg, mouseX, mouseY, partialTicks);
-        this.playButton.draw(nvg, mouseX, mouseY, partialTicks);
-        this.nextButton.draw(nvg, mouseX, mouseY, partialTicks);
-        this.progressBar.draw(nvg, mouseX, mouseY, partialTicks);
+        this.transportBar.drawContent(nvg);
+        this.transportBar.drawButtons(nvg, mouseX, mouseY, partialTicks);
+        this.transportBar.progressBar().draw(nvg, mouseX, mouseY, partialTicks);
     }
 
     @Override
     public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
-        this.progressBar.mouseClicked(mouseX, mouseY, mouseButton);
-        this.previousButton.mouseClicked(mouseX, mouseY, mouseButton);
-        this.playButton.mouseClicked(mouseX, mouseY, mouseButton);
-        this.nextButton.mouseClicked(mouseX, mouseY, mouseButton);
+        this.transportBar.mouseClicked(mouseX, mouseY, mouseButton);
     }
 
+    @Override
+    public void mouseReleased(int mouseX, int mouseY, int mouseButton) {
+        this.transportBar.mouseReleased(mouseX, mouseY, mouseButton);
+        super.mouseReleased(mouseX, mouseY, mouseButton);
+    }
+
+    /**
+     * Feeds the transport bar with the shared player and routes the actions back to it.
+     */
+    private final class TransportListener implements PhiTransportBar.Listener {
+
+        @Override
+        public String title() {
+            return PhiMusicControl.this.player.getTitle();
+        }
+
+        @Override
+        public String artist() {
+            return PhiMusicControl.this.player.getArtist();
+        }
+
+        @Override
+        public int trackCount() {
+            return PhiMusicControl.this.player.getTrackCount();
+        }
+
+        @Override
+        public void onPrevious() {
+            PhiMusicControl.this.player.previous();
+        }
+
+        @Override
+        public void onToggle() {
+            PhiMusicControl.this.player.toggle();
+        }
+
+        @Override
+        public void onNext() {
+            PhiMusicControl.this.player.next();
+        }
+
+        @Override
+        public void onSeek(float ratio) {
+            PhiMusicControl.this.player.seek(ratio);
+        }
+    }
 }
