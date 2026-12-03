@@ -3,7 +3,7 @@ package org.dpdns.syscrashed.phiclient;
 import org.dpdns.syscrashed.phiclient.compat.lwjgl.Lwjgl3NativeInstaller;
 import org.dpdns.syscrashed.phiclient.compat.optifine.OptiFineCompat;
 import org.dpdns.syscrashed.phiclient.gui.PhiGuiManager;
-import org.dpdns.syscrashed.phiclient.gui.music.PhiMusicManager;
+import org.dpdns.syscrashed.phiclient.management.music.PhiMusicManager;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.i18n.PhiLanguageConfig;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;

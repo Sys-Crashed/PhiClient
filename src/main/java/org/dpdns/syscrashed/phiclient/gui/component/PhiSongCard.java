@@ -4,7 +4,7 @@ import org.dpdns.syscrashed.phiclient.gui.component.text.PhiStaticText;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
-import org.dpdns.syscrashed.phiclient.gui.music.PhiTrack;
+import org.dpdns.syscrashed.phiclient.management.music.PhiTrack;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;

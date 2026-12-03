@@ -1,4 +1,4 @@
-package org.dpdns.syscrashed.phiclient.gui.music;
+package org.dpdns.syscrashed.phiclient.management.music;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -21,7 +21,7 @@ import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
 /**
  * Persists the music subsystem settings and the user data (package
- * {@code org.dpdns.syscrashed.phiclient.gui.music}).
+ * {@code org.dpdns.syscrashed.phiclient.management.music}).
  *
  * <p>The config is a UTF-8 {@link Properties} file at {@code <game dir>/PhiClient/music.properties}
  * (the same pattern as {@code PhiLanguageConfig}). It stores the volume, the repeat mode, the library

@@ -1,6 +1,6 @@
 package org.dpdns.syscrashed.phiclient.gui;
 
-import org.dpdns.syscrashed.phiclient.gui.music.PhiMusicManager;
+import org.dpdns.syscrashed.phiclient.management.music.PhiMusicManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.render.BlurRenderer;
 import org.dpdns.syscrashed.phiclient.gui.screen.GuiPhiHub;

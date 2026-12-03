@@ -1,4 +1,4 @@
-package org.dpdns.syscrashed.phiclient.gui.music;
+package org.dpdns.syscrashed.phiclient.management.music.codec;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -12,7 +12,7 @@ import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
 /**
  * Reads tags and duration of an audio file through the external {@code ffprobe} binary
- * (package {@code org.dpdns.syscrashed.phiclient.gui.music}).
+ * (package {@code org.dpdns.syscrashed.phiclient.management.music.codec}).
  *
  * <p>The binary is looked up in {@code <game dir>/PhiClient/bin/ffprobe(.exe)} first and on the
  * system PATH second. The probe output uses the flat {@code KEY=value} format, so no JSON library

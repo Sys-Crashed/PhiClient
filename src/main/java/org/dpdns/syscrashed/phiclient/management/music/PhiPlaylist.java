@@ -1,11 +1,11 @@
-package org.dpdns.syscrashed.phiclient.gui.music;
+package org.dpdns.syscrashed.phiclient.management.music;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 /**
- * A named playlist of the music library (package {@code org.dpdns.syscrashed.phiclient.gui.music}).
+ * A named playlist of the music library (package {@code org.dpdns.syscrashed.phiclient.management.music}).
  *
  * <p>A playlist keeps an ordered list of track identifiers (see {@link PhiTrack#getId()}); the
  * identifiers are resolved against the library when the playlist is displayed, so tracks removed

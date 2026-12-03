@@ -1,4 +1,4 @@
-package org.dpdns.syscrashed.phiclient.gui.music;
+package org.dpdns.syscrashed.phiclient.management.music.codec;
 
 import java.io.File;
 import java.io.IOException;
@@ -22,7 +22,7 @@ import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
 /**
  * Decodes audio files to PCM with an external FFmpeg process and plays the PCM through a
- * {@link SourceDataLine} (package {@code org.dpdns.syscrashed.phiclient.gui.music}).
+ * {@link SourceDataLine} (package {@code org.dpdns.syscrashed.phiclient.management.music.codec}).
  *
  * <p>FFmpeg is the single decoding backend: {@code ffmpeg -i <file> -f s16le -acodec pcm_s16le
  * -ar 44100 -ac 2 -} streams 44.1 kHz 16-bit stereo PCM to stdout and a dedicated decode thread

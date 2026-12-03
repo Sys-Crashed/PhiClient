@@ -1,9 +1,11 @@
-package org.dpdns.syscrashed.phiclient.gui.music;
+package org.dpdns.syscrashed.phiclient.management.music;
 
 import java.io.File;
 
+import org.dpdns.syscrashed.phiclient.management.music.codec.PhiTrackMetadata;
+
 /**
- * One track of the music library (package {@code org.dpdns.syscrashed.phiclient.gui.music}).
+ * One track of the music library (package {@code org.dpdns.syscrashed.phiclient.management.music}).
  *
  * <p>A track is identified by its path relative to the music folder (with {@code /} separators).
  * The favorite flag and the playlist memberships are stored by {@link PhiMusicLibrary} and reference

@@ -1,7 +1,7 @@
-package org.dpdns.syscrashed.phiclient.gui.music;
+package org.dpdns.syscrashed.phiclient.management.music;
 
 /**
- * The repeat mode of the music playback (package {@code org.dpdns.syscrashed.phiclient.gui.music}).
+ * The repeat mode of the music playback (package {@code org.dpdns.syscrashed.phiclient.management.music}).
  *
  * <ul>
  *   <li>{@link #SEQUENTIAL_LOOP} - plays the playlist in order and wraps to the first track.</li>

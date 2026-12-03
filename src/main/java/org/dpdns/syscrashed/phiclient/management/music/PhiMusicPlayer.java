@@ -1,4 +1,4 @@
-package org.dpdns.syscrashed.phiclient.gui.music;
+package org.dpdns.syscrashed.phiclient.management.music;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
 
+import org.dpdns.syscrashed.phiclient.management.music.codec.PhiAudioDecoder;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 import org.dpdns.syscrashed.phiclient.utils.PhiConstants;
@@ -17,7 +18,7 @@ import net.minecraft.client.audio.SoundCategory;
 import net.minecraft.client.settings.GameSettings;
 
 /**
- * The music playback engine of the client (package {@code org.dpdns.syscrashed.phiclient.gui.music}).
+ * The music playback engine of the client (package {@code org.dpdns.syscrashed.phiclient.management.music}).
  *
  * <p>The engine plays through the {@link PhiAudioDecoder}, so every format FFmpeg understands plays
  * and the native formats (WAV, AU, AIFF) keep working without FFmpeg. Standalone instances scan the

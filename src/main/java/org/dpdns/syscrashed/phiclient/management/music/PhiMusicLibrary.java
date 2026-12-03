@@ -1,4 +1,4 @@
-package org.dpdns.syscrashed.phiclient.gui.music;
+package org.dpdns.syscrashed.phiclient.management.music;
 
 import java.io.File;
 import java.io.IOException;
@@ -16,11 +16,12 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import org.dpdns.syscrashed.phiclient.management.music.codec.PhiTrackMetadata;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 import org.dpdns.syscrashed.phiclient.utils.PhiConstants;
 
 /**
- * The track library of the music subsystem (package {@code org.dpdns.syscrashed.phiclient.gui.music}).
+ * The track library of the music subsystem (package {@code org.dpdns.syscrashed.phiclient.management.music}).
  *
  * <p>The library scans the music folder, keeps the tracks keyed by their stable identifier (the path
  * relative to the music folder) and maintains the favorite set and the named playlists. The effective

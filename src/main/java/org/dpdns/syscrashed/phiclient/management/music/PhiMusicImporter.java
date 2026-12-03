@@ -1,4 +1,4 @@
-package org.dpdns.syscrashed.phiclient.gui.music;
+package org.dpdns.syscrashed.phiclient.management.music;
 
 import java.io.File;
 import java.io.IOException;
@@ -12,12 +12,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
+import org.dpdns.syscrashed.phiclient.management.music.codec.PhiAudioDecoder;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 import org.dpdns.syscrashed.phiclient.platform.UrlOpener;
 
 /**
  * The three import routes of the music subsystem (package
- * {@code org.dpdns.syscrashed.phiclient.gui.music}).
+ * {@code org.dpdns.syscrashed.phiclient.management.music}).
  *
  * <p>All routes copy the picked files into the music folder (the library never references external
  * paths) and skip unsupported or broken files. When the target name already exists in the music

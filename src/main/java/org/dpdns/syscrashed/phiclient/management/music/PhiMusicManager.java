@@ -1,14 +1,14 @@
-package org.dpdns.syscrashed.phiclient.gui.music;
+package org.dpdns.syscrashed.phiclient.management.music;
 
 import java.io.File;
 import java.util.List;
 
-import org.dpdns.syscrashed.phiclient.gui.music.PhiMusicImporter.ImportResult;
+import org.dpdns.syscrashed.phiclient.management.music.PhiMusicImporter.ImportResult;
 import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
 /**
  * The global singleton facade of the music subsystem
- * (package {@code org.dpdns.syscrashed.phiclient.gui.music}).
+ * (package {@code org.dpdns.syscrashed.phiclient.management.music}).
  *
  * <p>The manager owns the one shared {@link PhiMusicPlayer} engine, the {@link PhiMusicLibrary}, the
  * {@link PhiMusicConfig} and the {@link PhiMusicImporter}, so the home page music card, the music

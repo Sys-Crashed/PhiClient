@@ -1,4 +1,4 @@
-package org.dpdns.syscrashed.phiclient.gui.music;
+package org.dpdns.syscrashed.phiclient.management.music.codec;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -19,7 +19,7 @@ import com.jcraft.jorbis.Info;
 
 /**
  * Decodes an OGG Vorbis file to PCM with the pure-Java JOrbis library that ships with
- * Minecraft 1.8.9 (package {@code org.dpdns.syscrashed.phiclient.gui.music}).
+ * Minecraft 1.8.9 (package {@code org.dpdns.syscrashed.phiclient.management.music.codec}).
  *
  * <p>This is the offline fallback of {@link PhiAudioDecoder}: when no FFmpeg binary exists, the
  * Java runtime itself cannot decode OGG, so this class parses the container, synthesizes the
