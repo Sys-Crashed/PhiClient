@@ -551,6 +551,38 @@ public enum PhiIcons implements PhiIcon {
             nvg.closePath();
             nvg.strokePath(color, w);
         }
+    },
+
+    /** Picture - a framed landscape; it marks the background picker of the title screen. */
+    PICTURE {
+        @Override
+        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
+            float w = Math.max(1.0F, size * 0.085F);
+            float halfWidth = size * 0.44F;
+            float halfHeight = size * 0.34F;
+
+            // Frame.
+            nvg.beginPath();
+            nvg.addRoundedRect(centerX - halfWidth, centerY - halfHeight,
+                    halfWidth * 2.0F, halfHeight * 2.0F, size * 0.10F);
+            nvg.strokePath(color, w);
+
+            // Sun.
+            nvg.drawCircle(centerX + size * 0.20F, centerY - size * 0.14F, size * 0.085F, color);
+
+            // Two peaks.
+            nvg.beginPath();
+            nvg.moveTo(centerX - size * 0.34F, centerY + size * 0.20F);
+            nvg.lineTo(centerX - size * 0.08F, centerY - size * 0.12F);
+            nvg.lineTo(centerX + size * 0.10F, centerY + size * 0.20F);
+            nvg.strokePath(color, w);
+
+            nvg.beginPath();
+            nvg.moveTo(centerX - size * 0.02F, centerY + size * 0.20F);
+            nvg.lineTo(centerX + size * 0.14F, centerY + size * 0.02F);
+            nvg.lineTo(centerX + size * 0.30F, centerY + size * 0.20F);
+            nvg.strokePath(color, w);
+        }
     };
 
     /** The official logo of GitHub (octicons, MIT license). */

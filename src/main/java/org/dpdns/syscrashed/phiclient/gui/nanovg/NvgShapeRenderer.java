@@ -74,6 +74,12 @@ public final class NvgShapeRenderer implements NvgScope.State {
     private final java.util.Map<String, Integer> fileImageCache = new java.util.HashMap<String, Integer>();
 
     /**
+     * The pixel size of the images that were decoded from disk, keyed like the file image cache.
+     * The size is needed to crop a thumbnail out of a texture without decoding the file again.
+     */
+    private final java.util.Map<String, int[]> fileImageSizes = new java.util.HashMap<String, int[]>();
+
+    /**
      * @param lifecycle the lifecycle of the NanoVG context.
      * @param colors    the reusable color objects.
      * @param state     the state operations.
@@ -127,6 +133,7 @@ public final class NvgShapeRenderer implements NvgScope.State {
             this.deleteImage(image);
         }
         this.fileImageCache.clear();
+        this.fileImageSizes.clear();
     }
 
     // ------------------------------------------------------------------ drawing
@@ -597,9 +604,26 @@ public final class NvgShapeRenderer implements NvgScope.State {
         if (image != 0) {
             evictSamePath(file.getAbsolutePath());
             this.fileImageCache.put(key, image);
+            this.fileImageSizes.put(key, new int[] { raster.width, raster.height });
         }
 
         return image;
+    }
+
+    /**
+     * Returns the pixel size of an image file that was already uploaded. The size is read from the
+     * upload cache, so the file is not decoded again.
+     *
+     * @param file the image file.
+     * @return the size as {@code {width, height}}, or {@code null} when the file was not uploaded yet.
+     */
+    public int[] getFileImageSize(File file) {
+        if (file == null || !file.isFile()) {
+            return null;
+        }
+
+        String key = file.getAbsolutePath() + "|" + file.lastModified() + "|" + file.length();
+        return this.fileImageSizes.get(key);
     }
 
     /**
@@ -619,6 +643,7 @@ public final class NvgShapeRenderer implements NvgScope.State {
             if (entry.getKey().startsWith(prefix)) {
                 this.deleteImage(entry.getValue());
                 iterator.remove();
+                this.fileImageSizes.remove(entry.getKey());
             }
         }
     }

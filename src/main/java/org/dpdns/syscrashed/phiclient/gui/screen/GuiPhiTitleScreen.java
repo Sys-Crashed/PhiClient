@@ -6,14 +6,19 @@ import java.util.List;
 
 import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.component.overlay.PlaylistRowRenderer;
+import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
+import org.dpdns.syscrashed.phiclient.gui.screen.title.PhiBackgroundPanel;
 import org.dpdns.syscrashed.phiclient.gui.screen.title.PhiTitleBackground;
 import org.dpdns.syscrashed.phiclient.gui.screen.title.PhiTitleScene;
 import org.dpdns.syscrashed.phiclient.gui.screen.title.scene.MainTitleScene;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.HoverTint;
+import org.dpdns.syscrashed.phiclient.management.title.PhiTitleBackgroundLibrary;
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
@@ -68,6 +73,18 @@ public class GuiPhiTitleScreen extends GuiScreen {
     /** Fill of the close button and of the account placeholder: rgba(230, 230, 230, 0.35). */
     private static final int OVERLAY_FILL = 0x59E6E6E6;
 
+    /** Fill of the background overlay while the picker is open: rgba(230, 230, 230, 0.55). */
+    private static final int OVERLAY_FILL_ACTIVE = 0x8CE6E6E6;
+
+    /** Distance between the two overlays in the top right corner. */
+    private static final float OVERLAY_GAP = 6.0F;
+
+    /** Edge length of the icon inside the background overlay. */
+    private static final float BACKGROUND_ICON_SIZE = 12.0F;
+
+    /** A single mouse wheel notch is reported with this delta by LWJGL. */
+    private static final float WHEEL_DELTA_PER_NOTCH = 120.0F;
+
     /** Color of the hover feedback of the overlays. */
     private static final int OVERLAY_FEEDBACK = 0x59FFFFFF;
 
@@ -84,6 +101,10 @@ public class GuiPhiTitleScreen extends GuiScreen {
 
     private final PhiTitleBackground background = new PhiTitleBackground();
 
+    private final PhiTitleBackgroundLibrary library = new PhiTitleBackgroundLibrary();
+
+    private final PhiBackgroundPanel panel;
+
     private final List<PhiTitleScene> scenes = new ArrayList<PhiTitleScene>();
 
     private PhiTitleScene currentScene;
@@ -92,6 +113,7 @@ public class GuiPhiTitleScreen extends GuiScreen {
 
     private float closeHover;
     private float accountHover;
+    private float backgroundHover;
     private long lastFrame;
     private long openedAt;
 
@@ -99,6 +121,18 @@ public class GuiPhiTitleScreen extends GuiScreen {
         this.scenes.add(new MainTitleScene(this));
         this.currentScene = this.scenes.get(0);
         this.openedAt = System.currentTimeMillis();
+
+        // The persisted background is applied before the first frame is drawn.
+        this.library.load();
+        this.panel = new PhiBackgroundPanel(this, this.library, this.background);
+        this.applyBackground(this.library.current());
+    }
+
+    /**
+     * Applies a background entry to the backdrop of the title screen.
+     */
+    private void applyBackground(PhiTitleBackgroundLibrary.Entry entry) {
+        this.background.setSource(entry.isBuiltin() ? null : entry.file());
     }
 
     /**
@@ -113,6 +147,9 @@ public class GuiPhiTitleScreen extends GuiScreen {
         if (this.currentScene != null) {
             this.currentScene.onSceneClosed();
         }
+
+        // The background picker belongs to the main scene, so it never follows another one.
+        this.panel.close();
 
         this.currentScene = scene;
         this.currentScene.initScene();
@@ -196,6 +233,10 @@ public class GuiPhiTitleScreen extends GuiScreen {
                             mouseX, mouseY, partialTicks, nvg, uiScale);
                 }
 
+                // The background picker is chrome of the title screen: it is drawn over the scene
+                // and under the global overlays.
+                GuiPhiTitleScreen.this.panel.draw(nvg, mouseX, mouseY, (float) delta);
+
                 GuiPhiTitleScreen.this.drawOverlays(nvg, mouseX, mouseY, resolution, uiScale, delta);
 
                 nvg.resetGlobalAlpha();
@@ -234,6 +275,24 @@ public class GuiPhiTitleScreen extends GuiScreen {
                 CLOSE_SIZE * (CLOSE_CROSS_RATIO + 0.05F * this.closeHover),
                 PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), this.closeHover));
 
+        // Background overlay: the entry point of the background picker. It sits left of the close
+        // button and is built exactly like the account placeholder in the top left corner.
+        float backgroundX = width - CLOSE_MARGIN - CLOSE_SIZE - OVERLAY_GAP - CLOSE_SIZE;
+
+        boolean backgroundHovered = mouseX >= backgroundX && mouseX <= backgroundX + CLOSE_SIZE
+                && mouseY >= closeY && mouseY <= closeY + CLOSE_SIZE;
+
+        this.backgroundHover = HoverTint.approach(this.backgroundHover, backgroundHovered, delta);
+
+        nvg.drawRoundedRect(backgroundX, closeY, CLOSE_SIZE, CLOSE_SIZE, overlayRadius,
+                this.panel.isOpen() ? OVERLAY_FILL_ACTIVE : OVERLAY_FILL);
+        nvg.drawRoundedRect(backgroundX, closeY, CLOSE_SIZE, CLOSE_SIZE, overlayRadius,
+                PhiTheme.withAlpha(OVERLAY_FEEDBACK, this.backgroundHover));
+
+        PhiIcons.PICTURE.draw(nvg, backgroundX + CLOSE_SIZE * 0.5F,
+                closeY + CLOSE_SIZE * 0.5F, BACKGROUND_ICON_SIZE,
+                PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), this.backgroundHover));
+
         // Account placeholder: the entry point of the account changer of a later stage.
         float accountX = ACCOUNT_MARGIN;
         float accountY = ACCOUNT_MARGIN;
@@ -268,8 +327,9 @@ public class GuiPhiTitleScreen extends GuiScreen {
         float copyrightX = width - 4.0F - nvg.textWidth(copyright, VERSION_FONT_SIZE, Fonts.REGULAR);
 
         // The two lines share one baseline height, so the copyright line is skipped as soon as
-        // the window gets narrow enough for them to meet.
-        if (copyrightX > 5.0F + nvg.textWidth(version, VERSION_FONT_SIZE, Fonts.REGULAR)) {
+        // the window gets narrow enough for them to meet. The background picker covers the corner
+        // as well, so the line is only drawn while the picker is closed.
+        if (!this.panel.isOpen() && copyrightX > 5.0F + nvg.textWidth(version, VERSION_FONT_SIZE, Fonts.REGULAR)) {
             nvg.drawText(copyright, copyrightX + 1.0F, versionY + 1.0F,
                     VERSION_SHADOW, VERSION_FONT_SIZE, Fonts.REGULAR);
             nvg.drawText(copyright, copyrightX, versionY, VERSION, VERSION_FONT_SIZE, Fonts.REGULAR);
@@ -282,12 +342,34 @@ public class GuiPhiTitleScreen extends GuiScreen {
             float width = getScaledWidth();
 
             float closeX = width - CLOSE_MARGIN - CLOSE_SIZE;
+            float backgroundX = width - CLOSE_MARGIN - CLOSE_SIZE - OVERLAY_GAP - CLOSE_SIZE;
 
             if (mouseX >= closeX && mouseX <= closeX + CLOSE_SIZE
                     && mouseY >= CLOSE_TOP && mouseY <= CLOSE_TOP + CLOSE_SIZE) {
                 this.mc.shutdown();
                 return;
             }
+
+            if (mouseX >= backgroundX && mouseX <= backgroundX + CLOSE_SIZE
+                    && mouseY >= CLOSE_TOP && mouseY <= CLOSE_TOP + CLOSE_SIZE) {
+                if (this.panel.isOpen()) {
+                    this.panel.close();
+                } else {
+                    this.panel.open();
+                }
+
+                return;
+            }
+        }
+
+        if (this.panel.isOpen()) {
+            if (this.panel.mouseClicked(mouseX, mouseY, mouseButton)) {
+                return;
+            }
+
+            // A click outside of the panel closes it and never reaches the scene.
+            this.panel.close();
+            return;
         }
 
         if (this.currentScene != null) {
@@ -297,10 +379,65 @@ public class GuiPhiTitleScreen extends GuiScreen {
 
     @Override
     protected void keyTyped(char typedChar, int keyCode) throws IOException {
-        super.keyTyped(typedChar, keyCode);
+        // The panel comes first: it consumes the escape key while it is open, so the screen itself
+        // stays open.
+        if (this.panel.keyTyped(typedChar, keyCode)) {
+            return;
+        }
 
-        if (this.currentScene != null) {
-            this.currentScene.keyTyped(typedChar, keyCode);
+        if (this.currentScene != null && this.currentScene.keyTyped(typedChar, keyCode)) {
+            return;
+        }
+
+        super.keyTyped(typedChar, keyCode);
+    }
+
+    /**
+     * Dispatches the mouse and the keyboard events to the title screen.
+     *
+     * <p>The vanilla screen does not deliver the wheel to a screen without a list, so the events are
+     * polled here: the wheel is forwarded to the background picker, the buttons are dispatched to
+     * {@link #mouseClicked(int, int, int)} and the keys to {@link #keyTyped(char, int)}.</p>
+     *
+     * @throws IOException never thrown, kept for the signature of the base class.
+     */
+    @Override
+    public void handleInput() throws IOException {
+        if (Mouse.isCreated()) {
+            int scaledWidth = (int) getScaledWidth();
+            int scaledHeight = (int) getScaledHeight();
+
+            while (Mouse.next()) {
+                int button = Mouse.getEventButton();
+                int x = Mouse.getEventX() * scaledWidth / this.mc.displayWidth;
+                int y = scaledHeight - Mouse.getEventY() * scaledHeight / this.mc.displayHeight - 1;
+
+                if (button == -1) {
+                    // A wheel event (the button index is -1 for those). Only the background picker
+                    // reacts to it.
+                    int wheel = Mouse.getEventDWheel();
+
+                    if (wheel != 0) {
+                        this.panel.onWheel(-wheel / WHEEL_DELTA_PER_NOTCH, x, y);
+                    }
+
+                    continue;
+                }
+
+                if (Mouse.getEventButtonState()) {
+                    this.mouseClicked(x, y, button);
+                } else {
+                    this.mouseReleased(x, y, button);
+                }
+            }
+        }
+
+        if (Keyboard.isCreated()) {
+            while (Keyboard.next()) {
+                if (Keyboard.getEventKeyState()) {
+                    this.keyTyped(Keyboard.getEventCharacter(), Keyboard.getEventKey());
+                }
+            }
         }
     }
 

@@ -173,23 +173,26 @@ public final class MainTitleScene extends PhiTitleScene {
     }
 
     @Override
-    public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+    public boolean mouseClicked(int mouseX, int mouseY, int mouseButton) {
         if (mouseButton != 0) {
-            return;
+            return false;
         }
 
         if (this.singleplayer.contains(mouseX, mouseY)) {
             this.singleplayer.click();
-            return;
+            return true;
         }
 
         if (this.multiplayer.contains(mouseX, mouseY)) {
             this.multiplayer.click();
-            return;
+            return true;
         }
 
         if (this.options.contains(mouseX, mouseY)) {
             this.options.click();
+            return true;
         }
+
+        return false;
     }
 }

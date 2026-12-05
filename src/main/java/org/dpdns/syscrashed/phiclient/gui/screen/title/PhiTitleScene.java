@@ -45,14 +45,35 @@ public abstract class PhiTitleScene {
     /**
      * Called from {@code GuiPhiTitleScreen#mouseClicked(int, int, int)}; overridden by scenes
      * with clickable content.
+     *
+     * @param mouseX      the pointer x.
+     * @param mouseY      the pointer y.
+     * @param mouseButton the pressed mouse button.
+     * @return true when the scene consumed the click.
      */
-    public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+    public boolean mouseClicked(int mouseX, int mouseY, int mouseButton) {
+        return false;
     }
 
     /**
      * Called from {@code GuiPhiTitleScreen#keyTyped(char, int)}; overridden by scenes that
      * consume keyboard input.
+     *
+     * @param typedChar the typed character.
+     * @param keyCode   the pressed key code.
+     * @return true when the scene consumed the key.
      */
-    public void keyTyped(char typedChar, int keyCode) {
+    public boolean keyTyped(char typedChar, int keyCode) {
+        return false;
+    }
+
+    /**
+     * Called from {@code GuiPhiTitleScreen#handleMouseInput()}; overridden by scenes that scroll.
+     *
+     * @param notches the wheel movement (positive scrolls towards the end of a list).
+     * @param mouseX  the pointer x.
+     * @param mouseY  the pointer y.
+     */
+    public void onWheel(float notches, int mouseX, int mouseY) {
     }
 }

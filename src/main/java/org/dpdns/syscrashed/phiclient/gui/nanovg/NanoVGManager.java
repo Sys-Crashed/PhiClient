@@ -233,6 +233,10 @@ public final class NanoVGManager implements NvgScope.State {
         return this.shapes.getFileImage(file);
     }
 
+    public int[] getFileImageSize(File file) {
+        return this.shapes.getFileImageSize(file);
+    }
+
     public void drawText(String text, float x, float y, int argb, float size, Font font) {
         this.texts.drawText(text, x, y, argb, size, font);
     }
