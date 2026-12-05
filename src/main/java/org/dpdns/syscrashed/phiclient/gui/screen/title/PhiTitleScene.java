@@ -43,14 +43,14 @@ public abstract class PhiTitleScene {
     public abstract void drawScreen(int mouseX, int mouseY, float partialTicks, NanoVGManager nvg, float uiScale);
 
     /**
-     * Called from {@link GuiPhiTitleScreen#mouseClicked(int, int, int)}; overridden by scenes
+     * Called from {@code GuiPhiTitleScreen#mouseClicked(int, int, int)}; overridden by scenes
      * with clickable content.
      */
     public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
     }
 
     /**
-     * Called from {@link GuiPhiTitleScreen#keyTyped(char, int)}; overridden by scenes that
+     * Called from {@code GuiPhiTitleScreen#keyTyped(char, int)}; overridden by scenes that
      * consume keyboard input.
      */
     public void keyTyped(char typedChar, int keyCode) {
