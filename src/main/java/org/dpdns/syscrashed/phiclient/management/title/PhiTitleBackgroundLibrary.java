@@ -15,8 +15,10 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Properties;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
@@ -53,6 +55,13 @@ public final class PhiTitleBackgroundLibrary {
     /** The file extensions accepted as a background image (matched case-insensitively). */
     private static final String[] EXTENSIONS = { ".png", ".jpg", ".jpeg", ".bmp", ".gif" };
 
+    /**
+     * The interval between two folder checks in milliseconds. The picker follows images that are
+     * deleted, added or replaced in the file manager, so the check has to be quick on the one hand
+     * but must not stat the folder every frame on the other.
+     */
+    private static final long POLL_INTERVAL_MS = 400L;
+
     /** The folder the images are copied into. */
     private final File backgroundsDir;
 
@@ -70,6 +79,17 @@ public final class PhiTitleBackgroundLibrary {
 
     /** The currently selected entry (never null after {@link #load()}). */
     private Entry currentEntry;
+
+    /**
+     * The state of the folder at the last scan: absolute path to version stamp of every image. The
+     * picker compares a fresh snapshot against it to notice images that were deleted, added or
+     * replaced outside of the client. A snapshot is kept instead of re-reading the files, because
+     * a replaced file already reports its new stamp when it is queried.
+     */
+    private final Map<String, String> folderState = new HashMap<String, String>();
+
+    /** The time of the last folder check in milliseconds. */
+    private long lastPollAt;
 
     public PhiTitleBackgroundLibrary() {
         this.backgroundsDir = PhiPaths.backgroundsDir();
@@ -142,6 +162,107 @@ public final class PhiTitleBackgroundLibrary {
      * exists.
      */
     public void rescan() {
+        rebuild();
+        this.folderState.clear();
+        this.folderState.putAll(scanFolder());
+    }
+
+    /**
+     * Checks the folder for changes made outside of the client - an image deleted, added or
+     * replaced in the file manager - and rebuilds the entry list when something changed. The check
+     * is throttled to {@link #POLL_INTERVAL_MS} and only compares a snapshot of the folder, so it
+     * costs one directory listing per interval and never touches the disk per frame.
+     *
+     * <p>When the selected image disappeared, the selection falls back to the built-in artwork and
+     * the fallback is persisted, so the picker and the backdrop agree again.</p>
+     *
+     * @return the image files that disappeared or changed on disk (empty when nothing changed).
+     */
+    public List<File> poll() {
+        long now = System.currentTimeMillis();
+
+        if (now - this.lastPollAt < POLL_INTERVAL_MS) {
+            return Collections.emptyList();
+        }
+
+        this.lastPollAt = now;
+
+        Map<String, String> latest = scanFolder();
+
+        if (latest.equals(this.folderState)) {
+            return Collections.emptyList();
+        }
+
+        Map<String, String> before = new HashMap<String, String>(this.folderState);
+        String selectedBefore = current().key();
+        rescan();
+
+        if (!selectedBefore.equals(current().key())) {
+            writePersisted(current().key());
+            PhiLogger.warn("PhiTitleBackgroundLibrary - the selected background " + selectedBefore
+                    + " was removed outside of the client, using the built-in artwork");
+        }
+
+        return changedFiles(before);
+    }
+
+    /**
+     * @param before the state of the folder before the rescan.
+     * @return the files whose image disappeared or changed on disk.
+     */
+    private List<File> changedFiles(Map<String, String> before) {
+        List<File> changed = new ArrayList<File>();
+
+        for (Map.Entry<String, String> entry : this.folderState.entrySet()) {
+            String previous = before.get(entry.getKey());
+
+            if (previous == null || !previous.equals(entry.getValue())) {
+                // New, or replaced by a different image under the same path.
+                changed.add(new File(entry.getKey()));
+            }
+        }
+
+        for (String path : before.keySet()) {
+            if (!this.folderState.containsKey(path)) {
+                // Deleted outside of the client. The file is gone, so a path is all that is known.
+                changed.add(new File(path));
+            }
+        }
+
+        return changed;
+    }
+
+    /**
+     * @return the absolute path and version stamp of every image of the folder.
+     */
+    private Map<String, String> scanFolder() {
+        Map<String, String> files = new HashMap<String, String>();
+        File[] children = this.backgroundsDir.isDirectory() ? this.backgroundsDir.listFiles() : null;
+
+        if (children == null) {
+            return files;
+        }
+
+        for (File child : children) {
+            if (child.isFile() && hasSupportedExtension(child)) {
+                files.put(child.getAbsolutePath(), stampOf(child));
+            }
+        }
+
+        return files;
+    }
+
+    /**
+     * @return the version stamp of an image file ({@code length|lastModified}).
+     */
+    private static String stampOf(File file) {
+        return file.length() + "|" + file.lastModified();
+    }
+
+    /**
+     * Rebuilds the entry list from the folder, keeping the current selection when it still exists.
+     */
+    private void rebuild() {
         String selectedKey = this.currentEntry == null ? BUILTIN : this.currentEntry.key();
 
         this.entries.clear();

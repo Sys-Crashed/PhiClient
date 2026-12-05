@@ -1,6 +1,7 @@
 package org.dpdns.syscrashed.phiclient.gui.screen.title;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -156,8 +157,11 @@ public final class PhiBackgroundPanel {
     /** The truncated labels of the entries, keyed by entry key (text shaping is not free). */
     private final Map<String, String> labelCache = new HashMap<String, String>();
 
-    /** The file whose textures still have to be released after a deletion. */
-    private File pendingImageRelease;
+    /**
+     * The files whose textures still have to be released: one after an in-game deletion, or many
+     * when images disappeared from the folder while the client was running.
+     */
+    private final List<File> pendingReleases = new ArrayList<File>();
 
     /** The hover amount of every entry (indexed like the entry list). */
     private float[] entryHover = new float[0];
@@ -502,7 +506,7 @@ public final class PhiBackgroundPanel {
 
         // The textures of the deleted file are released on the next frame, once the backdrop has
         // switched away from them.
-        this.pendingImageRelease = entry.file();
+        this.pendingReleases.add(entry.file());
 
         for (int i = 0; i < this.entryHover.length; i++) {
             // The list shifted, so the cached hover progress no longer belongs to those rows.
@@ -515,6 +519,38 @@ public final class PhiBackgroundPanel {
     }
 
     /**
+     * Rebuilds the visual state after the folder changed behind the panel's back, i.e. an image was
+     * deleted or replaced in the file manager. The thumbnail, the label and the texture of every
+     * affected entry are dropped and the textures are released on the next frame, and the hover
+     * progress of the rows is reset because the rows moved up.
+     *
+     * @param changedFiles the image files that disappeared or changed on disk.
+     */
+    public void onLibraryChanged(List<File> changedFiles) {
+        if (changedFiles.isEmpty()) {
+            return;
+        }
+
+        for (File file : changedFiles) {
+            String key = file.getName();
+
+            this.imageCache.remove(key);
+            this.labelCache.remove(key);
+
+            if (!file.isFile()) {
+                // The image is gone for good, so its textures are freed instead of waiting for a
+                // re-upload that will never happen. A replaced file keeps its handles: the next
+                // decode uploads the new version and the old one is evicted on that upload.
+                this.pendingReleases.add(file);
+            }
+        }
+
+        for (int i = 0; i < this.entryHover.length; i++) {
+            this.entryHover[i] = 0.0F;
+        }
+    }
+
+    /**
      * @return true when the pointer is inside the given rectangle.
      */
     private static boolean contains(float x, float y, float width, float height,
@@ -523,17 +559,22 @@ public final class PhiBackgroundPanel {
     }
 
     /**
-     * Releases the textures of a file that was deleted in the previous frame.
+     * Releases the textures of the files that were deleted in the previous frame. The release is
+     * delayed by one frame, so the backdrop has already switched away from a deleted image before
+     * its handle is freed.
      *
      * @param nvg the drawing context.
      */
     private void flushPendingImageRelease(NanoVGManager nvg) {
-        if (this.pendingImageRelease == null) {
+        if (this.pendingReleases.isEmpty()) {
             return;
         }
 
-        nvg.releaseFileImages(this.pendingImageRelease);
-        this.pendingImageRelease = null;
+        for (File file : this.pendingReleases) {
+            nvg.releaseFileImages(file);
+        }
+
+        this.pendingReleases.clear();
     }
 
     /**

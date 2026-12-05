@@ -1,5 +1,6 @@
 package org.dpdns.syscrashed.phiclient.gui.screen;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -142,6 +143,26 @@ public class GuiPhiTitleScreen extends GuiScreen {
     }
 
     /**
+     * Follows the images of the background folder that were deleted, added or replaced outside of
+     * the client (in the file manager). The list, the thumbnail cache and the backdrop are brought
+     * up to date in the same frame, so the picker never shows an image that is already gone and the
+     * backdrop never keeps a deleted one.
+     */
+    private void followBackgroundFolder() {
+        List<File> changedFiles = this.library.poll();
+
+        if (changedFiles.isEmpty()) {
+            return;
+        }
+
+        this.panel.onLibraryChanged(changedFiles);
+
+        // The poll may have fallen back to the built-in artwork; re-applying the current entry also
+        // re-decodes a file that was replaced under the same name.
+        this.applyBackground(this.library.current());
+    }
+
+    /**
      * Makes the given registered scene current: the outgoing scene is closed and the incoming
      * one is initialised.
      */
@@ -231,6 +252,8 @@ public class GuiPhiTitleScreen extends GuiScreen {
             @Override
             public void run() {
                 nvg.setGlobalAlpha(fade);
+
+                GuiPhiTitleScreen.this.followBackgroundFolder();
 
                 GuiPhiTitleScreen.this.background.draw(nvg, resolution);
 

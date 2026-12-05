@@ -71,6 +71,12 @@ public final class PhiTitleBackground {
      */
     private int activeImage;
 
+    /**
+     * The version stamp of {@link #activeFile} whose texture is cached in {@link #activeImage}.
+     * Comparing it re-decodes an image that was replaced under the same name in the file manager.
+     */
+    private String activeStamp;
+
     /** Pixel size of the active source, decoded once and recomputed on a switch. */
     private int[] dimensions;
 
@@ -163,7 +169,10 @@ public final class PhiTitleBackground {
             return 0;
         }
 
-        if (this.activeImage != 0 && sameSource(this.activeFile, requested)) {
+        // The stamp is part of the identity: an image that was replaced under the same name has to
+        // be uploaded again, otherwise the backdrop would keep showing the old content.
+        if (this.activeImage != 0 && sameSource(this.activeFile, requested)
+                && (requested == null || stampOf(requested).equals(this.activeStamp))) {
             return this.activeImage;
         }
 
@@ -175,9 +184,17 @@ public final class PhiTitleBackground {
 
         this.activeImage = image;
         this.activeFile = requested;
+        this.activeStamp = requested == null ? null : stampOf(requested);
         this.dimensions = null;
         this.warnedSource = null;
         return image;
+    }
+
+    /**
+     * @return the version stamp of a source file ({@code length|lastModified}).
+     */
+    private static String stampOf(File file) {
+        return file.length() + "|" + file.lastModified();
     }
 
     /**
@@ -187,6 +204,7 @@ public final class PhiTitleBackground {
         this.sourceFile = null;
         this.activeFile = null;
         this.activeImage = 0;
+        this.activeStamp = null;
         this.dimensions = null;
     }
 
