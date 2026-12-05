@@ -1,6 +1,7 @@
 package org.dpdns.syscrashed.phiclient.gui.nanovg;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -226,6 +227,10 @@ public final class NanoVGManager implements NvgScope.State {
 
     public int getRasterImage(String resourcePath) {
         return this.shapes.getRasterImage(resourcePath);
+    }
+
+    public int getFileImage(File file) {
+        return this.shapes.getFileImage(file);
     }
 
     public void drawText(String text, float x, float y, int argb, float size, Font font) {

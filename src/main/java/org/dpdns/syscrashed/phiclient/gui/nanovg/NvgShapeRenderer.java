@@ -1,6 +1,7 @@
 package org.dpdns.syscrashed.phiclient.gui.nanovg;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -67,6 +68,12 @@ public final class NvgShapeRenderer implements NvgScope.State {
     private final java.util.Map<String, Integer> rasterCache = new java.util.HashMap<String, Integer>();
 
     /**
+     * The NanoVG images that were decoded from image files on disk, keyed by
+     * {@code <absolute path>|<last modified>|<length>} so a re-imported file uploads a fresh texture.
+     */
+    private final java.util.Map<String, Integer> fileImageCache = new java.util.HashMap<String, Integer>();
+
+    /**
      * @param lifecycle the lifecycle of the NanoVG context.
      * @param colors    the reusable color objects.
      * @param state     the state operations.
@@ -115,6 +122,11 @@ public final class NvgShapeRenderer implements NvgScope.State {
             this.deleteImage(image);
         }
         this.rasterCache.clear();
+
+        for (Integer image : this.fileImageCache.values()) {
+            this.deleteImage(image);
+        }
+        this.fileImageCache.clear();
     }
 
     // ------------------------------------------------------------------ drawing
@@ -544,6 +556,71 @@ public final class NvgShapeRenderer implements NvgScope.State {
         }
 
         return image;
+    }
+
+    /**
+     * Decodes an image file of the disk into a NanoVG image and returns its handle. The image is
+     * cached until the NanoVG context is destroyed, keyed by path, last-modified time and length so
+     * a file that changes on disk uploads a new texture (and the old one is released).
+     *
+     * @param file the image file (PNG, JPEG, BMP or GIF).
+     * @return the NanoVG image handle (0 on failure).
+     */
+    public int getFileImage(File file) {
+        if (file == null || !file.isFile()) {
+            return 0;
+        }
+
+        String key = file.getAbsolutePath() + "|" + file.lastModified() + "|" + file.length();
+        Integer cached = this.fileImageCache.get(key);
+        if (cached != null) {
+            return cached;
+        }
+
+        RasterImages.Raster raster = RasterImages.loadPng(file, RasterImages.DEFAULT_MAX_EDGE);
+        if (raster == null) {
+            return 0;
+        }
+
+        int image = 0;
+
+        try {
+            image = NanoVG.nvgCreateImageRGBA(this.lifecycle.getContext(), raster.width, raster.height,
+                    IMAGE_FLAGS_MIPMAPS, raster.pixels);
+        } catch (Throwable t) {
+            PhiLogger.error("Failed to upload the image " + file.getAbsolutePath(), t);
+            image = 0;
+        } finally {
+            MemoryUtil.memFree(raster.pixels);
+        }
+
+        if (image != 0) {
+            evictSamePath(file.getAbsolutePath());
+            this.fileImageCache.put(key, image);
+        }
+
+        return image;
+    }
+
+    /**
+     * Releases every cached texture of a given absolute path. When a file is re-imported under the
+     * same name, its previous texture would otherwise stay in the cache forever; this keeps the
+     * video memory from growing with each import.
+     *
+     * @param absolutePath the absolute path whose previous textures are released.
+     */
+    private void evictSamePath(String absolutePath) {
+        String prefix = absolutePath + "|";
+        java.util.Iterator<java.util.Map.Entry<String, Integer>> iterator = this.fileImageCache.entrySet().iterator();
+
+        while (iterator.hasNext()) {
+            java.util.Map.Entry<String, Integer> entry = iterator.next();
+
+            if (entry.getKey().startsWith(prefix)) {
+                this.deleteImage(entry.getValue());
+                iterator.remove();
+            }
+        }
     }
 
     /**

@@ -1,0 +1,427 @@
+package org.dpdns.syscrashed.phiclient.management.title;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.Reader;
+import java.io.Writer;
+import java.lang.reflect.Constructor;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Properties;
+
+import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+import org.dpdns.syscrashed.phiclient.platform.UrlOpener;
+import org.dpdns.syscrashed.phiclient.utils.IoUtils;
+import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
+
+/**
+ * The background library of the title screen (package
+ * {@code org.dpdns.syscrashed.phiclient.management.title}).
+ *
+ * <p>This is the single owner of the title-screen background selection: it scans the
+ * {@code <game dir>/PhiClient/backgrounds/} folder, remembers the current selection in
+ * {@code <game dir>/PhiClient/title.properties}, and offers the two file operations of the picker -
+ * importing images through the system dialog and opening the folder in the file manager. The built-in
+ * artwork is always the first entry and never references a file on disk.</p>
+ *
+ * <p>The file dialog is reached through reflection (like {@code PhiMusicImporter}), so the client does
+ * not need AWT on the class path: on a platform without it the dialog degrades to a warning and zero
+ * imports. The dialog is modal and blocks the caller, so {@link #importViaDialog()} must run on the
+ * client thread.</p>
+ */
+public final class PhiTitleBackgroundLibrary {
+
+    /** The key that identifies the built-in artwork in the config and in the entry list. */
+    public static final String BUILTIN = "builtin";
+
+    /** The config file name inside the client folder. */
+    private static final String CONFIG_FILE = "title.properties";
+
+    /** The config key of the selected background. */
+    private static final String KEY_BACKGROUND = "background";
+
+    /** The file extensions accepted as a background image (matched case-insensitively). */
+    private static final String[] EXTENSIONS = { ".png", ".jpg", ".jpeg", ".bmp", ".gif" };
+
+    /** The folder the images are copied into. */
+    private final File backgroundsDir;
+
+    /** The config file that remembers the current selection. */
+    private final File configFile;
+
+    /** The scanned entries in display order (built-in first, then files by name). */
+    private final List<Entry> entries = new ArrayList<Entry>();
+
+    /** The currently selected entry (never null after {@link #load()}). */
+    private Entry currentEntry;
+
+    public PhiTitleBackgroundLibrary() {
+        this.backgroundsDir = PhiPaths.backgroundsDir();
+        this.configFile = PhiPaths.configFile(CONFIG_FILE);
+    }
+
+    /**
+     * Reads the persisted selection and scans the folder. Missing or broken files fall back to the
+     * built-in artwork.
+     */
+    public void load() {
+        String persisted = readPersisted();
+        rescan();
+
+        Entry found = null;
+
+        if (!BUILTIN.equals(persisted)) {
+            for (Entry entry : this.entries) {
+                if (!entry.isBuiltin() && entry.name().equals(persisted)) {
+                    found = entry;
+                    break;
+                }
+            }
+        }
+
+        this.currentEntry = found != null ? found : builtinEntry();
+    }
+
+    /**
+     * @return the scanned entries in display order (an unmodifiable view).
+     */
+    public List<Entry> entries() {
+        return Collections.unmodifiableList(this.entries);
+    }
+
+    /**
+     * @return the currently selected entry (falls back to the built-in artwork).
+     */
+    public Entry current() {
+        if (this.currentEntry == null) {
+            this.currentEntry = builtinEntry();
+        }
+
+        return this.currentEntry;
+    }
+
+    /**
+     * Switches the selection to the given entry and persists it.
+     *
+     * @param entry the entry to select (must be one of {@link #entries()}).
+     * @return true when the selection changed.
+     */
+    public boolean select(Entry entry) {
+        if (entry == null || !this.entries.contains(entry)) {
+            return false;
+        }
+
+        this.currentEntry = entry;
+        writePersisted(entry.key());
+        return true;
+    }
+
+    /**
+     * Re-scans the folder and rebuilds the entry list, keeping the current selection when it still
+     * exists.
+     */
+    public void rescan() {
+        this.entries.clear();
+        this.entries.add(new Entry(true, BUILTIN, null));
+
+        if (!this.backgroundsDir.isDirectory()) {
+            return;
+        }
+
+        List<File> files = new ArrayList<File>();
+        File[] children = this.backgroundsDir.listFiles();
+
+        if (children == null) {
+            return;
+        }
+
+        for (File child : children) {
+            if (child.isFile() && hasSupportedExtension(child)) {
+                files.add(child);
+            }
+        }
+
+        Collections.sort(files, new Comparator<File>() {
+            @Override
+            public int compare(File left, File right) {
+                return left.getName().compareToIgnoreCase(right.getName());
+            }
+        });
+
+        for (File file : files) {
+            this.entries.add(new Entry(false, file.getName(), file));
+        }
+    }
+
+    /**
+     * Opens the system file dialog (multi-select) and copies the picked images into the background
+     * folder. Blocks until the dialog closes. Must run on the client thread.
+     *
+     * @return the number of imported images (0 when cancelled or unavailable).
+     */
+    public int importViaDialog() {
+        try {
+            Class<?> dialogClass = Class.forName("java.awt.FileDialog");
+            Class<?> frameClass = Class.forName("java.awt.Frame");
+            Constructor<?> constructor = dialogClass.getConstructor(frameClass, String.class);
+            Object dialog = constructor.newInstance(null, "Import background");
+            dialogClass.getMethod("setMultipleMode", boolean.class).invoke(dialog, true);
+            dialogClass.getMethod("setVisible", boolean.class).invoke(dialog, true);
+
+            List<File> picked = new ArrayList<File>();
+            Object files = dialogClass.getMethod("getFiles").invoke(dialog);
+
+            if (files instanceof File[]) {
+                for (File file : (File[]) files) {
+                    if (file != null) {
+                        picked.add(file);
+                    }
+                }
+            }
+
+            if (picked.isEmpty()) {
+                // Older JDKs only expose the single file.
+                Object single = dialogClass.getMethod("getFile").invoke(dialog);
+
+                if (single instanceof File) {
+                    picked.add((File) single);
+                }
+            }
+
+            if (picked.isEmpty()) {
+                return 0;
+            }
+
+            int imported = copyIntoLibrary(picked);
+
+            if (imported > 0) {
+                rescan();
+            }
+
+            return imported;
+        } catch (Throwable t) {
+            PhiLogger.warn("PhiTitleBackgroundLibrary - the file dialog is not available on this platform");
+            return 0;
+        }
+    }
+
+    /**
+     * Opens the background folder in the system file manager.
+     *
+     * @return true when the folder could be opened.
+     */
+    public boolean openFolder() {
+        if (!this.backgroundsDir.exists()) {
+            this.backgroundsDir.mkdirs();
+        }
+
+        try {
+            Class<?> desktopClass = Class.forName("java.awt.Desktop");
+            Object desktop = desktopClass.getMethod("getDesktop").invoke(null);
+            desktopClass.getMethod("open", File.class).invoke(desktop, this.backgroundsDir);
+            return true;
+        } catch (Throwable t) {
+            if (UrlOpener.open(this.backgroundsDir.toURI().toString())) {
+                return true;
+            }
+
+            PhiLogger.warn("PhiTitleBackgroundLibrary - cannot open the backgrounds folder");
+            return false;
+        }
+    }
+
+    /**
+     * @return the built-in entry (the first one, created on demand if the list is empty).
+     */
+    private Entry builtinEntry() {
+        if (this.entries.isEmpty()) {
+            return new Entry(true, BUILTIN, null);
+        }
+
+        return this.entries.get(0);
+    }
+
+    /**
+     * @return true when the file name ends with a supported image extension.
+     */
+    private static boolean hasSupportedExtension(File file) {
+        String name = file.getName().toLowerCase(Locale.ROOT);
+
+        for (String extension : EXTENSIONS) {
+            if (name.endsWith(extension)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Copies the picked files into the background folder, never overwriting an existing file (a
+     * colliding name gets a {@code -1}, {@code -2}, ... suffix instead).
+     *
+     * @param sources the picked files.
+     * @return the number of imported files.
+     */
+    private int copyIntoLibrary(List<File> sources) {
+        if (!this.backgroundsDir.exists()) {
+            this.backgroundsDir.mkdirs();
+        }
+
+        int imported = 0;
+
+        for (File source : sources) {
+            if (source == null || !source.isFile() || !hasSupportedExtension(source)) {
+                continue;
+            }
+
+            File target = new File(this.backgroundsDir, source.getName());
+
+            if (target.getAbsolutePath().equals(source.getAbsolutePath())) {
+                continue; // already inside the library
+            }
+
+            target = resolveAvailableName(source);
+
+            try {
+                Files.copy(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                imported++;
+            } catch (IOException e) {
+                PhiLogger.warn("PhiTitleBackgroundLibrary - cannot import " + source.getName());
+            }
+        }
+
+        return imported;
+    }
+
+    /**
+     * @return a target file whose name does not collide with any existing file in the folder.
+     */
+    private File resolveAvailableName(File source) {
+        String name = source.getName();
+        int dot = name.lastIndexOf('.');
+        String base = dot > 0 ? name.substring(0, dot) : name;
+        String extension = dot > 0 ? name.substring(dot) : "";
+
+        File candidate = new File(this.backgroundsDir, name);
+        int index = 1;
+
+        while (candidate.exists()) {
+            candidate = new File(this.backgroundsDir, base + "-" + index + extension);
+            index++;
+        }
+
+        return candidate;
+    }
+
+    /**
+     * Reads the persisted selection; missing or broken files yield the built-in artwork.
+     */
+    private String readPersisted() {
+        if (!this.configFile.isFile()) {
+            return BUILTIN;
+        }
+
+        Properties properties = new Properties();
+        Reader reader = null;
+
+        try {
+            reader = new InputStreamReader(new FileInputStream(this.configFile), StandardCharsets.UTF_8);
+            properties.load(reader);
+        } catch (IOException e) {
+            PhiLogger.warn("PhiTitleBackgroundLibrary - cannot read " + this.configFile.getName());
+            return BUILTIN;
+        } finally {
+            IoUtils.closeQuietly(reader);
+        }
+
+        String value = properties.getProperty(KEY_BACKGROUND, BUILTIN);
+
+        if (value == null || value.trim().isEmpty()) {
+            return BUILTIN;
+        }
+
+        return value.trim();
+    }
+
+    /**
+     * Writes the persisted selection.
+     *
+     * @param key the key of the selected entry.
+     */
+    private void writePersisted(String key) {
+        Properties properties = new Properties();
+        properties.setProperty(KEY_BACKGROUND, key);
+
+        File parent = this.configFile.getParentFile();
+
+        if (parent != null && !parent.exists()) {
+            parent.mkdirs();
+        }
+
+        Writer writer = null;
+
+        try {
+            writer = new OutputStreamWriter(new FileOutputStream(this.configFile), StandardCharsets.UTF_8);
+            properties.store(writer, null);
+        } catch (IOException e) {
+            PhiLogger.error("PhiTitleBackgroundLibrary - cannot write " + this.configFile.getName());
+        } finally {
+            IoUtils.closeQuietly(writer);
+        }
+    }
+
+    /**
+     * One entry of the library: the built-in artwork or one image file.
+     */
+    public static final class Entry {
+
+        private final boolean builtin;
+        private final String name;
+        private final File file;
+
+        private Entry(boolean builtin, String name, File file) {
+            this.builtin = builtin;
+            this.name = name;
+            this.file = file;
+        }
+
+        /**
+         * @return true when this entry is the built-in artwork (its {@link #file()} is {@code null}).
+         */
+        public boolean isBuiltin() {
+            return this.builtin;
+        }
+
+        /**
+         * @return the display name (the file name, or {@link #BUILTIN} for the built-in artwork).
+         */
+        public String name() {
+            return this.name;
+        }
+
+        /**
+         * @return the image file on disk, or {@code null} for the built-in artwork.
+         */
+        public File file() {
+            return this.file;
+        }
+
+        /**
+         * @return the key persisted for this entry.
+         */
+        public String key() {
+            return this.builtin ? BUILTIN : this.name;
+        }
+    }
+}

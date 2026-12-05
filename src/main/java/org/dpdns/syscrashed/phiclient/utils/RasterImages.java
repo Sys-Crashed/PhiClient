@@ -1,7 +1,10 @@
 package org.dpdns.syscrashed.phiclient.utils;
 
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 
@@ -29,6 +32,12 @@ import org.lwjgl.system.MemoryUtil;
  * </ul>
  */
 public final class RasterImages {
+
+    /**
+     * The default maximum edge for an image decoded from disk. A 2048 px edge keeps one 4K source
+     * within roughly 16 MB of texture memory; the built-in class-path artwork is not affected.
+     */
+    public static final int DEFAULT_MAX_EDGE = 2048;
 
     private RasterImages() {
     }
@@ -86,6 +95,73 @@ public final class RasterImages {
             PhiLogger.error("Failed to decode the image " + path, t);
             return null;
         }
+    }
+
+    /**
+     * Decodes an image file of the disk into raw RGBA pixels, scaling it down first when either
+     * edge exceeds {@code maxEdge} (bilinear). Unlike {@link #loadPng(String, Class)}, this reads a
+     * plain file so the user can bring their own background into the title screen.
+     *
+     * @param file    the image file (PNG, JPEG, BMP or GIF).
+     * @param maxEdge the maximum edge in pixels; larger images are scaled down proportionally.
+     * @return the decoded bitmap, or {@code null} when the file is missing or cannot be decoded.
+     */
+    public static Raster loadPng(File file, int maxEdge) {
+        if (file == null || !file.isFile()) {
+            return null;
+        }
+
+        try {
+            BufferedImage image = ImageIO.read(file);
+            if (image == null) {
+                PhiLogger.error("Unsupported image: " + file.getAbsolutePath());
+                return null;
+            }
+
+            return toRgba(scaleDown(image, maxEdge));
+        } catch (IOException e) {
+            PhiLogger.error("Failed to decode the image " + file.getAbsolutePath(), e);
+            return null;
+        } catch (Throwable t) {
+            PhiLogger.error("Failed to decode the image " + file.getAbsolutePath(), t);
+            return null;
+        }
+    }
+
+    /**
+     * Scales an image down proportionally so that its longest edge is at most {@code maxEdge}; the
+     * original image is returned unchanged when it already fits. The pixel data is preserved in the
+     * RGBA form that {@link #toRgba(BufferedImage)} expects.
+     *
+     * @param image   the decoded image.
+     * @param maxEdge the maximum edge in pixels.
+     * @return the (possibly scaled) image.
+     */
+    private static BufferedImage scaleDown(BufferedImage image, int maxEdge) {
+        int width = image.getWidth();
+        int height = image.getHeight();
+        int longest = Math.max(width, height);
+
+        if (longest <= maxEdge) {
+            return image;
+        }
+
+        float factor = (float) maxEdge / (float) longest;
+        int targetWidth = Math.max(1, Math.round(width * factor));
+        int targetHeight = Math.max(1, Math.round(height * factor));
+
+        BufferedImage scaled = new BufferedImage(targetWidth, targetHeight, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = scaled.createGraphics();
+
+        try {
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            graphics.drawImage(image, 0, 0, targetWidth, targetHeight, null);
+        } finally {
+            graphics.dispose();
+        }
+
+        return scaled;
     }
 
     /**

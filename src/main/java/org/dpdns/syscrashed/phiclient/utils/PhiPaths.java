@@ -63,4 +63,11 @@ public final class PhiPaths {
     public static File binDir() {
         return new File(clientDir(), "bin");
     }
+
+    /**
+     * @return the folder that holds the user background images of the title screen.
+     */
+    public static File backgroundsDir() {
+        return new File(clientDir(), "backgrounds");
+    }
 }
