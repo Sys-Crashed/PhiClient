@@ -18,7 +18,7 @@ package org.dpdns.syscrashed.phiclient.gui.layout;
  *       above and below it equal its horizontal margin).</li>
  *   <li>{@link #NAV_BAND_RATIO} - the width of the navigation band relative to the hub width.</li>
  *   <li>{@link #HUB_PADDING} / {@link #CARD_PADDING} / {@link #CARD_HEIGHT} - content metrics.</li>
- *   <li>{@link #TOOLTIP_*} - tooltip metrics and timing.</li>
+ *   <li>{@code TOOLTIP_*} - tooltip metrics and timing.</li>
  *   <li>{@link #uiScale(int)} - the factor that converts design pixels into scaled coordinates.</li>
  * </ul>
  */
