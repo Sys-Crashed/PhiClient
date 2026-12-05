@@ -24,10 +24,10 @@ import org.lwjgl.system.MemoryUtil;
  * the title screen immediately; the panel stays open. Two buttons at the bottom import images
  * through the system dialog and open the background folder in the file manager.</p>
  *
- * <p>The panel is a deliberate exception to the shape language of the client: the user asked for
- * plain rectangles, because the slanted edges of the interface would look out of place inside a
- * rectangular frame. Everything inside the panel is therefore axis aligned and has no corner radius
- * and no outline - the levels of the theme and the thumbnails themselves build the hierarchy.</p>
+ * <p>The panel is a deliberate exception to the slanted shape language of the client: it and its
+ * thumbnails are axis aligned rectangles. They keep a corner radius identical to the cards of the
+ * hub, so the picker reads as part of the same interface, and they never use an outline - the levels
+ * of the theme and the thumbnails themselves build the hierarchy.</p>
  *
  * <p>The panel is a chrome element of the title screen, not a scene: it lives in the screen, is
  * drawn between the current scene and the global overlays and is closed whenever the scene
@@ -86,32 +86,17 @@ public final class PhiBackgroundPanel {
     /** Height of an action button. */
     private static final float BUTTON_HEIGHT = 18.0F;
 
-    /** Width of an action button. */
-    private static final float BUTTON_WIDTH = 76.0F;
-
-    /** Distance between the two action buttons. */
-    private static final float BUTTON_GAP = 8.0F;
-
-    /** Distance between the list and the action buttons. */
-    private static final float BUTTON_MARGIN = 10.0F;
+    /**
+     * Corner radius of the panel, of its thumbnails and of its buttons. It matches the cards of the
+     * hub (16 design pixels of the 1920 baseline, which is 8 in the scaled title screen space).
+     */
+    private static final float PANEL_RADIUS = 8.0F;
 
     /** The label of the import button. */
     private static final String IMPORT_LABEL = "+ Import";
 
     /** The label of the folder button. */
     private static final String FOLDER_LABEL = "Folder";
-
-    /** The color of a name. */
-    private static final int NAME_COLOR = 0xFFA0A6B0;
-
-    /** The color of the name of the selected entry. */
-    private static final int NAME_SELECTED = 0xFFE8EAED;
-
-    /** The color of a button label. */
-    private static final int LABEL = 0xFFFFFFFF;
-
-    /** The color of the shadow below a button label. */
-    private static final int LABEL_SHADOW = 0x73000000;
 
     /** The duration of the slide in and out (milliseconds). */
     private static final float SLIDE_MS = 240.0F;
@@ -128,8 +113,15 @@ public final class PhiBackgroundPanel {
     /** The scroll state of the entry list. */
     private final PhiScrollState scrollState = new PhiScrollState();
 
-    /** The images that were already requested from the texture cache. */
-    private final Map<String, Boolean> requested = new HashMap<String, Boolean>();
+    /**
+     * The textures of the entries, keyed by entry key and stored as {@code {handle, width, height}}.
+     * The cache keeps the frame free of file system calls: an entry is only stat-ed once, when its
+     * texture is uploaded.
+     */
+    private final Map<String, int[]> imageCache = new HashMap<String, int[]>();
+
+    /** The truncated labels of the entries, keyed by entry key (text shaping is not free). */
+    private final Map<String, String> labelCache = new HashMap<String, String>();
 
     /** The hover amount of every entry (indexed like the entry list). */
     private float[] entryHover = new float[0];
@@ -231,7 +223,7 @@ public final class PhiBackgroundPanel {
         float panelTop = PANEL_TOP;
         float panelHeight = height - PANEL_TOP - PANEL_BOTTOM;
 
-        nvg.drawRect(panelX, panelTop, PANEL_WIDTH, panelHeight,
+        nvg.drawRoundedRect(panelX, panelTop, PANEL_WIDTH, panelHeight, PANEL_RADIUS,
                 PhiTheme.withAlpha(PhiTheme.level1(), PANEL_OPACITY));
 
         this.drawEntries(nvg, panelX, mouseX, mouseY, deltaMs);
@@ -246,8 +238,7 @@ public final class PhiBackgroundPanel {
         float height = this.parent.getScaledHeight();
 
         float listTop = PANEL_TOP + CONTENT_PADDING;
-        float buttonTop = height - PANEL_BOTTOM - BUTTON_HEIGHT;
-        float listBottom = buttonTop - BUTTON_MARGIN;
+        float listBottom = height - PANEL_BOTTOM - BUTTON_HEIGHT;
         float viewport = Math.max(1.0F, listBottom - listTop);
 
         float contentHeight = Math.max(0.0F, entries.size() * (ENTRY_HEIGHT + ENTRY_GAP) - ENTRY_GAP);
@@ -255,8 +246,14 @@ public final class PhiBackgroundPanel {
 
         float offset = this.scrollState.getOffset();
         float thumbX = panelX + CONTENT_PADDING;
+        String currentKey = this.library.current().key();
 
         this.decodeBudget = 1;
+        this.ensureHoverCapacity(entries.size());
+
+        // The list is clipped to the band between the top of the panel and the buttons, so a
+        // partly scrolled entry can never spill over the buttons or the rounded corners.
+        nvg.intersectScissor(panelX, listTop, PANEL_WIDTH, viewport);
 
         for (int i = 0; i < entries.size(); i++) {
             PhiTitleBackgroundLibrary.Entry entry = entries.get(i);
@@ -266,43 +263,42 @@ public final class PhiBackgroundPanel {
                 continue; // outside of the viewport
             }
 
-            this.ensureHoverCapacity(entries.size());
-
             boolean hovered = this.containsEntry(thumbX, entryTop, mouseX, mouseY);
             this.entryHover[i] = HoverTint.approach(this.entryHover[i], hovered, deltaMs);
 
-            boolean selected = entry.key().equals(this.library.current().key());
+            boolean selected = entry.key().equals(currentKey);
 
             // The selection block is a plain level difference; the interface never uses an outline.
             if (selected) {
-                nvg.drawRect(thumbX - SELECT_PADDING, entryTop - SELECT_PADDING,
+                nvg.drawRoundedRect(thumbX - SELECT_PADDING, entryTop - SELECT_PADDING,
                         THUMB_WIDTH + SELECT_PADDING * 2.0F, THUMB_HEIGHT + SELECT_PADDING * 2.0F,
-                        PhiTheme.level5());
+                        PANEL_RADIUS, PhiTheme.level5());
             } else if (this.entryHover[i] > 0.0F) {
-                nvg.drawRect(thumbX - SELECT_PADDING, entryTop - SELECT_PADDING,
+                nvg.drawRoundedRect(thumbX - SELECT_PADDING, entryTop - SELECT_PADDING,
                         THUMB_WIDTH + SELECT_PADDING * 2.0F, THUMB_HEIGHT + SELECT_PADDING * 2.0F,
-                        PhiTheme.withAlpha(PhiTheme.level4(), this.entryHover[i]));
+                        PANEL_RADIUS, PhiTheme.withAlpha(PhiTheme.level4(), this.entryHover[i]));
             }
 
-            int image = this.thumbnail(nvg, entry);
+            int[] image = this.image(nvg, entry);
 
-            if (image != 0) {
-                int[] size = this.thumbnailSize(nvg, entry);
-
-                if (size != null) {
-                    drawCover(nvg, image, thumbX, entryTop, THUMB_WIDTH, THUMB_HEIGHT, size[0], size[1]);
-                }
+            if (image != null) {
+                drawCover(nvg, image[0], thumbX, entryTop, THUMB_WIDTH, THUMB_HEIGHT, image[1], image[2]);
             } else {
                 // The image is not decoded yet (the frame budget is spent) - a plain placeholder.
-                nvg.drawRect(thumbX, entryTop, THUMB_WIDTH, THUMB_HEIGHT, PhiTheme.level3());
+                nvg.drawRoundedRect(thumbX, entryTop, THUMB_WIDTH, THUMB_HEIGHT, PANEL_RADIUS,
+                        PhiTheme.level3());
             }
 
-            String name = entry.isBuiltin() ? BUILTIN_LABEL : entry.name();
-            String label = nvg.limitText(name, NAME_SIZE, Fonts.REGULAR, THUMB_WIDTH);
+            String label = this.label(nvg, entry);
 
+            // The selected entry is drawn in the primary text color (near black on the light
+            // surface), the others in the secondary one, so the selection reads at a glance.
             nvg.drawText(label, thumbX, entryTop + THUMB_HEIGHT + NAME_GAP,
-                    selected ? NAME_SELECTED : NAME_COLOR, NAME_SIZE, Fonts.REGULAR);
+                    selected ? PhiTheme.textPrimary() : PhiTheme.textSecondary(),
+                    NAME_SIZE, Fonts.REGULAR);
         }
+
+        nvg.resetScissor();
     }
 
     /**
@@ -311,98 +307,122 @@ public final class PhiBackgroundPanel {
     private void drawButtons(NanoVGManager nvg, float panelX, float height, int mouseX, int mouseY,
                              float deltaMs) {
         float buttonTop = height - PANEL_BOTTOM - BUTTON_HEIGHT;
-        float importX = panelX + CONTENT_PADDING;
-        float folderX = importX + BUTTON_WIDTH + BUTTON_GAP;
+        float half = PANEL_WIDTH * 0.5F;
+        float importX = panelX;
+        float folderX = panelX + half;
 
-        boolean importHovered = this.containsButton(importX, buttonTop, mouseX, mouseY);
-        boolean folderHovered = this.containsButton(folderX, buttonTop, mouseX, mouseY);
+        boolean importHovered = this.containsButton(importX, buttonTop, half, mouseX, mouseY);
+        boolean folderHovered = this.containsButton(folderX, buttonTop, half, mouseX, mouseY);
 
         this.importHover = HoverTint.approach(this.importHover, importHovered, deltaMs);
         this.folderHover = HoverTint.approach(this.folderHover, folderHovered, deltaMs);
 
-        nvg.drawRect(importX, buttonTop, BUTTON_WIDTH, BUTTON_HEIGHT, PhiTheme.level3());
-        nvg.drawRect(importX, buttonTop, BUTTON_WIDTH, BUTTON_HEIGHT,
+        // The two buttons tile the bottom of the panel: no gap between them and no inset to the
+        // left and the right. Only the two outer bottom corners follow the radius of the panel.
+        nvg.drawRoundedRectVarying(importX, buttonTop, half, BUTTON_HEIGHT,
+                0.0F, 0.0F, 0.0F, PANEL_RADIUS, PhiTheme.level3());
+        nvg.drawRoundedRectVarying(importX, buttonTop, half, BUTTON_HEIGHT,
+                0.0F, 0.0F, 0.0F, PANEL_RADIUS,
                 PhiTheme.withAlpha(PhiTheme.level4(), this.importHover));
 
-        nvg.drawRect(folderX, buttonTop, BUTTON_WIDTH, BUTTON_HEIGHT, PhiTheme.level3());
-        nvg.drawRect(folderX, buttonTop, BUTTON_WIDTH, BUTTON_HEIGHT,
+        nvg.drawRoundedRectVarying(folderX, buttonTop, half, BUTTON_HEIGHT,
+                0.0F, 0.0F, PANEL_RADIUS, 0.0F, PhiTheme.level3());
+        nvg.drawRoundedRectVarying(folderX, buttonTop, half, BUTTON_HEIGHT,
+                0.0F, 0.0F, PANEL_RADIUS, 0.0F,
                 PhiTheme.withAlpha(PhiTheme.level4(), this.folderHover));
 
         float labelY = buttonTop + (BUTTON_HEIGHT - NAME_SIZE) * 0.5F;
+        int labelColor = PhiTheme.textPrimary();
 
-        nvg.drawTextCentered(IMPORT_LABEL, importX + BUTTON_WIDTH * 0.5F, labelY + 1.0F,
-                LABEL_SHADOW, NAME_SIZE, Fonts.REGULAR);
-        nvg.drawTextCentered(IMPORT_LABEL, importX + BUTTON_WIDTH * 0.5F, labelY,
-                LABEL, NAME_SIZE, Fonts.REGULAR);
-
-        nvg.drawTextCentered(FOLDER_LABEL, folderX + BUTTON_WIDTH * 0.5F, labelY + 1.0F,
-                LABEL_SHADOW, NAME_SIZE, Fonts.REGULAR);
-        nvg.drawTextCentered(FOLDER_LABEL, folderX + BUTTON_WIDTH * 0.5F, labelY,
-                LABEL, NAME_SIZE, Fonts.REGULAR);
+        nvg.drawTextCentered(IMPORT_LABEL, importX + half * 0.5F, labelY,
+                labelColor, NAME_SIZE, Fonts.REGULAR);
+        nvg.drawTextCentered(FOLDER_LABEL, folderX + half * 0.5F, labelY,
+                labelColor, NAME_SIZE, Fonts.REGULAR);
     }
 
     /**
-     * @return the texture handle of the thumbnail of an entry (0 when it is not ready).
+     * Returns the texture of an entry as {@code {handle, width, height}}. The lookup is a plain map
+     * read on the entry key, so the frame never adds up paths nor stats the files of the library;
+     * only a texture that is not uploaded yet costs one decode, and at most one of those is allowed
+     * per frame.
+     *
+     * @param nvg   the drawing context.
+     * @param entry the entry.
+     * @return the texture, or {@code null} while it is not decoded yet.
      */
-    private int thumbnail(NanoVGManager nvg, PhiTitleBackgroundLibrary.Entry entry) {
-        if (entry.isBuiltin()) {
-            return nvg.getRasterImage(BUILTIN_RESOURCE);
+    private int[] image(NanoVGManager nvg, PhiTitleBackgroundLibrary.Entry entry) {
+        String key = entry.key();
+        int[] cached = this.imageCache.get(key);
+
+        if (cached != null) {
+            return cached;
         }
 
-        File file = entry.file();
-
-        if (file == null) {
-            return 0;
-        }
-
-        String key = file.getAbsolutePath() + "|" + file.lastModified() + "|" + file.length();
-
-        if (!this.requested.containsKey(key)) {
-            // Only one new image is decoded per frame, so a long list never stalls the screen.
-            if (this.decodeBudget <= 0) {
-                return 0;
-            }
-
-            this.decodeBudget--;
-
-            int image = nvg.getFileImage(file);
-
-            if (image != 0) {
-                this.requested.put(key, Boolean.TRUE);
-            }
-
-            return image;
-        }
-
-        return nvg.getFileImage(file);
-    }
-
-    /**
-     * @return the pixel size of the image of an entry, or {@code null} when it is unknown.
-     */
-    private int[] thumbnailSize(NanoVGManager nvg, PhiTitleBackgroundLibrary.Entry entry) {
-        if (entry.isBuiltin()) {
-            if (this.builtinSize == null) {
-                RasterImages.Raster raster = RasterImages.loadPng(BUILTIN_RESOURCE, PhiBackgroundPanel.class);
-
-                if (raster == null) {
-                    return null;
-                }
-
-                this.builtinSize = new int[] { raster.width, raster.height };
-                MemoryUtil.memFree(raster.pixels);
-            }
-
-            return this.builtinSize;
-        }
-
-        File file = entry.file();
-
-        if (file == null) {
+        if (this.decodeBudget <= 0) {
             return null;
         }
 
-        return nvg.getFileImageSize(file);
+        this.decodeBudget--;
+
+        int handle;
+        int[] size;
+
+        if (entry.isBuiltin()) {
+            handle = nvg.getRasterImage(BUILTIN_RESOURCE);
+            size = this.builtinSize();
+        } else {
+            File file = entry.file();
+
+            if (file == null) {
+                return null;
+            }
+
+            handle = nvg.getFileImage(file);
+            size = nvg.getFileImageSize(file);
+        }
+
+        if (handle == 0 || size == null) {
+            return null;
+        }
+
+        int[] resolved = new int[] { handle, size[0], size[1] };
+        this.imageCache.put(key, resolved);
+        return resolved;
+    }
+
+    /**
+     * @return the pixel size of the built-in artwork (decoded once per screen).
+     */
+    private int[] builtinSize() {
+        if (this.builtinSize == null) {
+            RasterImages.Raster raster = RasterImages.loadPng(BUILTIN_RESOURCE, PhiBackgroundPanel.class);
+
+            if (raster == null) {
+                return null;
+            }
+
+            this.builtinSize = new int[] { raster.width, raster.height };
+            MemoryUtil.memFree(raster.pixels);
+        }
+
+        return this.builtinSize;
+    }
+
+    /**
+     * @return the truncated label of an entry (shaped once and cached: text shaping is not free).
+     */
+    private String label(NanoVGManager nvg, PhiTitleBackgroundLibrary.Entry entry) {
+        String key = entry.key();
+        String cached = this.labelCache.get(key);
+
+        if (cached != null) {
+            return cached;
+        }
+
+        String name = entry.isBuiltin() ? BUILTIN_LABEL : entry.name();
+        String label = nvg.limitText(name, NAME_SIZE, Fonts.REGULAR, THUMB_WIDTH);
+        this.labelCache.put(key, label);
+        return label;
     }
 
     /**
@@ -431,7 +451,7 @@ public final class PhiBackgroundPanel {
             regionY = (textureHeight - regionHeight) * 0.5F;
         }
 
-        nvg.drawImageRegion(image, x, y, width, height, 0.0F,
+        nvg.drawImageRegion(image, x, y, width, height, PANEL_RADIUS,
                 regionX, regionY, regionWidth, regionHeight, textureWidth, textureHeight, 1.0F);
     }
 
@@ -446,8 +466,9 @@ public final class PhiBackgroundPanel {
     /**
      * @return true when the pointer rests on the button at the given position.
      */
-    private boolean containsButton(float buttonX, float buttonTop, int mouseX, int mouseY) {
-        return mouseX >= buttonX && mouseX <= buttonX + BUTTON_WIDTH
+    private boolean containsButton(float buttonX, float buttonTop, float buttonWidth,
+                                   int mouseX, int mouseY) {
+        return mouseX >= buttonX && mouseX <= buttonX + buttonWidth
                 && mouseY >= buttonTop && mouseY <= buttonTop + BUTTON_HEIGHT;
     }
 
@@ -469,23 +490,23 @@ public final class PhiBackgroundPanel {
 
         float panelX = width - (PANEL_MARGIN + PANEL_WIDTH) * this.progress;
         float buttonTop = height - PANEL_BOTTOM - BUTTON_HEIGHT;
-        float importX = panelX + CONTENT_PADDING;
-        float folderX = importX + BUTTON_WIDTH + BUTTON_GAP;
+        float half = PANEL_WIDTH * 0.5F;
+        float importX = panelX;
+        float folderX = panelX + half;
 
-        if (this.containsButton(importX, buttonTop, mouseX, mouseY)) {
+        if (this.containsButton(importX, buttonTop, half, mouseX, mouseY)) {
             this.importImages();
             return true;
         }
 
-        if (this.containsButton(folderX, buttonTop, mouseX, mouseY)) {
+        if (this.containsButton(folderX, buttonTop, half, mouseX, mouseY)) {
             this.library.openFolder();
             return true;
         }
 
         List<PhiTitleBackgroundLibrary.Entry> entries = this.library.entries();
         float listTop = PANEL_TOP + CONTENT_PADDING;
-        float buttonTopBound = buttonTop - BUTTON_MARGIN;
-        float listBottom = buttonTopBound;
+        float listBottom = buttonTop;
         float viewport = Math.max(1.0F, listBottom - listTop);
         float contentHeight = Math.max(0.0F, entries.size() * (ENTRY_HEIGHT + ENTRY_GAP) - ENTRY_GAP);
         this.scrollState.setContentSize(contentHeight, viewport);
