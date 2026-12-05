@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiMainMenu;
@@ -28,6 +29,9 @@ import org.lwjgl.opengl.Display;
  *       {@link GuiPhiTitleScreen}, and re-routes "close to nothing" while no world is loaded back to
  *       that same title screen (ESC on the title screen must not fall back to the vanilla menu).</li>
  *   <li>{@code runTick}: dispatches {@link EventTick} at the end of every frame, closing the event-bus loop.</li>
+ *   <li>{@code getLimitFramerate}: lifts the vanilla 30 fps cap of "no world + a screen" for the custom
+ *       title screen (see {@link #phi$titleScreenFramerate}), so the menu is not throttled by
+ *       {@code Display.sync(30)} regardless of how cheap its frame became.</li>
  *   <li>{@code shutdownMinecraftApplet}: triggers {@link PhiClient#stop()}.</li>
  * </ul>
  *
@@ -84,6 +88,28 @@ public class MixinMinecraft {
             if (!(mc.currentScreen instanceof GuiPhiTitleScreen)) {
                 mc.displayGuiScreen(new GuiPhiTitleScreen());
             }
+        }
+    }
+
+    /**
+     * Lifts the vanilla frame cap while the custom title screen is shown.
+     *
+     * <p>1.8.9 hard-codes 30 fps whenever no world is loaded but a screen is open
+     * ({@code getLimitFramerate()}), and {@code runGameLoop} feeds that value into
+     * {@code Display.sync}, so the main menu can never exceed 30 fps no matter how cheap its frame
+     * is. That is what made every rendering optimization of the title screen look ineffective. The
+     * custom title screen is a full client surface, so it follows the frame rate limit of the game
+     * settings instead: "unlimited" (the maximum slider value) disables the sync entirely, exactly
+     * like it does in a world.</p>
+     *
+     * @param cir the return value callback (the frame cap in fps).
+     */
+    @Inject(method = "getLimitFramerate", at = @At("HEAD"), cancellable = true)
+    private void phi$titleScreenFramerate(CallbackInfoReturnable<Integer> cir) {
+        Minecraft mc = Minecraft.getMinecraft();
+
+        if (mc.currentScreen instanceof GuiPhiTitleScreen) {
+            cir.setReturnValue(mc.gameSettings.limitFramerate);
         }
     }
 

@@ -228,6 +228,12 @@ public class GuiPhiTitleScreen extends GuiScreen {
 
                 GuiPhiTitleScreen.this.background.draw(nvg, resolution);
 
+                // The selected image may have been deleted from the folder: the backdrop falls back
+                // to the built-in artwork and the persisted selection is reset to match it.
+                if (GuiPhiTitleScreen.this.background.consumeSourceFallback()) {
+                    GuiPhiTitleScreen.this.library.fallBackToBuiltin();
+                }
+
                 if (GuiPhiTitleScreen.this.currentScene != null) {
                     GuiPhiTitleScreen.this.currentScene.drawScreen(
                             mouseX, mouseY, partialTicks, nvg, uiScale);

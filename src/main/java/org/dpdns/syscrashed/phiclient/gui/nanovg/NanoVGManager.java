@@ -233,8 +233,39 @@ public final class NanoVGManager implements NvgScope.State {
         return this.shapes.getFileImage(file);
     }
 
+    /**
+     * Returns the image handle of a file decoded down to {@code maxEdge} pixels.
+     *
+     * @param file    the image file.
+     * @param maxEdge the largest allowed edge of the decoded texture.
+     * @return the NanoVG image handle (0 on failure).
+     */
+    public int getFileImage(File file, int maxEdge) {
+        return this.shapes.getFileImage(file, maxEdge);
+    }
+
     public int[] getFileImageSize(File file) {
         return this.shapes.getFileImageSize(file);
+    }
+
+    /**
+     * Returns the pixel size of a file that was uploaded at the given maximum edge.
+     *
+     * @param file    the image file.
+     * @param maxEdge the maximum edge the file was uploaded with.
+     * @return the size as {@code {width, height}}, or {@code null} when it was not uploaded yet.
+     */
+    public int[] getFileImageSize(File file, int maxEdge) {
+        return this.shapes.getFileImageSize(file, maxEdge);
+    }
+
+    /**
+     * Releases every cached texture of a file that was deleted from the gallery.
+     *
+     * @param file the deleted file.
+     */
+    public void releaseFileImages(File file) {
+        this.shapes.releaseFileImages(file);
     }
 
     public void drawText(String text, float x, float y, int argb, float size, Font font) {

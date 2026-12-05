@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.dpdns.syscrashed.phiclient.gui.component.overlay.PlaylistRowRenderer;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.screen.GuiPhiTitleScreen;
@@ -25,9 +26,13 @@ import org.lwjgl.system.MemoryUtil;
  * through the system dialog and open the background folder in the file manager.</p>
  *
  * <p>The panel is a deliberate exception to the slanted shape language of the client: it and its
- * thumbnails are axis aligned rectangles. They keep a corner radius identical to the cards of the
- * hub, so the picker reads as part of the same interface, and they never use an outline - the levels
- * of the theme and the thumbnails themselves build the hierarchy.</p>
+ * thumbnails are axis aligned rectangles, but they nest their corner radii (12 / 8 / 6) instead of
+ * sharing one - a frame and the elements inside it only look balanced when the outer radius is the
+ * larger one. No outline is used anywhere: the levels of the theme and the thumbnails themselves
+ * build the hierarchy.</p>
+ *
+ * <p>Hovering an entry reveals a delete chip in the top right corner of its thumbnail, so images can
+ * be removed without leaving the game. The built-in artwork cannot be deleted.</p>
  *
  * <p>The panel is a chrome element of the title screen, not a scene: it lives in the screen, is
  * drawn between the current scene and the global overlays and is closed whenever the scene
@@ -87,10 +92,26 @@ public final class PhiBackgroundPanel {
     private static final float BUTTON_HEIGHT = 18.0F;
 
     /**
-     * Corner radius of the panel, of its thumbnails and of its buttons. It matches the cards of the
-     * hub (16 design pixels of the 1920 baseline, which is 8 in the scaled title screen space).
+     * Corner radius of the panel and of the outer corners of its buttons. It is deliberately larger
+     * than the radius of everything inside it: equally rounded frames look unbalanced, the
+     * concentric nesting (12 / 8 / 6) is what makes the panel read as a single object.
      */
-    private static final float PANEL_RADIUS = 8.0F;
+    private static final float PANEL_RADIUS = 12.0F;
+
+    /** Corner radius of the selection block around a thumbnail. */
+    private static final float SELECT_RADIUS = 8.0F;
+
+    /** Corner radius of a thumbnail (and of its placeholder). */
+    private static final float THUMB_RADIUS = 6.0F;
+
+    /** The largest edge a thumbnail is decoded at; a 160x90 box never needs more than this. */
+    private static final int THUMB_MAX_EDGE = 384;
+
+    /** Edge length of the delete chip of an entry. */
+    private static final float DELETE_SIZE = 12.0F;
+
+    /** Distance of the delete chip from the top right corner of a thumbnail. */
+    private static final float DELETE_INSET = 4.0F;
 
     /** The label of the import button. */
     private static final String IMPORT_LABEL = "+ Import";
@@ -122,6 +143,9 @@ public final class PhiBackgroundPanel {
 
     /** The truncated labels of the entries, keyed by entry key (text shaping is not free). */
     private final Map<String, String> labelCache = new HashMap<String, String>();
+
+    /** The file whose textures still have to be released after a deletion. */
+    private File pendingImageRelease;
 
     /** The hover amount of every entry (indexed like the entry list). */
     private float[] entryHover = new float[0];
@@ -210,6 +234,7 @@ public final class PhiBackgroundPanel {
      */
     public void draw(NanoVGManager nvg, int mouseX, int mouseY, float deltaMs) {
         this.update(deltaMs);
+        this.flushPendingImageRelease(nvg);
 
         if (this.progress <= 0.0F) {
             return;
@@ -272,11 +297,11 @@ public final class PhiBackgroundPanel {
             if (selected) {
                 nvg.drawRoundedRect(thumbX - SELECT_PADDING, entryTop - SELECT_PADDING,
                         THUMB_WIDTH + SELECT_PADDING * 2.0F, THUMB_HEIGHT + SELECT_PADDING * 2.0F,
-                        PANEL_RADIUS, PhiTheme.level5());
+                        SELECT_RADIUS, PhiTheme.level5());
             } else if (this.entryHover[i] > 0.0F) {
                 nvg.drawRoundedRect(thumbX - SELECT_PADDING, entryTop - SELECT_PADDING,
                         THUMB_WIDTH + SELECT_PADDING * 2.0F, THUMB_HEIGHT + SELECT_PADDING * 2.0F,
-                        PANEL_RADIUS, PhiTheme.withAlpha(PhiTheme.level4(), this.entryHover[i]));
+                        SELECT_RADIUS, PhiTheme.withAlpha(PhiTheme.level4(), this.entryHover[i]));
             }
 
             int[] image = this.image(nvg, entry);
@@ -285,9 +310,11 @@ public final class PhiBackgroundPanel {
                 drawCover(nvg, image[0], thumbX, entryTop, THUMB_WIDTH, THUMB_HEIGHT, image[1], image[2]);
             } else {
                 // The image is not decoded yet (the frame budget is spent) - a plain placeholder.
-                nvg.drawRoundedRect(thumbX, entryTop, THUMB_WIDTH, THUMB_HEIGHT, PANEL_RADIUS,
+                nvg.drawRoundedRect(thumbX, entryTop, THUMB_WIDTH, THUMB_HEIGHT, THUMB_RADIUS,
                         PhiTheme.level3());
             }
+
+            this.drawDeleteChip(nvg, entry, thumbX, entryTop, mouseX, mouseY, this.entryHover[i]);
 
             String label = this.label(nvg, entry);
 
@@ -341,6 +368,105 @@ public final class PhiBackgroundPanel {
     }
 
     /**
+     * Draws the delete chip of an entry. The built-in artwork cannot be deleted, and the chip only
+     * shows up while the entry is hovered, so the list stays quiet.
+     *
+     * @param nvg      the drawing context.
+     * @param entry    the entry.
+     * @param thumbX   the left edge of the thumbnail.
+     * @param entryTop the top edge of the thumbnail.
+     * @param mouseX   the pointer x.
+     * @param mouseY   the pointer y.
+     * @param hover    the hover progress of the entry.
+     */
+    private void drawDeleteChip(NanoVGManager nvg, PhiTitleBackgroundLibrary.Entry entry, float thumbX,
+                                float entryTop, int mouseX, int mouseY, float hover) {
+        if (entry.isBuiltin() || hover <= 0.5F) {
+            return;
+        }
+
+        float alpha = Math.min(1.0F, (hover - 0.5F) * 2.0F);
+        float chipX = deleteChipX(thumbX);
+        float chipY = deleteChipY(entryTop);
+        boolean chipHovered = contains(chipX, chipY, DELETE_SIZE, DELETE_SIZE, mouseX, mouseY);
+        int crossColor = PhiTheme.withAlpha(
+                chipHovered ? PhiTheme.textPrimary() : PhiTheme.textSecondary(), alpha);
+
+        nvg.drawRoundedRect(chipX, chipY, DELETE_SIZE, DELETE_SIZE, DELETE_SIZE * 0.5F,
+                PhiTheme.withAlpha(PhiTheme.level1(), 0.85F * alpha));
+        PlaylistRowRenderer.drawCross(nvg, chipX + DELETE_SIZE * 0.5F, chipY + DELETE_SIZE * 0.5F,
+                DELETE_SIZE * 0.3F, crossColor);
+    }
+
+    /**
+     * @param thumbX the left edge of the thumbnail.
+     * @return the left edge of the delete chip of that entry.
+     */
+    private static float deleteChipX(float thumbX) {
+        return thumbX + THUMB_WIDTH - DELETE_INSET - DELETE_SIZE;
+    }
+
+    /**
+     * @param entryTop the top edge of the thumbnail.
+     * @return the top edge of the delete chip of that entry.
+     */
+    private static float deleteChipY(float entryTop) {
+        return entryTop + DELETE_INSET;
+    }
+
+    /**
+     * Removes an entry from the gallery. The library deletes the file and rebuilds the list; when the
+     * deleted image was the backdrop, the built-in artwork takes over immediately.
+     *
+     * @param entry the entry to delete.
+     */
+    private void deleteEntry(PhiTitleBackgroundLibrary.Entry entry) {
+        String selectedBefore = this.library.current().key();
+
+        if (!this.library.delete(entry)) {
+            return;
+        }
+
+        this.imageCache.remove(entry.key());
+        this.labelCache.remove(entry.key());
+
+        // The textures of the deleted file are released on the next frame, once the backdrop has
+        // switched away from them.
+        this.pendingImageRelease = entry.file();
+
+        for (int i = 0; i < this.entryHover.length; i++) {
+            // The list shifted, so the cached hover progress no longer belongs to those rows.
+            this.entryHover[i] = 0.0F;
+        }
+
+        if (selectedBefore.equals(entry.key())) {
+            this.background.setSource(null);
+        }
+    }
+
+    /**
+     * @return true when the pointer is inside the given rectangle.
+     */
+    private static boolean contains(float x, float y, float width, float height,
+                                    int mouseX, int mouseY) {
+        return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height;
+    }
+
+    /**
+     * Releases the textures of a file that was deleted in the previous frame.
+     *
+     * @param nvg the drawing context.
+     */
+    private void flushPendingImageRelease(NanoVGManager nvg) {
+        if (this.pendingImageRelease == null) {
+            return;
+        }
+
+        nvg.releaseFileImages(this.pendingImageRelease);
+        this.pendingImageRelease = null;
+    }
+
+    /**
      * Returns the texture of an entry as {@code {handle, width, height}}. The lookup is a plain map
      * read on the entry key, so the frame never adds up paths nor stats the files of the library;
      * only a texture that is not uploaded yet costs one decode, and at most one of those is allowed
@@ -377,8 +503,11 @@ public final class PhiBackgroundPanel {
                 return null;
             }
 
-            handle = nvg.getFileImage(file);
-            size = nvg.getFileImageSize(file);
+            // Thumbnails are decoded at their own, much smaller maximum edge: uploading a full
+            // 2048-pixel texture (and generating its mipmaps) for a 160x90 box was what made the
+            // slide and the scroll stutter.
+            handle = nvg.getFileImage(file, THUMB_MAX_EDGE);
+            size = nvg.getFileImageSize(file, THUMB_MAX_EDGE);
         }
 
         if (handle == 0 || size == null) {
@@ -451,7 +580,7 @@ public final class PhiBackgroundPanel {
             regionY = (textureHeight - regionHeight) * 0.5F;
         }
 
-        nvg.drawImageRegion(image, x, y, width, height, PANEL_RADIUS,
+        nvg.drawImageRegion(image, x, y, width, height, THUMB_RADIUS,
                 regionX, regionY, regionWidth, regionHeight, textureWidth, textureHeight, 1.0F);
     }
 
@@ -520,6 +649,14 @@ public final class PhiBackgroundPanel {
 
             if (!this.containsEntry(thumbX, entryTop, mouseX, mouseY)) {
                 continue;
+            }
+
+            // The delete chip sits in the top right corner of the thumbnail and wins over the
+            // selection, so a delete never changes the backdrop by accident.
+            if (!entry.isBuiltin() && contains(deleteChipX(thumbX), deleteChipY(entryTop),
+                    DELETE_SIZE, DELETE_SIZE, mouseX, mouseY)) {
+                this.deleteEntry(entry);
+                return true;
             }
 
             this.select(entry);

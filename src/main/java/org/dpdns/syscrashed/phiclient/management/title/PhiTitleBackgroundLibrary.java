@@ -62,6 +62,12 @@ public final class PhiTitleBackgroundLibrary {
     /** The scanned entries in display order (built-in first, then files by name). */
     private final List<Entry> entries = new ArrayList<Entry>();
 
+    /**
+     * The unmodifiable view handed out by {@link #entries()}. It is created once and follows the
+     * backing list, so a frame never allocates a wrapper.
+     */
+    private final List<Entry> entryView = Collections.unmodifiableList(this.entries);
+
     /** The currently selected entry (never null after {@link #load()}). */
     private Entry currentEntry;
 
@@ -76,27 +82,32 @@ public final class PhiTitleBackgroundLibrary {
      */
     public void load() {
         String persisted = readPersisted();
+
+        this.currentEntry = null;
         rescan();
 
-        Entry found = null;
+        Entry found = find(persisted);
 
-        if (!BUILTIN.equals(persisted)) {
-            for (Entry entry : this.entries) {
-                if (!entry.isBuiltin() && entry.name().equals(persisted)) {
-                    found = entry;
-                    break;
-                }
-            }
+        if (found != null) {
+            this.currentEntry = found;
+            return;
         }
 
-        this.currentEntry = found != null ? found : builtinEntry();
+        this.currentEntry = builtinEntry();
+
+        if (!BUILTIN.equals(persisted)) {
+            // The persisted image was deleted while the client was closed: fall back for good.
+            PhiLogger.warn("PhiTitleBackgroundLibrary - the selected background " + persisted
+                    + " does not exist anymore, using the built-in artwork");
+            writePersisted(BUILTIN);
+        }
     }
 
     /**
-     * @return the scanned entries in display order (an unmodifiable view).
+     * @return the scanned entries in display order (an unmodifiable view that follows rescans).
      */
     public List<Entry> entries() {
-        return Collections.unmodifiableList(this.entries);
+        return this.entryView;
     }
 
     /**
@@ -131,10 +142,13 @@ public final class PhiTitleBackgroundLibrary {
      * exists.
      */
     public void rescan() {
+        String selectedKey = this.currentEntry == null ? BUILTIN : this.currentEntry.key();
+
         this.entries.clear();
         this.entries.add(new Entry(true, BUILTIN, null));
 
         if (!this.backgroundsDir.isDirectory()) {
+            this.currentEntry = builtinEntry();
             return;
         }
 
@@ -142,6 +156,7 @@ public final class PhiTitleBackgroundLibrary {
         File[] children = this.backgroundsDir.listFiles();
 
         if (children == null) {
+            this.currentEntry = builtinEntry();
             return;
         }
 
@@ -161,6 +176,87 @@ public final class PhiTitleBackgroundLibrary {
         for (File file : files) {
             this.entries.add(new Entry(false, file.getName(), file));
         }
+
+        // The scan rebuilds the entries, so the selection is re-attached by key; a selection whose
+        // image is gone falls back to the built-in artwork.
+        Entry found = find(selectedKey);
+        this.currentEntry = found != null ? found : builtinEntry();
+    }
+
+    /**
+     * Deletes the image of an entry on disk and rebuilds the list. The built-in artwork cannot be
+     * deleted. When the deleted image was the selected one, the selection falls back to the built-in
+     * artwork and the fallback is persisted.
+     *
+     * @param entry the entry to delete.
+     * @return true when the file was deleted.
+     */
+    public boolean delete(Entry entry) {
+        if (entry == null || entry.isBuiltin() || entry.file() == null) {
+            return false;
+        }
+
+        String selectedBefore = current().key();
+        String deletedName = entry.name();
+
+        try {
+            if (!Files.deleteIfExists(entry.file().toPath())) {
+                PhiLogger.warn("PhiTitleBackgroundLibrary - cannot delete " + deletedName
+                        + " (it does not exist anymore)");
+                rescan();
+                return false;
+            }
+        } catch (IOException e) {
+            PhiLogger.warn("PhiTitleBackgroundLibrary - cannot delete " + deletedName);
+            return false;
+        } catch (SecurityException e) {
+            PhiLogger.warn("PhiTitleBackgroundLibrary - cannot delete " + deletedName);
+            return false;
+        }
+
+        rescan();
+
+        if (!selectedBefore.equals(current().key())) {
+            writePersisted(current().key());
+        }
+
+        PhiLogger.info("PhiTitleBackgroundLibrary - deleted " + deletedName);
+        return true;
+    }
+
+    /**
+     * Resets the selection to the built-in artwork after the active image disappeared or broke, and
+     * persists the fallback. The list is rebuilt, so the missing file leaves the picker as well.
+     *
+     * @return true when the selection actually changed.
+     */
+    public boolean fallBackToBuiltin() {
+        if (this.currentEntry != null && this.currentEntry.isBuiltin()) {
+            return false;
+        }
+
+        rescan();
+        this.currentEntry = builtinEntry();
+        writePersisted(BUILTIN);
+        return true;
+    }
+
+    /**
+     * @param key the entry key.
+     * @return the entry with that key, or {@code null} when it is not in the list.
+     */
+    private Entry find(String key) {
+        if (key == null) {
+            return null;
+        }
+
+        for (Entry entry : this.entries) {
+            if (entry.key().equals(key)) {
+                return entry;
+            }
+        }
+
+        return null;
     }
 
     /**

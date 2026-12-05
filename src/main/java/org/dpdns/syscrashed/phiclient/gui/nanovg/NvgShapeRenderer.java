@@ -574,17 +574,32 @@ public final class NvgShapeRenderer implements NvgScope.State {
      * @return the NanoVG image handle (0 on failure).
      */
     public int getFileImage(File file) {
+        return getFileImage(file, RasterImages.DEFAULT_MAX_EDGE);
+    }
+
+    /**
+     * Like {@link #getFileImage(File)} but decodes the file down to {@code maxEdge} pixels, which is
+     * what thumbnails need: a 160x90 thumbnail would otherwise upload a full 2048-pixel texture (and
+     * generate its mipmaps) for every entry the picker touches - the main reason the panel opened and
+     * scrolled in visible hitches.
+     *
+     * @param file    the image file (PNG, JPEG, BMP or GIF).
+     * @param maxEdge the largest allowed edge of the decoded texture.
+     * @return the NanoVG image handle (0 on failure).
+     */
+    public int getFileImage(File file, int maxEdge) {
         if (file == null || !file.isFile()) {
             return 0;
         }
 
-        String key = file.getAbsolutePath() + "|" + file.lastModified() + "|" + file.length();
+        int edge = Math.max(16, maxEdge);
+        String key = fileKey(file, edge);
         Integer cached = this.fileImageCache.get(key);
         if (cached != null) {
             return cached;
         }
 
-        RasterImages.Raster raster = RasterImages.loadPng(file, RasterImages.DEFAULT_MAX_EDGE);
+        RasterImages.Raster raster = RasterImages.loadPng(file, edge);
         if (raster == null) {
             return 0;
         }
@@ -602,7 +617,7 @@ public final class NvgShapeRenderer implements NvgScope.State {
         }
 
         if (image != 0) {
-            evictSamePath(file.getAbsolutePath());
+            evictSamePath(file.getAbsolutePath(), fileStamp(file));
             this.fileImageCache.put(key, image);
             this.fileImageSizes.put(key, new int[] { raster.width, raster.height });
         }
@@ -618,29 +633,80 @@ public final class NvgShapeRenderer implements NvgScope.State {
      * @return the size as {@code {width, height}}, or {@code null} when the file was not uploaded yet.
      */
     public int[] getFileImageSize(File file) {
+        return getFileImageSize(file, RasterImages.DEFAULT_MAX_EDGE);
+    }
+
+    /**
+     * Returns the pixel size of an image file that was already uploaded at the given maximum edge.
+     *
+     * @param file    the image file.
+     * @param maxEdge the maximum edge the file was uploaded with.
+     * @return the size as {@code {width, height}}, or {@code null} when it was not uploaded yet.
+     */
+    public int[] getFileImageSize(File file, int maxEdge) {
         if (file == null || !file.isFile()) {
             return null;
         }
 
-        String key = file.getAbsolutePath() + "|" + file.lastModified() + "|" + file.length();
-        return this.fileImageSizes.get(key);
+        return this.fileImageSizes.get(fileKey(file, Math.max(16, maxEdge)));
     }
 
     /**
-     * Releases every cached texture of a given absolute path. When a file is re-imported under the
-     * same name, its previous texture would otherwise stay in the cache forever; this keeps the
-     * video memory from growing with each import.
-     *
-     * @param absolutePath the absolute path whose previous textures are released.
+     * @return the cache key of an image file at a given maximum edge.
      */
-    private void evictSamePath(String absolutePath) {
+    private static String fileKey(File file, int maxEdge) {
+        return file.getAbsolutePath() + "|" + fileStamp(file) + "|" + maxEdge;
+    }
+
+    /**
+     * @return the version stamp of a file ({@code lastModified|length}).
+     */
+    private static String fileStamp(File file) {
+        return file.lastModified() + "|" + file.length();
+    }
+
+    /**
+     * Releases the cached textures of a given absolute path that belong to an older version of the
+     * file. Textures of the same version are kept: the same image is uploaded at several maximum
+     * edges (the backdrop at full size, every thumbnail at a small one) and they must not evict each
+     * other, otherwise the handle one of the two holds would point at a released texture.
+     *
+     * @param absolutePath the absolute path whose outdated textures are released.
+     * @param stamp        the version stamp of the file that was just uploaded.
+     */
+    private void evictSamePath(String absolutePath, String stamp) {
         String prefix = absolutePath + "|";
+        evictFileImages(prefix, prefix + stamp + "|");
+    }
+
+    /**
+     * Releases every cached texture of a file, whatever its version and maximum edge. It is called
+     * when the user deletes an image from the gallery, so neither the video memory nor a dangling
+     * handle survives the deletion.
+     *
+     * @param file the deleted file.
+     */
+    public void releaseFileImages(File file) {
+        if (file == null) {
+            return;
+        }
+
+        String prefix = file.getAbsolutePath() + "|";
+        evictFileImages(prefix, null);
+    }
+
+    /**
+     * @param prefix the key prefix of the file.
+     * @param keep   the key prefix that must stay cached, or {@code null} to release everything.
+     */
+    private void evictFileImages(String prefix, String keep) {
         java.util.Iterator<java.util.Map.Entry<String, Integer>> iterator = this.fileImageCache.entrySet().iterator();
 
         while (iterator.hasNext()) {
             java.util.Map.Entry<String, Integer> entry = iterator.next();
 
-            if (entry.getKey().startsWith(prefix)) {
+            if (entry.getKey().startsWith(prefix)
+                    && (keep == null || !entry.getKey().startsWith(keep))) {
                 this.deleteImage(entry.getValue());
                 iterator.remove();
                 this.fileImageSizes.remove(entry.getKey());

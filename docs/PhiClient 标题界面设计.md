@@ -144,6 +144,7 @@ float left = leftEdgeAt(groupX, buttonTop, 112, top);
 1. 覆盖层（IAC、Quit）命中优先于场景按钮。
 2. 斜形元素用 `PhiSkew.contains`，方形覆盖层用普通矩形命中；`mouseClicked` 与绘制必须同源（同一批常量），否则视觉与点击区错位。
 3. `doesGuiPauseGame()` 返回 `false`。
+4. 主菜单帧率上限：vanilla 在「无世界 + 有界面」时把 `Minecraft#getLimitFramerate()` 固定返回 30，`runGameLoop` 再用 `Display.sync(30)` 限帧，因此标题页永远只有 30 FPS，任何渲染优化的收益都看不出来。`MixinMinecraft#phi$titleScreenFramerate` 在 `GuiPhiTitleScreen` 显示期间改为返回 `gameSettings.limitFramerate`（滑条拉到最大时不加 `Display.sync`，等同无限制），与游戏内一致。
 
 ## 八、背景参数（阶段 1 定稿）
 
@@ -175,4 +176,5 @@ float left = leftEdgeAt(groupX, buttonTop, 112, top);
 |---|---|---|
 | 2026-12-05 | 第一轮 | IAC/Quit 方形化（20×20、贴边 6 px）、Quit 矢量叉号、右下版权行、SMO 斜列 |
 | 2026-12-05 | 第二轮 | SMO 改为 Multiplayer 形心居中；叉号 0.28 → 0.20；标题页圆角改尺寸比例（按钮 0.4 / 覆盖层 0.35）；背景图替换 |
+| 2026-12-05 | 第三轮 | 背景选择器：面板/选中块/缩略图 12/8/6 同心圆角、缩略图 384 降采样、GUI 内删除图片、删图/缺图回退内置并持久化、解除主菜单 30 FPS 上限 |
 

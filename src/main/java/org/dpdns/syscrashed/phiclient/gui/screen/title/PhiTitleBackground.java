@@ -17,9 +17,11 @@ import net.minecraft.client.gui.ScaledResolution;
  *
  * <p>Stage 1 drew the built-in Phigros artwork; stage 2 makes the source switchable between the
  * built-in resource and a user image file on disk. The source is requested with {@link #setSource}
- * and committed only when the image decodes successfully: on a broken file the previous source stays
- * on screen and the failure is reported once per source. The pixel size of the active source is
- * decoded once (and recomputed on a switch) to compute the cover crop.</p>
+ * and committed only when the image decodes successfully. A source that disappears while it is
+ * active (the user deletes the file from the folder) or that cannot be decoded falls back to the
+ * built-in artwork in the same frame instead of degrading into a black screen, and the failure is
+ * reported once per source. The pixel size of the active source is decoded once (and recomputed on a
+ * switch) to compute the cover crop.</p>
  *
  * <p>The parallax is an exact port of Soar's {@code SimpleAnimation} at speed 16: the value moves
  * towards the raw LWJGL mouse coordinate by {@code |diff| * 0.035 * speed} per {@code 50}
@@ -53,20 +55,30 @@ public final class PhiTitleBackground {
     /** Scrim drawn over the artwork: rgba(8, 9, 12, 0.30). */
     private static final int SCRIM = 0x4D08090C;
 
+    /** The edge the aspect ratio of a file source is probed at (only the ratio is needed). */
+    private static final int SIZE_PROBE_EDGE = 256;
+
     /** The requested source ({@code null} = the built-in resource). */
     private File sourceFile;
 
-    /** The last successfully drawn source ({@code null} = the built-in resource). */
+    /** The source whose texture handle is cached ({@code null} = the built-in resource). */
     private File activeFile;
 
-    /** True once a source has been committed (so a broken request can fall back). */
-    private boolean hasActive;
+    /**
+     * The texture handle of {@link #activeFile}. Caching it keeps the frame free of file system
+     * calls (the handle used to be looked up through three stats per frame) but still lets the
+     * backdrop notice that the file disappeared, so it never turns black.
+     */
+    private int activeImage;
 
     /** Pixel size of the active source, decoded once and recomputed on a switch. */
     private int[] dimensions;
 
     /** The identifier of the source already reported as missing (reported once per source). */
     private String warnedSource;
+
+    /** Set when the requested image was gone and the built-in artwork took over. */
+    private boolean fellBackToBuiltin;
 
     private float parallaxX;
     private float parallaxY;
@@ -105,34 +117,77 @@ public final class PhiTitleBackground {
         float screenWidth = resolution.getScaledWidth();
         float screenHeight = resolution.getScaledHeight();
 
-        File requested = this.sourceFile;
-        int image = loadImage(nvg, requested);
+        int image = resolveImage(nvg);
+
+        if (image == 0 && this.sourceFile != null) {
+            // The requested image disappeared (the user deleted it from the folder) or cannot be
+            // decoded: the built-in artwork takes over in the same frame, so the backdrop never
+            // degrades into a black scrim.
+            warnOnce(sourceId(this.sourceFile));
+            this.commitBuiltin();
+            this.fellBackToBuiltin = true;
+            image = resolveImage(nvg);
+        }
 
         if (image != 0) {
-            boolean changed = !this.hasActive || !sameSource(this.activeFile, requested);
-
-            this.activeFile = requested;
-            this.hasActive = true;
-            this.warnedSource = null;
-
-            if (changed) {
-                this.dimensions = null;
-            }
-
             drawBackdrop(nvg, image, screenWidth, screenHeight);
-        } else {
-            warnOnce(sourceId(requested));
-
-            if (this.hasActive && !sameSource(this.activeFile, requested)) {
-                int fallback = loadImage(nvg, this.activeFile);
-
-                if (fallback != 0) {
-                    drawBackdrop(nvg, fallback, screenWidth, screenHeight);
-                }
-            }
         }
 
         nvg.drawRect(0.0F, 0.0F, screenWidth, screenHeight, SCRIM);
+    }
+
+    /**
+     * @return true exactly once after the requested image fell back to the built-in artwork, so the
+     *         owner can reset the persisted selection.
+     */
+    public boolean consumeSourceFallback() {
+        if (!this.fellBackToBuiltin) {
+            return false;
+        }
+
+        this.fellBackToBuiltin = false;
+        return true;
+    }
+
+    /**
+     * Resolves the texture handle of the requested source, uploading it at most once. A file source
+     * is validated against the disk before its cached handle is reused.
+     *
+     * @param nvg the drawing context.
+     * @return the handle, or {@code 0} when the source cannot be drawn.
+     */
+    private int resolveImage(NanoVGManager nvg) {
+        File requested = this.sourceFile;
+
+        if (requested != null && !requested.isFile()) {
+            return 0;
+        }
+
+        if (this.activeImage != 0 && sameSource(this.activeFile, requested)) {
+            return this.activeImage;
+        }
+
+        int image = loadImage(nvg, requested);
+
+        if (image == 0) {
+            return 0;
+        }
+
+        this.activeImage = image;
+        this.activeFile = requested;
+        this.dimensions = null;
+        this.warnedSource = null;
+        return image;
+    }
+
+    /**
+     * Commits the built-in artwork as the active source after the requested image vanished.
+     */
+    private void commitBuiltin() {
+        this.sourceFile = null;
+        this.activeFile = null;
+        this.activeImage = 0;
+        this.dimensions = null;
     }
 
     /**
@@ -256,8 +311,9 @@ public final class PhiTitleBackground {
     }
 
     /**
-     * Decodes the active source once to learn its pixel size; the decoded buffer is released
-     * immediately (NanoVG keeps its own copy of the texture).
+     * Decodes the active source once to learn its aspect ratio; the decoded buffer is released
+     * immediately (NanoVG keeps its own copy of the texture). Only the aspect matters for the cover
+     * crop, so the probe decodes at a small edge instead of the full texture size.
      */
     private void ensureDimensions() {
         if (this.dimensions != null) {
@@ -269,7 +325,7 @@ public final class PhiTitleBackground {
         if (this.activeFile == null) {
             raster = RasterImages.loadPng(RESOURCE, PhiTitleBackground.class);
         } else {
-            raster = RasterImages.loadPng(this.activeFile, RasterImages.DEFAULT_MAX_EDGE);
+            raster = RasterImages.loadPng(this.activeFile, SIZE_PROBE_EDGE);
         }
 
         if (raster == null) {
