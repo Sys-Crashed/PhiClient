@@ -25,18 +25,11 @@ import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
  * sheared</b>: the diamond outline and the glow of the logo must not be distorted by the
  * parallelogram of the global shape.</p>
  *
- * <p><b>Animation hook (for the theme switch):</b> {@link #draw(NanoVGManager, float, float, float)}
- * currently swaps the variant instantly. A smooth transition between the two variants is designed
- * separately - the pieces it needs are:</p>
- * <ul>
- *   <li>{@link #getImage(NanoVGManager, boolean)} - both image handles (they are cached by path).</li>
- *   <li>{@link PhiTheme#isTransitioning()} / {@link PhiTheme#transition()} - whether a theme change
- *       is running and its progress (0 = the old theme, 1 = the new one).</li>
- *   <li>{@link PhiTheme#previous()} / {@link PhiTheme#active()} - the palette the change comes from
- *       and goes to; the direction is {@code PhiTheme.previous() == PhiTheme.LIGHT}.</li>
- *   <li>The window itself is wiped diagonally during a theme change, so a diagonal wipe or a
- *       cross fade of the mark would follow the same motion.</li>
- * </ul>
+ * <p><b>Theme transition:</b> the two variants share the 300ms theme transition of the window. While
+ * it runs, the old variant fades out and the new one fades in, eased by {@link #transitionEase(float)};
+ * both of them also breathe by three percent around the center of the mark (the old one grows, the new
+ * one settles). No scissors and no global alpha are involved, so the drawing state of the caller is
+ * left untouched.</p>
  *
  * <p><b>The mark is purely decorative:</b> it is not part of the hit testing, it has no hover, no
  * click and no tooltip, and it never changes the selected page.</p>
@@ -48,6 +41,7 @@ import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
  *   <li>{@link #getImage(NanoVGManager, boolean)} - the variant of one theme.</li>
  *   <li>{@link #draw(NanoVGManager, float, float, float)} - draws the mark of the active theme as a
  *       centered, upright square; returns false while the bitmap is not available yet.</li>
+ *   <li>{@link #transitionEase(float)} - the smoothstep easing of the theme transition.</li>
  * </ul>
  */
 public final class PhiLogoRenderer {
@@ -84,10 +78,11 @@ public final class PhiLogoRenderer {
     }
 
     /**
-     * Draws the brand mark of the active theme as a centered, upright square.
+     * Draws the brand mark as a centered, upright square.
      *
-     * <p>The variant is currently swapped instantly when the theme changes - the smooth transition
-     * between the two variants is designed separately (see the class comment for the hook).</p>
+     * <p>Outside of a theme change only the variant of the active theme is drawn. While the theme
+     * changes, the old and the new variant are cross faded with an eased alpha and a three percent
+     * scale breath around the center of the mark.</p>
      *
      * @param nvg     the NanoVG drawing context.
      * @param centerX the x of the center of the square (see the class contract).
@@ -96,14 +91,70 @@ public final class PhiLogoRenderer {
      * @return true if the mark was drawn, false while the bitmap is not available yet.
      */
     public boolean draw(NanoVGManager nvg, float centerX, float top, float size) {
-        int image = getImage(nvg, PhiTheme.isLight());
-        if (image == 0) {
+        if (!PhiTheme.isTransitioning()) {
+            return drawVariant(nvg, getImage(nvg, PhiTheme.isLight()), centerX, top, size, 1.0F, 1.0F);
+        }
+
+        // The theme is changing: the old variant fades out and the new one fades in, with a very
+        // small scale breath around the center of the mark. The progress is the same one the window
+        // uses for its diagonal wipe, so both motions end together.
+        float t = transitionEase(PhiTheme.transition());
+        boolean fromLight = PhiTheme.previous() == PhiTheme.LIGHT;
+
+        int oldImage = getImage(nvg, fromLight);
+        int newImage = getImage(nvg, !fromLight);
+
+        // If one variant is not decoded yet, the other one is shown without any animation - the mark
+        // must never disappear during a theme change.
+        if (oldImage == 0 || newImage == 0) {
+            int fallback = oldImage != 0 ? oldImage : newImage;
+            return drawVariant(nvg, fallback, centerX, top, size, 1.0F, 1.0F);
+        }
+
+        drawVariant(nvg, oldImage, centerX, top, size, 1.0F - t, 1.0F + 0.03F * t);
+        drawVariant(nvg, newImage, centerX, top, size, t, 0.97F + 0.03F * t);
+
+        return true;
+    }
+
+    /**
+     * Draws one variant of the mark.
+     *
+     * @param nvg     the NanoVG drawing context.
+     * @param image   the NanoVG image handle (0 is ignored).
+     * @param centerX the x of the center of the mark.
+     * @param top     the top y of the unscaled mark.
+     * @param size    the edge length of the unscaled mark.
+     * @param alpha   the alpha of the variant.
+     * @param scale   the scale of the variant (the mark keeps its center).
+     * @return true if the variant was drawn.
+     */
+    private boolean drawVariant(NanoVGManager nvg, int image, float centerX, float top, float size,
+                                float alpha, float scale) {
+        if (image == 0 || alpha <= 0.001F) {
             return false;
         }
 
-        // A plain square that is not sheared - like the portrait of the player.
-        nvg.drawImage(image, centerX - size * 0.5F, top, size, size, 1.0F);
+        // The breath is expressed by the target rectangle instead of a NanoVG transform, so no state
+        // of the caller is changed: the mark stays an upright square that is centered on the axis of
+        // the band.
+        float targetSize = size * scale;
+        float centerY = top + size * 0.5F;
+
+        nvg.drawImage(image, centerX - targetSize * 0.5F, centerY - targetSize * 0.5F,
+                targetSize, targetSize, alpha);
 
         return true;
+    }
+
+    /**
+     * Eases the progress of the theme transition (smoothstep).
+     *
+     * @param progress the progress of the transition (0 = the old theme, 1 = the new one).
+     * @return the eased progress, clamped to [0, 1].
+     */
+    public static float transitionEase(float progress) {
+        float t = Math.max(0.0F, Math.min(1.0F, progress));
+        return t * t * (3.0F - 2.0F * t);
     }
 }
