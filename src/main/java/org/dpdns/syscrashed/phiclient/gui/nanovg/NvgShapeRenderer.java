@@ -11,6 +11,7 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Font;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.FontManager;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+import org.dpdns.syscrashed.phiclient.utils.RasterImages;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.nanovg.NSVGImage;
 import org.lwjgl.nanovg.NVGColor;
@@ -38,6 +39,12 @@ public final class NvgShapeRenderer implements NvgScope.State {
     /** The lifecycle of the NanoVG context (it owns the handle). */
     private final NvgContextLifecycle lifecycle;
 
+    /**
+     * The flag that lets NanoVG generate mipmaps for an uploaded image
+     * ({@code NVG_IMAGE_GENERATE_MIPMAPS}).
+     */
+    private static final int IMAGE_FLAGS_MIPMAPS = 1;
+
     /** The reusable color objects. */
     private final NvgColors colors;
 
@@ -55,6 +62,9 @@ public final class NvgShapeRenderer implements NvgScope.State {
 
     /** The NanoVG images that were rasterized from SVG resources. */
     private final java.util.Map<String, Integer> svgCache = new java.util.HashMap<String, Integer>();
+
+    /** The NanoVG images that were decoded from bitmap resources of the class path. */
+    private final java.util.Map<String, Integer> rasterCache = new java.util.HashMap<String, Integer>();
 
     /**
      * @param lifecycle the lifecycle of the NanoVG context.
@@ -100,6 +110,11 @@ public final class NvgShapeRenderer implements NvgScope.State {
             this.deleteImage(image);
         }
         this.svgCache.clear();
+
+        for (Integer image : this.rasterCache.values()) {
+            this.deleteImage(image);
+        }
+        this.rasterCache.clear();
     }
 
     // ------------------------------------------------------------------ drawing
@@ -485,6 +500,47 @@ public final class NvgShapeRenderer implements NvgScope.State {
 
         if (image != 0) {
             this.svgCache.put(key, image);
+        }
+
+        return image;
+    }
+
+    /**
+     * Decodes a bitmap of the class path into a NanoVG image and returns its handle. The image is
+     * cached until the NanoVG context is destroyed.
+     *
+     * <p>The bitmap is read from the class path instead of the resource manager of Minecraft, because
+     * the 1.8.9 resource manager only knows the {@code minecraft} domain. The texture is uploaded with
+     * mipmaps, so the image stays sharp when it is scaled down.</p>
+     *
+     * @param resourcePath the absolute path of the resource (for example {@code /assets/x/y.png}).
+     * @return the NanoVG image handle (0 on failure).
+     */
+    public int getRasterImage(String resourcePath) {
+        Integer cached = this.rasterCache.get(resourcePath);
+        if (cached != null) {
+            return cached;
+        }
+
+        RasterImages.Raster raster = RasterImages.loadPng(resourcePath, NvgShapeRenderer.class);
+        if (raster == null) {
+            return 0;
+        }
+
+        int image = 0;
+
+        try {
+            image = NanoVG.nvgCreateImageRGBA(this.lifecycle.getContext(), raster.width, raster.height,
+                    IMAGE_FLAGS_MIPMAPS, raster.pixels);
+        } catch (Throwable t) {
+            PhiLogger.error("Failed to upload the image " + resourcePath, t);
+            image = 0;
+        } finally {
+            MemoryUtil.memFree(raster.pixels);
+        }
+
+        if (image != 0) {
+            this.rasterCache.put(resourcePath, image);
         }
 
         return image;

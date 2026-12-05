@@ -45,10 +45,10 @@ public final class PhiMetrics {
     public static final float NAV_PADDING = 8.0F;
 
     /** Edge length of the brand mark at the top of the navigation band (a plain square). */
-    public static final float NAV_LOGO_SIZE = 64.0F;
+    public static final float NAV_LOGO_SIZE = 72.0F;
 
     /** Vertical gap between the brand mark and the first navigation entry. */
-    public static final float NAV_LOGO_GAP = 12.0F;
+    public static final float NAV_LOGO_GAP = 8.0F;
 
     /** Corner radius of the hub window and of the content cards. */
     public static final float CORNER_RADIUS = 16.0F;

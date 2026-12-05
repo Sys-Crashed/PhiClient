@@ -224,6 +224,10 @@ public final class NanoVGManager implements NvgScope.State {
         return this.shapes.getSvgImage(resourcePath, size, tint);
     }
 
+    public int getRasterImage(String resourcePath) {
+        return this.shapes.getRasterImage(resourcePath);
+    }
+
     public void drawText(String text, float x, float y, int argb, float size, Font font) {
         this.texts.drawText(text, x, y, argb, size, font);
     }
