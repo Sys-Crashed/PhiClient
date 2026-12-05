@@ -108,13 +108,13 @@ public final class PhiBackgroundPanel {
     private static final int THUMB_MAX_EDGE = 384;
 
     /** Edge length of the delete chip of an entry. */
-    private static final float DELETE_SIZE = 10.0F;
+    private static final float DELETE_SIZE = 9.0F;
 
     /**
      * Half extent of the cross inside the delete chip, as a fraction of the chip edge. It leaves a
      * visible ring of the chip surface around the glyph, so the icon does not touch its edge.
      */
-    private static final float DELETE_CROSS_RATIO = 0.28F;
+    private static final float DELETE_CROSS_RATIO = 0.25F;
 
     /** Distance of the delete chip from the top right corner of a thumbnail. */
     private static final float DELETE_INSET = 4.0F;
@@ -123,7 +123,7 @@ public final class PhiBackgroundPanel {
      * Extra hit area around the delete chip. The chip itself is small, so the click box is inflated
      * to keep it comfortable to hit without making the icon visually bigger.
      */
-    private static final float DELETE_HIT_PADDING = 2.0F;
+    private static final float DELETE_HIT_PADDING = 3.0F;
 
     /** The label of the import button. */
     private static final String IMPORT_LABEL = "+ Import";
@@ -284,16 +284,19 @@ public final class PhiBackgroundPanel {
     }
 
     /**
-     * @return the top edge of the entry list, below the 20x20 edge overlays.
+     * @return the top edge of the entry list, which is also the top of its mask. It sits one
+     *         {@link #SELECT_PADDING} above the content, so the overhang of the selection block of
+     *         the first entry stays inside the mask and keeps the same distance to the panel edge as
+     *         it has on the left and on the right.
      */
     private static float listTopY() {
-        return PANEL_TOP + CONTENT_PADDING;
+        return PANEL_TOP + CONTENT_PADDING - SELECT_PADDING;
     }
 
     /**
      * @param count the number of entries.
-     * @return the total height of the entry list. Both ends carry one {@link #SELECT_PADDING} of
-     *         extra room, so the highlight block of the first and the last entry can overhang their
+     * @return the total height of the entry list. It carries one {@link #SELECT_PADDING} of extra
+     *         room at the bottom, so the highlight block of the last entry can overhang its
      *         thumbnail without being cut off by the list mask.
      */
     private static float contentHeightFor(int count) {
@@ -301,7 +304,7 @@ public final class PhiBackgroundPanel {
             return 0.0F;
         }
 
-        return count * (ENTRY_HEIGHT + ENTRY_GAP) - ENTRY_GAP + SELECT_PADDING * 2.0F;
+        return count * (ENTRY_HEIGHT + ENTRY_GAP) - ENTRY_GAP + SELECT_PADDING;
     }
 
     /**
@@ -317,10 +320,6 @@ public final class PhiBackgroundPanel {
 
         this.scrollState.setContentSize(contentHeightFor(entries.size()), viewport);
 
-        // The list starts one selection padding below the mask: the highlight block of an entry
-        // overhangs its thumbnail by that amount, and without the inset the block of the first
-        // entry was cut off along the top edge of the list.
-        float contentTop = listTop + SELECT_PADDING;
         float offset = this.scrollState.getOffset();
         float thumbX = panelX + CONTENT_PADDING;
         String currentKey = this.library.current().key();
@@ -334,7 +333,7 @@ public final class PhiBackgroundPanel {
 
         for (int i = 0; i < entries.size(); i++) {
             PhiTitleBackgroundLibrary.Entry entry = entries.get(i);
-            float entryTop = contentTop + i * (ENTRY_HEIGHT + ENTRY_GAP) - offset;
+            float entryTop = listTop + i * (ENTRY_HEIGHT + ENTRY_GAP) - offset;
 
             if (entryTop + ENTRY_HEIGHT < listTop || entryTop > listBottom) {
                 continue; // outside of the viewport
@@ -706,13 +705,12 @@ public final class PhiBackgroundPanel {
         float viewport = Math.max(1.0F, listBottom - listTop);
         this.scrollState.setContentSize(contentHeightFor(entries.size()), viewport);
 
-        float contentTop = listTop + SELECT_PADDING;
         float offset = this.scrollState.getOffset();
         float thumbX = panelX + CONTENT_PADDING;
 
         for (int i = 0; i < entries.size(); i++) {
             PhiTitleBackgroundLibrary.Entry entry = entries.get(i);
-            float entryTop = contentTop + i * (ENTRY_HEIGHT + ENTRY_GAP) - offset;
+            float entryTop = listTop + i * (ENTRY_HEIGHT + ENTRY_GAP) - offset;
 
             if (!this.containsEntry(thumbX, entryTop, mouseX, mouseY)) {
                 continue;

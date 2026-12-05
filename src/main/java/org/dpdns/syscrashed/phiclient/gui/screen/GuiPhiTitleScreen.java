@@ -94,6 +94,9 @@ public class GuiPhiTitleScreen extends GuiScreen {
     /** Gap between the copyright line and the left edge of the background picker while it is open. */
     private static final float COPYRIGHT_PANEL_GAP = 4.0F;
 
+    /** Minimum gap between the version line and the copyright line. */
+    private static final float COPYRIGHT_VERSION_GAP = 8.0F;
+
     /** Color of the version line. */
     private static final int VERSION = 0xFFFFFFFF;
 
@@ -337,14 +340,22 @@ public class GuiPhiTitleScreen extends GuiScreen {
         String copyright = "Copyright Mojang AB. Do not distribute!";
         float copyrightRight = width - 4.0F - this.panel.getReservedWidth()
                 - COPYRIGHT_PANEL_GAP * this.panel.getProgress();
-        float copyrightX = copyrightRight - nvg.textWidth(copyright, VERSION_FONT_SIZE, Fonts.REGULAR);
+        float copyrightLeft = 5.0F + nvg.textWidth(version, VERSION_FONT_SIZE, Fonts.REGULAR)
+                + COPYRIGHT_VERSION_GAP;
 
-        // The two lines share one baseline height, so the copyright line is skipped as soon as
-        // the window gets narrow enough for them to meet.
-        if (copyrightX > 5.0F + nvg.textWidth(version, VERSION_FONT_SIZE, Fonts.REGULAR)) {
-            nvg.drawText(copyright, copyrightX + 1.0F, versionY + 1.0F,
+        // Being pushed left can make the line run into the version line on a narrow window. It is
+        // shortened with an ellipsis instead of being dropped, so the credit never disappears while
+        // there is room for at least a few characters. The tail is cut first, so the remaining text
+        // still starts with "Copyright ...".
+        String fitted = nvg.limitText(copyright, VERSION_FONT_SIZE, Fonts.REGULAR,
+                copyrightRight - copyrightLeft);
+
+        if (!fitted.isEmpty()) {
+            float copyrightX = copyrightRight - nvg.textWidth(fitted, VERSION_FONT_SIZE, Fonts.REGULAR);
+
+            nvg.drawText(fitted, copyrightX + 1.0F, versionY + 1.0F,
                     VERSION_SHADOW, VERSION_FONT_SIZE, Fonts.REGULAR);
-            nvg.drawText(copyright, copyrightX, versionY, VERSION, VERSION_FONT_SIZE, Fonts.REGULAR);
+            nvg.drawText(fitted, copyrightX, versionY, VERSION, VERSION_FONT_SIZE, Fonts.REGULAR);
         }
     }
 

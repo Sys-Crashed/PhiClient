@@ -138,7 +138,7 @@ float left = leftEdgeAt(groupX, buttonTop, 112, top);
 | 版本行 | `(4, H − 12)`：`PhiClient v<version> for Minecraft <mc_version>` |
 | 版权行 | 右对齐 `x = W − 4 − textWidth(...)`，`y = H − 12`：`Copyright Mojang AB. Do not distribute!` |
 | 版权行让位 | 背景选择器打开时整行左移、不淡出不隐藏：`right = W − 4 − (186 + 4) × progress`，即右端停在面板左缘外 8 px，与面板同一 `progress` 同步挤开 |
-| 重叠兜底 | 若 `copyrightX ≤ 5 + textWidth(版本行)` 则整行跳过 |
+| 重叠兜底 | 可用宽度 = `right − (版本行右端 + 8)`；用 `nvg.limitText` 从尾部截断并加省略号，仍右对齐，只要放得下一个省略号就照常显示；只有极端窄窗口才返回空串（整行省略） |
 
 ## 七、输入与状态要点
 
@@ -179,4 +179,5 @@ float left = leftEdgeAt(groupX, buttonTop, 112, top);
 | 2026-12-05 | 第二轮 | SMO 改为 Multiplayer 形心居中；叉号 0.28 → 0.20；标题页圆角改尺寸比例（按钮 0.4 / 覆盖层 0.35）；背景图替换 |
 | 2026-12-05 | 第三轮 | 背景选择器：面板/选中块/缩略图 12/8/6 同心圆角、缩略图 384 降采样、GUI 内删除图片、删图/缺图回退内置并持久化、解除主菜单 30 FPS 上限 |
 | 2026-12-06 | 第四轮 | 列表内容顶部预留 `SELECT_PADDING`（首项选中块 168×98 不再被遮罩切顶）；删除叉号 12 → 10 px、叉号比例 0.30 → 0.28；版权行改为被面板挤开而非隐藏 |
+| 2026-12-06 | 第五轮 | 版权行与版本行相撞改为省略号截断（不再整行消失）；遮罩顶改为 `PANEL_TOP + CONTENT_PADDING − SELECT_PADDING`、内容不再整体下移，选中块到面板四边间距统一 6 px；删除叉号 10 → 9 px、叉号比例 0.28 → 0.25、命中区补偿 3 px |
 
