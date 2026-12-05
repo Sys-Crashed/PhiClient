@@ -5,15 +5,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.dpdns.syscrashed.phiclient.PhiClient;
+import org.dpdns.syscrashed.phiclient.gui.component.overlay.PlaylistRowRenderer;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
-import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.screen.title.PhiTitleBackground;
 import org.dpdns.syscrashed.phiclient.gui.screen.title.PhiTitleScene;
 import org.dpdns.syscrashed.phiclient.gui.screen.title.scene.MainTitleScene;
+import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.HoverTint;
-import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
@@ -35,17 +35,23 @@ public class GuiPhiTitleScreen extends GuiScreen {
     /** Duration of the entrance fade (milliseconds). */
     private static final float FADE_MS = 400.0F;
 
-    /** Edge length of the close button. */
-    private static final float CLOSE_SIZE = 22.0F;
+    /** Edge length of the close button; it matches the account placeholder for symmetry. */
+    private static final float CLOSE_SIZE = 20.0F;
 
-    /** Distance of the close button to the right edge. */
-    private static final float CLOSE_MARGIN = 28.0F;
+    /** Distance of the close button to the right edge; it matches the account margin. */
+    private static final float CLOSE_MARGIN = 6.0F;
 
     /** Distance of the close button to the top edge. */
     private static final float CLOSE_TOP = 6.0F;
 
-    /** Size of the glyph of the close button. */
-    private static final float CLOSE_FONT_SIZE = 12.0F;
+    /** Half extent of the cross glyph, as a fraction of the edge of the close button. */
+    private static final float CLOSE_CROSS_RATIO = 0.20F;
+
+    /**
+     * Corner radius of an overlay as a fraction of its edge length. The radius adapts to the
+     * element size instead of the window scale, so the squares read the same on every window size.
+     */
+    private static final float OVERLAY_RADIUS_RATIO = 0.35F;
 
     /** Edge length of the account placeholder. */
     private static final float ACCOUNT_SIZE = 20.0F;
@@ -61,9 +67,6 @@ public class GuiPhiTitleScreen extends GuiScreen {
 
     /** Fill of the close button and of the account placeholder: rgba(230, 230, 230, 0.35). */
     private static final int OVERLAY_FILL = 0x59E6E6E6;
-
-    /** Color of the glyph of the close button. */
-    private static final int CLOSE_GLYPH = 0xFFFFFFFF;
 
     /** Color of the hover feedback of the overlays. */
     private static final int OVERLAY_FEEDBACK = 0x59FFFFFF;
@@ -82,10 +85,6 @@ public class GuiPhiTitleScreen extends GuiScreen {
     private final PhiTitleBackground background = new PhiTitleBackground();
 
     private final List<PhiTitleScene> scenes = new ArrayList<PhiTitleScene>();
-
-    private final PhiSheen closeSheen = new PhiSheen();
-
-    private final PhiSheen accountSheen = new PhiSheen();
 
     private PhiTitleScene currentScene;
 
@@ -206,51 +205,52 @@ public class GuiPhiTitleScreen extends GuiScreen {
 
     /**
      * Draws the global overlays of the title screen: the close button in the top right, the account
-     * placeholder in the top left and the version line in the bottom left.
+     * placeholder in the top left, the version line in the bottom left and the copyright line in
+     * the bottom right.
      */
     private void drawOverlays(NanoVGManager nvg, int mouseX, int mouseY, ScaledResolution resolution,
                               float uiScale, long delta) {
         float width = resolution.getScaledWidth();
         float height = resolution.getScaledHeight();
-        float radius = PhiMetrics.CORNER_RADIUS * uiScale;
 
-        // Close button: the replacement of the quit button of the vanilla menu.
+        // The corner radius adapts to the edge length of the overlays, not to the window scale,
+        // so the two squares read the same on every window size.
+        float overlayRadius = CLOSE_SIZE * OVERLAY_RADIUS_RATIO;
+
+        // Close button: a square replacement of the quit button of the vanilla menu.
         float closeX = width - CLOSE_MARGIN - CLOSE_SIZE;
         float closeY = CLOSE_TOP;
 
-        boolean closeHovered = PhiSkew.contains(mouseX, mouseY, closeX, closeY, CLOSE_SIZE, CLOSE_SIZE);
+        boolean closeHovered = mouseX >= closeX && mouseX <= closeX + CLOSE_SIZE
+                && mouseY >= closeY && mouseY <= closeY + CLOSE_SIZE;
 
         this.closeHover = HoverTint.approach(this.closeHover, closeHovered, delta);
-        this.closeSheen.update(closeHovered);
 
-        nvg.drawSkewRect(closeX, closeY, CLOSE_SIZE, CLOSE_SIZE, radius, OVERLAY_FILL);
-        this.closeSheen.drawSkew(nvg, closeX, closeY, CLOSE_SIZE, CLOSE_SIZE, radius,
-                this.closeHover, OVERLAY_FEEDBACK);
+        nvg.drawRoundedRect(closeX, closeY, CLOSE_SIZE, CLOSE_SIZE, overlayRadius, OVERLAY_FILL);
+        nvg.drawRoundedRect(closeX, closeY, CLOSE_SIZE, CLOSE_SIZE, overlayRadius,
+                PhiTheme.withAlpha(OVERLAY_FEEDBACK, this.closeHover));
 
-        float glyphY = closeY + (CLOSE_SIZE - CLOSE_FONT_SIZE) * 0.5F - CLOSE_FONT_SIZE * 0.08F;
-        float glyphX = closeX + CLOSE_SIZE * 0.5F + PhiSkew.offset(CLOSE_SIZE) * 0.5F;
-
-        nvg.drawTextCentered("X", glyphX, glyphY, CLOSE_GLYPH, CLOSE_FONT_SIZE, Fonts.REGULAR);
+        PlaylistRowRenderer.drawCross(nvg, closeX + CLOSE_SIZE * 0.5F, closeY + CLOSE_SIZE * 0.5F,
+                CLOSE_SIZE * (CLOSE_CROSS_RATIO + 0.05F * this.closeHover),
+                PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), this.closeHover));
 
         // Account placeholder: the entry point of the account changer of a later stage.
         float accountX = ACCOUNT_MARGIN;
         float accountY = ACCOUNT_MARGIN;
 
-        boolean accountHovered = PhiSkew.contains(mouseX, mouseY,
-                accountX, accountY, ACCOUNT_SIZE, ACCOUNT_SIZE);
+        boolean accountHovered = mouseX >= accountX && mouseX <= accountX + ACCOUNT_SIZE
+                && mouseY >= accountY && mouseY <= accountY + ACCOUNT_SIZE;
 
         this.accountHover = HoverTint.approach(this.accountHover, accountHovered, delta);
-        this.accountSheen.update(accountHovered);
 
-        nvg.drawSkewRect(accountX, accountY, ACCOUNT_SIZE, ACCOUNT_SIZE, radius, OVERLAY_FILL);
-        this.accountSheen.drawSkew(nvg, accountX, accountY, ACCOUNT_SIZE, ACCOUNT_SIZE, radius,
-                this.accountHover, OVERLAY_FEEDBACK);
+        nvg.drawRoundedRect(accountX, accountY, ACCOUNT_SIZE, ACCOUNT_SIZE, overlayRadius, OVERLAY_FILL);
+        nvg.drawRoundedRect(accountX, accountY, ACCOUNT_SIZE, ACCOUNT_SIZE, overlayRadius,
+                PhiTheme.withAlpha(OVERLAY_FEEDBACK, this.accountHover));
 
         int logo = nvg.getRasterImage(LOGO_RESOURCE);
 
         if (logo != 0) {
-            float logoX = accountX + ACCOUNT_SIZE * 0.5F + PhiSkew.offset(ACCOUNT_SIZE) * 0.5F
-                    - ACCOUNT_LOGO_SIZE * 0.5F;
+            float logoX = accountX + (ACCOUNT_SIZE - ACCOUNT_LOGO_SIZE) * 0.5F;
             float logoY = accountY + (ACCOUNT_SIZE - ACCOUNT_LOGO_SIZE) * 0.5F;
 
             nvg.drawImage(logo, logoX, logoY, ACCOUNT_LOGO_SIZE, ACCOUNT_LOGO_SIZE, 1.0F);
@@ -262,6 +262,18 @@ public class GuiPhiTitleScreen extends GuiScreen {
 
         nvg.drawText(version, 5.0F, versionY + 1.0F, VERSION_SHADOW, VERSION_FONT_SIZE, Fonts.REGULAR);
         nvg.drawText(version, 4.0F, versionY, VERSION, VERSION_FONT_SIZE, Fonts.REGULAR);
+
+        // Copyright line: mirrors the version line in the bottom right corner.
+        String copyright = "Copyright Mojang AB. Do not distribute!";
+        float copyrightX = width - 4.0F - nvg.textWidth(copyright, VERSION_FONT_SIZE, Fonts.REGULAR);
+
+        // The two lines share one baseline height, so the copyright line is skipped as soon as
+        // the window gets narrow enough for them to meet.
+        if (copyrightX > 5.0F + nvg.textWidth(version, VERSION_FONT_SIZE, Fonts.REGULAR)) {
+            nvg.drawText(copyright, copyrightX + 1.0F, versionY + 1.0F,
+                    VERSION_SHADOW, VERSION_FONT_SIZE, Fonts.REGULAR);
+            nvg.drawText(copyright, copyrightX, versionY, VERSION, VERSION_FONT_SIZE, Fonts.REGULAR);
+        }
     }
 
     @Override
@@ -271,7 +283,8 @@ public class GuiPhiTitleScreen extends GuiScreen {
 
             float closeX = width - CLOSE_MARGIN - CLOSE_SIZE;
 
-            if (PhiSkew.contains(mouseX, mouseY, closeX, CLOSE_TOP, CLOSE_SIZE, CLOSE_SIZE)) {
+            if (mouseX >= closeX && mouseX <= closeX + CLOSE_SIZE
+                    && mouseY >= CLOSE_TOP && mouseY <= CLOSE_TOP + CLOSE_SIZE) {
                 this.mc.shutdown();
                 return;
             }

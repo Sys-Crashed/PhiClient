@@ -1,6 +1,6 @@
 package org.dpdns.syscrashed.phiclient.gui.screen.title.scene;
 
-import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
+import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.screen.GuiPhiTitleScreen;
@@ -18,7 +18,11 @@ import net.minecraft.client.gui.GuiSelectWorld;
  * <p>The layout follows the frozen design values (scaled-resolution coordinates, fixed pixels):
  * the logo is centred with its top edge at {@code H/2 - 132} and an edge length of
  * {@code clamp(min(W, H) * 0.18, 72, 120)}, the wordmark sits 14 px below it in 20 px white, and
- * the three buttons are 180 by 20 px with a 26 px step, starting at {@code H/2 + 6}.</p>
+ * the three buttons are 180 by 20 px with a 26 px step, starting at {@code H/2 + 6}. The buttons
+ * cascade along the skewed left edge of their virtual group, mirroring the change log and the
+ * playlist, and the column is centred on the Multiplayer button. The corner radius adapts to the
+ * button height (ratio 0.4) instead of the window scale, so the shape reads the same on every
+ * window size.</p>
  */
 public final class MainTitleScene extends PhiTitleScene {
 
@@ -48,6 +52,14 @@ public final class MainTitleScene extends PhiTitleScene {
 
     /** Vertical distance between two buttons. */
     private static final float BUTTON_STEP = 26.0F;
+
+    /**
+     * Corner radius of a button as a fraction of its height. The title screen derives the radius
+     * from the element size instead of the window scale: on the 960x540 design reference the frozen
+     * value is 8 px on a 20 px high button (ratio 0.4), and the ratio stays constant on every window
+     * size, so the shape always reads the same.
+     */
+    private static final float BUTTON_RADIUS_RATIO = 0.4F;
 
     private final PhiTitleButton singleplayer;
     private final PhiTitleButton multiplayer;
@@ -96,7 +108,7 @@ public final class MainTitleScene extends PhiTitleScene {
     public void drawScreen(int mouseX, int mouseY, float partialTicks, NanoVGManager nvg, float uiScale) {
         float width = this.parent.getScaledWidth();
         float height = this.parent.getScaledHeight();
-        float radius = PhiMetrics.CORNER_RADIUS * uiScale;
+        float radius = BUTTON_HEIGHT * BUTTON_RADIUS_RATIO;
 
         // Brand block: the logo with the wordmark below it.
         float buttonTop = height * 0.5F + 6.0F;
@@ -132,12 +144,24 @@ public final class MainTitleScene extends PhiTitleScene {
                 WORDMARK_SHADOW, WORDMARK_SIZE, Fonts.REGULAR);
         nvg.drawTextCentered("PhiClient", width * 0.5F, wordmarkTop, WORDMARK, WORDMARK_SIZE, Fonts.REGULAR);
 
-        // The three entry buttons.
-        float buttonX = width * 0.5F - BUTTON_WIDTH * 0.5F;
+        // The three entry buttons cascade along one skewed edge, like the change log and the
+        // playlist: each button anchors to the slanted left edge of the virtual group they form.
+        // The column is centred on the Multiplayer button: the visual centre of its parallelogram
+        // (the centroid, shifted right of the bounding box centre by half of the skew offset)
+        // sits on the vertical centre line of the screen.
+        float groupHeight = BUTTON_HEIGHT * 3.0F + BUTTON_STEP * 2.0F;
+        float multiplayerLeft = width * 0.5F - BUTTON_WIDTH * 0.5F
+                - PhiSkew.offset(BUTTON_HEIGHT) * 0.5F;
+        float groupX = multiplayerLeft
+                - PhiSkew.offset(groupHeight) * (groupHeight - BUTTON_STEP) / groupHeight;
 
-        this.singleplayer.setBounds(buttonX, buttonTop, BUTTON_WIDTH, BUTTON_HEIGHT, radius);
-        this.multiplayer.setBounds(buttonX, buttonTop + BUTTON_STEP, BUTTON_WIDTH, BUTTON_HEIGHT, radius);
-        this.options.setBounds(buttonX, buttonTop + BUTTON_STEP * 2.0F, BUTTON_WIDTH, BUTTON_HEIGHT, radius);
+        this.singleplayer.setBounds(PhiSkew.leftEdgeAt(groupX, buttonTop, groupHeight, buttonTop),
+                buttonTop, BUTTON_WIDTH, BUTTON_HEIGHT, radius);
+        this.multiplayer.setBounds(PhiSkew.leftEdgeAt(groupX, buttonTop, groupHeight, buttonTop + BUTTON_STEP),
+                buttonTop + BUTTON_STEP, BUTTON_WIDTH, BUTTON_HEIGHT, radius);
+        this.options.setBounds(PhiSkew.leftEdgeAt(groupX, buttonTop, groupHeight,
+                buttonTop + BUTTON_STEP * 2.0F), buttonTop + BUTTON_STEP * 2.0F,
+                BUTTON_WIDTH, BUTTON_HEIGHT, radius);
 
         this.singleplayer.update(this.singleplayer.contains(mouseX, mouseY));
         this.multiplayer.update(this.multiplayer.contains(mouseX, mouseY));
