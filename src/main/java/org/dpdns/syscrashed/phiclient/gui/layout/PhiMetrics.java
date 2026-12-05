@@ -14,7 +14,8 @@ package org.dpdns.syscrashed.phiclient.gui.layout;
  *   <li>{@link #DESIGN_WIDTH} - the horizontal design baseline.</li>
  *   <li>{@link #NAV_ITEM_HEIGHT} / {@link #NAV_ITEM_SPACING} / {@link #NAV_ICON_SIZE} - navigation
  *       metrics.</li>
- *   <li>{@link #NAV_LOGO_SIZE} / {@link #NAV_LOGO_GAP} - the brand mark at the top of the band.</li>
+ *   <li>{@link #NAV_LOGO_SIZE} - the brand mark at the top of the band (framed uniformly: the gaps
+ *       above and below it equal its horizontal margin).</li>
  *   <li>{@link #NAV_BAND_RATIO} - the width of the navigation band relative to the hub width.</li>
  *   <li>{@link #HUB_PADDING} / {@link #CARD_PADDING} / {@link #CARD_HEIGHT} - content metrics.</li>
  *   <li>{@link #TOOLTIP_*} - tooltip metrics and timing.</li>
@@ -46,9 +47,6 @@ public final class PhiMetrics {
 
     /** Edge length of the brand mark at the top of the navigation band (a plain square). */
     public static final float NAV_LOGO_SIZE = 72.0F;
-
-    /** Vertical gap between the brand mark and the first navigation entry. */
-    public static final float NAV_LOGO_GAP = 8.0F;
 
     /** Corner radius of the hub window and of the content cards. */
     public static final float CORNER_RADIUS = 16.0F;

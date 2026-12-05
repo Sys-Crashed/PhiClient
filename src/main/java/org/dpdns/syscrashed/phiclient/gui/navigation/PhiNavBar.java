@@ -157,16 +157,22 @@ public class PhiNavBar {
         this.itemHeight = PhiMetrics.NAV_ITEM_HEIGHT * layout.getUiScale();
         this.itemSpacing = PhiMetrics.NAV_ITEM_SPACING * layout.getUiScale();
 
-        // The brand mark sits directly under the top padding of the window. It is a plain square
-        // that is centered on the axis of the slanted band, so it stays inside the band at every
-        // height - the band leans to the right, but the square does not.
+        // The brand mark sits in a uniform frame: the gaps above and below the square equal its
+        // horizontal margin, so the mark has the same distance to every edge of the band. It is a
+        // plain square that is centered on the axis of the slanted band, so it stays inside the
+        // band at every height - the band leans to the right, but the square does not.
         this.logoSize = PhiMetrics.NAV_LOGO_SIZE * layout.getUiScale();
-        this.logoTop = layout.getHubY() + layout.getPadding();
+
+        // The horizontal margin of the square inside the band (measured at the height of its
+        // center, where the slanted edge shifts it by half the slope offset).
+        float margin = Math.max(0.0F, (layout.getBandWidth() - this.logoSize) * 0.5F);
+
+        this.logoTop = layout.getHubY() + margin;
         this.logoCenterX = layout.getBandOuterEdgeXAt(this.logoTop + this.logoSize * 0.5F)
                 + layout.getBandWidth() * 0.5F;
 
-        // The entries start below the mark.
-        this.itemsTopY = this.logoTop + this.logoSize + PhiMetrics.NAV_LOGO_GAP * layout.getUiScale();
+        // The entries start below the mark with the same margin that frames it.
+        this.itemsTopY = this.logoTop + this.logoSize + margin;
 
         float padding = PhiMetrics.NAV_PADDING * layout.getUiScale();
         float width = Math.max(1.0F, layout.getBandWidth() - padding * 2.0F);
