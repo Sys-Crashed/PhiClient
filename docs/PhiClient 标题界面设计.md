@@ -1,0 +1,178 @@
+# PhiClient 标题界面设计定稿
+
+> 标题屏（Title Screen）最终参数汇总（2026-12-05 两轮实机修正后定稿），供后续对话直接引用。
+> 全局形状/颜色体系见 `docs/PhiClient UI设计.md`；本文档记录标题屏的精确几何、例外规则与扩展点。
+
+---
+
+## 一、架构与渲染顺序
+
+| 组件 | 文件 | 职责 |
+|---|---|---|
+| 总控 | `gui/screen/GuiPhiTitleScreen.java` | 背景、场景注册表、全局覆盖层、输入派发 |
+| 场景基类 | `gui/screen/title/PhiTitleScene.java` | `initScene` / `onSceneClosed` / `drawScreen` / 输入回调 |
+| 主场景 | `gui/screen/title/scene/MainTitleScene.java` | 品牌块 + SMO 三键布局 |
+| 按钮组件 | `gui/screen/title/PhiTitleButton.java` | 圆角斜形按钮 + 斜形命中 + `PhiSheen` 扫光 |
+| 背景 | `gui/screen/title/PhiTitleBackground.java` | 曲绘 cover + 视差 + 遮罩 |
+
+每帧顺序：背景 → 当前场景 → 全局覆盖层。其他约定：
+
+- 场景存于 `List<PhiTitleScene>`，`setCurrentScene` 切换，`getSceneByClass` 取回。
+- 覆盖层指针命中先于场景。
+- 入场淡入 400 ms，ease-out cubic（`1 − (1 − p)³`），经 `nvg.setGlobalAlpha` 作用于全部绘制。
+- 主菜单替换：`MixinMinecraft` 将 `GuiMainMenu` 换成 `GuiPhiTitleScreen`；无世界时 `displayGuiScreen(null)` 经 `IMixinMinecraft.running` 防护回投标题屏（判定 `mc.currentScreen instanceof GuiPhiTitleScreen`）。**此判定不要改。**
+
+## 二、坐标系与"固定像素"约定
+
+- 全部布局使用 **scaled 坐标**（`getScaledWidth()` / `getScaledHeight()`）。设计基准：1920×1080 + GUI Scale 2 ⇒ 960×540。
+- 标题屏尺寸是**固定 scaled 像素**，不乘以 `PhiMetrics.uiScale`：窗口越小，UI 占比越大。这是定稿行为，不要"修正"。
+- `MainTitleScene.drawScreen` 仍接收 `uiScale`（接口统一），布局与圆角均不使用。
+
+## 三、品牌块（Logo + 字样）
+
+| 项目 | 值 |
+|---|---|
+| logo 资源 | `/assets/phiclient/images/phi_logo.png` |
+| logo 顶边 | `max(8, H/2 − 132)` |
+| logo 边长 | `clamp(min(W, H) × 0.18, 72, 120)` |
+| logo 水平 | 居中：`W/2 − side/2` |
+| 字样 | `PhiClient`，20 px，`#FFFFFF`，阴影 `0x73000000`（+1 px 偏移） |
+| 字样位置 | logo 下方 14 px，水平居中 |
+
+高矮窗口兜底：`wordmarkTop + 20 > buttonTop − 7` 时整块上移（logo 顶边最低 8）；仍放不下则压缩 logo 边长（最低 24）。
+
+## 四、SMO 三键斜列（核心定稿）
+
+> 缩写：Singleplayer / Multiplayer / Options 合称 **SMO 三键**（沿用用户原话）。
+
+| 项目 | 值 |
+|---|---|
+| 按钮尺寸 | 180 × 20 scaled px |
+| 步进 | 26 px（`BUTTON_STEP`） |
+| 首个按钮 top | `buttonTop = H/2 + 6` |
+| 虚拟组高 | `GROUP_HEIGHT = 3×20 + 2×26 = 112` |
+| 组偏斜 | `offset(112) ≈ 30.010` |
+| 按钮圆角 | `20 × 0.4 = 8`（见第五节） |
+
+几何契约（`gui/layout/PhiSkew.java`）：
+
+```java
+offset(h)                   = h / tan(75°)                      // ≈ 0.268h，上底右移量
+leftEdgeAt(x, y, h, pointY) = x + offset(h) * (y + h - pointY) / h
+// pointY 在底边时 t = 0，顶边时 t = 1
+
+float groupHeight = 3 * 20 + 2 * 26;                              // 112
+// 居中锚点：Multiplayer（中间键）的平行四边形形心落在 W/2
+float multiplayerLeft = W / 2 - 90 - offset(20) / 2;              // offset(20) ≈ 5.357
+float groupX = multiplayerLeft - offset(112) * (112 - 26) / 112;  // ≈ W/2 - 115.72
+
+// 第 i 个按钮（i = 0 Singleplayer / 1 Multiplayer / 2 Options）
+float top  = buttonTop + 26 * i;
+float left = leftEdgeAt(groupX, buttonTop, 112, top);
+```
+
+**居中定稿（用户 2026-12-05 明确）**：整组视觉居中 = **Multiplayer 键居中**，判据是中间键的**平行四边形形心**落在屏幕竖直中线上，**不是**虚拟组包围盒居中。
+校验式：`multiplayerLeft + 90 + offset(20)/2 = W/2`（精确成立；形心 = bbox 中心 + `offset(20)/2`）。
+
+按钮视觉与交互：
+
+| 项目 | 值 |
+|---|---|
+| 填充 | `rgba(230,230,230,0.35)`（`0x59E6E6E6`） |
+| 文字 | 9.5 px，`#FFFFFF`，中心比 bbox 中心右移 `offset(20)/2` |
+| hover | `PhiSheen` 沿斜轴扫光（260 ms）+ `HoverTint` 120 ms 进 / 420 ms 出 |
+| 命中 | `PhiSkew.contains`（斜形，非矩形） |
+| 动作 | Singleplayer → `GuiSelectWorld`；Multiplayer → `GuiMultiplayer`；Options → `GuiOptions` |
+
+## 五、圆角自适应（标题页专属规则，定稿）
+
+**问题**：旧实现 `radius = PhiMetrics.CORNER_RADIUS(16) × uiScale`。`uiScale` 随窗口缩放，而标题页元素高度固定 ⇒ 圆角/高度比例随窗口变化（小窗口接近直角，大窗口接近胶囊）。
+
+**规则**：标题页圆角只与元素自身尺寸成比例，与窗口大小无关。
+
+| 元素 | 公式 | 实际值（scaled px） |
+|---|---|---|
+| SMO 三键（高 20） | `BUTTON_HEIGHT × 0.4`（`BUTTON_RADIUS_RATIO`） | 8 |
+| 20×20 方形覆盖层 | `20 × 0.35`（`OVERLAY_RADIUS_RATIO`） | 7 |
+
+- 比例 0.4 取自 960×540 设计基准的观感（8 / 20）。
+- **非标题页界面仍使用 `PhiMetrics.CORNER_RADIUS × uiScale`**，本规则仅限标题屏。
+- 不要在标题页重新引入 `uiScale` 派生圆角/尺寸。
+
+## 六、全局覆盖层
+
+### 左上：Inner Account Changer（IAC，账号占位）
+
+| 项目 | 值 |
+|---|---|
+| 尺寸 / 位置 | 20 × 20，`(6, 6)` |
+| 圆角 | 7 |
+| 填色 | `0x59E6E6E6` |
+| hover | `0x59FFFFFF` × `HoverTint`（120/420 ms），只画半透明底色，无扫光 |
+| 内嵌 logo | `phi_logo.png`，14 × 14，正中 |
+| 命中 | 普通矩形 |
+| 点击 | 暂无动作（阶段 3 接离线账户切换） |
+
+**扩展预留**：后续 hover 可横向展开为矩形；当前保持正方形并保留扩展空间。
+
+### 右上：Quit Game
+
+| 项目 | 值 |
+|---|---|
+| 尺寸 / 位置 | 20 × 20，`(W − 6 − 20, 6)`，与 IAC 对称贴边 |
+| 圆角 | 7 |
+| 填色 / hover | 同 IAC |
+| 图标 | 矢量叉号，复用 `PlaylistRowRenderer.drawCross`（无图片资源） |
+| 叉号半长 | `20 × (0.20 + 0.05 × hover)` ⇒ 静态 4 px，悬停 5 px |
+| 叉号颜色 | `PhiTheme.textSecondary → textPrimary` 随 hover 渐变 |
+| 命中 / 动作 | 普通矩形；`mc.shutdown()` |
+
+> 叉号比例定稿 `CLOSE_CROSS_RATIO = 0.20`（初版 0.28 实机偏大，已下调）。
+
+### 底部两行
+
+| 项目 | 值 |
+|---|---|
+| 字号 / 字体 | 9 px / `Fonts.REGULAR` |
+| 颜色 | `#FFFFFF` + 1 px 阴影 `0x73000000` |
+| 版本行 | `(4, H − 12)`：`PhiClient v<version> for Minecraft <mc_version>` |
+| 版权行 | 右对齐 `x = W − 4 − textWidth(...)`，`y = H − 12`：`Copyright Mojang AB. Do not distribute!` |
+| 重叠兜底 | 若 `copyrightX ≤ 5 + textWidth(版本行)` 则整行跳过 |
+
+## 七、输入与状态要点
+
+1. 覆盖层（IAC、Quit）命中优先于场景按钮。
+2. 斜形元素用 `PhiSkew.contains`，方形覆盖层用普通矩形命中；`mouseClicked` 与绘制必须同源（同一批常量），否则视觉与点击区错位。
+3. `doesGuiPauseGame()` 返回 `false`。
+
+## 八、背景参数（阶段 1 定稿）
+
+| 常量 | 值 | 说明 |
+|---|---|---|
+| `RESOURCE` | `title_background.png` | 曲绘《心の記憶》 |
+| `OVERSCAN_X` / `OVERSCAN_Y` | 21 / 20 | 视差留边 |
+| `SPEED` | 16 | Soar 视差速度（精确移植） |
+| `PARALLAX_DIVISOR` / `STEP_FACTOR` / `SNAP` | 90 / 0.035 / 0.03 | 鼠标驱动的视差与吸附 |
+| `SCRIM` | `0x4D08090C` | `rgba(8,9,12,0.30)` 遮罩 |
+
+## 九、后续阶段扩展点
+
+| 阶段 | 内容 | 落点 |
+|---|---|---|
+| 2 | 自定义背景 / 背景选择器 | 新增 `PhiTitleScene`，替换 `PhiTitleBackground` 资源 |
+| 3 | 离线账户切换（一期仅离线；正版/Microsoft 登录为 Future Work） | IAC 点击 → 新场景 |
+| 4 | 打磨：IAC hover 展开矩形、动效 | IAC 尺寸/命中改为可扩展宽度 |
+
+约束：
+
+- 新增场景必须注册进 `scenes` 并走 `setCurrentScene`。
+- 不新增图片资源画叉号；不改 `MixinMinecraft` 的 `displayGuiScreen(null)` 判定。
+- 标题页不要恢复 `PhiMetrics.CORNER_RADIUS × uiScale` 的圆角写法。
+
+## 十、变更记录
+
+| 日期 | 轮次 | 内容 |
+|---|---|---|
+| 2026-12-05 | 第一轮 | IAC/Quit 方形化（20×20、贴边 6 px）、Quit 矢量叉号、右下版权行、SMO 斜列 |
+| 2026-12-05 | 第二轮 | SMO 改为 Multiplayer 形心居中；叉号 0.28 → 0.20；标题页圆角改尺寸比例（按钮 0.4 / 覆盖层 0.35）；背景图替换 |
+
