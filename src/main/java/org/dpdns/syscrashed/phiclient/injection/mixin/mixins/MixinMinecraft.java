@@ -3,7 +3,6 @@ package org.dpdns.syscrashed.phiclient.injection.mixin.mixins;
 import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.screen.GuiPhiTitleScreen;
 import org.dpdns.syscrashed.phiclient.gui.splash.PhiSplashScreen;
-import org.dpdns.syscrashed.phiclient.injection.mixin.IMixinMinecraft;
 import org.dpdns.syscrashed.phiclient.management.event.impl.EventTick;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
@@ -36,12 +35,7 @@ import org.lwjgl.opengl.Display;
  * piling business logic directly into this class.</p>
  */
 @Mixin(Minecraft.class)
-public class MixinMinecraft implements IMixinMinecraft {
-
-    @Override
-    public boolean phi$isRunning() {
-        throw new AbstractMethodError("mixin accessor placeholder");
-    }
+public class MixinMinecraft {
 
     @Inject(method = "createDisplay", at = @At("TAIL"))
     private void phi$createDisplay(CallbackInfo ci) {
@@ -78,12 +72,18 @@ public class MixinMinecraft implements IMixinMinecraft {
             return;
         }
 
-        // displayGuiScreen(null) falls back to "new GuiMainMenu()" while no world is loaded (for
-        // example ESC on the title screen or the shutdown path). The title screen is re-created
-        // instead; the "running" check keeps the shutdown sequence from re-opening a screen.
-        if (screen == null && ((IMixinMinecraft) mc).phi$isRunning() && mc.theWorld == null) {
+        // displayGuiScreen(null) falls back to "new GuiMainMenu()" while no world is loaded: ESC on
+        // the title screen, the handshake of a server connection, the start of an integrated world
+        // and the shutdown all take that path. The custom title screen takes the place of the
+        // vanilla menu, so the vanilla menu never shows up.
+        if (screen == null && mc.theWorld == null) {
             ci.cancel();
-            mc.displayGuiScreen(new GuiPhiTitleScreen());
+
+            // ESC on the title screen keeps the screen instead of building a new one (the fade-in
+            // would start again otherwise).
+            if (!(mc.currentScreen instanceof GuiPhiTitleScreen)) {
+                mc.displayGuiScreen(new GuiPhiTitleScreen());
+            }
         }
     }
 
