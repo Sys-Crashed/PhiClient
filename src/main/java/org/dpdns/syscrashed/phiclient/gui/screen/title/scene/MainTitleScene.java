@@ -1,56 +1,171 @@
 package org.dpdns.syscrashed.phiclient.gui.screen.title.scene;
 
+import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
+import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.screen.GuiPhiTitleScreen;
+import org.dpdns.syscrashed.phiclient.gui.screen.title.PhiTitleButton;
 import org.dpdns.syscrashed.phiclient.gui.screen.title.PhiTitleScene;
 
+import net.minecraft.client.gui.GuiMultiplayer;
+import net.minecraft.client.gui.GuiOptions;
+import net.minecraft.client.gui.GuiSelectWorld;
+
 /**
- * Stage 1 main scene of the title screen. The visual layout is owned by MiniMax M3.1 and is
- * specified below (all values are scaled-resolution coordinates, fixed pixels, matching the
- * SoarClient main scene but with PhiClient's rounded parallelogram instead of Soar's 4.5px
- * corner radius):
+ * The main scene of the title screen: the brand block (logo and wordmark) above the three entry
+ * buttons, mirroring the layout of the SoarClient main scene in the shape language of PhiClient.
  *
- * <ul>
- *   <li>Logo: {@code /assets/phiclient/images/phi_logo.png}, side = {@code clamp(min(W,H)*0.18, 72, 120)},
- *       centred on {@code x = W/2}, top edge at {@code y = H/2 - 132}.</li>
- *   <li>Wordmark: {@code "PhiClient"}, {@code Fonts.REGULAR}, 20px, white, centred on {@code W/2},
- *       baseline at {@code logoBottom + 14}.</li>
- *   <li>Three buttons: {@code x = W/2 - 90}, {@code w = 180}, {@code h = 20}, {@code step = 26},
- *       first at {@code y = H/2 + 6}; label 9.5px white, centred. Top to bottom:
- *       Singleplayer ({@code new GuiSelectWorld(parent)}), Multiplayer
- *       ({@code new GuiMultiplayer(parent)}), Options ({@code new GuiOptions(parent, mc.gameSettings)}).</li>
- *   <li>Button visual: rounded parallelogram via {@code nvg.drawSkewRect(x, y, w, h, radius, color)}
- *       with {@code radius = PhiMetrics.CORNER_RADIUS * uiScale}, fill {@code rgba(230, 230, 230, 0.35)}
- *       (ARGB {@code 0x59E6E6E6}), no outline. Hit test {@code PhiSkew.contains}, hover feedback
- *       {@code PhiSheen.drawSkew} (K3.1 pro wiring).</li>
- * </ul>
- *
- * <p>The scene draws nothing until the layout is implemented; the screen still shows the
- * backdrop so the handoff is visually verifiable.</p>
+ * <p>The layout follows the frozen design values (scaled-resolution coordinates, fixed pixels):
+ * the logo is centred with its top edge at {@code H/2 - 132} and an edge length of
+ * {@code clamp(min(W, H) * 0.18, 72, 120)}, the wordmark sits 14 px below it in 20 px white, and
+ * the three buttons are 180 by 20 px with a 26 px step, starting at {@code H/2 + 6}.</p>
  */
 public final class MainTitleScene extends PhiTitleScene {
 
+    /** The logo of the client. */
+    private static final String LOGO_RESOURCE = "/assets/phiclient/images/phi_logo.png";
+
+    /** Size of the wordmark. */
+    private static final float WORDMARK_SIZE = 20.0F;
+
+    /** Distance between the logo and the wordmark. */
+    private static final float WORDMARK_GAP = 14.0F;
+
+    /** Minimum distance between the wordmark and the first button. */
+    private static final float BLOCK_GAP = 7.0F;
+
+    /** Color of the wordmark. */
+    private static final int WORDMARK = 0xFFFFFFFF;
+
+    /** Color of the shadow that lifts the wordmark off the artwork. */
+    private static final int WORDMARK_SHADOW = 0x73000000;
+
+    /** Width of a button. */
+    private static final float BUTTON_WIDTH = 180.0F;
+
+    /** Height of a button. */
+    private static final float BUTTON_HEIGHT = 20.0F;
+
+    /** Vertical distance between two buttons. */
+    private static final float BUTTON_STEP = 26.0F;
+
+    private final PhiTitleButton singleplayer;
+    private final PhiTitleButton multiplayer;
+    private final PhiTitleButton options;
+
     public MainTitleScene(GuiPhiTitleScreen parent) {
         super(parent);
+
+        this.singleplayer = new PhiTitleButton("Singleplayer", 0.0F, 0.0F,
+                BUTTON_WIDTH, BUTTON_HEIGHT, 0.0F, new Runnable() {
+            @Override
+            public void run() {
+                MainTitleScene.this.mc.displayGuiScreen(new GuiSelectWorld(MainTitleScene.this.parent));
+            }
+        });
+
+        this.multiplayer = new PhiTitleButton("Multiplayer", 0.0F, 0.0F,
+                BUTTON_WIDTH, BUTTON_HEIGHT, 0.0F, new Runnable() {
+            @Override
+            public void run() {
+                MainTitleScene.this.mc.displayGuiScreen(new GuiMultiplayer(MainTitleScene.this.parent));
+            }
+        });
+
+        this.options = new PhiTitleButton("Options", 0.0F, 0.0F,
+                BUTTON_WIDTH, BUTTON_HEIGHT, 0.0F, new Runnable() {
+            @Override
+            public void run() {
+                MainTitleScene.this.mc.displayGuiScreen(
+                        new GuiOptions(MainTitleScene.this.parent, MainTitleScene.this.mc.gameSettings));
+            }
+        });
     }
 
     @Override
     public void initScene() {
-        // TODO(MiniMax M3.1): build the three PhiTitleButton instances (spec above).
+        // The layout follows the window, so it is rebuilt every frame.
     }
 
     @Override
     public void onSceneClosed() {
-        // TODO(MiniMax M3.1): reset hover states.
+        // Nothing to reset: the buttons keep their hover state, which fades out on their own.
     }
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks, NanoVGManager nvg, float uiScale) {
-        // TODO(MiniMax M3.1): draw logo + wordmark + the three buttons (spec above).
+        float width = this.parent.getScaledWidth();
+        float height = this.parent.getScaledHeight();
+        float radius = PhiMetrics.CORNER_RADIUS * uiScale;
+
+        // Brand block: the logo with the wordmark below it.
+        float buttonTop = height * 0.5F + 6.0F;
+        float logoSide = Math.max(72.0F, Math.min(120.0F, Math.min(width, height) * 0.18F));
+        float logoTop = Math.max(8.0F, height * 0.5F - 132.0F);
+        float wordmarkTop = logoTop + logoSide + WORDMARK_GAP;
+
+        // The wordmark has to stay above the buttons: on a tall window the whole block moves up.
+        if (wordmarkTop + WORDMARK_SIZE > buttonTop - BLOCK_GAP) {
+            float shift = wordmarkTop + WORDMARK_SIZE - (buttonTop - BLOCK_GAP);
+
+            logoTop = Math.max(8.0F, logoTop - shift);
+            wordmarkTop = logoTop + logoSide + WORDMARK_GAP;
+        }
+
+        // On a very short window even that does not fit, so the logo gives up its height.
+        if (wordmarkTop + WORDMARK_SIZE > buttonTop - BLOCK_GAP) {
+            logoSide = Math.max(24.0F, buttonTop - BLOCK_GAP - WORDMARK_SIZE - WORDMARK_GAP - 8.0F);
+            logoTop = 8.0F;
+            wordmarkTop = logoTop + logoSide + WORDMARK_GAP;
+        }
+
+        float logoX = width * 0.5F - logoSide * 0.5F;
+
+        int logo = nvg.getRasterImage(LOGO_RESOURCE);
+
+        if (logo != 0) {
+            nvg.drawImage(logo, logoX, logoTop, logoSide, logoSide, 1.0F);
+        }
+
+        // The shadow keeps the wordmark readable on every artwork.
+        nvg.drawTextCentered("PhiClient", width * 0.5F + 1.0F, wordmarkTop + 1.0F,
+                WORDMARK_SHADOW, WORDMARK_SIZE, Fonts.REGULAR);
+        nvg.drawTextCentered("PhiClient", width * 0.5F, wordmarkTop, WORDMARK, WORDMARK_SIZE, Fonts.REGULAR);
+
+        // The three entry buttons.
+        float buttonX = width * 0.5F - BUTTON_WIDTH * 0.5F;
+
+        this.singleplayer.setBounds(buttonX, buttonTop, BUTTON_WIDTH, BUTTON_HEIGHT, radius);
+        this.multiplayer.setBounds(buttonX, buttonTop + BUTTON_STEP, BUTTON_WIDTH, BUTTON_HEIGHT, radius);
+        this.options.setBounds(buttonX, buttonTop + BUTTON_STEP * 2.0F, BUTTON_WIDTH, BUTTON_HEIGHT, radius);
+
+        this.singleplayer.update(this.singleplayer.contains(mouseX, mouseY));
+        this.multiplayer.update(this.multiplayer.contains(mouseX, mouseY));
+        this.options.update(this.options.contains(mouseX, mouseY));
+
+        this.singleplayer.draw(nvg);
+        this.multiplayer.draw(nvg);
+        this.options.draw(nvg);
     }
 
     @Override
     public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
-        // TODO(MiniMax M3.1): hit test and open the corresponding vanilla screen (spec above).
+        if (mouseButton != 0) {
+            return;
+        }
+
+        if (this.singleplayer.contains(mouseX, mouseY)) {
+            this.singleplayer.click();
+            return;
+        }
+
+        if (this.multiplayer.contains(mouseX, mouseY)) {
+            this.multiplayer.click();
+            return;
+        }
+
+        if (this.options.contains(mouseX, mouseY)) {
+            this.options.click();
+        }
     }
 }
