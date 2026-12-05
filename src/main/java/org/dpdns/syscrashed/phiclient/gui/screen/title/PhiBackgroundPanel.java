@@ -320,6 +320,10 @@ public final class PhiBackgroundPanel {
 
         this.scrollState.setContentSize(contentHeightFor(entries.size()), viewport);
 
+        // The selection block of an entry overhangs its thumbnail by one selection padding, so the
+        // entries start that much below the mask: the block of the first entry then touches the top
+        // of the mask instead of being cut off by it.
+        float contentTop = listTop + SELECT_PADDING;
         float offset = this.scrollState.getOffset();
         float thumbX = panelX + CONTENT_PADDING;
         String currentKey = this.library.current().key();
@@ -333,7 +337,7 @@ public final class PhiBackgroundPanel {
 
         for (int i = 0; i < entries.size(); i++) {
             PhiTitleBackgroundLibrary.Entry entry = entries.get(i);
-            float entryTop = listTop + i * (ENTRY_HEIGHT + ENTRY_GAP) - offset;
+            float entryTop = contentTop + i * (ENTRY_HEIGHT + ENTRY_GAP) - offset;
 
             if (entryTop + ENTRY_HEIGHT < listTop || entryTop > listBottom) {
                 continue; // outside of the viewport
@@ -705,12 +709,13 @@ public final class PhiBackgroundPanel {
         float viewport = Math.max(1.0F, listBottom - listTop);
         this.scrollState.setContentSize(contentHeightFor(entries.size()), viewport);
 
+        float contentTop = listTop + SELECT_PADDING;
         float offset = this.scrollState.getOffset();
         float thumbX = panelX + CONTENT_PADDING;
 
         for (int i = 0; i < entries.size(); i++) {
             PhiTitleBackgroundLibrary.Entry entry = entries.get(i);
-            float entryTop = listTop + i * (ENTRY_HEIGHT + ENTRY_GAP) - offset;
+            float entryTop = contentTop + i * (ENTRY_HEIGHT + ENTRY_GAP) - offset;
 
             if (!this.containsEntry(thumbX, entryTop, mouseX, mouseY)) {
                 continue;
