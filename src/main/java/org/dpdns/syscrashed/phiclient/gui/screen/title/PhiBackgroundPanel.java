@@ -108,10 +108,22 @@ public final class PhiBackgroundPanel {
     private static final int THUMB_MAX_EDGE = 384;
 
     /** Edge length of the delete chip of an entry. */
-    private static final float DELETE_SIZE = 12.0F;
+    private static final float DELETE_SIZE = 10.0F;
+
+    /**
+     * Half extent of the cross inside the delete chip, as a fraction of the chip edge. It leaves a
+     * visible ring of the chip surface around the glyph, so the icon does not touch its edge.
+     */
+    private static final float DELETE_CROSS_RATIO = 0.28F;
 
     /** Distance of the delete chip from the top right corner of a thumbnail. */
     private static final float DELETE_INSET = 4.0F;
+
+    /**
+     * Extra hit area around the delete chip. The chip itself is small, so the click box is inflated
+     * to keep it comfortable to hit without making the icon visually bigger.
+     */
+    private static final float DELETE_HIT_PADDING = 2.0F;
 
     /** The label of the import button. */
     private static final String IMPORT_LABEL = "+ Import";
@@ -200,6 +212,22 @@ public final class PhiBackgroundPanel {
     }
 
     /**
+     * @return the slide progress (0 = completely off screen, 1 = fully shown). Overlays that share
+     *         the bottom edge with the panel use it to move along with the slide.
+     */
+    public float getProgress() {
+        return this.progress;
+    }
+
+    /**
+     * @return the width the panel currently takes away from the right edge of the window, including
+     *         its outer margin (0 while hidden, margin plus panel width when fully shown).
+     */
+    public float getReservedWidth() {
+        return (PANEL_MARGIN + PANEL_WIDTH) * this.progress;
+    }
+
+    /**
      * Advances the panel state.
      *
      * <p>The slide is a 240 ms ease-out cubic: the linear time progress moves towards the target and
@@ -256,19 +284,43 @@ public final class PhiBackgroundPanel {
     }
 
     /**
+     * @return the top edge of the entry list, below the 20x20 edge overlays.
+     */
+    private static float listTopY() {
+        return PANEL_TOP + CONTENT_PADDING;
+    }
+
+    /**
+     * @param count the number of entries.
+     * @return the total height of the entry list. Both ends carry one {@link #SELECT_PADDING} of
+     *         extra room, so the highlight block of the first and the last entry can overhang their
+     *         thumbnail without being cut off by the list mask.
+     */
+    private static float contentHeightFor(int count) {
+        if (count <= 0) {
+            return 0.0F;
+        }
+
+        return count * (ENTRY_HEIGHT + ENTRY_GAP) - ENTRY_GAP + SELECT_PADDING * 2.0F;
+    }
+
+    /**
      * Draws the entry list.
      */
     private void drawEntries(NanoVGManager nvg, float panelX, int mouseX, int mouseY, float deltaMs) {
         List<PhiTitleBackgroundLibrary.Entry> entries = this.library.entries();
         float height = this.parent.getScaledHeight();
 
-        float listTop = PANEL_TOP + CONTENT_PADDING;
+        float listTop = listTopY();
         float listBottom = height - PANEL_BOTTOM - BUTTON_HEIGHT;
         float viewport = Math.max(1.0F, listBottom - listTop);
 
-        float contentHeight = Math.max(0.0F, entries.size() * (ENTRY_HEIGHT + ENTRY_GAP) - ENTRY_GAP);
-        this.scrollState.setContentSize(contentHeight, viewport);
+        this.scrollState.setContentSize(contentHeightFor(entries.size()), viewport);
 
+        // The list starts one selection padding below the mask: the highlight block of an entry
+        // overhangs its thumbnail by that amount, and without the inset the block of the first
+        // entry was cut off along the top edge of the list.
+        float contentTop = listTop + SELECT_PADDING;
         float offset = this.scrollState.getOffset();
         float thumbX = panelX + CONTENT_PADDING;
         String currentKey = this.library.current().key();
@@ -282,7 +334,7 @@ public final class PhiBackgroundPanel {
 
         for (int i = 0; i < entries.size(); i++) {
             PhiTitleBackgroundLibrary.Entry entry = entries.get(i);
-            float entryTop = listTop + i * (ENTRY_HEIGHT + ENTRY_GAP) - offset;
+            float entryTop = contentTop + i * (ENTRY_HEIGHT + ENTRY_GAP) - offset;
 
             if (entryTop + ENTRY_HEIGHT < listTop || entryTop > listBottom) {
                 continue; // outside of the viewport
@@ -388,14 +440,14 @@ public final class PhiBackgroundPanel {
         float alpha = Math.min(1.0F, (hover - 0.5F) * 2.0F);
         float chipX = deleteChipX(thumbX);
         float chipY = deleteChipY(entryTop);
-        boolean chipHovered = contains(chipX, chipY, DELETE_SIZE, DELETE_SIZE, mouseX, mouseY);
+        boolean chipHovered = containsDeleteChip(chipX, chipY, mouseX, mouseY);
         int crossColor = PhiTheme.withAlpha(
                 chipHovered ? PhiTheme.textPrimary() : PhiTheme.textSecondary(), alpha);
 
         nvg.drawRoundedRect(chipX, chipY, DELETE_SIZE, DELETE_SIZE, DELETE_SIZE * 0.5F,
                 PhiTheme.withAlpha(PhiTheme.level1(), 0.85F * alpha));
         PlaylistRowRenderer.drawCross(nvg, chipX + DELETE_SIZE * 0.5F, chipY + DELETE_SIZE * 0.5F,
-                DELETE_SIZE * 0.3F, crossColor);
+                DELETE_SIZE * DELETE_CROSS_RATIO, crossColor);
     }
 
     /**
@@ -412,6 +464,21 @@ public final class PhiBackgroundPanel {
      */
     private static float deleteChipY(float entryTop) {
         return entryTop + DELETE_INSET;
+    }
+
+    /**
+     * Tests the pointer against the delete chip, including the inflated hit area.
+     *
+     * @param chipX  the left edge of the chip.
+     * @param chipY  the top edge of the chip.
+     * @param mouseX the pointer x.
+     * @param mouseY the pointer y.
+     * @return true when the pointer is on the chip.
+     */
+    private static boolean containsDeleteChip(float chipX, float chipY, int mouseX, int mouseY) {
+        return contains(chipX - DELETE_HIT_PADDING, chipY - DELETE_HIT_PADDING,
+                DELETE_SIZE + DELETE_HIT_PADDING * 2.0F, DELETE_SIZE + DELETE_HIT_PADDING * 2.0F,
+                mouseX, mouseY);
     }
 
     /**
@@ -634,18 +701,18 @@ public final class PhiBackgroundPanel {
         }
 
         List<PhiTitleBackgroundLibrary.Entry> entries = this.library.entries();
-        float listTop = PANEL_TOP + CONTENT_PADDING;
+        float listTop = listTopY();
         float listBottom = buttonTop;
         float viewport = Math.max(1.0F, listBottom - listTop);
-        float contentHeight = Math.max(0.0F, entries.size() * (ENTRY_HEIGHT + ENTRY_GAP) - ENTRY_GAP);
-        this.scrollState.setContentSize(contentHeight, viewport);
+        this.scrollState.setContentSize(contentHeightFor(entries.size()), viewport);
 
+        float contentTop = listTop + SELECT_PADDING;
         float offset = this.scrollState.getOffset();
         float thumbX = panelX + CONTENT_PADDING;
 
         for (int i = 0; i < entries.size(); i++) {
             PhiTitleBackgroundLibrary.Entry entry = entries.get(i);
-            float entryTop = listTop + i * (ENTRY_HEIGHT + ENTRY_GAP) - offset;
+            float entryTop = contentTop + i * (ENTRY_HEIGHT + ENTRY_GAP) - offset;
 
             if (!this.containsEntry(thumbX, entryTop, mouseX, mouseY)) {
                 continue;
@@ -653,8 +720,8 @@ public final class PhiBackgroundPanel {
 
             // The delete chip sits in the top right corner of the thumbnail and wins over the
             // selection, so a delete never changes the backdrop by accident.
-            if (!entry.isBuiltin() && contains(deleteChipX(thumbX), deleteChipY(entryTop),
-                    DELETE_SIZE, DELETE_SIZE, mouseX, mouseY)) {
+            if (!entry.isBuiltin() && containsDeleteChip(deleteChipX(thumbX), deleteChipY(entryTop),
+                    mouseX, mouseY)) {
                 this.deleteEntry(entry);
                 return true;
             }

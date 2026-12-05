@@ -91,6 +91,9 @@ public class GuiPhiTitleScreen extends GuiScreen {
     /** Size of the version line. */
     private static final float VERSION_FONT_SIZE = 9.0F;
 
+    /** Gap between the copyright line and the left edge of the background picker while it is open. */
+    private static final float COPYRIGHT_PANEL_GAP = 4.0F;
+
     /** Color of the version line. */
     private static final int VERSION = 0xFFFFFFFF;
 
@@ -328,14 +331,17 @@ public class GuiPhiTitleScreen extends GuiScreen {
         nvg.drawText(version, 5.0F, versionY + 1.0F, VERSION_SHADOW, VERSION_FONT_SIZE, Fonts.REGULAR);
         nvg.drawText(version, 4.0F, versionY, VERSION, VERSION_FONT_SIZE, Fonts.REGULAR);
 
-        // Copyright line: mirrors the version line in the bottom right corner.
+        // Copyright line: mirrors the version line in the bottom right corner. The background picker
+        // owns the right edge while it is shown, so the line is pushed to the left of the panel
+        // instead of being hidden, moving with the same progress as the slide.
         String copyright = "Copyright Mojang AB. Do not distribute!";
-        float copyrightX = width - 4.0F - nvg.textWidth(copyright, VERSION_FONT_SIZE, Fonts.REGULAR);
+        float copyrightRight = width - 4.0F - this.panel.getReservedWidth()
+                - COPYRIGHT_PANEL_GAP * this.panel.getProgress();
+        float copyrightX = copyrightRight - nvg.textWidth(copyright, VERSION_FONT_SIZE, Fonts.REGULAR);
 
         // The two lines share one baseline height, so the copyright line is skipped as soon as
-        // the window gets narrow enough for them to meet. The background picker covers the corner
-        // as well, so the line is only drawn while the picker is closed.
-        if (!this.panel.isOpen() && copyrightX > 5.0F + nvg.textWidth(version, VERSION_FONT_SIZE, Fonts.REGULAR)) {
+        // the window gets narrow enough for them to meet.
+        if (copyrightX > 5.0F + nvg.textWidth(version, VERSION_FONT_SIZE, Fonts.REGULAR)) {
             nvg.drawText(copyright, copyrightX + 1.0F, versionY + 1.0F,
                     VERSION_SHADOW, VERSION_FONT_SIZE, Fonts.REGULAR);
             nvg.drawText(copyright, copyrightX, versionY, VERSION, VERSION_FONT_SIZE, Fonts.REGULAR);
