@@ -7,6 +7,7 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
+import org.dpdns.syscrashed.phiclient.gui.render.PhiLogoRenderer;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.PhiCategory;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.HoverTint;
@@ -25,6 +26,11 @@ import org.dpdns.syscrashed.phiclient.gui.widget.PhiTooltip;
  * default, use the hover level when the pointer is over them and the selected level (plus the accent
  * color for the icon) when they are the active page. A press produces a short 0.08 s feedback. There
  * is no disabled state - a feature that is not available is simply not listed.</p>
+ *
+ * <p>At the top of the band sits the brand mark of the client: it is a plain square that is centered
+ * on the axis of the band and that is <b>not</b> sheared, so the diamond and the glow of the logo keep
+ * their shape. The mark is purely decorative - it is not listed as an entry, it has no hover, no
+ * click and no tooltip - and the entries start below it.</p>
  *
  * <p>Provided methods:</p>
  * <ul>
@@ -57,6 +63,9 @@ public class PhiNavBar {
 
     private final PhiTooltip tooltip = new PhiTooltip();
 
+    /** The brand mark at the top of the band. */
+    private final PhiLogoRenderer logo = new PhiLogoRenderer();
+
     private SelectionListener listener;
 
     private PhiCategory selected;
@@ -64,6 +73,15 @@ public class PhiNavBar {
     private float itemHeight;
     private float itemSpacing;
     private float itemsTopY;
+
+    /** The brand mark at the top of the band (a plain square that is not sheared). */
+    private float logoSize;
+
+    /** The top y of the brand mark. */
+    private float logoTop;
+
+    /** The x of the center of the brand mark. */
+    private float logoCenterX;
 
     private float[] itemTops = new float[0];
     private float[] itemWidths = new float[0];
@@ -138,7 +156,17 @@ public class PhiNavBar {
     public void layout(PhiHubLayout layout) {
         this.itemHeight = PhiMetrics.NAV_ITEM_HEIGHT * layout.getUiScale();
         this.itemSpacing = PhiMetrics.NAV_ITEM_SPACING * layout.getUiScale();
-        this.itemsTopY = layout.getHubY() + layout.getPadding();
+
+        // The brand mark sits directly under the top padding of the window. It is a plain square
+        // that is centered on the axis of the slanted band, so it stays inside the band at every
+        // height - the band leans to the right, but the square does not.
+        this.logoSize = PhiMetrics.NAV_LOGO_SIZE * layout.getUiScale();
+        this.logoTop = layout.getHubY() + layout.getPadding();
+        this.logoCenterX = layout.getBandOuterEdgeXAt(this.logoTop + this.logoSize * 0.5F)
+                + layout.getBandWidth() * 0.5F;
+
+        // The entries start below the mark.
+        this.itemsTopY = this.logoTop + this.logoSize + PhiMetrics.NAV_LOGO_GAP * layout.getUiScale();
 
         float padding = PhiMetrics.NAV_PADDING * layout.getUiScale();
         float width = Math.max(1.0F, layout.getBandWidth() - padding * 2.0F);
@@ -223,6 +251,12 @@ public class PhiNavBar {
         float iconSize = PhiMetrics.NAV_ICON_SIZE * uiScale;
         float radius = PhiMetrics.NAV_ITEM_RADIUS * uiScale;
         float offset = PhiSkew.offset(this.itemHeight);
+
+        // The brand mark at the top of the band. It is purely decorative: it is drawn before the
+        // entries and takes no part in the hover, the hit testing or the tooltip.
+        if (this.logoSize > 0.0F) {
+            this.logo.draw(nvg, this.logoCenterX, this.logoTop, this.logoSize);
+        }
 
         for (int i = 0; i < this.categories.size(); i++) {
             PhiCategory category = this.categories.get(i);
