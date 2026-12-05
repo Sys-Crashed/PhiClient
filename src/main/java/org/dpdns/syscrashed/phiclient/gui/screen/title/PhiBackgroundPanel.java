@@ -113,6 +113,9 @@ public final class PhiBackgroundPanel {
     /** The color of the shadow below a button label. */
     private static final int LABEL_SHADOW = 0x73000000;
 
+    /** The duration of the slide in and out (milliseconds). */
+    private static final float SLIDE_MS = 240.0F;
+
     /** The owning title screen. */
     private final GuiPhiTitleScreen parent;
 
@@ -145,6 +148,9 @@ public final class PhiBackgroundPanel {
 
     /** The slide progress the panel moves towards. */
     private float target;
+
+    /** The linear time progress of the slide (0 = hidden, 1 = fully shown). */
+    private float slideLinear;
 
     /** The number of images that may still be decoded in the current frame. */
     private int decodeBudget;
@@ -180,15 +186,25 @@ public final class PhiBackgroundPanel {
     /**
      * Advances the panel state.
      *
-     * <p>The slide itself belongs to the motion role: the progress currently follows the target
-     * directly, so the panel appears and disappears without a transition. The motion role replaces
-     * the assignment in this method with its eased slide (240 ms, ease-out cubic) and leaves the
-     * layout untouched.</p>
+     * <p>The slide is a 240 ms ease-out cubic: the linear time progress moves towards the target and
+     * the drawn progress is {@code 1 - (1 - t)^3}, so the panel arrives quickly and settles gently.
+     * The same curve drives both directions - the panel is still drawn while it leaves, until the
+     * progress reaches zero.</p>
      *
      * @param deltaMs the time since the last frame.
      */
     public void update(float deltaMs) {
-        this.progress = this.target;
+        float step = Math.max(0.0F, deltaMs) / SLIDE_MS;
+
+        if (this.slideLinear < this.target) {
+            this.slideLinear = Math.min(this.target, this.slideLinear + step);
+        } else if (this.slideLinear > this.target) {
+            this.slideLinear = Math.max(this.target, this.slideLinear - step);
+        }
+
+        // Ease out cubic: fast at the start, gentle at the end.
+        this.progress = 1.0F - (float) Math.pow(1.0D - this.slideLinear, 3.0D);
+
         this.scrollState.update(deltaMs);
     }
 
@@ -201,6 +217,8 @@ public final class PhiBackgroundPanel {
      * @param deltaMs the time since the last frame.
      */
     public void draw(NanoVGManager nvg, int mouseX, int mouseY, float deltaMs) {
+        this.update(deltaMs);
+
         if (this.progress <= 0.0F) {
             return;
         }
