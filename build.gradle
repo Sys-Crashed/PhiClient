@@ -220,7 +220,10 @@ afterEvaluate {
     def libs = tasks.runClient.classpath.files.findAll { f ->
         def n = f.name.toLowerCase()
         def p = f.absolutePath
-        return f.isFile() && n.endsWith('.jar') && p.startsWith(gradle.gradleUserHomeDir.absolutePath) && !(n == 'minecraftsrc-1.8.9.jar' || n.startsWith('forgegradle'))
+        // dummy.jar（compileDummy / providedDummy）是 ForgeGradle 的 145 字节占位物，不是运行时依赖
+        def inCache = f.isFile() && n.endsWith('.jar') && p.startsWith(gradle.gradleUserHomeDir.absolutePath)
+        def devOnly = n == 'minecraftsrc-1.8.9.jar' || n.startsWith('forgegradle') || n.endsWith('dummy.jar')
+        return inCache && !devOnly
     }
     def nativeJars = libs.findAll { it.name.toLowerCase().contains('natives-windows') }
     def runtimeLibs = libs.findAll { !it.name.toLowerCase().contains('natives-') }
@@ -241,6 +244,10 @@ afterEvaluate {
     }
 
     task releaseLibraries(type: Copy) {
+        doFirst {
+            // Copy 不会清理目标目录里已不存在于源中的旧文件；依赖升级后旧 jar 会残留并被打包。
+            delete file("$releaseDir/libraries")
+        }
         from runtimeLibs
         from optifineJar
         // NanoVG 运行库不在 Gradle 缓存里（是项目自带的 jars），必须显式带上
@@ -310,9 +317,21 @@ afterEvaluate {
         dependsOn releaseJar, releaseMinecraft, releaseLibraries, releaseNatives, releaseAssets, releaseJava, releaseScript
     }
 
+    // 发布 zip 只收「原始数据」：releaseDir 同时是 runRelease / start.bat 的工作目录
+    // （gameDir = game/，workingDir 也是 releaseDir），本地测试会往里写出存档、截图、
+    // 导入的音乐、logs/、.mixin.out/ 等运行时垃圾。这里用白名单而不是黑名单，
+    // 保证无论测试时生成了什么，都不会混进发布包。
+    // 以后新增随包分发的静态目录，记得同时加进白名单。
     task packageRelease(type: Zip) {
         dependsOn makeRelease
-        from releaseDir
+        from(releaseDir) {
+            include 'start.bat'
+            include 'minecraft/**'
+            include 'libraries/**'
+            include 'natives/**'
+            include 'assets/**'
+            include 'java/**'
+        }
         baseName = 'PhiClient'
         appendix = ''
         version = ''
