@@ -1,3 +1,11 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="src/main/resources/assets/phiclient/images/phi_logo_dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="src/main/resources/assets/phiclient/images/phi_logo.png">
+    <img src="src/main/resources/assets/phiclient/images/phi_logo.png" alt="PhiClient Logo" width="180">
+  </picture>
+</p>
+
 # PhiClient
 
 PhiClient 是一个基于 **Minecraft 1.8.9** 的自定义客户端：替换原版启动画面与主菜单，并提供游戏内中心 Hub（主题、音乐、ChangeLog、快捷操作等）。它不是 Forge mod，无需安装 Forge 或 OptiFine——发布包已自带 Java 8 运行时与 OptiFine，**解压双击 `start.bat` 即可游玩**。
