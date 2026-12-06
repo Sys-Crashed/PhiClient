@@ -154,8 +154,8 @@ public final class AccountScene extends PhiTitleScene {
     /** The translation key of the hint that is shown while there is no error. */
     private static final String HINT_OFFLINE_KEY = "title.account.offline_only";
 
-    /** The prefix of a failed action. It stays in code, so its trailing space is not lost. */
-    private static final String HINT_ERROR_PREFIX = "! ";
+    /** The suffix of a failed action. It stays in code, so its leading space is not lost. */
+    private static final String HINT_ERROR_SUFFIX = " !";
 
     /** The minimum distance of the panel to the top edge of the window. */
     private static final float PANEL_TOP_LIMIT = 32.0F;
@@ -534,7 +534,7 @@ public final class AccountScene extends PhiTitleScene {
     private void drawHint(NanoVGManager nvg, float left, float top, float width, float fade) {
         boolean failed = this.error != null;
         String text = failed
-                ? HINT_ERROR_PREFIX + PhiI18n.get(this.error)
+                ? PhiI18n.get(this.error) + HINT_ERROR_SUFFIX
                 : PhiI18n.get(HINT_OFFLINE_KEY);
         int color = failed ? PhiTheme.danger() : PhiTheme.textSecondary();
 

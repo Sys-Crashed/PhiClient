@@ -105,9 +105,10 @@ public class PhiGitHubPanel extends PhiComponent {
 
     /**
      * Opens the repository in the browser. The desktop integration is called through reflection (the
-     * same way Minecraft itself does it), so the client does not need AWT on the class path.
+     * same way Minecraft itself does it), so the client does not need AWT on the class path. Shared
+     * with the repository entry of the title screen.
      */
-    private void openRepository() {
+    public static void openRepository() {
         try {
             Class<?> desktop = Class.forName("java.awt.Desktop");
             Object instance = desktop.getMethod("getDesktop").invoke(null);

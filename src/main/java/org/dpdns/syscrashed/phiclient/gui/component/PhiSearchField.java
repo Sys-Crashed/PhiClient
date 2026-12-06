@@ -8,6 +8,7 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
+import org.dpdns.syscrashed.phiclient.gui.util.TextInputState;
 import org.lwjgl.input.Keyboard;
 
 /**
@@ -19,9 +20,12 @@ import org.lwjgl.input.Keyboard;
  * and the placeholder in the secondary text color. Used as the search box of the music page and as
  * the name input of the playlist overlay.</p>
  *
- * <p>Editing is append-only at the end of the text (backspace deletes, printable characters append,
- * return or a click outside releases the focus). Every change is pushed to the
- * {@link ChangeListener}, so the owner can filter its list live.</p>
+ * <p>Editing follows a normal single line field: printable characters are inserted at the caret,
+ * backspace and delete remove around it, the arrow keys, home and end move it and a click places it.
+ * When the text is wider than the field, the content scrolls horizontally instead of cutting the
+ * tail with an ellipsis, so the caret and the text on both sides of it stay readable. Return or a
+ * click outside releases the focus. Every change is pushed to the {@link ChangeListener}, so the
+ * owner can filter its list live.</p>
  */
 public class PhiSearchField extends PhiComponent {
 
@@ -45,7 +49,7 @@ public class PhiSearchField extends PhiComponent {
 
     private final float uiScale;
 
-    private final StringBuilder text = new StringBuilder();
+    private final TextInputState input = new TextInputState();
 
     private String placeholder = "";
 
@@ -58,6 +62,12 @@ public class PhiSearchField extends PhiComponent {
     private boolean showIcon = true;
 
     private float focusAmount;
+
+    /**
+     * The x of a click that has not been turned into a caret position yet (NaN when there is none).
+     * The text geometry is only known while drawing, so the mapping waits for the next frame.
+     */
+    private float pendingCaretX = Float.NaN;
 
     private long lastFrame = System.currentTimeMillis();
 
@@ -107,7 +117,7 @@ public class PhiSearchField extends PhiComponent {
      * @return the current text.
      */
     public String getText() {
-        return this.text.toString();
+        return this.input.text();
     }
 
     /**
@@ -116,10 +126,7 @@ public class PhiSearchField extends PhiComponent {
      * @param value the new text.
      */
     public void setText(String value) {
-        this.text.setLength(0);
-        if (value != null) {
-            this.text.append(value);
-        }
+        this.input.setText(value);
     }
 
     /**
@@ -127,18 +134,29 @@ public class PhiSearchField extends PhiComponent {
      */
     public void blur() {
         this.focused = false;
+        this.pendingCaretX = Float.NaN;
     }
 
     @Override
     public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+        if (mouseButton != 0) {
+            return;
+        }
+
         boolean inside = isInside(mouseX, mouseY);
-        if (mouseButton == 0) {
-            boolean wasFocused = this.focused;
-            this.focused = inside;
-            if (wasFocused && !inside) {
-                // The editing ended by clicking somewhere else: the text is confirmed.
-                notifySubmit();
-            }
+        boolean wasFocused = this.focused;
+        this.focused = inside;
+
+        if (inside) {
+            // The caret is placed on the next frame, where the text geometry is known.
+            this.pendingCaretX = mouseX;
+        } else {
+            this.pendingCaretX = Float.NaN;
+        }
+
+        if (wasFocused && !inside) {
+            // The editing ended by clicking somewhere else: the text is confirmed.
+            notifySubmit();
         }
     }
 
@@ -147,6 +165,9 @@ public class PhiSearchField extends PhiComponent {
         if (!this.focused) {
             return;
         }
+
+        // A key press is newer than a queued click, so the click must not move the caret later.
+        this.pendingCaretX = Float.NaN;
 
         if (keyCode == Keyboard.KEY_RETURN) {
             this.focused = false;
@@ -160,16 +181,42 @@ public class PhiSearchField extends PhiComponent {
         }
 
         if (keyCode == Keyboard.KEY_BACK) {
-            if (this.text.length() > 0) {
-                this.text.deleteCharAt(this.text.length() - 1);
+            if (this.input.backspace()) {
                 notifyChanged();
             }
             return;
         }
 
+        if (keyCode == Keyboard.KEY_DELETE) {
+            if (this.input.delete()) {
+                notifyChanged();
+            }
+            return;
+        }
+
+        if (keyCode == Keyboard.KEY_LEFT) {
+            this.input.moveLeft();
+            return;
+        }
+
+        if (keyCode == Keyboard.KEY_RIGHT) {
+            this.input.moveRight();
+            return;
+        }
+
+        if (keyCode == Keyboard.KEY_HOME) {
+            this.input.moveHome();
+            return;
+        }
+
+        if (keyCode == Keyboard.KEY_END) {
+            this.input.moveEnd();
+            return;
+        }
+
         // Only printable characters (the CJK input arrives through the IME of the OS).
         if (typedChar >= 32 && typedChar != 127) {
-            this.text.append(typedChar);
+            this.input.insert(typedChar);
             notifyChanged();
         }
     }
@@ -204,7 +251,21 @@ public class PhiSearchField extends PhiComponent {
         float textWidth = Math.max(0.0F, contentRight - contentLeft - iconSpace);
         float textY = this.y + (this.height - bodySize) * 0.5F;
 
-        if (this.text.length() == 0) {
+        // The visible part of the text scrolls horizontally with the caret. The tail is never cut
+        // with an ellipsis: the user can move the caret with the arrow keys and read all of it.
+        TextInputState.Window window = this.input.window(
+                value -> nvg.textWidth(value, bodySize, Fonts.REGULAR), textWidth);
+
+        if (!Float.isNaN(this.pendingCaretX)) {
+            this.input.setCaret(this.input.caretAt(
+                    value -> nvg.textWidth(value, bodySize, Fonts.REGULAR),
+                    this.pendingCaretX - contentLeft, window));
+            this.pendingCaretX = Float.NaN;
+            window = this.input.window(
+                    value -> nvg.textWidth(value, bodySize, Fonts.REGULAR), textWidth);
+        }
+
+        if (this.input.length() == 0) {
             // The hint stays while the field is empty - focused or not - so the user always knows
             // what the field is for. The caret is drawn at the start while the field is focused.
             FittedText.draw(nvg, this.placeholder, contentLeft, textY, textWidth,
@@ -222,11 +283,12 @@ public class PhiSearchField extends PhiComponent {
                 Win32ImeBridge.setCaretGuiPosition(-1, -1);
             }
         } else {
-            String shown = FittedText.limit(nvg, this.text.toString(), bodySize, Fonts.REGULAR, textWidth);
             int color = PhiTheme.mix(PhiTheme.textPrimary(), PhiTheme.accent(), this.focusAmount);
-            nvg.drawText(shown, contentLeft, textY, color, bodySize, Fonts.REGULAR);
+            nvg.drawText(window.text(), contentLeft, textY, color, bodySize, Fonts.REGULAR);
 
-            float caretX = contentLeft + nvg.textWidth(shown, bodySize, Fonts.REGULAR) + 1.0F;
+            float caretX = contentLeft
+                    + nvg.textWidth(window.text().substring(0, window.caret()), bodySize, Fonts.REGULAR)
+                    + 1.0F;
 
             // A smooth caret pulse also fades out with the focus instead of blinking abruptly.
             float pulse = 0.5F + 0.5F * (float) Math.sin((now % 1000L) * Math.PI * 2.0D / 1000.0D);

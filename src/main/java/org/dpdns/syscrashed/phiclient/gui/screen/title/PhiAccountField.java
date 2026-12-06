@@ -4,6 +4,7 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
+import org.dpdns.syscrashed.phiclient.gui.util.TextInputState;
 import org.dpdns.syscrashed.phiclient.platform.win32.Win32ImeBridge;
 import org.lwjgl.input.Keyboard;
 
@@ -17,8 +18,10 @@ import org.lwjgl.input.Keyboard;
  * language of the hub and scales with the window, and both are wrong for a panel that sits on the
  * title screen.</p>
  *
- * <p>Editing is append-only at the end of the text: backspace deletes the last character,
- * printable characters append (a CJK name arrives through the IME of the operating system), return
+ * <p>Editing follows a normal single line field: printable characters are inserted at the caret
+ * (a CJK name arrives through the IME of the operating system), backspace and delete remove around
+ * it, the arrow keys, home and end move it and a click places it. When the name is wider than the
+ * field, the content scrolls horizontally instead of cutting the tail with an ellipsis. Return
  * submits the text and escape releases the focus. The caret is reported to the IME bridge, so the
  * candidate window of the operating system follows the text; without that report a Chinese name
  * could not be typed at all.</p>
@@ -73,8 +76,8 @@ public final class PhiAccountField {
     /** The height of the field. */
     private float height;
 
-    /** The text of the field. */
-    private final StringBuilder text = new StringBuilder();
+    /** The text and the caret of the field. */
+    private final TextInputState input = new TextInputState();
 
     /** The text shown while the field is empty. */
     private String placeholder = "";
@@ -90,6 +93,12 @@ public final class PhiAccountField {
 
     /** The focus progress (0 = released, 1 = focused). */
     private float focusAmount;
+
+    /**
+     * The x of a click that has not been turned into a caret position yet (NaN when there is none).
+     * The text geometry is only known while drawing, so the mapping waits for the next frame.
+     */
+    private float pendingCaretX = Float.NaN;
 
     /**
      * The opacity the field is drawn with. The panel of the title screen fades in, so the field
@@ -154,7 +163,7 @@ public final class PhiAccountField {
      * @return the current text.
      */
     public String getText() {
-        return this.text.toString();
+        return this.input.text();
     }
 
     /**
@@ -163,11 +172,7 @@ public final class PhiAccountField {
      * @param value the new text.
      */
     public void setText(String value) {
-        this.text.setLength(0);
-
-        if (value != null) {
-            this.text.append(value);
-        }
+        this.input.setText(value);
     }
 
     /**
@@ -189,6 +194,7 @@ public final class PhiAccountField {
      */
     public void blur() {
         this.focused = false;
+        this.pendingCaretX = Float.NaN;
     }
 
     /**
@@ -209,6 +215,7 @@ public final class PhiAccountField {
     public void reset() {
         this.focused = false;
         this.focusAmount = 0.0F;
+        this.pendingCaretX = Float.NaN;
         this.lastFrame = System.currentTimeMillis();
     }
 
@@ -236,6 +243,13 @@ public final class PhiAccountField {
         }
 
         this.focused = this.contains(mouseX, mouseY);
+
+        if (this.focused) {
+            // The caret is placed on the next frame, where the text geometry is known.
+            this.pendingCaretX = mouseX;
+        } else {
+            this.pendingCaretX = Float.NaN;
+        }
     }
 
     /**
@@ -250,6 +264,9 @@ public final class PhiAccountField {
             return false;
         }
 
+        // A key press is newer than a queued click, so the click must not move the caret later.
+        this.pendingCaretX = Float.NaN;
+
         if (keyCode == Keyboard.KEY_RETURN) {
             this.focused = false;
             this.notifySubmit();
@@ -262,17 +279,44 @@ public final class PhiAccountField {
         }
 
         if (keyCode == Keyboard.KEY_BACK) {
-            if (this.text.length() > 0) {
-                this.text.deleteCharAt(this.text.length() - 1);
+            if (this.input.backspace()) {
                 this.notifyChanged();
             }
 
             return true;
         }
 
+        if (keyCode == Keyboard.KEY_DELETE) {
+            if (this.input.delete()) {
+                this.notifyChanged();
+            }
+
+            return true;
+        }
+
+        if (keyCode == Keyboard.KEY_LEFT) {
+            this.input.moveLeft();
+            return true;
+        }
+
+        if (keyCode == Keyboard.KEY_RIGHT) {
+            this.input.moveRight();
+            return true;
+        }
+
+        if (keyCode == Keyboard.KEY_HOME) {
+            this.input.moveHome();
+            return true;
+        }
+
+        if (keyCode == Keyboard.KEY_END) {
+            this.input.moveEnd();
+            return true;
+        }
+
         // Only printable characters (the CJK input arrives through the IME of the operating system).
         if (typedChar >= 32 && typedChar != 127) {
-            this.text.append(typedChar);
+            this.input.insert(typedChar);
             this.notifyChanged();
         }
 
@@ -302,23 +346,37 @@ public final class PhiAccountField {
         float textX = this.x + PADDING;
         float textY = this.y + (this.height - TEXT_SIZE) * 0.5F;
         float textWidth = Math.max(0.0F, this.width - PADDING * 2.0F);
+
+        // The visible part of the text scrolls horizontally with the caret. The tail is never cut
+        // with an ellipsis: the user can move the caret with the arrow keys and read all of it.
+        TextInputState.Window window = this.input.window(
+                value -> nvg.textWidth(value, TEXT_SIZE, Fonts.REGULAR), textWidth);
+
+        if (!Float.isNaN(this.pendingCaretX)) {
+            this.input.setCaret(this.input.caretAt(
+                    value -> nvg.textWidth(value, TEXT_SIZE, Fonts.REGULAR),
+                    this.pendingCaretX - textX, window));
+            this.pendingCaretX = Float.NaN;
+            window = this.input.window(
+                    value -> nvg.textWidth(value, TEXT_SIZE, Fonts.REGULAR), textWidth);
+        }
+
         float caretX = textX;
 
-        if (this.text.length() == 0) {
+        if (this.input.length() == 0) {
             // The placeholder stays while the field is empty, so the purpose of the field is
             // visible even when it is not focused.
             FittedText.draw(nvg, this.placeholder, textX, textY, textWidth,
                     PhiTheme.withAlpha(PhiTheme.textSecondary(), this.opacity), TEXT_SIZE, Fonts.REGULAR);
         } else {
-            String shown = FittedText.limit(nvg, this.text.toString(), TEXT_SIZE, Fonts.REGULAR, textWidth);
-
-            nvg.drawText(shown, textX, textY,
+            nvg.drawText(window.text(), textX, textY,
                     PhiTheme.withAlpha(
                             PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), this.focusAmount),
                             this.opacity),
                     TEXT_SIZE, Fonts.REGULAR);
 
-            caretX = textX + nvg.textWidth(shown, TEXT_SIZE, Fonts.REGULAR);
+            caretX = textX + nvg.textWidth(window.text().substring(0, window.caret()),
+                    TEXT_SIZE, Fonts.REGULAR);
         }
 
         if (this.focused) {

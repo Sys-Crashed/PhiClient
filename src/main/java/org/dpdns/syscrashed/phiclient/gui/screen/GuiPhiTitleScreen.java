@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.dpdns.syscrashed.phiclient.PhiClient;
+import org.dpdns.syscrashed.phiclient.gui.component.PhiGitHubPanel;
 import org.dpdns.syscrashed.phiclient.gui.component.overlay.PlaylistRowRenderer;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
@@ -124,6 +125,7 @@ public class GuiPhiTitleScreen extends GuiScreen {
     private float closeHover;
     private float accountHover;
     private float backgroundHover;
+    private float githubHover;
     private long lastFrame;
     private long openedAt;
 
@@ -308,9 +310,9 @@ public class GuiPhiTitleScreen extends GuiScreen {
     }
 
     /**
-     * Draws the global overlays of the title screen: the close button in the top right, the account
-     * placeholder in the top left, the version line in the bottom left and the copyright line in
-     * the bottom right.
+     * Draws the global overlays of the title screen: the close, repository and background buttons
+     * in the top right, the account placeholder in the top left, the version line in the bottom
+     * left and the copyright line in the bottom right.
      */
     private void drawOverlays(NanoVGManager nvg, int mouseX, int mouseY, ScaledResolution resolution,
                               float uiScale, long delta) {
@@ -322,7 +324,7 @@ public class GuiPhiTitleScreen extends GuiScreen {
         float overlayRadius = CLOSE_SIZE * OVERLAY_RADIUS_RATIO;
 
         // Close button: a square replacement of the quit button of the vanilla menu.
-        float closeX = width - CLOSE_MARGIN - CLOSE_SIZE;
+        float closeX = overlayX(width, 0);
         float closeY = CLOSE_TOP;
 
         boolean closeHovered = mouseX >= closeX && mouseX <= closeX + CLOSE_SIZE
@@ -340,7 +342,8 @@ public class GuiPhiTitleScreen extends GuiScreen {
 
         // Background overlay: the entry point of the background picker. It sits left of the close
         // button and is built exactly like the account placeholder in the top left corner.
-        float backgroundX = width - CLOSE_MARGIN - CLOSE_SIZE - OVERLAY_GAP - CLOSE_SIZE;
+        float backgroundX = overlayX(width, 1);
+        float githubX = overlayX(width, 2);
 
         boolean backgroundHovered = mouseX >= backgroundX && mouseX <= backgroundX + CLOSE_SIZE
                 && mouseY >= closeY && mouseY <= closeY + CLOSE_SIZE;
@@ -355,6 +358,21 @@ public class GuiPhiTitleScreen extends GuiScreen {
         PhiIcons.PICTURE.draw(nvg, backgroundX + CLOSE_SIZE * 0.5F,
                 closeY + CLOSE_SIZE * 0.5F, BACKGROUND_ICON_SIZE,
                 PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), this.backgroundHover));
+
+        // Repository overlay: the entry point of the repository, built exactly like the other two
+        // squares of the group.
+        boolean githubHovered = mouseX >= githubX && mouseX <= githubX + CLOSE_SIZE
+                && mouseY >= closeY && mouseY <= closeY + CLOSE_SIZE;
+
+        this.githubHover = HoverTint.approach(this.githubHover, githubHovered, delta);
+
+        nvg.drawRoundedRect(githubX, closeY, CLOSE_SIZE, CLOSE_SIZE, overlayRadius, OVERLAY_FILL);
+        nvg.drawRoundedRect(githubX, closeY, CLOSE_SIZE, CLOSE_SIZE, overlayRadius,
+                PhiTheme.withAlpha(OVERLAY_FEEDBACK, this.githubHover));
+
+        PhiIcons.GITHUB.draw(nvg, githubX + CLOSE_SIZE * 0.5F,
+                closeY + CLOSE_SIZE * 0.5F, BACKGROUND_ICON_SIZE,
+                PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), this.githubHover));
 
         // Account placeholder: the entry point of the account panel of stage 3. It stays in the top
         // left corner and carries a brighter surface while the panel is open.
@@ -428,8 +446,9 @@ public class GuiPhiTitleScreen extends GuiScreen {
         if (mouseButton == 0) {
             float width = getScaledWidth();
 
-            float closeX = width - CLOSE_MARGIN - CLOSE_SIZE;
-            float backgroundX = width - CLOSE_MARGIN - CLOSE_SIZE - OVERLAY_GAP - CLOSE_SIZE;
+            float closeX = overlayX(width, 0);
+            float backgroundX = overlayX(width, 1);
+            float githubX = overlayX(width, 2);
 
             if (mouseX >= closeX && mouseX <= closeX + CLOSE_SIZE
                     && mouseY >= CLOSE_TOP && mouseY <= CLOSE_TOP + CLOSE_SIZE) {
@@ -453,6 +472,12 @@ public class GuiPhiTitleScreen extends GuiScreen {
                     this.panel.open();
                 }
 
+                return;
+            }
+
+            if (mouseX >= githubX && mouseX <= githubX + CLOSE_SIZE
+                    && mouseY >= CLOSE_TOP && mouseY <= CLOSE_TOP + CLOSE_SIZE) {
+                PhiGitHubPanel.openRepository();
                 return;
             }
 
@@ -574,6 +599,16 @@ public class GuiPhiTitleScreen extends GuiScreen {
     @Override
     public boolean doesGuiPauseGame() {
         return false;
+    }
+
+    /**
+     * @param width the width of the screen in scaled coordinates.
+     * @param slot  the position of the overlay counted from the right edge (0 = close button,
+     *              1 = background picker, 2 = repository).
+     * @return the left edge of the overlay, so drawing and hit testing share one layout.
+     */
+    private static float overlayX(float width, int slot) {
+        return width - CLOSE_MARGIN - CLOSE_SIZE - slot * (CLOSE_SIZE + OVERLAY_GAP);
     }
 
     /**
