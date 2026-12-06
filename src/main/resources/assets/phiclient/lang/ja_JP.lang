@@ -34,6 +34,7 @@ title.button.options=オプション
 title.account.title=アカウント
 title.account.name_hint=プレイヤー名
 title.account.offline_only=オフラインアカウントのみ
+title.account.setup_required=続行するにはアカウントを作成してください
 
 # Title screen - background picker
 title.background.builtin=組み込み

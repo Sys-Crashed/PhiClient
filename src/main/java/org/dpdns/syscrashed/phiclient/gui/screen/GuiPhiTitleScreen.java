@@ -69,11 +69,8 @@ public class GuiPhiTitleScreen extends GuiScreen {
     /** Distance of the account placeholder to the left and top edge. */
     private static final float ACCOUNT_MARGIN = 6.0F;
 
-    /** Edge length of the logo inside the account placeholder. */
+    /** Edge length of the icon inside the account placeholder. */
     private static final float ACCOUNT_LOGO_SIZE = 14.0F;
-
-    /** The logo of the client, used by the placeholder and by the main scene. */
-    private static final String LOGO_RESOURCE = "/assets/phiclient/images/phi_logo.png";
 
     /** Fill of the close button and of the account placeholder: rgba(230, 230, 230, 0.35). */
     private static final int OVERLAY_FILL = 0x59E6E6E6;
@@ -131,6 +128,12 @@ public class GuiPhiTitleScreen extends GuiScreen {
 
     /** True once the screen has been laid out; initGui also runs on a resize/fullscreen toggle. */
     private boolean initialized;
+
+    /**
+     * True while the account setup is forced (no confirmed account yet): the account panel is the
+     * only scene that leads anywhere and it cannot be closed.
+     */
+    private boolean accountSetupMode;
 
     public GuiPhiTitleScreen() {
         this.scenes.add(new MainTitleScene(this));
@@ -193,6 +196,8 @@ public class GuiPhiTitleScreen extends GuiScreen {
 
     /**
      * Opens the account panel, or closes it and returns to the main scene when it is already open.
+     * While the account setup is forced the panel can only be opened, never closed: the main scene
+     * holds the singleplayer and multiplayer buttons.
      */
     private void toggleAccountScene() {
         AccountScene account = this.getSceneByClass(AccountScene.class);
@@ -202,17 +207,21 @@ public class GuiPhiTitleScreen extends GuiScreen {
             return;
         }
 
-        this.setCurrentScene(this.currentScene == account ? main : account);
+        if (this.currentScene != account) {
+            this.setCurrentScene(account);
+        } else if (!this.accountSetupMode) {
+            this.setCurrentScene(main);
+        }
     }
 
     /**
-     * @return true when the user picked an offline account, so the client replaces the session of
-     *         the launcher with it on every start.
+     * @return true while the player has not created and confirmed an offline account yet, so the
+     *         account panel has to stay open until one exists.
      */
-    private boolean isOfflineAccountApplied() {
+    public boolean isAccountSetupRequired() {
         PhiAccountManager manager = PhiClient.getInstance().getService(PhiAccountManager.class);
 
-        return manager != null && manager.isOfflineApplied();
+        return manager != null && !manager.isOfflineApplied();
     }
 
     /**
@@ -265,6 +274,18 @@ public class GuiPhiTitleScreen extends GuiScreen {
         this.initialized = true;
         this.openedAt = System.currentTimeMillis();
 
+        // A first launch has no account at all: the account panel is the only scene that leads
+        // anywhere, so it replaces the main scene before the first frame.
+        if (this.isAccountSetupRequired()) {
+            AccountScene account = this.getSceneByClass(AccountScene.class);
+
+            if (account != null) {
+                this.accountSetupMode = true;
+                this.setCurrentScene(account);
+                return;
+            }
+        }
+
         if (this.currentScene != null) {
             this.currentScene.initScene();
         }
@@ -276,6 +297,19 @@ public class GuiPhiTitleScreen extends GuiScreen {
 
         if (nvg == null || !nvg.ensureReady()) {
             return;
+        }
+
+        // The forced account setup ends as soon as the player created the first account. The scene
+        // is switched here, before anything is drawn, so no scene is swapped in the middle of a
+        // NanoVG frame.
+        if (this.accountSetupMode && !this.isAccountSetupRequired()) {
+            this.accountSetupMode = false;
+
+            MainTitleScene main = this.getSceneByClass(MainTitleScene.class);
+
+            if (main != null) {
+                this.setCurrentScene(main);
+            }
         }
 
         final ScaledResolution resolution = new ScaledResolution(this.mc);
@@ -406,18 +440,9 @@ public class GuiPhiTitleScreen extends GuiScreen {
         int accountIconColor = PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(),
                 this.accountHover);
 
-        // As soon as the user picked an offline account, the entry shows the offline mark instead
-        // of the logo of the client.
-        if (this.isOfflineAccountApplied()) {
-            PhiIcons.OFFLINE.draw(nvg, accountIconX, accountIconY, ACCOUNT_LOGO_SIZE, accountIconColor);
-        } else {
-            int logo = nvg.getRasterImage(LOGO_RESOURCE);
-
-            if (logo != 0) {
-                nvg.drawImage(logo, accountIconX - ACCOUNT_LOGO_SIZE * 0.5F,
-                        accountIconY - ACCOUNT_LOGO_SIZE * 0.5F, ACCOUNT_LOGO_SIZE, ACCOUNT_LOGO_SIZE, 1.0F);
-            }
-        }
+        // The entry always shows the offline mark: the client only knows offline accounts, so the
+        // old logo would suggest a launcher identity that is not there.
+        PhiIcons.OFFLINE.draw(nvg, accountIconX, accountIconY, ACCOUNT_LOGO_SIZE, accountIconColor);
 
         // Version line: the replacement of the "Minecraft 1.8.9" of the vanilla menu.
         float versionY = height - 12.0F;
@@ -468,6 +493,12 @@ public class GuiPhiTitleScreen extends GuiScreen {
 
             if (mouseX >= backgroundX && mouseX <= backgroundX + CLOSE_SIZE
                     && mouseY >= CLOSE_TOP && mouseY <= CLOSE_TOP + CLOSE_SIZE) {
+                // The picker belongs to the main scene: opening it would be a way back to the
+                // singleplayer/multiplayer buttons while the account setup is still forced.
+                if (this.accountSetupMode) {
+                    return;
+                }
+
                 if (this.panel.isOpen()) {
                     this.panel.close();
                 } else {

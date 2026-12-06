@@ -154,6 +154,9 @@ public final class AccountScene extends PhiTitleScene {
     /** The translation key of the hint that is shown while there is no error. */
     private static final String HINT_OFFLINE_KEY = "title.account.offline_only";
 
+    /** The translation key of the hint that is shown while the account setup is forced. */
+    private static final String HINT_SETUP_KEY = "title.account.setup_required";
+
     /** The suffix of a failed action. It stays in code, so its leading space is not lost. */
     private static final String HINT_ERROR_SUFFIX = " !";
 
@@ -235,6 +238,12 @@ public final class AccountScene extends PhiTitleScene {
         // fading in.
         this.lastFrame = this.openedAt;
         this.field.reset();
+
+        // A forced setup opens the panel for exactly one purpose - the first name - so typing can
+        // start without a click.
+        if (this.parent.isAccountSetupRequired()) {
+            this.field.focus();
+        }
 
         // The name input needs the repeated key events for backspace and the return key.
         Keyboard.enableRepeatEvents(true);
@@ -382,13 +391,24 @@ public final class AccountScene extends PhiTitleScene {
                 return true;
             }
 
+            // A forced setup only accepts a new name: selecting a row would confirm an identity
+            // that predates the requirement.
+            if (this.parent.isAccountSetupRequired()) {
+                return true;
+            }
+
             manager.select(account);
             return true;
         }
 
         // A click outside of the panel closes it. The panel is a scene of its own, so it is left
         // the same way the background picker is closed: with a click on the empty space. Such a
-        // click never creates an account and never selects one.
+        // click never creates an account and never selects one - and it is swallowed while the
+        // account setup is forced, because the panel is the only way forward then.
+        if (this.parent.isAccountSetupRequired()) {
+            return true;
+        }
+
         MainTitleScene main = this.parent.getSceneByClass(MainTitleScene.class);
 
         if (main != null) {
@@ -405,6 +425,11 @@ public final class AccountScene extends PhiTitleScene {
             // input is not focused anymore.
             if (this.field.isFocused()) {
                 this.field.blur();
+                return true;
+            }
+
+            // The forced setup cannot be escaped: the panel only closes once an account exists.
+            if (this.parent.isAccountSetupRequired()) {
                 return true;
             }
 
@@ -533,9 +558,10 @@ public final class AccountScene extends PhiTitleScene {
      */
     private void drawHint(NanoVGManager nvg, float left, float top, float width, float fade) {
         boolean failed = this.error != null;
+        String key = this.parent.isAccountSetupRequired() ? HINT_SETUP_KEY : HINT_OFFLINE_KEY;
         String text = failed
                 ? PhiI18n.get(this.error) + HINT_ERROR_SUFFIX
-                : PhiI18n.get(HINT_OFFLINE_KEY);
+                : PhiI18n.get(key);
         int color = failed ? PhiTheme.danger() : PhiTheme.textSecondary();
 
         FittedText.draw(nvg, text, left, this.textTop(top, HINT_SIZE, HINT_HEIGHT), width,

@@ -37,21 +37,17 @@ import net.minecraft.util.Session;
  * {@link IMixinMinecraft#setSession} and is persisted immediately - exactly the SoarClient model:
  * the client, not the launcher, decides who is logged in.</p>
  *
- * <p>One deliberate deviation from that model: the very first launch only <em>seeds</em> an account
- * from the launcher session (keeping its name and its UUID, so existing singleplayer playerdata
- * stays attached) and does <em>not</em> replace the session. Only after the user explicitly
- * selects an offline account in the account panel ({@code applied=true}) does every following
- * launch replace the session. A premium launcher session is therefore never silently downgraded to
- * offline just by starting the client once.</p>
+ * <p>Nothing is ever invented on the player's behalf: a first launch starts with an <em>empty</em>
+ * list and leaves the launcher session untouched, and the title screen keeps the account panel open
+ * until the player creates the first account. Only an account the player created
+ * ({@code applied=true}) replaces the session, so a premium launcher session is never silently
+ * downgraded to offline just by starting the client once.</p>
  *
- * <p>Rules kept here so the UI cannot break them: the current account cannot be deleted (the list
- * is never empty), names are 1-31 characters of {@code [A-Za-z0-9_]} plus CJK ideographs, and
- * duplicate names are rejected.</p>
+ * <p>Rules kept here so the UI cannot break them: the current account cannot be deleted, the list is
+ * empty until the player creates the first account, names are 1-31 characters of
+ * {@code [A-Za-z0-9_]} plus CJK ideographs, and duplicate names are rejected.</p>
  */
 public final class PhiAccountManager implements PhiLifecycle {
-
-    /** The fallback name of the seeded account when the launcher passes none. */
-    public static final String FALLBACK_NAME = "Player";
 
     /** The translation key of the rejection of an empty name. */
     public static final String ERROR_NAME_EMPTY = "account.error.empty";
@@ -91,7 +87,7 @@ public final class PhiAccountManager implements PhiLifecycle {
     /** The config file that persists the account list and the current account. */
     private final File configFile;
 
-    /** The accounts in creation order (the seed first, then the created ones). */
+    /** The accounts in creation order. Empty until the player creates the first account. */
     private final List<PhiAccount> accounts = new ArrayList<PhiAccount>();
 
     /**
@@ -100,7 +96,10 @@ public final class PhiAccountManager implements PhiLifecycle {
      */
     private final List<PhiAccount> accountView = Collections.unmodifiableList(this.accounts);
 
-    /** The currently selected account (never {@code null} after {@link #init()}). */
+    /**
+     * The currently selected account, or {@code null} while the player has not created one yet
+     * (a first launch starts with an empty list).
+     */
     private PhiAccount current;
 
     /**
@@ -118,8 +117,10 @@ public final class PhiAccountManager implements PhiLifecycle {
 
     /**
      * Loads the persisted accounts and applies the current one when it was chosen by the user. A
-     * first launch (no config file) seeds an account from the launcher session without replacing
-     * the session. See the class comment for the exact rules.
+     * first launch (no config file) starts with an empty list instead of inventing a default
+     * account; a profile whose only entry was seeded by an older version and never confirmed is
+     * dropped as well, so no phantom player name survives an upgrade. See the class comment for the
+     * exact rules.
      */
     @Override
     public void init() {
@@ -129,11 +130,12 @@ public final class PhiAccountManager implements PhiLifecycle {
 
         this.initialized = true;
 
-        if (!load()) {
-            seedFromLauncher();
-        } else if (this.applied) {
-            applySession(this.current);
+        if (!load() || !this.applied) {
+            reset();
+            return;
         }
+
+        applySession(this.current);
     }
 
     /**
@@ -153,7 +155,7 @@ public final class PhiAccountManager implements PhiLifecycle {
     }
 
     /**
-     * @return the current account (never {@code null} after {@link #init()}).
+     * @return the current account, or {@code null} while the player has not created one yet.
      */
     public PhiAccount current() {
         if (this.current == null && !this.accounts.isEmpty()) {
@@ -224,8 +226,8 @@ public final class PhiAccountManager implements PhiLifecycle {
     }
 
     /**
-     * Deletes the given account. The current account cannot be deleted, so the list is never empty
-     * and {@link #current()} stays valid.
+     * Deletes the given account. The current account cannot be deleted, so a confirmed account is
+     * always kept; the list itself may still be empty before the player creates one.
      *
      * @param account the account to delete.
      * @return true when the account was deleted.
@@ -284,31 +286,21 @@ public final class PhiAccountManager implements PhiLifecycle {
     }
 
     /**
-     * Seeds the first account from the launcher session without replacing the session (the
-     * {@code applied} flag stays {@code false}). A launcher without a name gets the
-     * {@link #FALLBACK_NAME}.
+     * Drops whatever was persisted and starts from an empty list. The immediate write compacts the
+     * file, so a legacy seeded entry (a launcher name the player never confirmed) cannot reappear on
+     * the next launch.
      */
-    private void seedFromLauncher() {
-        Session session = Minecraft.getMinecraft().getSession();
-        String name = session.getUsername();
-        PhiAccount seed;
-
-        if (name == null || name.trim().isEmpty()) {
-            seed = PhiAccount.offline(FALLBACK_NAME);
-        } else {
-            seed = PhiAccount.fromLauncher(session);
-        }
-
-        this.accounts.add(seed);
-        this.current = seed;
+    private void reset() {
+        this.accounts.clear();
+        this.current = null;
         this.applied = false;
         write();
-        PhiLogger.info("PhiAccountManager - seeded the launcher account " + seed.name());
+        PhiLogger.info("PhiAccountManager - no confirmed account yet, starting with an empty list");
     }
 
     /**
-     * Reads the persisted accounts. Broken or empty files return {@code false}, so the caller falls
-     * back to seeding.
+     * Reads the persisted accounts. Broken or empty files return {@code false}, so the caller starts
+     * from an empty list.
      *
      * @return true when at least one account was read.
      */

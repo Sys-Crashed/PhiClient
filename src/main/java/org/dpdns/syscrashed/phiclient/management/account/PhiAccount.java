@@ -3,8 +3,6 @@ package org.dpdns.syscrashed.phiclient.management.account;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
-import net.minecraft.util.Session;
-
 /**
  * An immutable account of the title screen (package
  * {@code org.dpdns.syscrashed.phiclient.management.account}).
@@ -56,24 +54,6 @@ public final class PhiAccount {
     public static String offlineUuid(String name) {
         byte[] seed = ("OfflinePlayer:" + name).getBytes(StandardCharsets.UTF_8);
         return UUID.nameUUIDFromBytes(seed).toString();
-    }
-
-    /**
-     * Seeds an account from the session the launcher passed in (the {@code --username} /
-     * {@code --uuid} command line). The UUID is kept exactly as the launcher delivered it, so the
-     * playerdata of existing singleplayer worlds stays attached to the identity.
-     *
-     * @param session the launcher session.
-     * @return the seeded account (always typed {@link PhiAccountType#OFFLINE} at this stage).
-     */
-    public static PhiAccount fromLauncher(Session session) {
-        String id = session.getPlayerID();
-
-        if (id == null || id.isEmpty()) {
-            id = offlineUuid(session.getUsername());
-        }
-
-        return new PhiAccount(session.getUsername(), id, PhiAccountType.OFFLINE);
     }
 
     /**

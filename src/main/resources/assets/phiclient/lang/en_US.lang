@@ -35,6 +35,7 @@ title.button.options=Options
 title.account.title=Accounts
 title.account.name_hint=Player name
 title.account.offline_only=Offline accounts only
+title.account.setup_required=Create an account to continue
 
 # Title screen - background picker
 title.background.builtin=Built-in

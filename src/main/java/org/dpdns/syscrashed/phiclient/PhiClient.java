@@ -129,8 +129,9 @@ public final class PhiClient {
         PhiI18n.init();
 
         // Accounts: the persisted offline account must replace the launcher session before the
-        // first frame (and any world or server) ever reads it. A first launch only seeds the
-        // launcher account without touching the session (see PhiAccountManager).
+        // first frame (and any world or server) ever reads it. A first launch starts with an empty
+        // list - no default account is invented - and the title screen keeps the account panel open
+        // until the player creates one (see PhiAccountManager).
         registerService(PhiAccountManager.class, new PhiAccountManager());
         getService(PhiAccountManager.class).init();
 

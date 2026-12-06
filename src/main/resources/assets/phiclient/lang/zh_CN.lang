@@ -34,6 +34,7 @@ title.button.options=选项
 title.account.title=账号
 title.account.name_hint=玩家名称
 title.account.offline_only=仅限离线账号
+title.account.setup_required=首次启动请先创建账号
 
 # Title screen - background picker
 title.background.builtin=内置
