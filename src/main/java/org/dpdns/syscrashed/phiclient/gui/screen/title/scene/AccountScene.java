@@ -33,7 +33,9 @@ import org.lwjgl.input.Keyboard;
  * <p>The panel follows the material language of the title screen: it is an axis aligned rectangle
  * without an outline, its corner radii nest concentrically (12 / 8 / 6) and the hierarchy is built
  * from the levels of the theme alone. Every size is a fixed pixel value - the title screen is drawn
- * in absolute pixels, so nothing here is derived from the UI scale.</p>
+ * in absolute pixels, so nothing here is derived from the UI scale. The panel itself adapts to the
+ * window though: it never grows past {@link #PANEL_WIDTH}, it never reaches into the edge of the
+ * window and it shortens its list when the window is too short for all of the rows.</p>
  *
  * <p>The wheel scrolls the list. The scene implements {@link #onWheel(float, int, int)}, but the
  * title screen only forwards the wheel to the background picker, so the screen has to pass it on:
@@ -42,8 +44,14 @@ import org.lwjgl.input.Keyboard;
  */
 public final class AccountScene extends PhiTitleScene {
 
-    /** Width of the panel. */
+    /** The largest width the panel may have. */
     private static final float PANEL_WIDTH = 240.0F;
+
+    /** The smallest width the panel may have (it has to fit the name of an account). */
+    private static final float PANEL_MIN_WIDTH = 150.0F;
+
+    /** The gap between the panel and the edge of the window. */
+    private static final float PANEL_MARGIN = 16.0F;
 
     /**
      * Corner radius of the panel. It is deliberately larger than the radius of everything inside
@@ -112,11 +120,8 @@ public final class AccountScene extends PhiTitleScene {
      */
     private static final float DELETE_HIT_PADDING = 3.0F;
 
-    /** Number of rows that are visible at once. */
+    /** The largest number of rows that are visible at once. */
     private static final int MAX_VISIBLE_ROWS = 6;
-
-    /** Height of the list (the visible rows). */
-    private static final float LIST_HEIGHT = MAX_VISIBLE_ROWS * (ROW_HEIGHT + ROW_GAP) - ROW_GAP;
 
     /** Distance between the list and the input row. */
     private static final float LIST_GAP = 6.0F;
@@ -157,9 +162,12 @@ public final class AccountScene extends PhiTitleScene {
     /** The minimum distance of the panel to the bottom edge of the window. */
     private static final float PANEL_BOTTOM_LIMIT = 24.0F;
 
-    /** Height of the panel (its parts are of a fixed height). */
-    private static final float PANEL_HEIGHT = CONTENT_PADDING + TITLE_HEIGHT + TITLE_GAP
-            + LIST_HEIGHT + LIST_GAP + INPUT_HEIGHT + HINT_GAP + HINT_HEIGHT + CONTENT_PADDING;
+    /**
+     * The height of the panel without its list: the padding, the title, the input row and the hint
+     * line. The list is the only part that shrinks when the window is short.
+     */
+    private static final float PANEL_CHROME = CONTENT_PADDING + TITLE_HEIGHT + TITLE_GAP
+            + LIST_GAP + INPUT_HEIGHT + HINT_GAP + HINT_HEIGHT + CONTENT_PADDING;
 
     /** The duration of the entrance of the panel (milliseconds). */
     private static final float FADE_MS = 240.0F;
@@ -263,7 +271,6 @@ public final class AccountScene extends PhiTitleScene {
         this.syncList(accounts);
 
         float frameDelta = this.advance();
-        float width = this.parent.getScaledWidth();
         float height = this.parent.getScaledHeight();
 
         // The panel arrives with a short fade and a small rise. The opacity is applied to every
@@ -274,16 +281,18 @@ public final class AccountScene extends PhiTitleScene {
 
         float panelLeft = this.panelLeft();
         float panelTop = this.panelTop(height) + rise;
+        float panelWidth = this.panelWidth();
+        float panelHeight = this.panelHeight();
 
-        nvg.drawRoundedRect(panelLeft, panelTop, PANEL_WIDTH, PANEL_HEIGHT, PANEL_RADIUS,
+        nvg.drawRoundedRect(panelLeft, panelTop, panelWidth, panelHeight, PANEL_RADIUS,
                 PhiTheme.withAlpha(PhiTheme.level1(), PANEL_OPACITY * fade));
 
         float contentLeft = panelLeft + CONTENT_PADDING;
-        float contentWidth = PANEL_WIDTH - CONTENT_PADDING * 2.0F;
+        float contentWidth = this.contentWidth();
 
         // The title.
         float titleTop = panelTop + CONTENT_PADDING;
-        FittedText.draw(nvg, "Accounts", contentLeft, this.baseline(titleTop, TITLE_SIZE, TITLE_HEIGHT),
+        FittedText.draw(nvg, "Accounts", contentLeft, this.textTop(titleTop, TITLE_SIZE, TITLE_HEIGHT),
                 contentWidth, PhiTheme.withAlpha(PhiTheme.textPrimary(), fade), TITLE_SIZE, Fonts.REGULAR);
 
         // The list of the accounts.
@@ -292,7 +301,7 @@ public final class AccountScene extends PhiTitleScene {
                 frameDelta);
 
         // The name input and the add button.
-        float inputTop = listTop + LIST_HEIGHT + LIST_GAP;
+        float inputTop = listTop + this.listHeight() + LIST_GAP;
         float inputWidth = contentWidth - ADD_SIZE - ADD_GAP;
         this.field.setBounds(contentLeft, inputTop, inputWidth, INPUT_HEIGHT);
         this.field.setOpacity(fade);
@@ -338,10 +347,10 @@ public final class AccountScene extends PhiTitleScene {
         }
 
         float contentLeft = this.panelLeft() + CONTENT_PADDING;
-        float contentWidth = PANEL_WIDTH - CONTENT_PADDING * 2.0F;
+        float contentWidth = this.contentWidth();
         float panelTop = this.panelTop(this.parent.getScaledHeight());
         float listTop = this.listTop(panelTop);
-        float inputTop = listTop + LIST_HEIGHT + LIST_GAP;
+        float inputTop = listTop + this.listHeight() + LIST_GAP;
         float addLeft = contentLeft + contentWidth - ADD_SIZE;
 
         if (this.contains(addLeft, inputTop, ADD_SIZE, ADD_SIZE, mouseX, mouseY)) {
@@ -374,9 +383,15 @@ public final class AccountScene extends PhiTitleScene {
             return true;
         }
 
-        // A click outside of the panel releases the input, but it does not close the panel and it
-        // does not submit the text: only the return key and the add button create an account.
-        this.field.blur();
+        // A click outside of the panel closes it. The panel is a scene of its own, so it is left
+        // the same way the background picker is closed: with a click on the empty space. Such a
+        // click never creates an account and never selects one.
+        MainTitleScene main = this.parent.getSceneByClass(MainTitleScene.class);
+
+        if (main != null) {
+            this.parent.setCurrentScene(main);
+        }
+
         return true;
     }
 
@@ -407,8 +422,8 @@ public final class AccountScene extends PhiTitleScene {
         float listTop = this.listTop(this.panelTop(this.parent.getScaledHeight()));
         float panelLeft = this.panelLeft();
 
-        if (mouseX < panelLeft || mouseX > panelLeft + PANEL_WIDTH
-                || mouseY < listTop || mouseY > listTop + LIST_HEIGHT) {
+        if (mouseX < panelLeft || mouseX > panelLeft + this.panelWidth()
+                || mouseY < listTop || mouseY > listTop + this.listHeight()) {
             return;
         }
 
@@ -418,31 +433,31 @@ public final class AccountScene extends PhiTitleScene {
     /**
      * Draws the rows of the list of the accounts.
      *
-     * @param nvg       the drawing context.
-     * @param accounts  the accounts.
-     * @param current   the current account.
-     * @param rowLeft   the left edge of a row.
-     * @param listTop   the top edge of the list.
-     * @param fade      the opacity of the panel.
-     * @param mouseX    the pointer x.
-     * @param mouseY    the pointer y.
+     * @param nvg        the drawing context.
+     * @param accounts   the accounts.
+     * @param current    the current account.
+     * @param rowLeft    the left edge of a row.
+     * @param listTop    the top edge of the list.
+     * @param fade       the opacity of the panel.
+     * @param mouseX     the pointer x.
+     * @param mouseY     the pointer y.
      * @param frameDelta the time since the last frame.
      */
     private void drawRows(NanoVGManager nvg, List<PhiAccount> accounts, PhiAccount current,
                           float rowLeft, float listTop, float fade, int mouseX, int mouseY,
                           float frameDelta) {
-        float rowWidth = PANEL_WIDTH - CONTENT_PADDING * 2.0F;
+        float rowWidth = this.contentWidth();
         float offset = this.scrollState.getOffset();
 
         // The list is clipped to its band, so a partly scrolled row can never spill over the input
         // row or the rounded corners of the panel.
-        nvg.intersectScissor(this.panelLeft(), listTop, PANEL_WIDTH, LIST_HEIGHT);
+        nvg.intersectScissor(this.panelLeft(), listTop, this.panelWidth(), this.listHeight());
 
         for (int i = 0; i < accounts.size(); i++) {
             PhiAccount account = accounts.get(i);
             float rowTop = listTop + i * (ROW_HEIGHT + ROW_GAP) - offset;
 
-            if (rowTop + ROW_HEIGHT < listTop || rowTop > listTop + LIST_HEIGHT) {
+            if (rowTop + ROW_HEIGHT < listTop || rowTop > listTop + this.listHeight()) {
                 continue; // outside of the viewport
             }
 
@@ -469,7 +484,7 @@ public final class AccountScene extends PhiTitleScene {
             String name = this.label(nvg, account, rowWidth);
 
             nvg.drawText(name, rowLeft + NAME_INSET,
-                    this.baseline(rowTop, NAME_SIZE, ROW_HEIGHT),
+                    this.textTop(rowTop, NAME_SIZE, ROW_HEIGHT),
                     PhiTheme.withAlpha(iconColor, fade), NAME_SIZE, Fonts.REGULAR);
 
             if (!isCurrent && this.rowHover[i] > 0.5F) {
@@ -518,7 +533,7 @@ public final class AccountScene extends PhiTitleScene {
         String text = failed ? HINT_ERROR_PREFIX + this.error : HINT_OFFLINE;
         int color = failed ? PhiTheme.danger() : PhiTheme.textSecondary();
 
-        FittedText.draw(nvg, text, left, this.baseline(top, HINT_SIZE, HINT_HEIGHT), width,
+        FittedText.draw(nvg, text, left, this.textTop(top, HINT_SIZE, HINT_HEIGHT), width,
                 PhiTheme.withAlpha(color, fade), HINT_SIZE, Fonts.REGULAR);
     }
 
@@ -574,7 +589,7 @@ public final class AccountScene extends PhiTitleScene {
 
         this.scrollState.setContentSize(
                 accounts.isEmpty() ? 0.0F : accounts.size() * (ROW_HEIGHT + ROW_GAP) - ROW_GAP,
-                LIST_HEIGHT);
+                this.listHeight());
     }
 
     /**
@@ -599,7 +614,49 @@ public final class AccountScene extends PhiTitleScene {
      * @return the left edge of the panel.
      */
     private float panelLeft() {
-        return (this.parent.getScaledWidth() - PANEL_WIDTH) * 0.5F;
+        return (this.parent.getScaledWidth() - this.panelWidth()) * 0.5F;
+    }
+
+    /**
+     * @return the width of the panel: it never grows past {@link #PANEL_WIDTH} and it never reaches
+     *         into the edge of the window.
+     */
+    private float panelWidth() {
+        float available = this.parent.getScaledWidth() - PANEL_MARGIN * 2.0F;
+
+        return Math.max(PANEL_MIN_WIDTH, Math.min(PANEL_WIDTH, available));
+    }
+
+    /**
+     * @return the width of the content of the panel.
+     */
+    private float contentWidth() {
+        return this.panelWidth() - CONTENT_PADDING * 2.0F;
+    }
+
+    /**
+     * @return the number of rows that fit into the window.
+     */
+    private int visibleRows() {
+        float available = this.parent.getScaledHeight()
+                - PANEL_TOP_LIMIT - PANEL_BOTTOM_LIMIT - PANEL_CHROME;
+        int rows = (int) Math.floor((available + ROW_GAP) / (ROW_HEIGHT + ROW_GAP));
+
+        return Math.max(1, Math.min(MAX_VISIBLE_ROWS, rows));
+    }
+
+    /**
+     * @return the height of the list of the accounts.
+     */
+    private float listHeight() {
+        return this.visibleRows() * (ROW_HEIGHT + ROW_GAP) - ROW_GAP;
+    }
+
+    /**
+     * @return the height of the panel.
+     */
+    private float panelHeight() {
+        return PANEL_CHROME + this.listHeight();
     }
 
     /**
@@ -608,8 +665,8 @@ public final class AccountScene extends PhiTitleScene {
      *         and never over the version line.
      */
     private float panelTop(float height) {
-        float centred = (height - PANEL_HEIGHT) * 0.5F;
-        float lowest = height - PANEL_BOTTOM_LIMIT - PANEL_HEIGHT;
+        float centred = (height - this.panelHeight()) * 0.5F;
+        float lowest = height - PANEL_BOTTOM_LIMIT - this.panelHeight();
         float highest = PANEL_TOP_LIMIT;
 
         if (lowest < highest) {
@@ -655,10 +712,11 @@ public final class AccountScene extends PhiTitleScene {
      * @param top    the top edge of the line of the text.
      * @param size   the size of the text.
      * @param height the height of the line.
-     * @return the baseline of the text, so it sits centred in its line.
+     * @return the y of the text. NanoVG aligns a text to its top edge, so the text is centred in
+     *         its line by its own height.
      */
-    private static float baseline(float top, float size, float height) {
-        return top + (height - size) * 0.5F + size * 0.78F;
+    private static float textTop(float top, float size, float height) {
+        return top + (height - size) * 0.5F;
     }
 
     /**

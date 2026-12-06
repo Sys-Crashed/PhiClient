@@ -55,9 +55,6 @@ public final class PhiAccountField {
     /** Distance between the edge of the field and its text. */
     private static final float PADDING = 8.0F;
 
-    /** Width of the bar that marks the focused field. */
-    private static final float FOCUS_BAR = 2.0F;
-
     /** How long the focus takes to arrive (milliseconds). */
     private static final float FOCUS_IN = 120.0F;
 
@@ -301,14 +298,9 @@ public final class PhiAccountField {
         nvg.drawRoundedRect(this.x, this.y, this.width, this.height, RADIUS,
                 PhiTheme.withAlpha(PhiTheme.level2(), 0.92F * this.opacity));
 
-        // The focused field carries a thin bar on its left edge instead of an outline.
-        if (this.focusAmount > 0.001F) {
-            nvg.drawRoundedRect(this.x, this.y, FOCUS_BAR, this.height, FOCUS_BAR * 0.5F,
-                    PhiTheme.withAlpha(PhiTheme.textPrimary(), this.focusAmount * this.opacity));
-        }
-
+        // NanoVG aligns a text to its top edge, so the text is centred in its line by its height.
         float textX = this.x + PADDING;
-        float textY = this.y + (this.height - TEXT_SIZE) * 0.5F + TEXT_SIZE * 0.78F;
+        float textY = this.y + (this.height - TEXT_SIZE) * 0.5F;
         float textWidth = Math.max(0.0F, this.width - PADDING * 2.0F);
         float caretX = textX;
 
@@ -330,17 +322,18 @@ public final class PhiAccountField {
         }
 
         if (this.focused) {
-            // The caret pulses instead of blinking, and it fades in with the focus.
+            // The caret is the only marker of the focus - a second one next to it would read as
+            // two cursors. It pulses instead of blinking, and it fades in with the focus.
             float pulse = 0.5F + 0.5F * (float) Math.sin((now % 1000L) * Math.PI * 2.0D / 1000.0D);
 
             if (this.focusAmount > 0.001F) {
-                nvg.drawRect(caretX, this.y + (this.height - TEXT_SIZE) * 0.5F, 1.0F, TEXT_SIZE,
+                nvg.drawRect(caretX, textY, 1.0F, TEXT_SIZE,
                         PhiTheme.withAlpha(PhiTheme.textPrimary(),
                                 this.focusAmount * (0.35F + 0.65F * pulse) * this.opacity));
             }
 
             // The candidate window of the IME has to follow the caret.
-            Win32ImeBridge.setCaretGuiPosition((int) caretX, (int) (textY + TEXT_SIZE * 0.25F));
+            Win32ImeBridge.setCaretGuiPosition((int) caretX, (int) (textY + TEXT_SIZE));
         } else {
             Win32ImeBridge.setCaretGuiPosition(-1, -1);
         }

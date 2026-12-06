@@ -44,6 +44,16 @@ public final class NvgTextRenderer {
     private final java.nio.FloatBuffer boundsBuffer = BufferUtils.createFloatBuffer(4);
 
     /**
+     * The glyphs that are already in the font atlas, keyed by the size and the character.
+     *
+     * <p>A glyph that is new to the atlas is only uploaded to the texture atlas at the end of the
+     * text pass, so the very first frame of a text can sample stale pixels and show the shapes of
+     * other characters. A text that contains a new glyph is therefore drawn twice: the first pass
+     * creates the glyph, the second one draws it correctly.</p>
+     */
+    private final java.util.Set<Integer> warmGlyphs = new java.util.HashSet<Integer>();
+
+    /**
      * @param lifecycle the lifecycle of the NanoVG context.
      * @param colors    the reusable color objects.
      */
@@ -56,15 +66,7 @@ public final class NvgTextRenderer {
      * ({@code NVG_ALIGN_LEFT | NVG_ALIGN_TOP}).
      */
     public void drawText(String text, float x, float y, int argb, float size, Font font) {
-        if (text == null || text.isEmpty() || font == null || !font.isLoaded()) {
-            return;
-        }
-
-        NanoVG.nvgFontFace(this.lifecycle.getContext(), font.getName());
-        NanoVG.nvgFontSize(this.lifecycle.getContext(), size);
-        NanoVG.nvgTextAlign(this.lifecycle.getContext(), NanoVG.NVG_ALIGN_LEFT | NanoVG.NVG_ALIGN_TOP);
-        NanoVG.nvgFillColor(this.lifecycle.getContext(), this.colors.color(argb));
-        NanoVG.nvgText(this.lifecycle.getContext(), x, y, text);
+        this.draw(text, x, y, NanoVG.NVG_ALIGN_LEFT | NanoVG.NVG_ALIGN_TOP, argb, size, font);
     }
 
     /**
@@ -79,15 +81,7 @@ public final class NvgTextRenderer {
      * @param font  the font to use.
      */
     public void drawTextAligned(String text, float x, float y, int align, int argb, float size, Font font) {
-        if (text == null || text.isEmpty() || font == null || !font.isLoaded()) {
-            return;
-        }
-
-        NanoVG.nvgFontFace(this.lifecycle.getContext(), font.getName());
-        NanoVG.nvgFontSize(this.lifecycle.getContext(), size);
-        NanoVG.nvgTextAlign(this.lifecycle.getContext(), align);
-        NanoVG.nvgFillColor(this.lifecycle.getContext(), this.colors.color(argb));
-        NanoVG.nvgText(this.lifecycle.getContext(), x, y, text);
+        this.draw(text, x, y, align, argb, size, font);
     }
 
     /**
@@ -101,7 +95,70 @@ public final class NvgTextRenderer {
      * @param font     the font to use.
      */
     public void drawTextCentered(String text, float centerX, float y, int argb, float size, Font font) {
-        drawTextAligned(text, centerX, y, NanoVG.NVG_ALIGN_CENTER | NanoVG.NVG_ALIGN_TOP, argb, size, font);
+        this.draw(text, centerX, y, NanoVG.NVG_ALIGN_CENTER | NanoVG.NVG_ALIGN_TOP, argb, size, font);
+    }
+
+    /**
+     * Draws a line of text, twice when it contains a glyph that the font atlas did not know yet.
+     *
+     * @param text  the text to draw.
+     * @param x     the anchor x.
+     * @param y     the anchor y.
+     * @param align the NanoVG alignment flags.
+     * @param argb  the text color.
+     * @param size  the font size.
+     * @param font  the font to use.
+     */
+    private void draw(String text, float x, float y, int align, int argb, float size, Font font) {
+        if (text == null || text.isEmpty() || font == null || !font.isLoaded()) {
+            return;
+        }
+
+        if (this.hasNewGlyph(text, size)) {
+            // The first pass creates the glyph in the atlas, the second one draws it correctly.
+            this.render(text, x, y, align, argb, size, font);
+        }
+
+        this.render(text, x, y, align, argb, size, font);
+    }
+
+    /**
+     * Draws a line of text once.
+     *
+     * @param text  the text to draw.
+     * @param x     the anchor x.
+     * @param y     the anchor y.
+     * @param align the NanoVG alignment flags.
+     * @param argb  the text color.
+     * @param size  the font size.
+     * @param font  the font to use.
+     */
+    private void render(String text, float x, float y, int align, int argb, float size, Font font) {
+        NanoVG.nvgFontFace(this.lifecycle.getContext(), font.getName());
+        NanoVG.nvgFontSize(this.lifecycle.getContext(), size);
+        NanoVG.nvgTextAlign(this.lifecycle.getContext(), align);
+        NanoVG.nvgFillColor(this.lifecycle.getContext(), this.colors.color(argb));
+        NanoVG.nvgText(this.lifecycle.getContext(), x, y, text);
+    }
+
+    /**
+     * Remembers the glyphs of a text and reports whether one of them was new to the atlas.
+     *
+     * @param text the text.
+     * @param size the font size.
+     * @return true when the text contains a glyph that was not in the atlas yet.
+     */
+    private boolean hasNewGlyph(String text, float size) {
+        boolean fresh = false;
+        int sizeKey = (int) (size * 16.0F);
+
+        for (int i = 0; i < text.length(); i++) {
+            if (this.warmGlyphs.add(sizeKey * 65536 + text.charAt(i))) {
+                fresh = true;
+            }
+        }
+
+        return fresh;
     }
 
     /**
