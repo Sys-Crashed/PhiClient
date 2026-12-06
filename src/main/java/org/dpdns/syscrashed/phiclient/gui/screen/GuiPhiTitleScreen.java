@@ -14,9 +14,11 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.screen.title.PhiBackgroundPanel;
 import org.dpdns.syscrashed.phiclient.gui.screen.title.PhiTitleBackground;
 import org.dpdns.syscrashed.phiclient.gui.screen.title.PhiTitleScene;
+import org.dpdns.syscrashed.phiclient.gui.screen.title.scene.AccountScene;
 import org.dpdns.syscrashed.phiclient.gui.screen.title.scene.MainTitleScene;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.HoverTint;
+import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
 import org.dpdns.syscrashed.phiclient.management.title.PhiTitleBackgroundLibrary;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -29,11 +31,11 @@ import net.minecraft.client.gui.ScaledResolution;
  * The PhiClient title screen: replaces the vanilla {@code GuiMainMenu} everywhere it would be
  * shown (see {@code MixinMinecraft#phi$replaceMainMenu}).
  *
- * <p>The screen owns the backdrop and a flat registry of scenes with a single current scene;
- * later stages add the background picker and the account changer as additional
- * {@link PhiTitleScene}s. Rendering order per frame: backdrop with parallax and scrim, then the
- * current scene, then the global overlays - the close button in the top right, the account
- * placeholder in the top left and the version line in the bottom left. The pointer tests of the
+ * <p>The screen owns the backdrop and a flat registry of scenes with a single current scene: the
+ * main scene and the account panel of stage 3 are the two entries of that registry, they replace
+ * each other instead of stacking. Rendering order per frame: backdrop with parallax and scrim, then
+ * the current scene, then the global overlays - the close button in the top right, the account
+ * entry in the top left and the version line in the bottom left. The pointer tests of the
  * overlays run before the ones of the current scene.</p>
  */
 public class GuiPhiTitleScreen extends GuiScreen {
@@ -126,6 +128,7 @@ public class GuiPhiTitleScreen extends GuiScreen {
 
     public GuiPhiTitleScreen() {
         this.scenes.add(new MainTitleScene(this));
+        this.scenes.add(new AccountScene(this));
         this.currentScene = this.scenes.get(0);
         this.openedAt = System.currentTimeMillis();
 
@@ -180,6 +183,30 @@ public class GuiPhiTitleScreen extends GuiScreen {
 
         this.currentScene = scene;
         this.currentScene.initScene();
+    }
+
+    /**
+     * Opens the account panel, or closes it and returns to the main scene when it is already open.
+     */
+    private void toggleAccountScene() {
+        AccountScene account = this.getSceneByClass(AccountScene.class);
+        MainTitleScene main = this.getSceneByClass(MainTitleScene.class);
+
+        if (account == null || main == null) {
+            return;
+        }
+
+        this.setCurrentScene(this.currentScene == account ? main : account);
+    }
+
+    /**
+     * @return true when the user picked an offline account, so the client replaces the session of
+     *         the launcher with it on every start.
+     */
+    private boolean isOfflineAccountApplied() {
+        PhiAccountManager manager = PhiClient.getInstance().getService(PhiAccountManager.class);
+
+        return manager != null && manager.isOfflineApplied();
     }
 
     /**
@@ -328,7 +355,8 @@ public class GuiPhiTitleScreen extends GuiScreen {
                 closeY + CLOSE_SIZE * 0.5F, BACKGROUND_ICON_SIZE,
                 PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), this.backgroundHover));
 
-        // Account placeholder: the entry point of the account changer of a later stage.
+        // Account placeholder: the entry point of the account panel of stage 3. It stays in the top
+        // left corner and carries a brighter surface while the panel is open.
         float accountX = ACCOUNT_MARGIN;
         float accountY = ACCOUNT_MARGIN;
 
@@ -337,17 +365,29 @@ public class GuiPhiTitleScreen extends GuiScreen {
 
         this.accountHover = HoverTint.approach(this.accountHover, accountHovered, delta);
 
-        nvg.drawRoundedRect(accountX, accountY, ACCOUNT_SIZE, ACCOUNT_SIZE, overlayRadius, OVERLAY_FILL);
+        boolean accountOpen = this.currentScene instanceof AccountScene;
+
+        nvg.drawRoundedRect(accountX, accountY, ACCOUNT_SIZE, ACCOUNT_SIZE, overlayRadius,
+                accountOpen ? OVERLAY_FILL_ACTIVE : OVERLAY_FILL);
         nvg.drawRoundedRect(accountX, accountY, ACCOUNT_SIZE, ACCOUNT_SIZE, overlayRadius,
                 PhiTheme.withAlpha(OVERLAY_FEEDBACK, this.accountHover));
 
-        int logo = nvg.getRasterImage(LOGO_RESOURCE);
+        float accountIconX = accountX + ACCOUNT_SIZE * 0.5F;
+        float accountIconY = accountY + ACCOUNT_SIZE * 0.5F;
+        int accountIconColor = PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(),
+                this.accountHover);
 
-        if (logo != 0) {
-            float logoX = accountX + (ACCOUNT_SIZE - ACCOUNT_LOGO_SIZE) * 0.5F;
-            float logoY = accountY + (ACCOUNT_SIZE - ACCOUNT_LOGO_SIZE) * 0.5F;
+        // As soon as the user picked an offline account, the entry shows the offline mark instead
+        // of the logo of the client.
+        if (this.isOfflineAccountApplied()) {
+            PhiIcons.OFFLINE.draw(nvg, accountIconX, accountIconY, ACCOUNT_LOGO_SIZE, accountIconColor);
+        } else {
+            int logo = nvg.getRasterImage(LOGO_RESOURCE);
 
-            nvg.drawImage(logo, logoX, logoY, ACCOUNT_LOGO_SIZE, ACCOUNT_LOGO_SIZE, 1.0F);
+            if (logo != 0) {
+                nvg.drawImage(logo, accountIconX - ACCOUNT_LOGO_SIZE * 0.5F,
+                        accountIconY - ACCOUNT_LOGO_SIZE * 0.5F, ACCOUNT_LOGO_SIZE, ACCOUNT_LOGO_SIZE, 1.0F);
+            }
         }
 
         // Version line: the replacement of the "Minecraft 1.8.9" of the vanilla menu.
@@ -401,9 +441,25 @@ public class GuiPhiTitleScreen extends GuiScreen {
                 if (this.panel.isOpen()) {
                     this.panel.close();
                 } else {
+                    // The background picker belongs to the main scene, so the account panel gives
+                    // way to it instead of both of them being shown at the same time.
+                    MainTitleScene main = this.getSceneByClass(MainTitleScene.class);
+
+                    if (main != null && this.currentScene != main) {
+                        this.setCurrentScene(main);
+                    }
+
                     this.panel.open();
                 }
 
+                return;
+            }
+
+            // The account entry opens the account panel and closes it again: the panel and the
+            // main scene replace each other, they never stack.
+            if (mouseX >= ACCOUNT_MARGIN && mouseX <= ACCOUNT_MARGIN + ACCOUNT_SIZE
+                    && mouseY >= ACCOUNT_MARGIN && mouseY <= ACCOUNT_MARGIN + ACCOUNT_SIZE) {
+                this.toggleAccountScene();
                 return;
             }
         }
@@ -459,12 +515,18 @@ public class GuiPhiTitleScreen extends GuiScreen {
                 int y = scaledHeight - Mouse.getEventY() * scaledHeight / this.mc.displayHeight - 1;
 
                 if (button == -1) {
-                    // A wheel event (the button index is -1 for those). Only the background picker
-                    // reacts to it.
+                    // A wheel event (the button index is -1 for those). The background picker and
+                    // the current scene both listen to it; only the one under the pointer reacts.
                     int wheel = Mouse.getEventDWheel();
 
                     if (wheel != 0) {
-                        this.panel.onWheel(-wheel / WHEEL_DELTA_PER_NOTCH, x, y);
+                        float notches = -wheel / WHEEL_DELTA_PER_NOTCH;
+
+                        this.panel.onWheel(notches, x, y);
+
+                        if (this.currentScene != null) {
+                            this.currentScene.onWheel(notches, x, y);
+                        }
                     }
 
                     continue;
