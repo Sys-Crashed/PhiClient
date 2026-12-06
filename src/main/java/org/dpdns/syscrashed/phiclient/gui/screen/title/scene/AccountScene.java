@@ -221,6 +221,13 @@ public final class AccountScene extends PhiTitleScene {
     public void initScene() {
         this.openedAt = System.currentTimeMillis();
 
+        // The time base of the hover ramps starts at the opening of the panel: the scene is built
+        // together with the screen, so without the reset the first frame would measure the whole
+        // idle time as one delta and a row under the pointer would light up instantly instead of
+        // fading in.
+        this.lastFrame = this.openedAt;
+        this.field.reset();
+
         // The name input needs the repeated key events for backspace and the return key.
         Keyboard.enableRepeatEvents(true);
     }
@@ -229,8 +236,9 @@ public final class AccountScene extends PhiTitleScene {
     public void onSceneClosed() {
         Keyboard.enableRepeatEvents(false);
 
-        // The scene starts clean the next time it is opened.
-        this.field.blur();
+        // The scene starts clean the next time it is opened. The focus ramp is reset as well, so
+        // a focus bar that was still fading out cannot survive into the next opening.
+        this.field.reset();
         this.field.setText("");
         this.error = null;
         this.scrollState.reset();
@@ -287,6 +295,7 @@ public final class AccountScene extends PhiTitleScene {
         float inputTop = listTop + LIST_HEIGHT + LIST_GAP;
         float inputWidth = contentWidth - ADD_SIZE - ADD_GAP;
         this.field.setBounds(contentLeft, inputTop, inputWidth, INPUT_HEIGHT);
+        this.field.setOpacity(fade);
         this.field.draw(nvg);
 
         float addLeft = contentLeft + contentWidth - ADD_SIZE;

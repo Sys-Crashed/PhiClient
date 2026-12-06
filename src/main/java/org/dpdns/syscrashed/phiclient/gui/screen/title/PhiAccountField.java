@@ -94,6 +94,13 @@ public final class PhiAccountField {
     /** The focus progress (0 = released, 1 = focused). */
     private float focusAmount;
 
+    /**
+     * The opacity the field is drawn with. The panel of the title screen fades in, so the field
+     * has to fade with it instead of popping in at full opacity while the rest of the panel is
+     * still transparent.
+     */
+    private float opacity = 1.0F;
+
     /** The moment of the last frame (the focus and the caret are time based). */
     private long lastFrame = System.currentTimeMillis();
 
@@ -188,6 +195,27 @@ public final class PhiAccountField {
     }
 
     /**
+     * @param opacity the opacity the field is drawn with (0 = invisible, 1 = opaque); the panel
+     *                passes its own entrance fade here.
+     */
+    public void setOpacity(float opacity) {
+        this.opacity = Math.max(0.0F, Math.min(1.0F, opacity));
+    }
+
+    /**
+     * Resets the transient state of the field: the focus, its ramp and the time base.
+     *
+     * <p>The time base matters: the field is constructed together with the screen, but it is only
+     * drawn once the panel is opened. Without the reset the first frame would measure the whole
+     * idle time as one delta, and the focus bar would jump instead of arriving.</p>
+     */
+    public void reset() {
+        this.focused = false;
+        this.focusAmount = 0.0F;
+        this.lastFrame = System.currentTimeMillis();
+    }
+
+    /**
      * @param mouseX the pointer x.
      * @param mouseY the pointer y.
      * @return true when the pointer rests on the field.
@@ -269,13 +297,14 @@ public final class PhiAccountField {
                 : Math.max(0.0F, this.focusAmount - deltaMs / FOCUS_OUT);
 
         // The surface is one level deeper than the panel, so the field reads as an inset area.
+        // Every color carries the opacity of the panel, so the field fades in together with it.
         nvg.drawRoundedRect(this.x, this.y, this.width, this.height, RADIUS,
-                PhiTheme.withAlpha(PhiTheme.level2(), 0.92F));
+                PhiTheme.withAlpha(PhiTheme.level2(), 0.92F * this.opacity));
 
         // The focused field carries a thin bar on its left edge instead of an outline.
         if (this.focusAmount > 0.001F) {
             nvg.drawRoundedRect(this.x, this.y, FOCUS_BAR, this.height, FOCUS_BAR * 0.5F,
-                    PhiTheme.withAlpha(PhiTheme.textPrimary(), this.focusAmount));
+                    PhiTheme.withAlpha(PhiTheme.textPrimary(), this.focusAmount * this.opacity));
         }
 
         float textX = this.x + PADDING;
@@ -287,12 +316,14 @@ public final class PhiAccountField {
             // The placeholder stays while the field is empty, so the purpose of the field is
             // visible even when it is not focused.
             FittedText.draw(nvg, this.placeholder, textX, textY, textWidth,
-                    PhiTheme.textSecondary(), TEXT_SIZE, Fonts.REGULAR);
+                    PhiTheme.withAlpha(PhiTheme.textSecondary(), this.opacity), TEXT_SIZE, Fonts.REGULAR);
         } else {
             String shown = FittedText.limit(nvg, this.text.toString(), TEXT_SIZE, Fonts.REGULAR, textWidth);
 
             nvg.drawText(shown, textX, textY,
-                    PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), this.focusAmount),
+                    PhiTheme.withAlpha(
+                            PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), this.focusAmount),
+                            this.opacity),
                     TEXT_SIZE, Fonts.REGULAR);
 
             caretX = textX + nvg.textWidth(shown, TEXT_SIZE, Fonts.REGULAR);
@@ -305,7 +336,7 @@ public final class PhiAccountField {
             if (this.focusAmount > 0.001F) {
                 nvg.drawRect(caretX, this.y + (this.height - TEXT_SIZE) * 0.5F, 1.0F, TEXT_SIZE,
                         PhiTheme.withAlpha(PhiTheme.textPrimary(),
-                                this.focusAmount * (0.35F + 0.65F * pulse)));
+                                this.focusAmount * (0.35F + 0.65F * pulse) * this.opacity));
             }
 
             // The candidate window of the IME has to follow the caret.
