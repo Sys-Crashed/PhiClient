@@ -16,6 +16,7 @@ import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 import org.dpdns.syscrashed.phiclient.gui.util.HoverTint;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiScrollState;
+import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccount;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
 import org.lwjgl.input.Keyboard;
@@ -150,10 +151,10 @@ public final class AccountScene extends PhiTitleScene {
     /** Height of the hint line. */
     private static final float HINT_HEIGHT = 12.0F;
 
-    /** The hint that is shown while there is no error. */
-    private static final String HINT_OFFLINE = "Offline accounts only";
+    /** The translation key of the hint that is shown while there is no error. */
+    private static final String HINT_OFFLINE_KEY = "title.account.offline_only";
 
-    /** The prefix of a failed action. */
+    /** The prefix of a failed action. It stays in code, so its trailing space is not lost. */
     private static final String HINT_ERROR_PREFIX = "! ";
 
     /** The minimum distance of the panel to the top edge of the window. */
@@ -193,7 +194,7 @@ public final class AccountScene extends PhiTitleScene {
     /** The hover amount of the add button. */
     private float addHover;
 
-    /** The reason of the last failed action (null while there is none). */
+    /** The translation key of the last failed action (null while there is none). */
     private String error;
 
     /** The moment the scene became the current one. */
@@ -209,7 +210,6 @@ public final class AccountScene extends PhiTitleScene {
         super(parent);
 
         this.field = new PhiAccountField(0.0F, 0.0F, 100.0F, INPUT_HEIGHT);
-        this.field.setPlaceholder("Player name");
         this.field.setChangeListener(new PhiAccountField.ChangeListener() {
             @Override
             public void onChanged(String text) {
@@ -292,8 +292,9 @@ public final class AccountScene extends PhiTitleScene {
 
         // The title.
         float titleTop = panelTop + CONTENT_PADDING;
-        FittedText.draw(nvg, "Accounts", contentLeft, this.textTop(titleTop, TITLE_SIZE, TITLE_HEIGHT),
-                contentWidth, PhiTheme.withAlpha(PhiTheme.textPrimary(), fade), TITLE_SIZE, Fonts.REGULAR);
+        FittedText.draw(nvg, PhiI18n.get("title.account.title"), contentLeft,
+                this.textTop(titleTop, TITLE_SIZE, TITLE_HEIGHT), contentWidth,
+                PhiTheme.withAlpha(PhiTheme.textPrimary(), fade), TITLE_SIZE, Fonts.REGULAR);
 
         // The list of the accounts.
         float listTop = titleTop + TITLE_HEIGHT + TITLE_GAP;
@@ -305,6 +306,8 @@ public final class AccountScene extends PhiTitleScene {
         float inputWidth = contentWidth - ADD_SIZE - ADD_GAP;
         this.field.setBounds(contentLeft, inputTop, inputWidth, INPUT_HEIGHT);
         this.field.setOpacity(fade);
+        // The placeholder is resolved per frame, so a language switch cannot leave a stale hint.
+        this.field.setPlaceholder(PhiI18n.get("title.account.name_hint"));
         this.field.draw(nvg);
 
         float addLeft = contentLeft + contentWidth - ADD_SIZE;
@@ -530,7 +533,9 @@ public final class AccountScene extends PhiTitleScene {
      */
     private void drawHint(NanoVGManager nvg, float left, float top, float width, float fade) {
         boolean failed = this.error != null;
-        String text = failed ? HINT_ERROR_PREFIX + this.error : HINT_OFFLINE;
+        String text = failed
+                ? HINT_ERROR_PREFIX + PhiI18n.get(this.error)
+                : PhiI18n.get(HINT_OFFLINE_KEY);
         int color = failed ? PhiTheme.danger() : PhiTheme.textSecondary();
 
         FittedText.draw(nvg, text, left, this.textTop(top, HINT_SIZE, HINT_HEIGHT), width,

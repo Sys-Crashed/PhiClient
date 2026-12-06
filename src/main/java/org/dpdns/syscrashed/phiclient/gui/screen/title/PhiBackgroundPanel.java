@@ -13,6 +13,7 @@ import org.dpdns.syscrashed.phiclient.gui.screen.GuiPhiTitleScreen;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.HoverTint;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiScrollState;
+import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.management.title.PhiTitleBackgroundLibrary;
 import org.dpdns.syscrashed.phiclient.utils.RasterImages;
 import org.lwjgl.system.MemoryUtil;
@@ -44,8 +45,8 @@ public final class PhiBackgroundPanel {
     /** The built-in artwork of the title screen (the thumbnail of the built-in entry). */
     private static final String BUILTIN_RESOURCE = "/assets/phiclient/images/title_background.png";
 
-    /** The label of the built-in entry. */
-    private static final String BUILTIN_LABEL = "Built-in";
+    /** The translation key of the built-in entry. */
+    private static final String BUILTIN_LABEL_KEY = "title.background.builtin";
 
     /** Width of the panel. */
     private static final float PANEL_WIDTH = 180.0F;
@@ -92,6 +93,9 @@ public final class PhiBackgroundPanel {
     /** Height of an action button. */
     private static final float BUTTON_HEIGHT = 18.0F;
 
+    /** Horizontal padding that the label of an action button keeps to its edges. */
+    private static final float BUTTON_LABEL_PADDING = 4.0F;
+
     /**
      * Corner radius of the panel and of the outer corners of its buttons. It is deliberately larger
      * than the radius of everything inside it: equally rounded frames look unbalanced, the
@@ -126,11 +130,11 @@ public final class PhiBackgroundPanel {
      */
     private static final float DELETE_HIT_PADDING = 3.0F;
 
-    /** The label of the import button. */
-    private static final String IMPORT_LABEL = "+ Import";
+    /** The translation key of the import button. */
+    private static final String IMPORT_LABEL_KEY = "title.background.import";
 
-    /** The label of the folder button. */
-    private static final String FOLDER_LABEL = "Folder";
+    /** The translation key of the folder button. */
+    private static final String FOLDER_LABEL_KEY = "title.background.folder";
 
     /** The duration of the slide in and out (milliseconds). */
     private static final float SLIDE_MS = 240.0F;
@@ -419,11 +423,16 @@ public final class PhiBackgroundPanel {
 
         float labelY = buttonTop + (BUTTON_HEIGHT - NAME_SIZE) * 0.5F;
         int labelColor = PhiTheme.textPrimary();
+        float labelWidth = Math.max(0.0F, half - BUTTON_LABEL_PADDING * 2.0F);
 
-        nvg.drawTextCentered(IMPORT_LABEL, importX + half * 0.5F, labelY,
-                labelColor, NAME_SIZE, Fonts.REGULAR);
-        nvg.drawTextCentered(FOLDER_LABEL, folderX + half * 0.5F, labelY,
-                labelColor, NAME_SIZE, Fonts.REGULAR);
+        // The labels are resolved on every frame, and they are cut to the half of the panel so a
+        // longer translation cannot spill over the neighbouring button.
+        nvg.drawTextCentered(
+                nvg.limitText(PhiI18n.get(IMPORT_LABEL_KEY), NAME_SIZE, Fonts.REGULAR, labelWidth),
+                importX + half * 0.5F, labelY, labelColor, NAME_SIZE, Fonts.REGULAR);
+        nvg.drawTextCentered(
+                nvg.limitText(PhiI18n.get(FOLDER_LABEL_KEY), NAME_SIZE, Fonts.REGULAR, labelWidth),
+                folderX + half * 0.5F, labelY, labelColor, NAME_SIZE, Fonts.REGULAR);
     }
 
     /**
@@ -652,17 +661,26 @@ public final class PhiBackgroundPanel {
      * @return the truncated label of an entry (shaped once and cached: text shaping is not free).
      */
     private String label(NanoVGManager nvg, PhiTitleBackgroundLibrary.Entry entry) {
-        String key = entry.key();
+        String key = labelCacheKey(entry);
         String cached = this.labelCache.get(key);
 
         if (cached != null) {
             return cached;
         }
 
-        String name = entry.isBuiltin() ? BUILTIN_LABEL : entry.name();
+        String name = entry.isBuiltin() ? PhiI18n.get(BUILTIN_LABEL_KEY) : entry.name();
         String label = nvg.limitText(name, NAME_SIZE, Fonts.REGULAR, THUMB_WIDTH);
         this.labelCache.put(key, label);
         return label;
+    }
+
+    /**
+     * @param entry the entry.
+     * @return the cache key of the label. A file name is language independent, while the label of
+     *         the built-in entry is translated, so its cache entry carries the current language.
+     */
+    private static String labelCacheKey(PhiTitleBackgroundLibrary.Entry entry) {
+        return entry.isBuiltin() ? entry.key() + ":" + PhiI18n.current().getId() : entry.key();
     }
 
     /**

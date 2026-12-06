@@ -26,6 +26,26 @@ home.tip.hint=Click to switch tip
 # Home page - GitHub panel
 home.github.label=Repository
 
+# Title screen - main buttons
+title.button.singleplayer=Singleplayer
+title.button.multiplayer=Multiplayer
+title.button.options=Options
+
+# Title screen - account panel
+title.account.title=Accounts
+title.account.name_hint=Player name
+title.account.offline_only=Offline accounts only
+
+# Title screen - background picker
+title.background.builtin=Built-in
+title.background.import=+ Import
+title.background.folder=Folder
+
+# Account validation errors (returned as keys by PhiAccountManager)
+account.error.empty=Name must not be empty
+account.error.invalid=1-31 letters, digits, underscore or Chinese only
+account.error.duplicate=Account already exists
+
 # Toasts
 toast.copy_ip.title=Address
 toast.copy_coord.title=Position

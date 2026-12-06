@@ -53,6 +53,15 @@ public final class PhiAccountManager implements PhiLifecycle {
     /** The fallback name of the seeded account when the launcher passes none. */
     public static final String FALLBACK_NAME = "Player";
 
+    /** The translation key of the rejection of an empty name. */
+    public static final String ERROR_NAME_EMPTY = "account.error.empty";
+
+    /** The translation key of the rejection of a name with illegal characters or a bad length. */
+    public static final String ERROR_NAME_INVALID = "account.error.invalid";
+
+    /** The translation key of the rejection of a name that is already taken. */
+    public static final String ERROR_NAME_DUPLICATE = "account.error.duplicate";
+
     /** The config file name inside the client folder. */
     private static final String CONFIG_FILE = "accounts.properties";
 
@@ -198,8 +207,8 @@ public final class PhiAccountManager implements PhiLifecycle {
      * first; a rejected name does not change anything and returns the reason.
      *
      * @param rawName the requested player name.
-     * @return {@code null} when the account was created, otherwise the reason it was rejected (for
-     *         the hint line of the account panel).
+     * @return {@code null} when the account was created, otherwise the translation key of the
+     *         reason it was rejected (for the hint line of the account panel).
      */
     public String create(String rawName) {
         String failure = validate(rawName);
@@ -237,19 +246,20 @@ public final class PhiAccountManager implements PhiLifecycle {
      * ideographs, and not already taken (names are compared case-sensitively, like the game does).
      *
      * @param rawName the requested player name.
-     * @return {@code null} when the name is accepted, otherwise the reason it was rejected.
+     * @return {@code null} when the name is accepted, otherwise the translation key of the reason
+     *         it was rejected.
      */
     public String validate(String rawName) {
         if (rawName == null || rawName.isEmpty()) {
-            return "Name must not be empty";
+            return ERROR_NAME_EMPTY;
         }
 
         if (!NAME_PATTERN.matcher(rawName).matches()) {
-            return "1-31 letters, digits, underscore or Chinese only";
+            return ERROR_NAME_INVALID;
         }
 
         if (find(rawName) != null) {
-            return "Account already exists";
+            return ERROR_NAME_DUPLICATE;
         }
 
         return null;

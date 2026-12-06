@@ -68,7 +68,7 @@ public final class MainTitleScene extends PhiTitleScene {
     public MainTitleScene(GuiPhiTitleScreen parent) {
         super(parent);
 
-        this.singleplayer = new PhiTitleButton("Singleplayer", 0.0F, 0.0F,
+        this.singleplayer = new PhiTitleButton("title.button.singleplayer", 0.0F, 0.0F,
                 BUTTON_WIDTH, BUTTON_HEIGHT, 0.0F, new Runnable() {
             @Override
             public void run() {
@@ -76,7 +76,7 @@ public final class MainTitleScene extends PhiTitleScene {
             }
         });
 
-        this.multiplayer = new PhiTitleButton("Multiplayer", 0.0F, 0.0F,
+        this.multiplayer = new PhiTitleButton("title.button.multiplayer", 0.0F, 0.0F,
                 BUTTON_WIDTH, BUTTON_HEIGHT, 0.0F, new Runnable() {
             @Override
             public void run() {
@@ -84,7 +84,7 @@ public final class MainTitleScene extends PhiTitleScene {
             }
         });
 
-        this.options = new PhiTitleButton("Options", 0.0F, 0.0F,
+        this.options = new PhiTitleButton("title.button.options", 0.0F, 0.0F,
                 BUTTON_WIDTH, BUTTON_HEIGHT, 0.0F, new Runnable() {
             @Override
             public void run() {

@@ -25,6 +25,26 @@ home.tip.hint=クリックでヒントを切り替え
 # Home page - GitHub panel
 home.github.label=リポジトリ
 
+# Title screen - main buttons
+title.button.singleplayer=シングルプレイ
+title.button.multiplayer=マルチプレイ
+title.button.options=オプション
+
+# Title screen - account panel
+title.account.title=アカウント
+title.account.name_hint=プレイヤー名
+title.account.offline_only=オフラインアカウントのみ
+
+# Title screen - background picker
+title.background.builtin=組み込み
+title.background.import=+ インポート
+title.background.folder=フォルダー
+
+# Account validation errors (returned as keys by PhiAccountManager)
+account.error.empty=名前を入力してください
+account.error.invalid=1〜31 文字の英数字・アンダースコア・漢字のみ
+account.error.duplicate=アカウントは既に存在します
+
 # Toasts
 toast.copy_ip.title=アドレス
 toast.copy_coord.title=座標

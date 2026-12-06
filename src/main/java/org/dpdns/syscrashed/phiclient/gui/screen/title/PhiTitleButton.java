@@ -5,6 +5,7 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.util.HoverTint;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
+import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 
 /**
  * A button of the title screen (package {@code org.dpdns.syscrashed.phiclient.gui.screen.title}).
@@ -29,7 +30,11 @@ public final class PhiTitleButton {
     /** Color of the hover feedback. */
     private static final int FEEDBACK = 0x59FFFFFF;
 
-    private final String label;
+    /** Minimum horizontal padding that the label keeps to the slanted edges of the button. */
+    private static final float LABEL_PADDING = 8.0F;
+
+    /** The translation key of the label, resolved on every frame so a language switch applies. */
+    private final String labelKey;
 
     private final PhiSheen sheen = new PhiSheen();
 
@@ -44,9 +49,9 @@ public final class PhiTitleButton {
     private float hoverAmount;
     private long lastFrame;
 
-    public PhiTitleButton(String label, float x, float y, float width, float height, float radius,
+    public PhiTitleButton(String labelKey, float x, float y, float width, float height, float radius,
                           Runnable action) {
-        this.label = label;
+        this.labelKey = labelKey;
         this.x = x;
         this.y = y;
         this.width = width;
@@ -100,7 +105,13 @@ public final class PhiTitleButton {
         float textY = this.y + (this.height - FONT_SIZE) * 0.5F - FONT_SIZE * 0.08F;
         float textX = this.x + this.width * 0.5F + PhiSkew.offset(this.height) * 0.5F;
 
-        nvg.drawTextCentered(this.label, textX, textY, LABEL, FONT_SIZE, Fonts.REGULAR);
+        // The label is resolved on every frame, so a language switch is reflected immediately. The
+        // translated text may be longer than the English one, so it is cut to the inner width of
+        // the button instead of spilling over the slanted edges.
+        String label = nvg.limitText(PhiI18n.get(this.labelKey), FONT_SIZE, Fonts.REGULAR,
+                Math.max(0.0F, this.width - LABEL_PADDING * 2.0F));
+
+        nvg.drawTextCentered(label, textX, textY, LABEL, FONT_SIZE, Fonts.REGULAR);
     }
 
     /**
