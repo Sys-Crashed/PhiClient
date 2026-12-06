@@ -478,7 +478,11 @@ public final class NvgShapeRenderer implements NvgScope.State {
      * @return the NanoVG image handle (0 on failure).
      */
     public int getSvgImage(String resourcePath, float size, int tint) {
-        String key = resourcePath + "-" + (int) size + "-" + tint;
+        // Only the rgb of the tint is baked into the texture: a caller that fades a color in would
+        // otherwise create one texture per frame and keep all of them. The opacity is applied when
+        // the image is drawn.
+        int rgb = tint | 0xFF000000;
+        String key = resourcePath + "-" + (int) size + "-" + rgb;
 
         Integer cached = this.svgCache.get(key);
         if (cached != null) {
@@ -506,7 +510,7 @@ public final class NvgShapeRenderer implements NvgScope.State {
             long rasterizer = NanoSVG.nsvgCreateRasterizer();
             NanoSVG.nsvgRasterize(rasterizer, parsed, 0.0F, 0.0F, scale, pixels, width, height, width * 4);
 
-            tint(pixels, width, height, tint);
+            tint(pixels, width, height, rgb);
 
             image = NanoVG.nvgCreateImageRGBA(this.lifecycle.getContext(), width, height, 0, pixels);
         } catch (Throwable t) {

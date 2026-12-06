@@ -601,7 +601,15 @@ public enum PhiIcons implements PhiIcon {
                 return;
             }
 
-            nvg.drawImage(image, centerX - size * 0.5F, centerY - size * 0.5F, size, size, 1.0F);
+            float texture = size * 2.0F;
+            float opacity = ((color >>> 24) & 0xFF) / 255.0F;
+
+            // Only the square that holds the shapes of the mark is drawn, so the mark fills the
+            // requested size instead of shrinking into the padding of its view box.
+            nvg.drawImageRegion(image, centerX - size * 0.5F, centerY - size * 0.5F, size, size, 0.0F,
+                    texture * CLOUD_OFFLINE_PADDING, texture * CLOUD_OFFLINE_PADDING,
+                    texture * CLOUD_OFFLINE_CONTENT, texture * CLOUD_OFFLINE_CONTENT,
+                    texture, texture, opacity);
         }
     };
 
@@ -610,6 +618,12 @@ public enum PhiIcons implements PhiIcon {
 
     /** The Fluent mark of an offline account: a cloud with a bar through it. */
     String CLOUD_OFFLINE = "/assets/phiclient/images/cloud-offline.svg";
+
+    /** The left and top padding of the shapes of the offline mark in its 24 pixel view box. */
+    float CLOUD_OFFLINE_PADDING = 3.0F / 24.0F;
+
+    /** The edge of the square that holds the shapes of the offline mark in its view box. */
+    float CLOUD_OFFLINE_CONTENT = 18.0F / 24.0F;
 
     /**
      * Appends the ten points of a five pointed star to the current path.
