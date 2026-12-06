@@ -26,19 +26,27 @@ import net.minecraft.client.gui.ScaledResolution;
  * <p>The parallax is an exact port of Soar's {@code SimpleAnimation} at speed 16: the value moves
  * towards the raw LWJGL mouse coordinate by {@code |diff| * 0.035 * speed} per {@code 50}
  * milliseconds, with the same dead zone and snap threshold, and the drawing offset is
- * {@code value / 90} against an overscan of 21 by 20 pixels. A dark scrim is drawn over the artwork
- * so the white foreground stays readable on any image.</p>
+ * {@code value / 90} against an overscan that is at least 21 by 20 pixels and grows with the
+ * window, so the artwork always covers the screen no matter where the pointer is. A dark scrim is
+ * drawn over the artwork so the white foreground stays readable on any image.</p>
  */
 public final class PhiTitleBackground {
 
     /** The built-in artwork of the title screen. */
     private static final String RESOURCE = "/assets/phiclient/images/title_background.png";
 
-    /** Horizontal overscan of the artwork (Soar draws the image wider than the window). */
+    /**
+     * Minimum horizontal overscan of the artwork (Soar draws the image wider than the window). The
+     * real overscan grows with the window, because the parallax offset is derived from the raw
+     * pointer coordinate and can be larger than this on big displays.
+     */
     private static final float OVERSCAN_X = 21.0F;
 
-    /** Vertical overscan of the artwork. */
+    /** Minimum vertical overscan of the artwork. */
     private static final float OVERSCAN_Y = 20.0F;
+
+    /** Extra pixels kept beyond the largest parallax offset, so rounding cannot expose the scrim. */
+    private static final float EDGE_MARGIN = 2.0F;
 
     /** Parallax smoothing speed (Soar's {@code setAnimation(..., 16)}). */
     private static final float SPEED = 16.0F;
@@ -136,7 +144,7 @@ public final class PhiTitleBackground {
         }
 
         if (image != 0) {
-            drawBackdrop(nvg, image, screenWidth, screenHeight);
+            drawBackdrop(nvg, image, screenWidth, screenHeight, resolution.getScaleFactor());
         }
 
         nvg.drawRect(0.0F, 0.0F, screenWidth, screenHeight, SCRIM);
@@ -240,7 +248,8 @@ public final class PhiTitleBackground {
     /**
      * Draws the cover-cropped artwork with the parallax offset.
      */
-    private void drawBackdrop(NanoVGManager nvg, int image, float screenWidth, float screenHeight) {
+    private void drawBackdrop(NanoVGManager nvg, int image, float screenWidth, float screenHeight,
+                              int scaleFactor) {
         ensureDimensions();
 
         int[] size = this.dimensions;
@@ -251,10 +260,25 @@ public final class PhiTitleBackground {
 
         updateParallax();
 
-        float drawWidth = screenWidth + OVERSCAN_X;
-        float drawHeight = screenHeight + OVERSCAN_Y;
-        float drawX = -OVERSCAN_X + this.parallaxX / PARALLAX_DIVISOR;
-        float drawY = -this.parallaxY / PARALLAX_DIVISOR;
+        // The parallax target is the raw pointer coordinate, so the offset grows with the display
+        // in pixels while the overscan is a fixed number of scaled pixels. On a large window the
+        // offset can exceed the overscan, the artwork slid past the window edge and the scrim
+        // underneath showed as a black strip. The overscan therefore never drops below the largest
+        // offset the display can produce.
+        float overscanX = Math.max(OVERSCAN_X,
+                screenWidth * scaleFactor / PARALLAX_DIVISOR + EDGE_MARGIN);
+        float overscanY = Math.max(OVERSCAN_Y,
+                screenHeight * scaleFactor / PARALLAX_DIVISOR + EDGE_MARGIN);
+
+        // The artwork only slides right and up, so clamping the offset to that side keeps the two
+        // edges that are not overscanned (right and bottom) covered as well.
+        float offsetX = Math.max(0.0F, this.parallaxX / PARALLAX_DIVISOR);
+        float offsetY = Math.min(0.0F, -this.parallaxY / PARALLAX_DIVISOR);
+
+        float drawWidth = screenWidth + overscanX;
+        float drawHeight = screenHeight + overscanY;
+        float drawX = -overscanX + offsetX;
+        float drawY = offsetY;
 
         drawCover(nvg, image, drawX, drawY, drawWidth, drawHeight, size[0], size[1]);
     }

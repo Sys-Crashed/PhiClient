@@ -152,7 +152,7 @@ float left = leftEdgeAt(groupX, buttonTop, 112, top);
 | 常量 | 值 | 说明 |
 |---|---|---|
 | `RESOURCE` | `title_background.png` | 曲绘《心の記憶》 |
-| `OVERSCAN_X` / `OVERSCAN_Y` | 21 / 20 | 视差留边 |
+| `OVERSCAN_X` / `OVERSCAN_Y` | 21 / 20（下限） | 视差留边；实际取 `max(下限, 逻辑尺寸 × GUI scale ÷ 90 + 2)`，留边必须不小于指针能产生的最大位移 |
 | `SPEED` | 16 | Soar 视差速度（精确移植） |
 | `PARALLAX_DIVISOR` / `STEP_FACTOR` / `SNAP` | 90 / 0.035 / 0.03 | 鼠标驱动的视差与吸附 |
 | `SCRIM` | `0x4D08090C` | `rgba(8,9,12,0.30)` 遮罩 |
@@ -181,4 +181,5 @@ float left = leftEdgeAt(groupX, buttonTop, 112, top);
 | 2026-12-06 | 第四轮 | 列表内容顶部预留 `SELECT_PADDING`（首项选中块 168×98 不再被遮罩切顶）；删除叉号 12 → 10 px、叉号比例 0.30 → 0.28；版权行改为被面板挤开而非隐藏 |
 | 2026-12-06 | 第五轮 | 版权行与版本行相撞改为省略号截断（不再整行消失）；遮罩顶改为 `PANEL_TOP + CONTENT_PADDING − SELECT_PADDING`、条目仍从遮罩顶下 `SELECT_PADDING` 起排，首项选中块顶边正好贴上遮罩内缘，到面板四边间距统一 6 px；删除叉号 10 → 9 px、叉号比例 0.28 → 0.25、命中区补偿 3 px |
 | 2026-12-06 | 第六轮 | 图库跟随外部改动：`PhiTitleBackgroundLibrary.poll()` 每 400 ms 对比一次「绝对路径 → `length\|lastModified`」快照，在资源管理器删/加/替换图片后 0.4 s 内刷新列表；被删文件清缩略图与标签缓存并在下一帧释放纹理，同名替换只失效缓存、由重新上传时 evict 旧 handle；当前背景被删则回落内置并持久化；`PhiTitleBackground` 以 `activeStamp` 识别同名替换并重新解码 |
+| 2026-12-06 | 第七轮 | 视差穿帮修复：视差目标是指针原始像素坐标，偏移 `p/90` 会随屏幕物理尺寸变大，而留边固定 21×20，大窗口下指针到边缘时左侧/底部露出黑底。改为留边 `max(21, 逻辑尺寸 × GUI scale ÷ 90 + 2)`，并把偏移夹到「只向右上」的自然方向，保证四条边始终被图覆盖 |
 
