@@ -1,161 +1,83 @@
 # PhiClient
 
-Minecraft 1.8.9 客户端。采用 **tweaker 注入式**架构（自定义 `ITweaker` + SpongePowered Mixin），
-不是标准 Forge mod，没有 `@Mod` 注解。
+PhiClient 是一个基于 **Minecraft 1.8.9** 的自定义客户端：替换原版启动画面与主菜单，并提供游戏内中心 Hub（主题、音乐、ChangeLog、快捷操作等）。它不是 Forge mod，无需安装 Forge 或 OptiFine——发布包已自带 Java 8 运行时与 OptiFine，**解压双击 `start.bat` 即可游玩**。
 
-- 根包：`org.dpdns.syscrashed.phiclient`
-- 启动入口：`org.dpdns.syscrashed.phiclient.injection.mixin.PhiTweaker`
-- 业务初始化：`MixinMinecraft#startGame` → `PhiClient.getInstance().start()`
-- Mixin 配置：`src/main/resources/mixins.phiclient.json`
+- 项目仓库：<https://github.com/Sys-Crashed/PhiClient>
+- 当前版本：`PhiClient v0.1.0 for Minecraft 1.8.9`
 
-## 构建环境（硬性要求）
+## 主要功能
 
-- **Java 8**（必须）。Java 9+ 会让 Gradle 4.7 在启动期崩溃。
-- Gradle 4.7 + ForgeGradle 2.1-SNAPSHOT + MixinGradle 0.6-SNAPSHOT。**不要升级。**
+- **自定义标题界面**：启动画面与主菜单完全替换，支持单人 / 多人 / 选项，背景图可切换、可导入，文件夹内图片实时生效。
+- **离线账号**：标题界面可添加、切换离线账号（仅离线，不进行正版验证）。
+- **游戏内 Hub**：游戏中按 `Right-Shift` 打开，包含 Home / Modules / Music / Setting / HUD 五个分页。
+  - **Home**：玩家卡片、可切换的 Tip、ChangeLog、复制服务器 IP / 坐标、明暗主题切换、GitHub 入口。
+  - **Music**：本地音乐播放器，支持搜索、收藏、播放列表、音量与循环模式；关闭 Hub 后音乐继续播放。
+  - **Setting**：主题与语言设置。
+- **多语言**：English / 简体中文 / 日本語，设置中即时切换。
+- **中文输入**：内置 Windows IME 支持，解决原版 1.8.9 无法输入中文的问题。
+- **Toast 提示**：复制、切换等操作有屏幕反馈。
 
-## How to setup project
+> Modules 与 HUD 编辑器目前为 Coming Soon，尚未开放。
 
-### Eclipse
+## 快速开始（玩家）
 
-```
-gradlew setupdecompworkspace
-```
+1. 从仓库的 [Releases](https://github.com/Sys-Crashed/PhiClient/releases) 下载 `PhiClient-Release.zip`。
+2. 解压到任意目录（`start.bat` 与 `java/`、`minecraft/`、`libraries/` 等需保持同级）。
+3. 双击 `start.bat`。
 
-```
-gradlew eclipse
-```
+发布包自带 Java 8、OptiFine 与资源文件，无需安装 Java、无需第三方启动器、无需登录。启动身份为离线账号 `PhiClient User`，因此**不能连接要求正版验证的服务器**。
 
-### IntelliJ
+### 常用操作
 
-```
-gradlew setupdecompworkspace
-```
+| 操作 | 说明 |
+| --- | --- |
+| `Right-Shift` | 游戏中打开 / 关闭 Hub（需已进入世界） |
+| 标题界面 `单人 / 多人 / 选项` | 与原版入口一致 |
+| 标题界面右上角图片按钮 | 切换 / 导入主屏背景 |
+| 标题界面左上角 | 管理离线账号 |
+| Hub 内鼠标点击 / 滚轮 | 切换分页、滚动列表、操作控件 |
+| `F11` / `F2` | 保留原版全屏 / 截图快捷键 |
 
-```
-gradlew genIntellijRuns
-```
+### 常见问题
 
-## OptiFine
+- **双击后闪退、看不到报错**：用文本编辑器打开 `start.bat`，把 `set DEBUG=false` 改为 `true`，会弹出控制台并在退出时暂停，便于查看日志。
+- **觉得卡顿**：`start.bat` 中 `set MEMORY=2` 是分配给游戏的内存（GB），可按机器配置调高。
+- **Java 版本**：PhiClient 只能在 Java 8 下运行；发布包已自带，缺失时脚本会自动在本机查找 Java 8。
+- **音乐与背景放哪**：所有用户数据都在游戏目录的 `PhiClient/` 下，`music/` 放本地音乐，`backgrounds/` 放自定义背景图；语言、主题、播放列表等配置也保存在这里。
 
-PhiClient 不依赖 Forge，**也不需要用户手动安装 OptiFine** —— OptiFine 随 `PhiClient-Release.jar`
-一起发布，启动时由 PhiClient 自己加载（`OptiFine_1.8.9_HD_U_M5.jar`）：
+## 从源码构建
 
-- `PhiTweaker#injectIntoClassLoader` 会**先于 Mixin** 注册 `optifine.OptiFineClassTransformer`。
-  顺序是关键：OptiFine 的 `patch/*.xdelta` 是对"未修改过的原版字节"做的增量补丁（带 MD5 校验），
-  先被 Mixin 改过就可能对不上。
-- 所以只要把 OptiFine 的 jar 与 `PhiClient-Release.jar` 一起放进启动 classpath 即可，**不需要 Forge**，
-  也不需要额外传 `--tweakClass optifine.OptiFineTweaker`（传了也没问题，会被检测为已注册并跳过）。
-- 启动日志会打印 `OptiFine detected: OptiFine_1.8.9_HD_U_M5`，没适配到则打印 `OptiFine not detected.`。
-- 运行时查询/开关走 `compat.optifine.OptiFineCompat`（纯反射，`isLoaded` / `getVersion` /
-  `isFastRenderEnabled` / `isShadersEnabled` / `setFastRenderEnabled`）。
+### 环境要求
 
-开发环境（`gradlew runClient`）里**一定检测不到 OptiFine**：dev 用的是 SRG 命名的 MC，
-而 OptiFine 的补丁按混淆（notch）类名匹配。想验证必须拿 `gradlew build` 产出的**重混淆** jar
-（`reobfJar` 任务会把 SRG 名映射回混淆名）在真实 1.8.9 客户端上跑。
+- **JDK 8（必须）**：Gradle 4.7、ForgeGradle 2.1 与 LaunchWrapper 1.11 在 Java 9+ 下无法运行。
+- Windows（发布包启动脚本是 Windows 批处理）。
 
-### 根因：OptiFine 必须"看得见"自己的 jar（2026-10-11 定位并修复）
+仓库的 `gradle.properties` 中 `org.gradle.java.home` 指向了开发机的 JDK 8 路径；换机器后请先改成你本机的 JDK 8 目录。
 
-OptiFine 用 `getProtectionDomain().getCodeSource().getLocation().toURI()` 定位自己的 jar。
-而 `LaunchClassLoader#findClass` 造 CodeSource 时用的是 `findResource()` 返回的 **jar 条目 URL**
-（`jar:file:/…/OptiFine.jar!/optifine/OptiFineClassTransformer.class`），
-`new File(uri)` 必抛 `IllegalArgumentException: URI is not hierarchical`，随即打印
-`*** Can not find the OptiFine JAR in the classpath ***` 并彻底失效。
-标准 `launchwrapper-1.11` 与 OptiFine 自带的 `launchwrapper-of-2.2.jar` 行为完全一致（已实测对比字节码）。
+### IDE 初始化
 
-官方之所以能用，是因为 `Launch` 加载 tweaker 时做了这件事（launchwrapper 1.11 `Launch.java:97`）：
+在 PowerShell 中执行：
 
-```java
-// Ensure we allow the tweak class to load with the parent classloader
-classLoader.addClassLoaderExclusion(tweakName.substring(0, tweakName.lastIndexOf('.')));
+```powershell
+.\gradlew.bat setupdecompworkspace
+.\gradlew.bat eclipse          # Eclipse
+.\gradlew.bat genIntellijRuns  # IntelliJ IDEA
 ```
 
-传 `--tweakClass optifine.OptiFineTweaker` 时，被排除的前缀正是 `optifine`，
-于是 `optifine.*` 改由**父加载器（系统 classpath）**加载 —— 普通 `URLClassLoader` 造的 CodeSource
-是 `file:/…/OptiFine.jar`，定位成立。
+### 构建命令
 
-所以 PhiClient 从自己的 tweaker 接管 OptiFine 时，必须同时满足两点：
+| 命令 | 用途 |
+| --- | --- |
+| `.\gradlew.bat build --offline` | 编译并生成重混淆后的 `build/libs/PhiClient-Release.jar` |
+| `.\gradlew.bat makeRelease` | 组装自启动发布包到 `build/release/PhiClient/` |
+| `.\gradlew.bat packageRelease` | 打包为 `build/release/PhiClient-Release.zip` |
+| `.\gradlew.bat runClient` | 开发环境启动（SRG 名，仅调试用） |
+| `.\gradlew.bat runRelease` | 用真实混淆客户端 + OptiFine 启动，验证发布效果 |
 
-1. OptiFine 的 jar 在**系统 classpath**（`-cp`）上，而不只是 `addURL` 给 LaunchClassLoader；
-2. `OptiFineCompat#hook` 里补上 `classLoader.addClassLoaderExclusion("optifine")`。
-   只排除 `optifine`；**不要**排除 `net.optifine` —— 那个包要留给以后的 `@Pseudo` mixin。
+可选参数：`-PskipAssets` 跳过资源复制、`-PskipJava` 不自带 Java 运行时、`-PbundleOptifine=false` 不内置 OptiFine（默认检测到 OptiFine jar 时内置）。
 
-`OptiFineProvisioner` 负责第 1 点：classpath 上没有时，把内置的 jar 落到 `~/.phiclient/optifine/`
-并反射 `URLClassLoader#addURL` 挂到**系统类加载器**（`net.optifine.*` 那 408 个类仍需
-LaunchClassLoader 能找到，所以也给它挂一份）。开发环境（SRG）自动跳过。
+> 注意：OptiFine 的补丁按混淆类名匹配，`runClient` 的 SRG 环境看不到 OptiFine 效果；要验证请运行 `runRelease` 或使用 `start.bat`。
 
-### 为什么 `gradlew runClient` 里看不到 OptiFine 效果
+## 许可证
 
-dev 跑的是 SRG 命名的 MC，而 OptiFine 的 `patch/*.xdelta` 按混淆（notch）类名匹配，
-对不上会静默跳过 —— 这是**命名**问题，不是加载问题（第 2 点已由上面的排除机制解决）。
-要验证 OptiFine 必须跑真实混淆客户端：用下面的 `gradlew runRelease`，或双击发布包里的 `start.bat`。
-
-另注：`libs/` 会被递归展开进 classpath，在里面放解压目录会变成 2746 条目 / 47 万字符 →
-Windows `CreateProcess error=206`。别往 `libs/` 里塞目录。
-
-若确实要把 OptiFine 直接打进发布 jar 里（属于二次分发，请先自行确认授权是否允许）：
-
-```
-gradlew build                                  # 默认：根目录有 OptiFine jar 就内置，用户无需安装
-gradlew build -PbundleOptifine=false           # 不内置，退回"用户自备 OptiFine 放 classpath"模式
-gradlew build -PoptifineJar=C:\path\to\OptiFine_1.8.9_HD_U_M5.jar
-```
-
-OptiFine 是以**嵌套 jar 资源**（`assets/phiclient/optifine/`）放进去的，所以 `reobfJar` 不会碰它
-（`reobfJar` 只重映射 .class 条目）。运行时若系统 classpath 上没有 OptiFine，
-`OptiFineProvisioner` 会把它取出来挂到系统类加载器（jar 文件形式，配合上面的排除机制才能定位自身）。
-开发环境会自动跳过这一步（SRG 环境跑了也没用）。
-
-## 自启动发布包（不依赖任何第三方启动器）
-
-把**真实混淆的 1.8.9 客户端** + 依赖库 + 原生库 + 资源 + OptiFine +
-**自带 Java 8 运行时** + `start.bat` 组装成一个目录 / zip。解压双击 `start.bat` 即玩：
-玩家不需要装 OptiFine，不需要装 Java，也不需要任何第三方启动器。
-
-```
-gradlew makeRelease                    # 产出 build/release/PhiClient/
-gradlew packageRelease                 # 再打包成 build/release/PhiClient-Release.zip
-gradlew runRelease                     # 直接用真实混淆客户端启动（自测用）
-gradlew makeRelease -PskipAssets       # 跳过资源复制（约 110MB），加快迭代
-gradlew makeRelease -PskipJava         # 不自带运行时（脚本会退回在本机找 Java 8）
-```
-
-产物结构：
-
-```
-PhiClient/
-  start.bat                 双击即玩
-  java/                     自带 Java 8 运行时（bin/javaw.exe）
-  minecraft/1.8.9.jar       官方原版客户端（混淆）
-  minecraft/PhiClient.jar   reobf 之后的 PhiClient
-  libraries/                1.8.9 全部依赖 + OptiFine jar
-  natives/                  已解压好的 Windows 原生库（lwjgl / jinput / OpenAL…）
-  assets/                   资源索引与对象（取自 Gradle 缓存）
-  game/                     游戏目录（首次启动自动创建）
-```
-
-`start.bat` 的几个要点（源文件在仓库 `launcher/start.bat`，Gradle 只负责复制）：
-
-- **顶部 `set DEBUG=false`**：改成 `true` 会用 `java.exe` 带控制台窗口启动并在退出时 `pause`，
-  方便看报错；默认 `false` 用 `javaw.exe` 无控制台启动并立即关掉黑框。
-- **Java 8 是硬要求**：Java 9+ 的系统类加载器不再是 `URLClassLoader`，launchwrapper 直接抛
-  `ClassCastException: …AppClassLoader cannot be cast to java.net.URLClassLoader`。
-  优先用自带的 `java\bin\javaw.exe`；没有时才按 `JAVA_HOME` → PATH → 注册表 → 常见安装目录
-  （含 `%USERPROFILE%\.jdks\*`）依次查找，并逐个校验版本是否为 1.8。
-- **离线身份**：`--username "PhiClient User" --uuid 0 --accessToken 0`，不登录、不联网验证。
-- `set MEMORY=2` 是 `-Xmx/-Xms` 的 GB 数，机器内存大可以自己调高。
-- classpath 由 `libraries\*.jar` 拼出（`libraries/` 里含 OptiFine），再追加 `minecraft/` 下的两个 jar。
-- 脚本一律写 **ASCII**，且必须是 **CRLF**（Gradle 复制时会强制转换）：cmd 对纯 LF 的批处理会解析错乱，
-  中文注释在 GBK 控制台下还会把 `rem` 行变成可执行命令。
-
-## How to build
-
-```
-gradlew build
-```
-
-## How to launch
-
-```
-gradlew runClient     # 开发环境（SRG 名）：调试用，看不到 OptiFine 效果
-gradlew runRelease    # 真实混淆客户端 + OptiFine：验证发布效果的推荐方式
-```
+见 [LICENSE](LICENSE)。OptiFine 归其原作者所有，二次分发前请自行确认授权条款。
