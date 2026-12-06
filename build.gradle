@@ -322,6 +322,14 @@ afterEvaluate {
     // 导入的音乐、logs/、.mixin.out/ 等运行时垃圾。这里用白名单而不是黑名单，
     // 保证无论测试时生成了什么，都不会混进发布包。
     // 以后新增随包分发的静态目录，记得同时加进白名单。
+    // 客户端版本号只有一个来源：PhiClient.VERSION（启动横幅、窗口标题都用它）。
+    // 从源码里读出来拼发布包名，避免 build.gradle 和 Java 里的版本号互相漂移。
+    def clientVersion = {
+        def source = file('src/main/java/org/dpdns/syscrashed/phiclient/PhiClient.java').text
+        def matcher = source =~ /static final String VERSION = "([^"]+)"/
+        matcher.find() ? matcher.group(1) : project.version
+    }()
+
     task packageRelease(type: Zip) {
         dependsOn makeRelease
         from(releaseDir) {
@@ -334,8 +342,8 @@ afterEvaluate {
         }
         baseName = 'PhiClient'
         appendix = ''
-        version = ''
-        classifier = 'Release'
+        version = "v${clientVersion}"
+        classifier = 'windows-64x'
         destinationDir = file("$buildDir/release")
     }
 
