@@ -604,9 +604,14 @@ public enum PhiIcons implements PhiIcon {
             float texture = size * 2.0F;
             float opacity = ((color >>> 24) & 0xFF) / 255.0F;
 
-            // Only the square that holds the shapes of the mark is drawn, so the mark fills the
-            // requested size instead of shrinking into the padding of its view box.
-            nvg.drawImageRegion(image, centerX - size * 0.5F, centerY - size * 0.5F, size, size, 0.0F,
+            // The shapes of the mark are a square of 18 of the 24 pixels of the view box, so the
+            // whole texture carries an eighth of the requested size as padding on every edge. Only
+            // that square is drawn, and at the edge the shapes have when the whole texture is
+            // drawn: the mark keeps the weight it has next to the other icons, but it is centred by
+            // the square of its shapes instead of by the padding of the resource.
+            float drawn = size * CLOUD_OFFLINE_CONTENT;
+
+            nvg.drawImageRegion(image, centerX - drawn * 0.5F, centerY - drawn * 0.5F, drawn, drawn, 0.0F,
                     texture * CLOUD_OFFLINE_PADDING, texture * CLOUD_OFFLINE_PADDING,
                     texture * CLOUD_OFFLINE_CONTENT, texture * CLOUD_OFFLINE_CONTENT,
                     texture, texture, opacity);

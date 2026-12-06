@@ -90,6 +90,15 @@ public final class AccountScene extends PhiTitleScene {
     /** Distance between the left edge of a row and its icon. */
     private static final float ICON_INSET = 5.0F;
 
+    /**
+     * How far the icon sits below the middle of a row.
+     *
+     * <p>The name is drawn with the top edge as its anchor, so the visual middle of its glyphs
+     * (the part between the cap height and the baseline) sits about a pixel below the middle of
+     * the row box. The icon follows it, otherwise it reads as if it floated above the name.</p>
+     */
+    private static final float ICON_OPTICAL_OFFSET = 1.0F;
+
     /** Distance between the left edge of a row and the name of the account. */
     private static final float NAME_INSET = 24.0F;
 
@@ -478,7 +487,8 @@ public final class AccountScene extends PhiTitleScene {
             int iconColor = isCurrent ? PhiTheme.textPrimary() : PhiTheme.textSecondary();
 
             PhiIcons.OFFLINE.draw(nvg, rowLeft + ICON_INSET + ICON_SIZE * 0.5F,
-                    rowTop + ROW_HEIGHT * 0.5F, ICON_SIZE, PhiTheme.withAlpha(iconColor, fade));
+                    rowTop + ROW_HEIGHT * 0.5F + ICON_OPTICAL_OFFSET, ICON_SIZE,
+                    PhiTheme.withAlpha(iconColor, fade));
 
             // The name is truncated, so it never runs into the delete cross.
             String name = this.label(nvg, account, rowWidth);
