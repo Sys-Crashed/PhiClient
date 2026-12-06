@@ -129,6 +129,9 @@ public class GuiPhiTitleScreen extends GuiScreen {
     private long lastFrame;
     private long openedAt;
 
+    /** True once the screen has been laid out; initGui also runs on a resize/fullscreen toggle. */
+    private boolean initialized;
+
     public GuiPhiTitleScreen() {
         this.scenes.add(new MainTitleScene(this));
         this.scenes.add(new AccountScene(this));
@@ -253,6 +256,13 @@ public class GuiPhiTitleScreen extends GuiScreen {
 
     @Override
     public void initGui() {
+        // Fullscreen and window resizes call initGui again. Re-running the scene setup would replay
+        // the entrance fade and drop the focus of the account field, so only the first layout does it.
+        if (this.initialized) {
+            return;
+        }
+
+        this.initialized = true;
         this.openedAt = System.currentTimeMillis();
 
         if (this.currentScene != null) {
@@ -571,6 +581,11 @@ public class GuiPhiTitleScreen extends GuiScreen {
                 if (Keyboard.getEventKeyState()) {
                     this.keyTyped(Keyboard.getEventCharacter(), Keyboard.getEventKey());
                 }
+
+                // Vanilla GuiScreen#handleKeyboardInput forwards the current event to Minecraft so
+                // global shortcuts keep working (F11 fullscreen, F2 screenshot, ...). This screen
+                // polls the keyboard itself, so that dispatch has to be repeated here.
+                this.mc.dispatchKeypresses();
             }
         }
 
