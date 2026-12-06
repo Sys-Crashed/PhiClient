@@ -583,6 +583,39 @@ public enum PhiIcons implements PhiIcon {
             nvg.lineTo(centerX + size * 0.30F, centerY + size * 0.20F);
             nvg.strokePath(color, w);
         }
+    },
+
+    /**
+     * Offline account - the outline of a person with a diagonal bar through it. It marks an
+     * identity that is not backed by a premium session, the way the offline mode of the game does.
+     *
+     * <p>The shape is a circle for the head and an open trapezoid for the shoulders: both are
+     * strokes only, so the icon inherits the color of the state it is drawn in. The bar runs from
+     * the lower left to the upper right and is drawn last, so it lies on top of the body.</p>
+     */
+    OFFLINE {
+        @Override
+        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
+            float w = Math.max(1.0F, size * 0.085F);
+
+            // The head.
+            nvg.beginPath();
+            nvg.arc(centerX, centerY - size * 0.18F, size * 0.155F,
+                    0.0F, (float) (Math.PI * 2.0D), NanoVG.NVG_CW);
+            nvg.strokePath(color, w);
+
+            // The shoulders: an open trapezoid below the head.
+            nvg.beginPath();
+            nvg.moveTo(centerX - size * 0.30F, centerY + size * 0.34F);
+            nvg.lineTo(centerX - size * 0.15F, centerY + size * 0.15F);
+            nvg.lineTo(centerX + size * 0.15F, centerY + size * 0.15F);
+            nvg.lineTo(centerX + size * 0.30F, centerY + size * 0.34F);
+            nvg.strokePath(color, w);
+
+            // The bar that marks the account as offline.
+            nvg.drawLine(centerX - size * 0.32F, centerY + size * 0.32F,
+                    centerX + size * 0.32F, centerY - size * 0.32F, color, w);
+        }
     };
 
     /** The official logo of GitHub (octicons, MIT license). */
