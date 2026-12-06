@@ -3,9 +3,12 @@ package org.dpdns.syscrashed.phiclient.injection.mixin.mixins;
 import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.screen.GuiPhiTitleScreen;
 import org.dpdns.syscrashed.phiclient.gui.splash.PhiSplashScreen;
+import org.dpdns.syscrashed.phiclient.injection.interfaces.IMixinMinecraft;
 import org.dpdns.syscrashed.phiclient.management.event.impl.EventTick;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Mutable;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -15,6 +18,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.util.Session;
 import org.lwjgl.opengl.Display;
 
 /**
@@ -32,6 +36,8 @@ import org.lwjgl.opengl.Display;
  *   <li>{@code getLimitFramerate}: lifts the vanilla 30 fps cap of "no world + a screen" for the custom
  *       title screen (see {@link #phi$titleScreenFramerate}), so the menu is not throttled by
  *       {@code Display.sync(30)} regardless of how cheap its frame became.</li>
+ *   <li>{@code session}: a {@code @Shadow @Mutable} write path ({@link IMixinMinecraft#setSession})
+ *       so the offline account manager can switch the active identity at runtime.</li>
  *   <li>{@code shutdownMinecraftApplet}: triggers {@link PhiClient#stop()}.</li>
  * </ul>
  *
@@ -39,7 +45,30 @@ import org.lwjgl.opengl.Display;
  * piling business logic directly into this class.</p>
  */
 @Mixin(Minecraft.class)
-public class MixinMinecraft {
+public abstract class MixinMinecraft implements IMixinMinecraft {
+
+    /**
+     * The vanilla {@code session} field, mirrored so the client can write it (see
+     * {@link #setSession(Session)}). The {@code @Mutable} annotation makes the mixin transformer
+     * strip the {@code final} flag of the field at application time - without it the write below
+     * would fail with an {@code IllegalAccessError}.
+     */
+    @Shadow
+    @Mutable
+    private Session session;
+
+    /**
+     * Replaces the {@code session} field of {@link Minecraft} (see {@link IMixinMinecraft}).
+     *
+     * <p>The field is {@code private final} in vanilla, so the write goes through the mirrored
+     * {@link #session} field instead of an accessor: this Mixin version only lets {@code @Mutable}
+     * sit on a field, and {@code @Shadow} + {@code @Mutable} redirects the write to the target
+     * field with its {@code final} flag removed.</p>
+     */
+    @Override
+    public void setSession(Session session) {
+        this.session = session;
+    }
 
     @Inject(method = "createDisplay", at = @At("TAIL"))
     private void phi$createDisplay(CallbackInfo ci) {

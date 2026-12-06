@@ -6,6 +6,7 @@ import java.util.Map;
 import org.dpdns.syscrashed.phiclient.compat.lwjgl.Lwjgl3NativeInstaller;
 import org.dpdns.syscrashed.phiclient.compat.optifine.OptiFineCompat;
 import org.dpdns.syscrashed.phiclient.gui.PhiGuiManager;
+import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicManager;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.i18n.PhiLanguageConfig;
@@ -126,6 +127,12 @@ public final class PhiClient {
         // i18n: language tables and the persisted selection must be ready before the GUI builds
         // its first frame, so every category/component can resolve its keys from the start.
         PhiI18n.init();
+
+        // Accounts: the persisted offline account must replace the launcher session before the
+        // first frame (and any world or server) ever reads it. A first launch only seeds the
+        // launcher account without touching the session (see PhiAccountManager).
+        registerService(PhiAccountManager.class, new PhiAccountManager());
+        getService(PhiAccountManager.class).init();
 
         // GUI subsystem: NanoVG context + central screen (toggled with Right-Shift).
         registerService(PhiGuiManager.class, guiManager);
