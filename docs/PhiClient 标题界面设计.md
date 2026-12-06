@@ -204,7 +204,7 @@ float left = leftEdgeAt(groupX, buttonTop, 112, top);
 
 ### 9.3 账号行
 
-- 左侧 Offline 图标（`PhiIcons.OFFLINE`：**云 + 斜杠**——左侧大弧与右侧小弧外切、底部一条平边闭合的描边云，再叠一条自左下至右上的斜杠；纯描边，跟随状态色），图标中心 `行左 + 12`
+- 左侧 Offline 图标（`PhiIcons.OFFLINE`：**Fluent 的 cloud-offline 资源**——云朵加一条斜杠，24×24 的 SVG 按 2 倍超采样栅格化后用状态色着色），图标中心 `行左 + 12`
 - 名字从 `行左 + 24` 起，`nvg.limitText` 截断到 `行右 − 20`（为删除叉留位）
 - 当前账号用 `textPrimary`，其余用 `textSecondary`
 - 删除叉只在**非当前行**且 `hover > 0.5` 时出现（复用 `PlaylistRowRenderer.drawCross`，叉半长 `9 × 0.25`，命中区 14 × 14），当前账号永远不显示叉

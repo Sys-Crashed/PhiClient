@@ -589,50 +589,27 @@ public enum PhiIcons implements PhiIcon {
      * Offline account - a cloud with a diagonal bar through it. It marks an identity that is not
      * backed by a premium session, the way the offline mode of the game does.
      *
-     * <p>The cloud is one continuous outline: a big lobe on the left and a smaller one on the
-     * right, the two of them touching each other, closed by a flat bottom. Both lobes are strokes
-     * only, so the icon inherits the color of the state it is drawn in. The bar runs from the
-     * lower left to the upper right and is drawn last, so it lies on top of the cloud.</p>
+     * <p>In contrast to the other icons it is a resource: the Fluent mark is rasterized once per
+     * size and color and tinted with the color of the state it is drawn in.</p>
      */
     OFFLINE {
         @Override
         public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float w = Math.max(1.0F, size * 0.085F);
+            int image = nvg.getSvgImage(CLOUD_OFFLINE, size * 2.0F, color);
 
-            // The two lobes of the cloud: they touch each other, so the outline has no seam.
-            float theta = (float) (Math.PI / 12.0D);
-            float r1 = size * 0.25F;
-            float r2 = size * 0.15F;
-            float c1x = centerX - size * 0.10F;
-            float c1y = centerY;
-            float c2x = c1x + (r1 + r2) * (float) Math.cos(theta);
-            float c2y = c1y + (r1 + r2) * (float) Math.sin(theta);
+            if (image == 0) {
+                return;
+            }
 
-            nvg.beginPath();
-            nvg.moveTo(c1x, c1y + r1);
-
-            // The big lobe: from its bottom around the left and the top to the point of contact.
-            nvg.arc(c1x, c1y, r1, (float) (Math.PI * 0.5D), (float) (Math.PI * 25.0D / 12.0D),
-                    NanoVG.NVG_CW);
-
-            // The small lobe: from the point of contact around the top and the right to its
-            // bottom, which lies on the flat base of the cloud.
-            nvg.arc(c2x, c2y, r2, (float) (Math.PI * 13.0D / 12.0D), (float) (Math.PI * 2.5D),
-                    NanoVG.NVG_CW);
-
-            // The flat base.
-            nvg.lineTo(c1x, c1y + r1);
-            nvg.closePath();
-            nvg.strokePath(color, w);
-
-            // The bar that marks the account as offline.
-            nvg.drawLine(centerX - size * 0.34F, centerY + size * 0.24F,
-                    centerX + size * 0.40F, centerY - size * 0.22F, color, w);
+            nvg.drawImage(image, centerX - size * 0.5F, centerY - size * 0.5F, size, size, 1.0F);
         }
     };
 
     /** The official logo of GitHub (octicons, MIT license). */
     String GITHUB_MARK = "/assets/phiclient/images/github-mark.svg";
+
+    /** The Fluent mark of an offline account: a cloud with a bar through it. */
+    String CLOUD_OFFLINE = "/assets/phiclient/images/cloud-offline.svg";
 
     /**
      * Appends the ten points of a five pointed star to the current path.
