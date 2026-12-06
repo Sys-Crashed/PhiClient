@@ -118,11 +118,18 @@ changelog.type.fixed=修复
 changelog.type.improved=改进
 changelog.type.changed=变更
 changelog.type.removed=移除
-changelog.entry.1=带斜形导航带的PhiHub
-changelog.entry.2=带皮肤头像与更新日志的主页
-changelog.entry.3=可实时切换的深色与浅色调色板
-changelog.entry.4=PhiHub跟随游戏窗口并覆盖 35% 区域
-changelog.entry.5=鼠标点击与滚轮可作用于界面
+changelog.entry.1=v0.1.0 首个正式版发布，面向 Minecraft 1.8.9
+changelog.entry.2=全新标题界面：背景可切换与导入，外置图片改动实时同步
+changelog.entry.3=离线账号管理：左上角添加与切换账号，配置本地持久化
+changelog.entry.4=游戏内 Hub：Right-Shift 打开，含 Home / Music / Setting 分页
+changelog.entry.5=本地音乐播放器：搜索、收藏、播放列表、音量与循环，关闭 Hub 后继续播放
+changelog.entry.6=多语言与中文输入：English / 简体中文 / 日本語，支持 Windows IME
+changelog.entry.7=Home 控件加入斜向扫光与图标替换动效，交互反馈更统一
+changelog.entry.8=发布包自带 Java 8 与 OptiFine，解压双击 start.bat 即可游玩
+changelog.entry.9=单行输入框随光标横向滚动，F11 全屏快捷键恢复正常
+changelog.entry.10=账号面板布局、离线图标居中与纹理缓存问题修复
+changelog.entry.11=首启不再自动播种默认账号，需先创建离线账号才能进入游戏
+changelog.entry.12=packageRelease 仅打包发布内容，产物改为 PhiClient-v0.1.0-windows-64x.zip
 
 # Tips (exactly 8 entries)
 tips.1=支持开发 - 赞助链接即将上线。

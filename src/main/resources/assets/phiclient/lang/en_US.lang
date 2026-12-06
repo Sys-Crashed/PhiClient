@@ -119,11 +119,18 @@ changelog.type.fixed=Fixed
 changelog.type.improved=Improved
 changelog.type.changed=Changed
 changelog.type.removed=Removed
-changelog.entry.1=Central hub with a slanted navigation band
-changelog.entry.2=Home page with skin portrait and change log
-changelog.entry.3=Dark and light palette with a live switch
-changelog.entry.4=Hub follows the game window with a 35 percent area
-changelog.entry.5=Mouse clicks and the scroll wheel reach the interface
+changelog.entry.1=v0.1.0 first stable release for Minecraft 1.8.9
+changelog.entry.2=Rebuilt title screen with switchable and imported backgrounds, live-synced with external files
+changelog.entry.3=Offline account manager: add and switch accounts from the top-left, persisted locally
+changelog.entry.4=In-game Hub on Right-Shift with Home / Music / Setting pages
+changelog.entry.5=Local music player with search, favourites, playlists, volume and repeat; keeps playing with the Hub closed
+changelog.entry.6=Multilingual UI and Chinese input: English / 简体中文 / 日本語 with Windows IME
+changelog.entry.7=Diagonal sheen and icon-replace animations for Home controls, unifying interaction feedback
+changelog.entry.8=Release bundle ships Java 8 and OptiFine; unzip and double-click start.bat to play
+changelog.entry.9=Text fields now scroll with the caret; the F11 fullscreen shortcut works again
+changelog.entry.10=Fixed account panel layout, centred offline icon and texture cache issues
+changelog.entry.11=No default account on first launch; create an offline account before entering the game
+changelog.entry.12=packageRelease bundles release files only; output renamed to PhiClient-v0.1.0-windows-64x.zip
 
 # Tips (exactly 8 entries)
 tips.1=Support the development - the donation link is coming soon.

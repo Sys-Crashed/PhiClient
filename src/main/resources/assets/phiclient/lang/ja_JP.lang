@@ -118,11 +118,18 @@ changelog.type.fixed=修正
 changelog.type.improved=改善
 changelog.type.changed=変更
 changelog.type.removed=削除
-changelog.entry.1=斜めのナビゲーションバンドを備えた中央ハブ
-changelog.entry.2=スキン肖像と更新履歴を備えたホームページ
-changelog.entry.3=ライブ切り替え可能なダークとライトのパレット
-changelog.entry.4=ハブはゲームウィンドウに追従し、35 パーセントの領域を占有
-changelog.entry.5=マウスクリックとスクロールホイールがインターフェースに届く
+changelog.entry.1=v0.1.0 初の正式リリース、Minecraft 1.8.9 対応
+changelog.entry.2=タイトル画面を刷新：背景の切り替えと取り込みに対応し、外部画像の変更もリアルタイム反映
+changelog.entry.3=オフラインアカウント管理：左上で追加・切り替え、設定はローカルに保存
+changelog.entry.4=ゲーム内ハブを実装：Right-Shift で開き、Home / Music / Setting ページを収録
+changelog.entry.5=ローカル音楽プレイヤー：検索、お気に入り、プレイリスト、音量、リピートに対応し、ハブを閉じても再生継続
+changelog.entry.6=多言語と中国語入力：English / 简体中文 / 日本語、Windows IME に対応
+changelog.entry.7=Home の各コントロールに斜めの光沢スイープとアイコン切り替えアニメーションを追加
+changelog.entry.8=リリースパッケージに Java 8 と OptiFine を同梱、解凍して start.bat をダブルクリックするだけ
+changelog.entry.9=テキスト入力欄がキャレットに追従して横スクロールし、F11 の全画面ショートカットも復帰
+changelog.entry.10=アカウントパネルのレイアウト、オフラインアイコンの中央寄せ、テクスチャキャッシュの問題を修正
+changelog.entry.11=初回起動時に既定アカウントを作らず、ゲーム開始前にオフラインアカウントの作成が必要
+changelog.entry.12=packageRelease がリリース対象のみを梱包し、出力名を PhiClient-v0.1.0-windows-64x.zip に変更
 
 # Tips (exactly 8 entries)
 tips.1=開発をサポートしてください - 寄付リンクは近日公開です。
