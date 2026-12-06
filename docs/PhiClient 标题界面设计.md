@@ -170,6 +170,7 @@ float left = leftEdgeAt(groupX, buttonTop, 112, top);
 | 激活底色 | 面板打开时 `OVERLAY_FILL_ACTIVE`（`0x8CE6E6E6`） |
 | 内嵌图标 | 默认 `phi_logo.png`；用户选中过离线账号后换 `PhiIcons.OFFLINE`（14 px，`textSecondary → textPrimary` 随 hover） |
 | 键盘 | `ESC` 返回主场景（输入框聚焦时先失焦，再按一次才退出） |
+| 关闭 | 再次点击 IAC、按 `ESC`、**点击面板外的空白处**（空白点击既不创建也不选择账号） |
 
 账号面板是**场景**（`PhiTitleScene`），不是浮层：它与主场景互相替换而不叠加。背景选择器是浮层（chrome），两者互斥——账号面板打开时点击背景图标会先退回主场景。滚轮由屏幕同时转发给背景选择器与当前场景，谁在指针下谁响应。
 
@@ -177,11 +178,12 @@ float left = leftEdgeAt(groupX, buttonTop, 112, top);
 
 | 常量 | 值 | 说明 |
 |---|---|---|
-| `PANEL_WIDTH` | 240 | 面板宽 |
+| `PANEL_WIDTH` | 240 | 面板**最大**宽；实际宽 = `min(240, 窗口宽 − 2 × 16)`，不小于 150 |
+| `PANEL_MARGIN` | 16 | 面板与窗口边缘的最小间距 |
 | `PANEL_RADIUS` | 12 | 面板圆角（同心嵌套 12 / 8 / 6） |
 | `PANEL_OPACITY` | 0.92 | `PhiTheme.level1()` 的透明度 |
 | `CONTENT_PADDING` | 10 | 内边距 |
-| `PANEL_HEIGHT` | 216 | `10 + 18 + 6 + 130 + 6 + 20 + 4 + 12 + 10` |
+| 可见行数 | ≤ 6 | 按窗口高度自适应：`floor((可用高 − 面板固定部分) / 22)`，最少 1 行 |
 | 垂直位置 | 居中，夹在 `32 … H − 24` | 避开顶部覆盖层与底部版本行 |
 | `TITLE_SIZE` / `TITLE_HEIGHT` | 14 / 18 | 标题行 `"Accounts"` |
 | `ROW_HEIGHT` / `ROW_GAP` / `ROW_RADIUS` | 20 / 2 / 8 | 账号行 |
@@ -202,7 +204,7 @@ float left = leftEdgeAt(groupX, buttonTop, 112, top);
 
 ### 9.3 账号行
 
-- 左侧 Offline 图标（`PhiIcons.OFFLINE`：头圆 + 肩线 + 自左下至右上的斜杠，纯描边），图标中心 `行左 + 12`
+- 左侧 Offline 图标（`PhiIcons.OFFLINE`：**云 + 斜杠**——左侧大弧与右侧小弧外切、底部一条平边闭合的描边云，再叠一条自左下至右上的斜杠；纯描边，跟随状态色），图标中心 `行左 + 12`
 - 名字从 `行左 + 24` 起，`nvg.limitText` 截断到 `行右 − 20`（为删除叉留位）
 - 当前账号用 `textPrimary`，其余用 `textSecondary`
 - 删除叉只在**非当前行**且 `hover > 0.5` 时出现（复用 `PlaylistRowRenderer.drawCross`，叉半长 `9 × 0.25`，命中区 14 × 14），当前账号永远不显示叉
@@ -265,6 +267,11 @@ type.1=offline
 | 删除叉 | 随行 hover 淡入（`hover > 0.5` 才出现，`alpha = (hover − 0.5) × 2`） |
 | 输入框聚焦 | 120 ms 进 / 200 ms 出，光标呼吸式脉动 |
 
+### 9.10 文字对齐与字体图集（两条易错约定）
+
+1. **NanoVG 的文本 y 是顶边，不是基线。** `NvgTextRenderer` 用 `NVG_ALIGN_LEFT | NVG_ALIGN_TOP` 绘制，所以「把文字在行里居中」的正确算法是 `y = 行顶 + (行高 − 字号) / 2`。按基线写会多下移约 `0.78 × 字号`（曾因此让面板标题压到账号行上）。`FittedText.draw` 的 y 同样是顶边。
+2. **新字形当帧不更新纹理。** 字形在文本通道结束前才上传到纹理图集，同一帧内首次出现的字符会渲染出**别的字形**（曾把标题 `Accounts` 渲染成 `Arcnunts`）。`NvgTextRenderer` 因此在文本含新字形时绘制两遍，第二遍才是正确的。
+
 ## 十、后续阶段扩展点
 
 | 阶段 | 内容 | 落点 |
@@ -287,6 +294,7 @@ type.1=offline
 | 2026-12-05 | 第二轮 | SMO 改为 Multiplayer 形心居中；叉号 0.28 → 0.20；标题页圆角改尺寸比例（按钮 0.4 / 覆盖层 0.35）；背景图替换 |
 | 2026-12-05 | 第三轮 | 背景选择器：面板/选中块/缩略图 12/8/6 同心圆角、缩略图 384 降采样、GUI 内删除图片、删图/缺图回退内置并持久化、解除主菜单 30 FPS 上限 |
 | 2026-12-06 | 第四轮 | 阶段 3 离线账户：账号管理器（`Properties` 持久化 + 离线 UUID + 首启播种不降级）、`IMixinMinecraft` 会话替换桥、居中账号面板（`AccountScene` + `PhiAccountField` + `PhiIcons.OFFLINE`）、IAC 入口接线与激活态、滚轮转发给场景 |
+| 2026-12-06 | 第五轮 | 修标题页文字错位（NanoVG 的 y 是顶边不是基线）、输入框去掉焦点竖条只留光标、Offline 图标改为云 + 斜杠、面板随窗口尺寸自适应、点击面板外空白关闭面板、新字形双绘（修 "Accounts" → "Arcnunts"） |
 | 2026-12-06 | 第四轮 | 列表内容顶部预留 `SELECT_PADDING`（首项选中块 168×98 不再被遮罩切顶）；删除叉号 12 → 10 px、叉号比例 0.30 → 0.28；版权行改为被面板挤开而非隐藏 |
 | 2026-12-06 | 第五轮 | 版权行与版本行相撞改为省略号截断（不再整行消失）；遮罩顶改为 `PANEL_TOP + CONTENT_PADDING − SELECT_PADDING`、条目仍从遮罩顶下 `SELECT_PADDING` 起排，首项选中块顶边正好贴上遮罩内缘，到面板四边间距统一 6 px；删除叉号 10 → 9 px、叉号比例 0.28 → 0.25、命中区补偿 3 px |
 | 2026-12-06 | 第六轮 | 图库跟随外部改动：`PhiTitleBackgroundLibrary.poll()` 每 400 ms 对比一次「绝对路径 → `length\|lastModified`」快照，在资源管理器删/加/替换图片后 0.4 s 内刷新列表；被删文件清缩略图与标签缓存并在下一帧释放纹理，同名替换只失效缓存、由重新上传时 evict 旧 handle；当前背景被删则回落内置并持久化；`PhiTitleBackground` 以 `activeStamp` 识别同名替换并重新解码 |
