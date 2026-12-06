@@ -107,11 +107,11 @@ float left = leftEdgeAt(groupX, buttonTop, 112, top);
 |---|---|
 | 尺寸 / 位置 | 20 × 20，`(6, 6)` |
 | 圆角 | 7 |
-| 填色 | `0x59E6E6E6` |
+| 填色 | `0x59E6E6E6`；账号面板打开时用 `0x8CE6E6E6`（激活态） |
 | hover | `0x59FFFFFF` × `HoverTint`（120/420 ms），只画半透明底色，无扫光 |
-| 内嵌 logo | `phi_logo.png`，14 × 14，正中 |
+| 内嵌图标 | 默认 `phi_logo.png`，14 × 14，正中；用户选中过离线账号后换 `PhiIcons.OFFLINE` |
 | 命中 | 普通矩形 |
-| 点击 | 暂无动作（阶段 3 接离线账户切换） |
+| 点击 | 打开账号面板 `AccountScene`；面板打开时再次点击返回主场景（阶段 3 已实现，详见第九节） |
 
 **扩展预留**：后续 hover 可横向展开为矩形；当前保持正方形并保留扩展空间。
 
@@ -157,12 +157,120 @@ float left = leftEdgeAt(groupX, buttonTop, 112, top);
 | `PARALLAX_DIVISOR` / `STEP_FACTOR` / `SNAP` | 90 / 0.035 / 0.03 | 鼠标驱动的视差与吸附 |
 | `SCRIM` | `0x4D08090C` | `rgba(8,9,12,0.30)` 遮罩 |
 
-## 九、后续阶段扩展点
+## 九、离线账户（阶段 3 定稿）
+
+一期只做离线账户：**新建、删除、选择**，三者都立刻落盘并在下次启动后继续生效。Microsoft 登录只保留枚举位（`PhiAccountType.MICROSOFT`），当前 UI 不可创建。
+
+### 9.1 入口（IAC）
+
+| 项目 | 值 |
+|---|---|
+| 命中 | `(6, 6, 20, 20)` 普通矩形 |
+| 点击 | 打开 `AccountScene`；面板打开时再次点击返回 `MainTitleScene` |
+| 激活底色 | 面板打开时 `OVERLAY_FILL_ACTIVE`（`0x8CE6E6E6`） |
+| 内嵌图标 | 默认 `phi_logo.png`；用户选中过离线账号后换 `PhiIcons.OFFLINE`（14 px，`textSecondary → textPrimary` 随 hover） |
+| 键盘 | `ESC` 返回主场景（输入框聚焦时先失焦，再按一次才退出） |
+
+账号面板是**场景**（`PhiTitleScene`），不是浮层：它与主场景互相替换而不叠加。背景选择器是浮层（chrome），两者互斥——账号面板打开时点击背景图标会先退回主场景。滚轮由屏幕同时转发给背景选择器与当前场景，谁在指针下谁响应。
+
+### 9.2 面板几何（固定像素，不按 `uiScale` 派生）
+
+| 常量 | 值 | 说明 |
+|---|---|---|
+| `PANEL_WIDTH` | 240 | 面板宽 |
+| `PANEL_RADIUS` | 12 | 面板圆角（同心嵌套 12 / 8 / 6） |
+| `PANEL_OPACITY` | 0.92 | `PhiTheme.level1()` 的透明度 |
+| `CONTENT_PADDING` | 10 | 内边距 |
+| `PANEL_HEIGHT` | 216 | `10 + 18 + 6 + 130 + 6 + 20 + 4 + 12 + 10` |
+| 垂直位置 | 居中，夹在 `32 … H − 24` | 避开顶部覆盖层与底部版本行 |
+| `TITLE_SIZE` / `TITLE_HEIGHT` | 14 / 18 | 标题行 `"Accounts"` |
+| `ROW_HEIGHT` / `ROW_GAP` / `ROW_RADIUS` | 20 / 2 / 8 | 账号行 |
+| `ICON_SIZE` | 14 | Offline 图标 |
+| `NAME_SIZE` | 9.5 | 账号名 |
+| `HINT_SIZE` | 9 | 提示行 |
+| `INPUT_HEIGHT` / `INNER_RADIUS` | 20 / 6 | 输入行与「+」按钮 |
+| `ADD_SIZE` | 20 | 「+」按钮边长 |
+| `MAX_VISIBLE_ROWS` | 6 | 列表视口高 130 |
+
+面板层级全部由主题色阶表达，**不使用描边**：
+
+- 面板底：`PhiTheme.level1()` × 0.92
+- 当前账号行：`PhiTheme.level5()`（选中）
+- 悬停行：`PhiTheme.level4()` × hover
+- 输入行底：`PhiTheme.level2()` × 0.92，聚焦时左侧 2 px `textPrimary` 细条
+- 「+」按钮底：`PhiTheme.level3()`，悬停 `level4()` × hover
+
+### 9.3 账号行
+
+- 左侧 Offline 图标（`PhiIcons.OFFLINE`：头圆 + 肩线 + 自左下至右上的斜杠，纯描边），图标中心 `行左 + 12`
+- 名字从 `行左 + 24` 起，`nvg.limitText` 截断到 `行右 − 20`（为删除叉留位）
+- 当前账号用 `textPrimary`，其余用 `textSecondary`
+- 删除叉只在**非当前行**且 `hover > 0.5` 时出现（复用 `PlaylistRowRenderer.drawCross`，叉半长 `9 × 0.25`，命中区 14 × 14），当前账号永远不显示叉
+- 点击叉优先于点击行，删除不会误触切换
+
+### 9.4 命名规则
+
+`^[A-Za-z0-9_\u4e00-\u9fa5]{1,31}$`：1–31 位，字母、数字、下划线与中文，**不允许空格及其它特殊符号**。名字大小写敏感（与 MC 用户名一致），重名拒绝。空名、超长、非法字符、重名都会在提示行给出原因（`!` 前缀，`PhiTheme.danger()`），且**不创建**。
+
+### 9.5 会话替换
+
+- 离线 UUID 用 `UUID.nameUUIDFromBytes("OfflinePlayer:" + name)`，与离线服务器的推导逐字节一致（`OfflinePlayer:Notch` → `b50ad385-829d-3141-a216-7e7d7539ba7f`），避免多个离线账号共用同一份单机 `playerdata`（背包/坐标互相覆盖）
+- 写路径：`IMixinMinecraft.setSession` → `MixinMinecraft` 的 `@Shadow @Mutable` 镜像字段（`Minecraft.session` 是 `private final`，`@Mutable` 由变换期剥离 `final`）
+- `new Session(name, uuid, "0", "mojang")`：token 为 `"0"` 只能进离线服务器/单人，属预期（提示行常驻 "Offline accounts only"）
+- `applied` 标记：首启只用启动器账号**播种**（沿用启动器 UUID，不替换 session，`applied=false`），用户点选过离线账号后才 `applied=true`，此后每次启动都替换 session——避免「用正版启动一次就被降级成离线」
+- 播种账号沿用启动器的 playerID（发布脚本为全 0），既有单机存档不因换 UUID 而丢角色
+
+### 9.6 持久化
+
+`<game dir>/PhiClient/accounts.properties`（UTF-8，`java.util.Properties`）：
+
+```
+version=1
+count=2
+current=Steve
+applied=true
+name.0=Steve
+uuid.0=00000000-0000-0000-0000-000000000000
+type.0=offline
+name.1=小白
+uuid.1=<derived>
+type.1=offline
+```
+
+读取顺序：`count` → 逐索引读 `name`/`uuid`/`type`（缺项跳过并缩排）→ `current` 不存在则取第一项 → `applied` 缺失视为 `false`。文件缺失/损坏则静默重建播种账号，只记一条 `PhiLogger.warn`。只在内存变更时写盘，渲染帧不读盘。
+
+### 9.7 与 SoarClient 的四处有意偏差
+
+| 项 | SoarClient | PhiClient | 原因 |
+|---|---|---|---|
+| 离线 UUID | 字面 `"0"` | `UUID.nameUUIDFromBytes("OfflinePlayer:"+name)` | 同一 UUID 会让所有离线账号共用一份 `playerdata` |
+| 配色 | `rgba(230,230,230,120)` | `PhiTheme.level1()` × 0.92 + 主题文字色 | 跟随主题，沿用标题页材质语言 |
+| 会话覆盖时机 | 启动即应用 | 额外持久化 `applied` 标记 | 首启不降级正版账号 |
+| 持久化格式 | Gson `Account.json` | `java.util.Properties` + 索引键 | 对齐 `PhiTitleBackgroundLibrary`；索引键避免名字含分隔符 |
+
+### 9.8 输入与 IME
+
+- 标题页固定像素排版，**不复用** `PhiSearchField`（斜形 + 按 `uiScale` 派生）；新建 `PhiAccountField`（20 px 高 / 圆角 6 / 9.5 px 字）
+- 只接受 `typedChar >= 32 && typedChar != 127`，`KEY_BACK` 删除，`KEY_RETURN` 提交，`KEY_ESCAPE` 失焦
+- 必须上报 `Win32ImeBridge.setCaretGuiPosition(caretX, caretY)`（失焦传 `(-1,-1)`），否则中文无法输入
+- `Keyboard.enableRepeatEvents(true)` 在 `initScene()` 打开、`onSceneClosed()` 关闭（回车/退格需要重复事件）
+- 失焦**不提交**：只有回车与「+」按钮创建账号，点错地方不会凭空造号
+
+### 9.9 动效
+
+| 项 | 值 |
+|---|---|
+| 面板入场 | 240 ms ease-out cubic，透明度淡入 + 上移 6 px（逐色 `withAlpha`，不动全局 alpha） |
+| 行 hover | `HoverTint`（120 ms 进 / 420 ms 出） |
+| 删除叉 | 随行 hover 淡入（`hover > 0.5` 才出现，`alpha = (hover − 0.5) × 2`） |
+| 输入框聚焦 | 120 ms 进 / 200 ms 出，光标呼吸式脉动 |
+
+## 十、后续阶段扩展点
 
 | 阶段 | 内容 | 落点 |
 |---|---|---|
 | 2 | 自定义背景 / 背景选择器 | 新增 `PhiTitleScene`，替换 `PhiTitleBackground` 资源 |
-| 3 | 离线账户切换（一期仅离线；正版/Microsoft 登录为 Future Work） | IAC 点击 → 新场景 |
+| 3 | 离线账户切换（一期仅离线；正版/Microsoft 登录为 Future Work） | **已完成**：IAC 点击 → `AccountScene`（见第九节） |
 | 4 | 打磨：IAC hover 展开矩形、动效 | IAC 尺寸/命中改为可扩展宽度 |
 
 约束：
@@ -171,13 +279,14 @@ float left = leftEdgeAt(groupX, buttonTop, 112, top);
 - 不新增图片资源画叉号；不改 `MixinMinecraft` 的 `displayGuiScreen(null)` 判定。
 - 标题页不要恢复 `PhiMetrics.CORNER_RADIUS × uiScale` 的圆角写法。
 
-## 十、变更记录
+## 十一、变更记录
 
 | 日期 | 轮次 | 内容 |
 |---|---|---|
 | 2026-12-05 | 第一轮 | IAC/Quit 方形化（20×20、贴边 6 px）、Quit 矢量叉号、右下版权行、SMO 斜列 |
 | 2026-12-05 | 第二轮 | SMO 改为 Multiplayer 形心居中；叉号 0.28 → 0.20；标题页圆角改尺寸比例（按钮 0.4 / 覆盖层 0.35）；背景图替换 |
 | 2026-12-05 | 第三轮 | 背景选择器：面板/选中块/缩略图 12/8/6 同心圆角、缩略图 384 降采样、GUI 内删除图片、删图/缺图回退内置并持久化、解除主菜单 30 FPS 上限 |
+| 2026-12-06 | 第四轮 | 阶段 3 离线账户：账号管理器（`Properties` 持久化 + 离线 UUID + 首启播种不降级）、`IMixinMinecraft` 会话替换桥、居中账号面板（`AccountScene` + `PhiAccountField` + `PhiIcons.OFFLINE`）、IAC 入口接线与激活态、滚轮转发给场景 |
 | 2026-12-06 | 第四轮 | 列表内容顶部预留 `SELECT_PADDING`（首项选中块 168×98 不再被遮罩切顶）；删除叉号 12 → 10 px、叉号比例 0.30 → 0.28；版权行改为被面板挤开而非隐藏 |
 | 2026-12-06 | 第五轮 | 版权行与版本行相撞改为省略号截断（不再整行消失）；遮罩顶改为 `PANEL_TOP + CONTENT_PADDING − SELECT_PADDING`、条目仍从遮罩顶下 `SELECT_PADDING` 起排，首项选中块顶边正好贴上遮罩内缘，到面板四边间距统一 6 px；删除叉号 10 → 9 px、叉号比例 0.28 → 0.25、命中区补偿 3 px |
 | 2026-12-06 | 第六轮 | 图库跟随外部改动：`PhiTitleBackgroundLibrary.poll()` 每 400 ms 对比一次「绝对路径 → `length\|lastModified`」快照，在资源管理器删/加/替换图片后 0.4 s 内刷新列表；被删文件清缩略图与标签缓存并在下一帧释放纹理，同名替换只失效缓存、由重新上传时 evict 旧 handle；当前背景被删则回落内置并持久化；`PhiTitleBackground` 以 `activeStamp` 识别同名替换并重新解码 |
