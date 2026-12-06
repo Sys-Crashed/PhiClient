@@ -18,6 +18,7 @@ import org.dpdns.syscrashed.phiclient.gui.screen.title.scene.AccountScene;
 import org.dpdns.syscrashed.phiclient.gui.screen.title.scene.MainTitleScene;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.HoverTint;
+import org.dpdns.syscrashed.phiclient.gui.util.ImeInput;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
 import org.dpdns.syscrashed.phiclient.management.title.PhiTitleBackgroundLibrary;
 import org.lwjgl.input.Keyboard;
@@ -546,6 +547,27 @@ public class GuiPhiTitleScreen extends GuiScreen {
                     this.keyTyped(Keyboard.getEventCharacter(), Keyboard.getEventKey());
                 }
             }
+        }
+
+        // IME: LWJGL 2 in 1.8.9 never delivers WM_IME_* characters, so CJK text committed by the
+        // input method is polled from Imm32 and fed through the regular key path.
+        ImeInput.dispatch(this.mc, this.width, this.height, this::typeCommitted);
+    }
+
+    /**
+     * Injects one character committed by the input method.
+     *
+     * <p>The key path of the scenes declares no exception, only the vanilla part of
+     * {@link #keyTyped(char, int)} does; the declaration is absorbed here instead of being pushed
+     * into the IME bridge, which has no way to handle a failure of the game.</p>
+     *
+     * @param c the committed character.
+     */
+    private void typeCommitted(char c) {
+        try {
+            this.keyTyped(c, 0);
+        } catch (IOException e) {
+            // The vanilla part of the key path cannot fail for a printable character.
         }
     }
 

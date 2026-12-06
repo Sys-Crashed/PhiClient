@@ -6,6 +6,7 @@ import java.util.List;
 
 import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.PhiGuiManager;
+import org.dpdns.syscrashed.phiclient.gui.util.ImeInput;
 import org.dpdns.syscrashed.phiclient.platform.win32.Win32ImeBridge;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicImporter;
@@ -27,7 +28,6 @@ import org.dpdns.syscrashed.phiclient.utils.animation.Direction;
 import org.dpdns.syscrashed.phiclient.utils.animation.EaseOutCubic;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
-import org.lwjgl.opengl.Display;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
@@ -429,26 +429,7 @@ public class GuiPhiHub extends GuiScreen {
      * the input method committed since the last poll into the focused field.
      */
     private void dispatchImeInput() {
-        int caretGuiX = Win32ImeBridge.getCaretGuiX();
-        if (caretGuiX >= 0) {
-            // GUI coordinates scale to pixels with displayWidth / width (the hub is scaled by MC).
-            double scaleX = (double) this.mc.displayWidth / this.width;
-            double scaleY = (double) this.mc.displayHeight / this.height;
-            Win32ImeBridge.setCaretScreenPosition(
-                    Display.getX() + (int) Math.round(caretGuiX * scaleX),
-                    Display.getY() + (int) Math.round(Win32ImeBridge.getCaretGuiY() * scaleY));
-        }
-
-        String committed = Win32ImeBridge.pollCommittedText();
-        if (committed == null || committed.isEmpty()) {
-            return;
-        }
-        for (int i = 0; i < committed.length(); i++) {
-            char c = committed.charAt(i);
-            if (c >= 32 && c != 127) {
-                this.keyTyped(c, 0);
-            }
-        }
+        ImeInput.dispatch(this.mc, this.width, this.height, c -> this.keyTyped(c, 0));
     }
 
     /** The game keeps running normally (does not pause) while this screen is open. */

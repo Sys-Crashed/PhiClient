@@ -611,7 +611,13 @@ public enum PhiIcons implements PhiIcon {
             // the square of its shapes instead of by the padding of the resource.
             float drawn = size * CLOUD_OFFLINE_CONTENT;
 
-            nvg.drawImageRegion(image, centerX - drawn * 0.5F, centerY - drawn * 0.5F, drawn, drawn, 0.0F,
+            // The shapes of the resource sit a little above the middle of the square they occupy,
+            // so the mark is drawn slightly lower. The offset follows the requested size, which
+            // keeps the mark centred in a row of the account panel and in the entry of the title
+            // screen at the same time.
+            float top = centerY - drawn * 0.5F + size * CLOUD_OFFLINE_OPTICAL_OFFSET;
+
+            nvg.drawImageRegion(image, centerX - drawn * 0.5F, top, drawn, drawn, 0.0F,
                     texture * CLOUD_OFFLINE_PADDING, texture * CLOUD_OFFLINE_PADDING,
                     texture * CLOUD_OFFLINE_CONTENT, texture * CLOUD_OFFLINE_CONTENT,
                     texture, texture, opacity);
@@ -629,6 +635,12 @@ public enum PhiIcons implements PhiIcon {
 
     /** The edge of the square that holds the shapes of the offline mark in its view box. */
     float CLOUD_OFFLINE_CONTENT = 18.0F / 24.0F;
+
+    /**
+     * How far the shapes of the offline mark sit above the middle of their square, as a fraction of
+     * the requested size. The mark is drawn lower by that amount so it reads as centred.
+     */
+    float CLOUD_OFFLINE_OPTICAL_OFFSET = 1.0F / 14.0F;
 
     /**
      * Appends the ten points of a five pointed star to the current path.
