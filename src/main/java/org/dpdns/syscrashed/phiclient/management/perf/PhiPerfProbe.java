@@ -20,6 +20,7 @@ import java.util.Properties;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiIngameMenu;
+import org.dpdns.syscrashed.phiclient.gui.screen.GuiPhiHub;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -70,6 +71,8 @@ public final class PhiPerfProbe implements PhiLifecycle {
     private long windowMs = DEFAULT_WINDOW_MS;
     private long warmupMs = DEFAULT_WARMUP_MS;
     private int capOverride;
+    private boolean guiMode;
+    private String guiScreenFilter = "";
     private long fixedWorldTime = -1L;
     private boolean fixedPose;
     private double fixedX;
@@ -110,6 +113,19 @@ public final class PhiPerfProbe implements PhiLifecycle {
     private long frameBlurStart;
     private long setupAndDrawMaxPerFrame;
     private long blurMaxPerFrame;
+
+    private long[] guiScreenDurations;
+    private long guiScreenStartNanos;
+    private long guiWindowStartNanos;
+    private int guiScreenSampleCount;
+    private long guiScreenTotalNanos;
+    private long guiScreenMaxNanos;
+    private long guiFrameSetupStart;
+    private long guiFrameBlurStart;
+    private long guiSetupAndDrawTotal;
+    private long guiBlurTotal;
+    private long guiSetupAndDrawMaxPerFrame;
+    private long guiBlurMaxPerFrame;
 
     private long gcCountStart;
     private long gcTimeStart;
@@ -163,6 +179,8 @@ public final class PhiPerfProbe implements PhiLifecycle {
         windowMs = parseLong(properties, "perf.windowMs", DEFAULT_WINDOW_MS, 5000L, 600000L);
         warmupMs = parseLong(properties, "perf.warmupMs", DEFAULT_WARMUP_MS, 0L, 60000L);
         capOverride = (int) parseLong(properties, "perf.capOverride", 0L, 0L, 1000L);
+        guiMode = parseBoolean(properties, "perf.guiMode", false);
+        guiScreenFilter = properties.getProperty("perf.guiScreen", "").trim();
         fixedWorldTime = parseLong(properties, "perf.fixedWorldTime", -1L, -1L, 24000L);
         fixedPose = parsePose(properties.getProperty("perf.fixedPlayer", "").trim(),
                 properties.getProperty("perf.fixedRotation", "").trim());
@@ -181,6 +199,8 @@ public final class PhiPerfProbe implements PhiLifecycle {
         PhiLogger.info("[PerfProbe] enabled: windowMs=" + windowMs
                 + ", warmupMs=" + warmupMs
                 + ", capOverride=" + capOverride
+                + ", guiMode=" + guiMode
+                + (guiScreenFilter.isEmpty() ? "" : ", guiScreen=" + guiScreenFilter)
                 + ", fixedWorldTime=" + fixedWorldTime
                 + ", fixedPose=" + fixedPose
                 + ", autoLoadWorld='" + autoLoadWorld + "'"
@@ -330,6 +350,10 @@ public final class PhiPerfProbe implements PhiLifecycle {
             return;
         }
 
+        if (guiMode) {
+            return;
+        }
+
         if (now - pauseStartNanos >= PAUSE_TIMEOUT_MS * NANOS_PER_MILLI) {
             finish("paused too long: " + minecraft.currentScreen.getClass().getName());
         }
@@ -458,6 +482,83 @@ public final class PhiPerfProbe implements PhiLifecycle {
     }
 
     /**
+     * Whether GUI-only sampling is enabled. Kept separate from the world window so opening PhiHub
+     * never changes the existing world benchmark behaviour.
+     */
+    public boolean isGuiMode() {
+        ensureInitialized();
+        return enabled && guiMode && running;
+    }
+
+    /**
+     * Marks the start of one {@code GuiPhiHub.drawScreen} call. Called from a mixin so the draw
+     * order itself is untouched.
+     */
+    public void markGuiScreenStart() {
+        if (!enabled || !guiMode || !running || finished || guiScreenStartNanos != 0L) {
+            return;
+        }
+        guiFrameSetupStart = setupAndDrawCount;
+        guiFrameBlurStart = blurCount;
+        guiScreenStartNanos = System.nanoTime();
+    }
+
+    /**
+     * Marks the end of one {@code GuiPhiHub.drawScreen} call and stores the sample.
+     */
+    public void markGuiScreenEnd() {
+        if (!enabled || !guiMode || !running || finished || guiScreenStartNanos == 0L) {
+            return;
+        }
+
+        long now = System.nanoTime();
+        long duration = now - guiScreenStartNanos;
+        guiScreenStartNanos = 0L;
+
+        long setupPerFrame = Math.max(0L, setupAndDrawCount - guiFrameSetupStart);
+        long blurPerFrame = Math.max(0L, blurCount - guiFrameBlurStart);
+        guiSetupAndDrawTotal += setupPerFrame;
+        guiBlurTotal += blurPerFrame;
+        if (setupPerFrame > guiSetupAndDrawMaxPerFrame) {
+            guiSetupAndDrawMaxPerFrame = setupPerFrame;
+        }
+        if (blurPerFrame > guiBlurMaxPerFrame) {
+            guiBlurMaxPerFrame = blurPerFrame;
+        }
+
+        if (guiWindowStartNanos == 0L) {
+            guiWindowStartNanos = now;
+        }
+
+        if (guiScreenSampleCount < MAX_SAMPLES) {
+            guiScreenDurations[guiScreenSampleCount++] = duration;
+            guiScreenTotalNanos += duration;
+            if (duration > guiScreenMaxNanos) {
+                guiScreenMaxNanos = duration;
+            }
+        }
+
+        if (guiScreenSampleCount >= MAX_SAMPLES) {
+            accountPause(now);
+            finish("gui sample buffer full");
+            return;
+        }
+
+        if (guiWindowStartNanos != 0L
+                && now - guiWindowStartNanos >= windowMs * NANOS_PER_MILLI) {
+            accountPause(now);
+            finish("gui window elapsed");
+        }
+    }
+
+    private void accountPause(long now) {
+        if (pauseStartNanos != 0L) {
+            pausedTotalNanos += now - pauseStartNanos;
+            pauseStartNanos = 0L;
+        }
+    }
+
+    /**
      * Moves the client and the integrated-server player to the configured benchmark pose. Both
      * sides are written because the server owns the authoritative position and would otherwise drag
      * the client back to the saved pose on the next tick.
@@ -528,6 +629,17 @@ public final class PhiPerfProbe implements PhiLifecycle {
         blurMaxPerFrame = 0L;
         frameSetupStart = 0L;
         frameBlurStart = 0L;
+        guiScreenStartNanos = 0L;
+        guiWindowStartNanos = 0L;
+        guiScreenSampleCount = 0;
+        guiScreenTotalNanos = 0L;
+        guiScreenMaxNanos = 0L;
+        guiFrameSetupStart = 0L;
+        guiFrameBlurStart = 0L;
+        guiSetupAndDrawTotal = 0L;
+        guiBlurTotal = 0L;
+        guiSetupAndDrawMaxPerFrame = 0L;
+        guiBlurMaxPerFrame = 0L;
         windowStartNanos = now;
         pausedTotalNanos = 0L;
         pauseStartNanos = 0L;
@@ -538,6 +650,11 @@ public final class PhiPerfProbe implements PhiLifecycle {
         // during the warm-up, and the recorded start pose must match the configured benchmark pose.
         if (fixedPose) {
             applyFixedPose(minecraft);
+        }
+
+        if (guiMode && "hub".equalsIgnoreCase(guiScreenFilter)) {
+            PhiLogger.info("[PerfProbe] opening GuiPhiHub for GUI sampling");
+            minecraft.displayGuiScreen(new GuiPhiHub());
         }
 
         if (fixedWorldTime >= 0L && minecraft.theWorld != null) {
@@ -582,6 +699,7 @@ public final class PhiPerfProbe implements PhiLifecycle {
         logicDurations = new long[MAX_SAMPLES];
         renderDurations = new long[MAX_SAMPLES];
         worldDurations = new long[MAX_SAMPLES];
+        guiScreenDurations = new long[MAX_SAMPLES];
     }
 
     private void abort(String reason) {
@@ -734,6 +852,29 @@ public final class PhiPerfProbe implements PhiLifecycle {
                     + " max=" + setupAndDrawMaxPerFrame);
             line(report, "gui.blurAvg=" + format(blurAverage)
                     + " max=" + blurMaxPerFrame);
+            if (guiMode) {
+                line(report, "gui.screen=GuiPhiHub");
+                if (guiScreenSampleCount > 0) {
+                    long[] sortedGuiFrames = Arrays.copyOf(guiScreenDurations, guiScreenSampleCount);
+                    Arrays.sort(sortedGuiFrames);
+                    int guiP95Index = Math.min(guiScreenSampleCount - 1,
+                            (int) Math.ceil(guiScreenSampleCount * 0.95D) - 1);
+                    line(report, "gui.screenFrames=" + guiScreenSampleCount
+                            + " avgMs=" + format(guiScreenTotalNanos / (guiScreenSampleCount * 1.0E6D))
+                            + " p95Ms=" + format(sortedGuiFrames[guiP95Index] / 1.0E6D)
+                            + " maxMs=" + format(guiScreenMaxNanos / 1.0E6D));
+                } else {
+                    line(report, "gui.screenFrames=0 avgMs=0.000 p95Ms=0.000 maxMs=0.000");
+                }
+                line(report, "gui.screenSetupAvg="
+                        + format(guiScreenSampleCount > 0
+                                ? (double) guiSetupAndDrawTotal / guiScreenSampleCount : 0.0D)
+                        + " max=" + guiSetupAndDrawMaxPerFrame);
+                line(report, "gui.screenBlurAvg="
+                        + format(guiScreenSampleCount > 0
+                                ? (double) guiBlurTotal / guiScreenSampleCount : 0.0D)
+                        + " max=" + guiBlurMaxPerFrame);
+            }
             line(report, "gc.count=" + gcCount + " gc.timeMs=" + gcTimeMs
                     + " gc.avgPauseMs=" + format(gcAveragePauseMs));
             line(report, "note=frame durations include the fps limiter wait; logic/render/world/gui are active sections;"

@@ -6,6 +6,7 @@
     "mixins": [
         "MixinMinecraft",
         "MixinMinecraftPerformance",
-        "MixinEntityRenderer"
+        "MixinEntityRenderer",
+        "MixinGuiPhiHub"
     ]
 }
