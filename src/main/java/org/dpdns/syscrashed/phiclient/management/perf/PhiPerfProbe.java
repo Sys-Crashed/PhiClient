@@ -19,6 +19,7 @@ import java.util.Locale;
 import java.util.Properties;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiIngameMenu;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.server.integrated.IntegratedServer;
@@ -59,6 +60,7 @@ public final class PhiPerfProbe implements PhiLifecycle {
     private static final long NANOS_PER_MILLI = 1000000L;
     private static final long DEFAULT_WINDOW_MS = 60000L;
     private static final long DEFAULT_WARMUP_MS = 3000L;
+    private static final long PAUSE_TIMEOUT_MS = 15000L;
 
     private boolean initialized;
     private boolean enabled;
@@ -75,8 +77,10 @@ public final class PhiPerfProbe implements PhiLifecycle {
     private long eligibleSinceNanos;
     private long windowStartNanos;
     private int sampleCount;
+    private long pausedTotalNanos;
+    private long pauseStartNanos;
+    private int pauseCount;
 
-    private long[] frameStarts;
     private long[] frameDurations;
     private long[] logicDurations;
     private long[] renderDurations;
@@ -237,12 +241,12 @@ public final class PhiPerfProbe implements PhiLifecycle {
         }
 
         Minecraft minecraft = Minecraft.getMinecraft();
+        long now = System.nanoTime();
         if (!running) {
             if (!canStart(minecraft)) {
                 eligibleSinceNanos = 0L;
                 return;
             }
-            long now = System.nanoTime();
             if (eligibleSinceNanos == 0L) {
                 eligibleSinceNanos = now;
                 PhiLogger.info("[PerfProbe] world ready, warming up for " + warmupMs + " ms");
@@ -258,16 +262,57 @@ public final class PhiPerfProbe implements PhiLifecycle {
             return;
         }
         if (minecraft.currentScreen != null) {
-            abort("screen opened: " + minecraft.currentScreen.getClass().getName());
+            handleScreenOpen(minecraft, now);
             return;
         }
 
-        frameStartNanos = System.nanoTime();
+        if (pauseStartNanos != 0L) {
+            long pauseNanos = now - pauseStartNanos;
+            pausedTotalNanos += pauseNanos;
+            pauseStartNanos = 0L;
+            PhiLogger.info("[PerfProbe] sampling resumed, excluded " + (pauseNanos / NANOS_PER_MILLI)
+                    + " ms of screen time");
+        }
+
+        frameStartNanos = now;
         frameLogicNanos = 0L;
         frameRenderNanos = 0L;
         frameWorldNanos = 0L;
         frameSetupStart = setupAndDrawCount;
         frameBlurStart = blurCount;
+    }
+
+    /**
+     * Pauses sampling while a screen is open instead of aborting the run. Menu frames are dominated
+     * by the pause screen, so they are dropped from the window and the excluded time is added back to
+     * the deadline. The vanilla pause menu is dismissed automatically so an unattended benchmark
+     * cannot stall; other screens are waited on until {@link #PAUSE_TIMEOUT_MS} elapses.
+     */
+    private void handleScreenOpen(Minecraft minecraft, long now) {
+        if (pauseStartNanos == 0L) {
+            pauseStartNanos = now;
+            frameStartNanos = 0L;
+            frameLogicNanos = 0L;
+            frameRenderNanos = 0L;
+            frameWorldNanos = 0L;
+            pauseCount++;
+            PhiLogger.info("[PerfProbe] sampling paused: screen opened: "
+                    + minecraft.currentScreen.getClass().getName());
+        }
+
+        if (minecraft.currentScreen instanceof GuiIngameMenu) {
+            try {
+                PhiLogger.info("[PerfProbe] dismissing the pause menu to keep the window running");
+                minecraft.displayGuiScreen(null);
+            } catch (Throwable throwable) {
+                PhiLogger.error("[PerfProbe] could not dismiss the pause menu", throwable);
+            }
+            return;
+        }
+
+        if (now - pauseStartNanos >= PAUSE_TIMEOUT_MS * NANOS_PER_MILLI) {
+            finish("paused too long: " + minecraft.currentScreen.getClass().getName());
+        }
     }
 
     /**
@@ -280,10 +325,13 @@ public final class PhiPerfProbe implements PhiLifecycle {
 
         long now = System.nanoTime();
         long frameDuration = now - frameStartNanos;
-        long frameStart = frameStartNanos;
         frameStartNanos = 0L;
 
         if (!running) {
+            return;
+        }
+
+        if (Minecraft.getMinecraft().currentScreen != null) {
             return;
         }
 
@@ -293,7 +341,6 @@ public final class PhiPerfProbe implements PhiLifecycle {
         }
 
         int index = sampleCount;
-        frameStarts[index] = frameStart;
         frameDurations[index] = frameDuration;
         logicDurations[index] = frameLogicNanos;
         renderDurations[index] = frameRenderNanos;
@@ -310,7 +357,7 @@ public final class PhiPerfProbe implements PhiLifecycle {
 
         sampleCount++;
 
-        if (now - windowStartNanos >= windowMs * NANOS_PER_MILLI) {
+        if (now - windowStartNanos - pausedTotalNanos >= windowMs * NANOS_PER_MILLI) {
             finish("window elapsed");
         }
     }
@@ -413,6 +460,9 @@ public final class PhiPerfProbe implements PhiLifecycle {
         frameSetupStart = 0L;
         frameBlurStart = 0L;
         windowStartNanos = now;
+        pausedTotalNanos = 0L;
+        pauseStartNanos = 0L;
+        pauseCount = 0;
         running = true;
 
         GcSnapshot snapshot = readGc();
@@ -436,10 +486,9 @@ public final class PhiPerfProbe implements PhiLifecycle {
     }
 
     private void ensureBuffers() {
-        if (frameStarts != null) {
+        if (frameDurations != null) {
             return;
         }
-        frameStarts = new long[MAX_SAMPLES];
         frameDurations = new long[MAX_SAMPLES];
         logicDurations = new long[MAX_SAMPLES];
         renderDurations = new long[MAX_SAMPLES];
@@ -494,10 +543,13 @@ public final class PhiPerfProbe implements PhiLifecycle {
             long[] sortedFrames = Arrays.copyOf(frameDurations, count);
             Arrays.sort(sortedFrames);
 
-            long elapsedNanos = count > 1 ? frameStarts[count - 1] - frameStarts[0] : 0L;
-            double elapsedSeconds = elapsedNanos / 1.0E9D;
-            double averageFps = elapsedSeconds > 0.0D ? (count - 1) / elapsedSeconds : 0.0D;
-            double averageFrameMs = average(frameDurations, count) / 1.0E6D;
+            long activeNanos = 0L;
+            for (int index = 0; index < count; index++) {
+                activeNanos += frameDurations[index];
+            }
+            double elapsedSeconds = activeNanos / 1.0E9D;
+            double averageFps = elapsedSeconds > 0.0D ? count / elapsedSeconds : 0.0D;
+            double averageFrameMs = activeNanos / (count * 1.0E6D);
             double minFrameMs = sortedFrames[0] / 1.0E6D;
             double maxFrameMs = sortedFrames[count - 1] / 1.0E6D;
             int p95Index = Math.min(count - 1, (int) Math.ceil(count * 0.95D) - 1);
@@ -565,7 +617,10 @@ public final class PhiPerfProbe implements PhiLifecycle {
                     + " dimension=" + startDimension);
             line(report, "scene.endPos=" + format(endX) + "," + format(endY) + "," + format(endZ)
                     + " movedBlocks=" + format(moved));
-            line(report, "windowMs=" + windowMs + " samples=" + count);
+            line(report, "windowMs=" + windowMs + " samples=" + count
+                    + " activeMs=" + (activeNanos / NANOS_PER_MILLI)
+                    + " pausedMs=" + (pausedTotalNanos / NANOS_PER_MILLI)
+                    + " pauseCount=" + pauseCount);
             line(report, "frame.avgFps=" + format(averageFps));
             line(report, "frame.avgMs=" + format(averageFrameMs)
                     + " p95Ms=" + format(p95FrameMs)
@@ -583,7 +638,8 @@ public final class PhiPerfProbe implements PhiLifecycle {
                     + " max=" + blurMaxPerFrame);
             line(report, "gc.count=" + gcCount + " gc.timeMs=" + gcTimeMs
                     + " gc.avgPauseMs=" + format(gcAveragePauseMs));
-            line(report, "note=frame durations include the fps limiter wait; logic/render/world/gui are active sections.");
+            line(report, "note=frame durations include the fps limiter wait; logic/render/world/gui are active sections;"
+                    + " screen/paused time is dropped from the window and reported as pausedMs.");
             line(report, "=== END PHASE 0 REPORT ===");
 
             String text = report.toString();
