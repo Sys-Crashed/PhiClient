@@ -1,5 +1,8 @@
 package org.dpdns.syscrashed.phiclient.management.event;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Collections;
@@ -20,6 +23,9 @@ import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
  * <ul>
  *   <li>Listeners are discovered by reflection, scanning every {@link EventTarget} method and bucketing
  *       them by event type;</li>
+ *   <li>the scan also binds each handler into a {@link MethodHandle}, so the dispatch loop does not
+ *       pay the reflective argument array and access check of {@link Method#invoke} per event
+ *       (reflection is kept as the fallback when the handle cannot be created);</li>
  *   <li>within a bucket, listeners are sorted ascending by {@code priority} (lower runs first);</li>
  *   <li>an exception thrown by one listener never affects the others or the main game loop
  *       (exception isolation).</li>
@@ -39,11 +45,13 @@ public class EventManager {
 
         private final Object instance;
         private final Method method;
+        private final MethodHandle handle;
         private final int priority;
 
-        private Listener(Object instance, Method method, int priority) {
+        private Listener(Object instance, Method method, MethodHandle handle, int priority) {
             this.instance = instance;
             this.method = method;
+            this.handle = handle;
             this.priority = priority;
         }
     }
@@ -97,8 +105,31 @@ public class EventManager {
                 }
             }
 
-            bucket.add(new Listener(listener, method, target.priority()));
+            bucket.add(new Listener(listener, method, handle(listener, method), target.priority()));
             Collections.sort(bucket, PRIORITY_COMPARATOR);
+        }
+    }
+
+    /**
+     * Compiles a handler method into a bound method handle of signature {@code (PhiEvent)void}. The
+     * lookup can unreflect the method because the accessible flag was set during the scan; the
+     * explicit cast to {@link PhiEvent} is safe because the bucket guarantees the event class
+     * matches the parameter type. Calling the handle directly skips the reflective argument array
+     * and access check that {@link Method#invoke} performs on every event.
+     *
+     * @param instance the listener instance the handler is bound to.
+     * @param method   the handler method.
+     * @return the handle, or {@code null} when it cannot be created (the dispatch loop then falls
+     *         back to {@link Method#invoke}).
+     */
+    private static MethodHandle handle(Object instance, Method method) {
+        try {
+            MethodHandle target = MethodHandles.lookup().unreflect(method).bindTo(instance);
+            return MethodHandles.explicitCastArguments(target,
+                    MethodType.methodType(void.class, PhiEvent.class));
+        } catch (Throwable t) {
+            PhiLogger.warn("Event listener falls back to reflection: " + describe(method));
+            return null;
         }
     }
 
@@ -141,7 +172,11 @@ public class EventManager {
 
         for (Listener entry : bucket) {
             try {
-                entry.method.invoke(entry.instance, event);
+                if (entry.handle != null) {
+                    entry.handle.invoke(event);
+                } else {
+                    entry.method.invoke(entry.instance, event);
+                }
             } catch (InvocationTargetException e) {
                 Throwable cause = e.getCause() != null ? e.getCause() : e;
                 PhiLogger.error("Failed to dispatch event: " + describe(entry.method), cause);
