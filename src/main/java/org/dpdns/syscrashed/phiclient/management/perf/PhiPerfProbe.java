@@ -22,6 +22,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiIngameMenu;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
@@ -70,6 +71,13 @@ public final class PhiPerfProbe implements PhiLifecycle {
     private long warmupMs = DEFAULT_WARMUP_MS;
     private int capOverride;
     private long fixedWorldTime = -1L;
+    private boolean fixedPose;
+    private double fixedX;
+    private double fixedY;
+    private double fixedZ;
+    private float fixedYaw;
+    private float fixedPitch;
+    private boolean poseApplied;
     private String autoLoadWorld = "";
     private String autoLoadWorldName = "";
 
@@ -156,6 +164,8 @@ public final class PhiPerfProbe implements PhiLifecycle {
         warmupMs = parseLong(properties, "perf.warmupMs", DEFAULT_WARMUP_MS, 0L, 60000L);
         capOverride = (int) parseLong(properties, "perf.capOverride", 0L, 0L, 1000L);
         fixedWorldTime = parseLong(properties, "perf.fixedWorldTime", -1L, -1L, 24000L);
+        fixedPose = parsePose(properties.getProperty("perf.fixedPlayer", "").trim(),
+                properties.getProperty("perf.fixedRotation", "").trim());
         autoLoadWorld = properties.getProperty("perf.autoLoadWorld", "").trim();
         autoLoadWorldName = properties.getProperty("perf.autoLoadWorldName", "").trim();
         autoExit = parseBoolean(properties, "perf.autoExit", false);
@@ -172,6 +182,7 @@ public final class PhiPerfProbe implements PhiLifecycle {
                 + ", warmupMs=" + warmupMs
                 + ", capOverride=" + capOverride
                 + ", fixedWorldTime=" + fixedWorldTime
+                + ", fixedPose=" + fixedPose
                 + ", autoLoadWorld='" + autoLoadWorld + "'"
                 + ", autoExit=" + autoExit);
     }
@@ -246,6 +257,11 @@ public final class PhiPerfProbe implements PhiLifecycle {
 
         Minecraft minecraft = Minecraft.getMinecraft();
         long now = System.nanoTime();
+
+        if (fixedPose && !poseApplied) {
+            poseApplied = applyFixedPose(minecraft);
+        }
+
         if (!running) {
             if (!canStart(minecraft)) {
                 eligibleSinceNanos = 0L;
@@ -439,6 +455,55 @@ public final class PhiPerfProbe implements PhiLifecycle {
         if (enabled && running) {
             blurCount++;
         }
+    }
+
+    /**
+     * Moves the client and the integrated-server player to the configured benchmark pose. Both
+     * sides are written because the server owns the authoritative position and would otherwise drag
+     * the client back to the saved pose on the next tick.
+     *
+     * @param minecraft the game instance.
+     * @return true once the client player was moved.
+     */
+    private boolean applyFixedPose(Minecraft minecraft) {
+        EntityPlayer player = minecraft.thePlayer;
+        if (player == null) {
+            return false;
+        }
+
+        IntegratedServer server = minecraft.getIntegratedServer();
+        if (server != null) {
+            WorldServer worldServer = server.worldServerForDimension(player.dimension);
+            if (worldServer != null) {
+                for (EntityPlayer serverPlayer : worldServer.playerEntities) {
+                    if (!(serverPlayer instanceof EntityPlayerMP)) {
+                        continue;
+                    }
+                    EntityPlayerMP serverPlayerMp = (EntityPlayerMP) serverPlayer;
+                    serverPlayerMp.setPositionAndRotation(fixedX, fixedY, fixedZ, fixedYaw, fixedPitch);
+                    serverPlayerMp.motionX = 0.0D;
+                    serverPlayerMp.motionY = 0.0D;
+                    serverPlayerMp.motionZ = 0.0D;
+                    serverPlayerMp.fallDistance = 0.0F;
+                    serverPlayerMp.setPositionAndUpdate(fixedX, fixedY, fixedZ);
+                }
+            }
+        }
+
+        player.setPositionAndRotation(fixedX, fixedY, fixedZ, fixedYaw, fixedPitch);
+        player.motionX = 0.0D;
+        player.motionY = 0.0D;
+        player.motionZ = 0.0D;
+        player.fallDistance = 0.0F;
+        player.prevPosX = fixedX;
+        player.prevPosY = fixedY;
+        player.prevPosZ = fixedZ;
+        player.lastTickPosX = fixedX;
+        player.lastTickPosY = fixedY;
+        player.lastTickPosZ = fixedZ;
+        PhiLogger.info("[PerfProbe] benchmark pose applied: " + fixedX + "," + fixedY + "," + fixedZ
+                + " yaw=" + fixedYaw + " pitch=" + fixedPitch);
+        return true;
     }
 
     private boolean canStart(Minecraft minecraft) {
@@ -736,6 +801,45 @@ public final class PhiPerfProbe implements PhiLifecycle {
             return fallback;
         }
         return "true".equalsIgnoreCase(raw.trim());
+    }
+
+    /**
+     * Parses {@code perf.fixedPlayer=x,y,z} and the optional {@code perf.fixedRotation=yaw,pitch}.
+     *
+     * @param position the position string.
+     * @param rotation the rotation string (may be empty).
+     * @return true when a complete position was parsed.
+     */
+    private boolean parsePose(String position, String rotation) {
+        if (position.isEmpty()) {
+            return false;
+        }
+
+        try {
+            String[] positionParts = position.split(",");
+            if (positionParts.length != 3) {
+                PhiLogger.warn("[PerfProbe] invalid perf.fixedPlayer='" + position + "', ignored");
+                return false;
+            }
+
+            this.fixedX = Double.parseDouble(positionParts[0].trim());
+            this.fixedY = Double.parseDouble(positionParts[1].trim());
+            this.fixedZ = Double.parseDouble(positionParts[2].trim());
+
+            if (!rotation.isEmpty()) {
+                String[] rotationParts = rotation.split(",");
+                if (rotationParts.length != 2) {
+                    PhiLogger.warn("[PerfProbe] invalid perf.fixedRotation='" + rotation + "', ignored");
+                    return false;
+                }
+                this.fixedYaw = Float.parseFloat(rotationParts[0].trim());
+                this.fixedPitch = Float.parseFloat(rotationParts[1].trim());
+            }
+            return true;
+        } catch (NumberFormatException exception) {
+            PhiLogger.warn("[PerfProbe] invalid perf.fixedPlayer/fixedRotation, ignored");
+            return false;
+        }
     }
 
     private static long parseLong(Properties properties, String key, long fallback, long min, long max) {
