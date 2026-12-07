@@ -156,7 +156,7 @@ public abstract class MixinMinecraft implements IMixinMinecraft {
         }
 
         if (mc.currentScreen != null) {
-            cir.setReturnValue(PhiPerformanceConfig.get().getGuiFpsCap());
+            cir.setReturnValue(PhiPerformanceConfig.GUI_FPS_CAP);
             return;
         }
 

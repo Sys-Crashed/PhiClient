@@ -684,9 +684,8 @@ public final class PhiPerfProbe implements PhiLifecycle {
                     + " fbo=" + minecraft.gameSettings.fboEnable
                     + " fancyGraphics=" + minecraft.gameSettings.fancyGraphics);
             PhiPerformanceConfig performance = PhiPerformanceConfig.get();
-            line(report, "performance=guiFpsCap=" + performance.getGuiFpsCap()
-                    + " forceVbo=" + performance.isForceVbo()
-                    + " forceFbo=" + performance.isForceFbo()
+            line(report, "performance=guiFpsCap=" + PhiPerformanceConfig.GUI_FPS_CAP + " (fixed)"
+                    + " forceVbo=forced forceFbo=forced"
                     + " disableGlErrorChecking=" + performance.isDisableGlErrorChecking()
                     + " skipTwitch=" + performance.isSkipTwitch()
                     + " skipPerspectiveShaderReload=" + performance.isSkipPerspectiveShaderReload()
