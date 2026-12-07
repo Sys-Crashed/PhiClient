@@ -41,7 +41,8 @@ import net.minecraft.client.Minecraft;
  *       {@link #isSkipPerspectiveShaderReload()} / {@link #isGuardUpdateEffects()} - hook switches.</li>
  *   <li>{@link #isParticle60HzLimit()} / {@link #isLimitVisGraphDepth()} /
  *       {@link #isChunkUpdateDelay()} / {@link #isEntityOcclusionCulling()} - Phase 3 world
- *       switches, all default off until their A/B run passes.</li>
+ *       switches. Entity occlusion culling passed its A/B run (world time -14% median) and is on
+ *       by default; the other three stay off until a workload-specific A/B run passes.</li>
  * </ul>
  */
 public final class PhiPerformanceConfig {
@@ -70,7 +71,7 @@ public final class PhiPerformanceConfig {
     private boolean particle60HzLimit;
     private boolean limitVisGraphDepth;
     private boolean chunkUpdateDelay;
-    private boolean entityOcclusionCulling;
+    private boolean entityOcclusionCulling = true;
 
     private PhiPerformanceConfig() {
         this.configFile = PhiPaths.configFile("performance.properties");
