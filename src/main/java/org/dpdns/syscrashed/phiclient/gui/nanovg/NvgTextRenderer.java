@@ -4,6 +4,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
@@ -52,6 +54,24 @@ public final class NvgTextRenderer {
      * creates the glyph, the second one draws it correctly.</p>
      */
     private final java.util.Set<Integer> warmGlyphs = new java.util.HashSet<Integer>();
+
+    private static final int TEXT_CACHE_LIMIT = 4096;
+
+    /** Bounded LRU cache for measured widths, keyed by font, size and text. */
+    private final Map<String, Float> widthCache = new LinkedHashMap<String, Float>(256, 0.75F, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Float> eldest) {
+            return size() > TEXT_CACHE_LIMIT;
+        }
+    };
+
+    /** Bounded LRU cache for shortened texts, keyed by font, size, width and text. */
+    private final Map<String, String> limitCache = new LinkedHashMap<String, String>(256, 0.75F, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+            return size() > TEXT_CACHE_LIMIT;
+        }
+    };
 
     /**
      * @param lifecycle the lifecycle of the NanoVG context.
@@ -169,10 +189,18 @@ public final class NvgTextRenderer {
             return 0.0F;
         }
 
+        String key = textKey(text, size, font);
+        Float cached = this.widthCache.get(key);
+        if (cached != null) {
+            return cached;
+        }
+
         NanoVG.nvgFontFace(this.lifecycle.getContext(), font.getName());
         NanoVG.nvgFontSize(this.lifecycle.getContext(), size);
         NanoVG.nvgTextBounds(this.lifecycle.getContext(), 0.0F, 0.0F, text, this.boundsBuffer);
-        return this.boundsBuffer.get(2) - this.boundsBuffer.get(0);
+        float width = this.boundsBuffer.get(2) - this.boundsBuffer.get(0);
+        this.widthCache.put(key, width);
+        return width;
     }
 
     /**
@@ -193,37 +221,51 @@ public final class NvgTextRenderer {
             return "";
         }
 
+        String key = textKey(text, size, font) + '\u0000' + Float.floatToIntBits(maxWidth);
+        String cached = this.limitCache.get(key);
+        if (cached != null) {
+            return cached;
+        }
+
+        String result;
         if (textWidth(text, size, font) <= maxWidth) {
-            return text;
-        }
+            result = text;
+        } else {
+            String suffix = PhiI18n.get("ui.ellipsis");
+            float suffixWidth = textWidth(suffix, size, font);
 
-        String suffix = PhiI18n.get("ui.ellipsis");
-        float suffixWidth = textWidth(suffix, size, font);
-
-        if (suffixWidth > maxWidth) {
-            return "";
-        }
-
-        // Binary search for the longest prefix that still fits together with the ellipsis.
-        int low = 0;
-        int high = text.length();
-
-        while (low < high) {
-            int middle = (low + high + 1) >>> 1;
-
-            if (textWidth(text.substring(0, middle), size, font) + suffixWidth <= maxWidth) {
-                low = middle;
+            if (suffixWidth > maxWidth) {
+                result = "";
             } else {
-                high = middle - 1;
+                // Binary search for the longest prefix that still fits together with the ellipsis.
+                int low = 0;
+                int high = text.length();
+
+                while (low < high) {
+                    int middle = (low + high + 1) >>> 1;
+
+                    if (textWidth(text.substring(0, middle), size, font) + suffixWidth <= maxWidth) {
+                        low = middle;
+                    } else {
+                        high = middle - 1;
+                    }
+                }
+
+                // Never cut inside a surrogate pair (the CJK translations are full of non-BMP
+                // handling edge cases in UTF-16) and keep combining marks attached to their base
+                // character - a cut before either would render as garbage/tofu.
+                low = codepointBoundary(text, low);
+
+                result = text.substring(0, low) + suffix;
             }
         }
 
-        // Never cut inside a surrogate pair (the CJK translations are full of non-BMP handling
-        // edge cases in UTF-16) and keep combining marks attached to their base character - a cut
-        // before either would render as garbage/tofu.
-        low = codepointBoundary(text, low);
+        this.limitCache.put(key, result);
+        return result;
+    }
 
-        return text.substring(0, low) + suffix;
+    private static String textKey(String text, float size, Font font) {
+        return font.getName() + '\u0000' + Float.floatToIntBits(size) + '\u0000' + text;
     }
 
     /**

@@ -1,7 +1,9 @@
 package org.dpdns.syscrashed.phiclient.gui.component.text;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.dpdns.syscrashed.phiclient.gui.component.PhiComponent;
 import org.dpdns.syscrashed.phiclient.gui.component.PhiScrollable;
@@ -28,6 +30,17 @@ public abstract class PhiScrollableTextPanel extends PhiComponent implements Phi
 
     /** The scroll distance of a single wheel notch. */
     private static final float SCROLL_PER_NOTCH = 30.0F;
+
+    private static final int WRAP_CACHE_LIMIT = 256;
+
+    /** Wrapped lines are immutable once built; scrolling only reads them. */
+    private static final Map<String, List<String>> WRAP_CACHE =
+            new LinkedHashMap<String, List<String>>(64, 0.75F, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, List<String>> eldest) {
+                    return size() > WRAP_CACHE_LIMIT;
+                }
+            };
 
     /** The design scale factor of the interface. */
     protected final float uiScale;
@@ -95,9 +108,17 @@ public abstract class PhiScrollableTextPanel extends PhiComponent implements Phi
      * @return the lines of the text.
      */
     protected static List<String> wrap(NanoVGManager nvg, String text, float size, float width) {
+        String key = Float.floatToIntBits(size) + "\u0000" + Float.floatToIntBits(width)
+                + "\u0000" + String.valueOf(text);
+        List<String> cached = WRAP_CACHE.get(key);
+        if (cached != null) {
+            return cached;
+        }
+
         List<String> result = new ArrayList<String>();
 
         if (text == null || text.isEmpty()) {
+            WRAP_CACHE.put(key, result);
             return result;
         }
 
@@ -122,6 +143,7 @@ public abstract class PhiScrollableTextPanel extends PhiComponent implements Phi
             result.add(line.toString());
         }
 
+        WRAP_CACHE.put(key, result);
         return result;
     }
 }

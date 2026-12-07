@@ -46,6 +46,12 @@ public class PhiChangeLogPanel extends PhiScrollableTextPanel {
 
     private final List<PhiChangeLog> changeLogs = PhiChangeLogManager.getInstance().getChangeLogs();
 
+    private String cachedLayoutKey;
+    private List<List<String>> cachedLines;
+    private List<Float> cachedAnchors;
+    private float cachedContentHeight;
+    private float cachedBadgeWidth;
+
     /**
      * @param x       the left x of the bounding box.
      * @param y       the top y of the bounding box.
@@ -95,42 +101,60 @@ public class PhiChangeLogPanel extends PhiScrollableTextPanel {
         float lineHeight = bodySize * 1.35F;
         float listTop = dividerY + padding * 0.9F;
 
-        // All badges share one width, so the descriptions of the entries are aligned with each other.
-        // The width is large enough for the longest label ("Improved").
-        float badgeWidth = BADGE_MIN_WIDTH * this.uiScale;
+        // Layout only changes when the panel geometry, the font sizes or the entries change. Scrolling
+        // reuses the cached rows, so no per-frame split/measure/allocation happens while the list moves.
+        String layoutKey = buildLayoutKey(padding, bodySize, badgeHeight, badgeTextSize, lineHeight, listTop);
 
-        for (PhiChangeLog entry : this.changeLogs) {
-            float needed = nvg.textWidth(entry.getType().getLabel(), badgeTextSize, Fonts.REGULAR) + padding * 1.1F;
-            badgeWidth = Math.max(badgeWidth, needed);
-        }
-
-        // The text of an entry starts behind its badge. The width of the column is the same for every
-        // entry: the entries move together along the diagonal of the panel, so the distance to the
-        // right edge of the panel stays the same.
         float textGap = BADGE_GAP * this.uiScale;
-        float textWidth = this.width - padding * 2.0F - badgeWidth - textGap;
 
-        if (textWidth < bodySize * 2.0F) {
-            textWidth = Math.max(bodySize * 2.0F, (this.width - padding * 2.0F) * 0.5F);
+        if (!layoutKey.equals(this.cachedLayoutKey)) {
+            // All badges share one width, so the descriptions of the entries are aligned with each
+            // other. The width is large enough for the longest label ("Improved").
+            float badgeWidth = BADGE_MIN_WIDTH * this.uiScale;
+
+            for (PhiChangeLog entry : this.changeLogs) {
+                float needed = nvg.textWidth(entry.getType().getLabel(), badgeTextSize, Fonts.REGULAR)
+                        + padding * 1.1F;
+                badgeWidth = Math.max(badgeWidth, needed);
+            }
+
+            // The text of an entry starts behind its badge. The width of the column is the same for
+            // every entry: the entries move together along the diagonal of the panel, so the distance
+            // to the right edge of the panel stays the same.
+            float textWidth = this.width - padding * 2.0F - badgeWidth - textGap;
+
+            if (textWidth < bodySize * 2.0F) {
+                textWidth = Math.max(bodySize * 2.0F, (this.width - padding * 2.0F) * 0.5F);
+            }
+
+            List<List<String>> lines = new ArrayList<List<String>>(this.changeLogs.size());
+            List<Float> anchors = new ArrayList<Float>(this.changeLogs.size());
+            float contentHeight = 0.0F;
+            float layoutCursor = listTop;
+
+            for (PhiChangeLog entry : this.changeLogs) {
+                List<String> wrapped = wrap(nvg, entry.getText(), bodySize, textWidth);
+
+                lines.add(wrapped);
+                anchors.add(PhiSkew.leftEdgeAt(this.x, this.y, this.height, layoutCursor) + padding);
+
+                float entryHeight = Math.max(badgeHeight, wrapped.size() * lineHeight);
+                contentHeight += entryHeight + ENTRY_SPACING * this.uiScale;
+
+                layoutCursor += entryHeight + ENTRY_SPACING * this.uiScale;
+            }
+
+            this.cachedLayoutKey = layoutKey;
+            this.cachedLines = lines;
+            this.cachedAnchors = anchors;
+            this.cachedContentHeight = contentHeight;
+            this.cachedBadgeWidth = badgeWidth;
         }
 
-        // The lines of every entry, in the order of the list.
-        List<List<String>> lines = new ArrayList<List<String>>();
-        List<Float> anchors = new ArrayList<Float>();
-        float contentHeight = 0.0F;
-        float layoutCursor = listTop;
-
-        for (PhiChangeLog entry : this.changeLogs) {
-            List<String> wrapped = wrap(nvg, entry.getText(), bodySize, textWidth);
-
-            lines.add(wrapped);
-            anchors.add(PhiSkew.leftEdgeAt(this.x, this.y, this.height, layoutCursor) + padding);
-
-            float entryHeight = Math.max(badgeHeight, wrapped.size() * lineHeight);
-            contentHeight += entryHeight + ENTRY_SPACING * this.uiScale;
-
-            layoutCursor += entryHeight + ENTRY_SPACING * this.uiScale;
-        }
+        float badgeWidth = this.cachedBadgeWidth;
+        List<List<String>> lines = this.cachedLines;
+        List<Float> anchors = this.cachedAnchors;
+        float contentHeight = this.cachedContentHeight;
 
         float viewportHeight = this.y + this.height - listTop - padding * 0.5F;
         getScrollState().setContentSize(contentHeight, viewportHeight);
@@ -202,5 +226,27 @@ public class PhiChangeLogPanel extends PhiScrollableTextPanel {
         }
 
         NvgScope.pop(nvg);
+    }
+
+    private String buildLayoutKey(float padding, float bodySize, float badgeHeight,
+            float badgeTextSize, float lineHeight, float listTop) {
+        StringBuilder key = new StringBuilder(192);
+        key.append(Float.floatToIntBits(this.x)).append('\u0000')
+                .append(Float.floatToIntBits(this.y)).append('\u0000')
+                .append(Float.floatToIntBits(this.width)).append('\u0000')
+                .append(Float.floatToIntBits(this.height)).append('\u0000')
+                .append(Float.floatToIntBits(this.uiScale)).append('\u0000')
+                .append(Float.floatToIntBits(padding)).append('\u0000')
+                .append(Float.floatToIntBits(bodySize)).append('\u0000')
+                .append(Float.floatToIntBits(badgeHeight)).append('\u0000')
+                .append(Float.floatToIntBits(badgeTextSize)).append('\u0000')
+                .append(Float.floatToIntBits(lineHeight)).append('\u0000')
+                .append(Float.floatToIntBits(listTop));
+
+        for (PhiChangeLog entry : this.changeLogs) {
+            key.append('\u0001').append(entry.getType().getLabel())
+                    .append('\u0002').append(entry.getText());
+        }
+        return key.toString();
     }
 }
