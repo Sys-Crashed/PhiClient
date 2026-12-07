@@ -11,6 +11,7 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Font;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.FontManager;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+import org.dpdns.syscrashed.phiclient.management.perf.PhiPerfProbe;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.nanovg.NSVGImage;
 import org.lwjgl.nanovg.NVGColor;
@@ -192,6 +193,8 @@ public final class NvgContextLifecycle {
         if (task == null || !ensureReady()) {
             return;
         }
+
+        PhiPerfProbe.get().countSetupAndDraw();
 
         ScaledResolution sr = new ScaledResolution(this.mc);
 

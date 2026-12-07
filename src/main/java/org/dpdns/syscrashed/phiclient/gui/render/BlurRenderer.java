@@ -3,6 +3,7 @@ package org.dpdns.syscrashed.phiclient.gui.render;
 import java.util.List;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+import org.dpdns.syscrashed.phiclient.management.perf.PhiPerfProbe;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
@@ -109,6 +110,8 @@ public final class BlurRenderer {
             }
 
             applyUniforms(radius, x, y, width, height);
+
+            PhiPerfProbe.get().countBlur();
 
             this.shaderGroup.loadShaderGroup(partialTicks);
 

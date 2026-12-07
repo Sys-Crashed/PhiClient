@@ -5,6 +5,7 @@ import org.dpdns.syscrashed.phiclient.gui.screen.GuiPhiTitleScreen;
 import org.dpdns.syscrashed.phiclient.gui.splash.PhiSplashScreen;
 import org.dpdns.syscrashed.phiclient.injection.interfaces.IMixinMinecraft;
 import org.dpdns.syscrashed.phiclient.management.event.impl.EventTick;
+import org.dpdns.syscrashed.phiclient.management.perf.PhiPerfProbe;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
@@ -35,7 +36,11 @@ import org.lwjgl.opengl.Display;
  *   <li>{@code runTick}: dispatches {@link EventTick} at the end of every frame, closing the event-bus loop.</li>
  *   <li>{@code getLimitFramerate}: lifts the vanilla 30 fps cap of "no world + a screen" for the custom
  *       title screen (see {@link #phi$titleScreenFramerate}), so the menu is not throttled by
- *       {@code Display.sync(30)} regardless of how cheap its frame became.</li>
+ *       {@code Display.sync(30)} regardless of how cheap its frame became. It also returns the
+ *       Phase 0 probe cap override while a world is loaded.</li>
+ *   <li>{@code isFramerateLimitBelowMax}: keeps the probe cap override inside {@code Display.sync}
+ *       instead of letting vanilla treat it as "above the slider maximum" and skip the limiter.</li>
+ *   <li>{@code runGameLoop} / {@code runTick}: frame and logic boundaries for {@link PhiPerfProbe}.</li>
  *   <li>{@code session}: a {@code @Shadow @Mutable} write path ({@link IMixinMinecraft#setSession})
  *       so the offline account manager can switch the active identity at runtime.</li>
  *   <li>{@code shutdownMinecraftApplet}: triggers {@link PhiClient#stop()}.</li>
@@ -137,14 +142,52 @@ public abstract class MixinMinecraft implements IMixinMinecraft {
     private void phi$titleScreenFramerate(CallbackInfoReturnable<Integer> cir) {
         Minecraft mc = Minecraft.getMinecraft();
 
+        int capOverride = PhiPerfProbe.get().getCapOverride();
+        if (capOverride > 0 && mc.theWorld != null) {
+            cir.setReturnValue(capOverride);
+            return;
+        }
+
         if (mc.currentScreen instanceof GuiPhiTitleScreen) {
             cir.setReturnValue(mc.gameSettings.limitFramerate);
         }
     }
 
+    /**
+     * Keeps the 480 fps probe override inside {@code Display.sync} instead of silently becoming
+     * unlimited: vanilla compares the limit against the video-settings maximum, so a value above it
+     * would otherwise skip the sync entirely.
+     *
+     * @param cir the return value callback.
+     */
+    @Inject(method = "isFramerateLimitBelowMax", at = @At("HEAD"), cancellable = true)
+    private void phi$framerateLimitBelowMax(CallbackInfoReturnable<Boolean> cir) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.theWorld != null && PhiPerfProbe.get().getCapOverride() > 0) {
+            cir.setReturnValue(Boolean.TRUE);
+        }
+    }
+
+    @Inject(method = "runGameLoop", at = @At("HEAD"))
+    private void phi$frameStart(CallbackInfo ci) {
+        PhiPerfProbe.get().markFrameStart();
+    }
+
+    @Inject(method = "runGameLoop", at = @At("RETURN"))
+    private void phi$frameEnd(CallbackInfo ci) {
+        PhiPerfProbe.get().markFrameEnd();
+    }
+
+    @Inject(method = "runTick", at = @At("HEAD"))
+    private void phi$logicStart(CallbackInfo ci) {
+        PhiPerfProbe.get().markLogicStart();
+    }
+
     @Inject(method = "runTick", at = @At("TAIL"))
     private void phi$runTick(CallbackInfo ci) {
+        PhiPerfProbe.get().onTick();
         new EventTick().call();
+        PhiPerfProbe.get().markLogicEnd();
     }
 
     @Inject(method = "shutdownMinecraftApplet", at = @At("HEAD"))
