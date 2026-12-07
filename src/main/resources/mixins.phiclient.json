@@ -5,6 +5,7 @@
     "minVersion": "0.7",
     "mixins": [
         "MixinMinecraft",
+        "MixinMinecraftPerformance",
         "MixinEntityRenderer"
     ]
 }

@@ -6,6 +6,7 @@ import org.dpdns.syscrashed.phiclient.gui.splash.PhiSplashScreen;
 import org.dpdns.syscrashed.phiclient.injection.interfaces.IMixinMinecraft;
 import org.dpdns.syscrashed.phiclient.management.event.impl.EventTick;
 import org.dpdns.syscrashed.phiclient.management.perf.PhiPerfProbe;
+import org.dpdns.syscrashed.phiclient.management.settings.PhiPerformanceConfig;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
@@ -19,6 +20,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.client.settings.GameSettings;
 import net.minecraft.util.Session;
 import org.lwjgl.opengl.Display;
 
@@ -126,20 +128,25 @@ public abstract class MixinMinecraft implements IMixinMinecraft {
     }
 
     /**
-     * Lifts the vanilla frame cap while the custom title screen is shown.
+     * Applies the frame-rate policy of 0.2.0.
      *
      * <p>1.8.9 hard-codes 30 fps whenever no world is loaded but a screen is open
      * ({@code getLimitFramerate()}), and {@code runGameLoop} feeds that value into
-     * {@code Display.sync}, so the main menu can never exceed 30 fps no matter how cheap its frame
-     * is. That is what made every rendering optimization of the title screen look ineffective. The
-     * custom title screen is a full client surface, so it follows the frame rate limit of the game
-     * settings instead: "unlimited" (the maximum slider value) disables the sync entirely, exactly
-     * like it does in a world.</p>
+     * {@code Display.sync}. The policy has three branches:</p>
+     *
+     * <ul>
+     *   <li>a loaded world without a screen is uncapped: returning the vanilla maximum makes
+     *       {@code isFramerateLimitBelowMax()} false, so the sync is skipped entirely;</li>
+     *   <li>every open screen (custom title screen, PhiHub, vanilla menus) uses the configurable GUI
+     *       limit, 60 fps by default;</li>
+     *   <li>the Phase 0 probe cap override wins while a world is loaded, so benchmarks keep their
+     *       documented semantics.</li>
+     * </ul>
      *
      * @param cir the return value callback (the frame cap in fps).
      */
     @Inject(method = "getLimitFramerate", at = @At("HEAD"), cancellable = true)
-    private void phi$titleScreenFramerate(CallbackInfoReturnable<Integer> cir) {
+    private void phi$limitFramerate(CallbackInfoReturnable<Integer> cir) {
         Minecraft mc = Minecraft.getMinecraft();
 
         int capOverride = PhiPerfProbe.get().getCapOverride();
@@ -148,8 +155,13 @@ public abstract class MixinMinecraft implements IMixinMinecraft {
             return;
         }
 
-        if (mc.currentScreen instanceof GuiPhiTitleScreen) {
-            cir.setReturnValue(mc.gameSettings.limitFramerate);
+        if (mc.currentScreen != null) {
+            cir.setReturnValue(PhiPerformanceConfig.get().getGuiFpsCap());
+            return;
+        }
+
+        if (mc.theWorld != null) {
+            cir.setReturnValue((int) GameSettings.Options.FRAMERATE_LIMIT.getValueMax());
         }
     }
 
