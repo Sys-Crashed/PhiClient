@@ -3,6 +3,7 @@ package org.dpdns.syscrashed.phiclient.injection.mixin.mixins;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiPerformanceConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -26,7 +27,7 @@ import net.minecraft.entity.Entity;
  *   <li>{@code startGame}: disables the per-frame {@code glGetError} polling of vanilla.</li>
  *   <li>{@code runTick}: skips the idle Twitch stream callbacks.</li>
  *   <li>{@code runTick}: wraps {@code EffectRenderer#updateEffects} in a guard so a particle failure
- *       cannot take the client down.</li>
+ *       cannot take the client down, and optionally throttles the update to 60 Hz.</li>
  *   <li>{@code runTick}: skips the entity shader reload on a perspective change (the vanilla
  *       {@code setDisplayListEntitiesDirty} call after it is kept).</li>
  * </ul>
@@ -40,6 +41,13 @@ public abstract class MixinMinecraftPerformance {
      */
     @Shadow
     private boolean enableGLErrorChecking;
+
+    /** Minimum interval between two particle updates when the 60 Hz limiter is on. */
+    private static final long PHI_PARTICLE_INTERVAL_NANOS = 16666667L;
+
+    /** Nanosecond timestamp of the last particle update performed by the limiter. */
+    @Unique
+    private long phi$lastParticleUpdateNanos;
 
     /**
      * Disables the per-frame {@code glGetError} polling after the game finished starting.
@@ -93,7 +101,15 @@ public abstract class MixinMinecraftPerformance {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/particle/EffectRenderer;updateEffects()V")
     )
     private void phi$guardUpdateEffects(EffectRenderer effectRenderer) {
-        if (!PhiPerformanceConfig.get().isGuardUpdateEffects()) {
+        PhiPerformanceConfig config = PhiPerformanceConfig.get();
+        if (config.isParticle60HzLimit()) {
+            long now = System.nanoTime();
+            if (now - this.phi$lastParticleUpdateNanos < PHI_PARTICLE_INTERVAL_NANOS) {
+                return;
+            }
+            this.phi$lastParticleUpdateNanos = now;
+        }
+        if (!config.isGuardUpdateEffects()) {
             effectRenderer.updateEffects();
             return;
         }
