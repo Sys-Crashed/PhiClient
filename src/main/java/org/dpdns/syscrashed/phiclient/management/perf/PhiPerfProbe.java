@@ -470,6 +470,15 @@ public final class PhiPerfProbe implements PhiLifecycle {
         running = true;
 
         if (fixedWorldTime >= 0L && minecraft.theWorld != null) {
+            // The integrated server owns the authoritative time and syncs it to the client every
+            // tick, so a client-side write alone would be overwritten immediately.
+            IntegratedServer integratedServer = minecraft.getIntegratedServer();
+            if (integratedServer != null) {
+                WorldServer overworld = integratedServer.worldServerForDimension(0);
+                if (overworld != null) {
+                    overworld.setWorldTime(fixedWorldTime);
+                }
+            }
             minecraft.theWorld.setWorldTime(fixedWorldTime);
             PhiLogger.info("[PerfProbe] world time fixed to " + fixedWorldTime);
         }
