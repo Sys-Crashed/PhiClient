@@ -138,9 +138,7 @@ public abstract class MixinMinecraft implements IMixinMinecraft {
      *   <li>a loaded world without a screen is uncapped: returning the vanilla maximum makes
      *       {@code isFramerateLimitBelowMax()} false, so the sync is skipped entirely;</li>
      *   <li>every open screen (custom title screen, PhiHub, vanilla menus) uses the configurable GUI
-     *       limit, 60 fps by default;</li>
-     *   <li>the Phase 0 probe cap override wins while a world is loaded, so benchmarks keep their
-     *       documented semantics.</li>
+     *       limit, 60 fps by default.</li>
      * </ul>
      *
      * @param cir the return value callback (the frame cap in fps).
@@ -149,12 +147,6 @@ public abstract class MixinMinecraft implements IMixinMinecraft {
     private void phi$limitFramerate(CallbackInfoReturnable<Integer> cir) {
         Minecraft mc = Minecraft.getMinecraft();
 
-        int capOverride = PhiPerfProbe.get().getCapOverride();
-        if (capOverride > 0 && mc.theWorld != null) {
-            cir.setReturnValue(capOverride);
-            return;
-        }
-
         if (mc.currentScreen != null) {
             cir.setReturnValue(PhiPerformanceConfig.GUI_FPS_CAP);
             return;
@@ -162,21 +154,6 @@ public abstract class MixinMinecraft implements IMixinMinecraft {
 
         if (mc.theWorld != null) {
             cir.setReturnValue((int) GameSettings.Options.FRAMERATE_LIMIT.getValueMax());
-        }
-    }
-
-    /**
-     * Keeps the 480 fps probe override inside {@code Display.sync} instead of silently becoming
-     * unlimited: vanilla compares the limit against the video-settings maximum, so a value above it
-     * would otherwise skip the sync entirely.
-     *
-     * @param cir the return value callback.
-     */
-    @Inject(method = "isFramerateLimitBelowMax", at = @At("HEAD"), cancellable = true)
-    private void phi$framerateLimitBelowMax(CallbackInfoReturnable<Boolean> cir) {
-        Minecraft mc = Minecraft.getMinecraft();
-        if (mc.theWorld != null && PhiPerfProbe.get().getCapOverride() > 0) {
-            cir.setReturnValue(Boolean.TRUE);
         }
     }
 
@@ -197,7 +174,6 @@ public abstract class MixinMinecraft implements IMixinMinecraft {
 
     @Inject(method = "runTick", at = @At("TAIL"))
     private void phi$runTick(CallbackInfo ci) {
-        PhiPerfProbe.get().onTick();
         new EventTick().call();
         PhiPerfProbe.get().markLogicEnd();
     }

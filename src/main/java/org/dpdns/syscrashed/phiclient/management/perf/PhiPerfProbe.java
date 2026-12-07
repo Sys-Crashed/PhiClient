@@ -19,11 +19,7 @@ import java.util.Locale;
 import java.util.Properties;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiIngameMenu;
-import org.dpdns.syscrashed.phiclient.gui.screen.GuiPhiHub;
-import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
@@ -39,15 +35,16 @@ import org.lwjgl.opengl.Display;
  * Phase 0 performance probe (package {@code org.dpdns.syscrashed.phiclient.management.perf}).
  *
  * <p>This is a measurement-only tool controlled by {@code PhiClient/perf.properties}. It is
- * disabled by default and does not change rendering behaviour. When enabled it waits for a loaded
- * single-player world, records frame / logic / render / world durations for a fixed window, and
- * writes one aggregated report to the log and to {@code PhiClient/perf/}.</p>
+ * disabled by default and never drives the game: it does not open or close screens, does not load
+ * worlds, does not quit the game and does not write player or world state. It only observes. When
+ * enabled it waits for a loaded single-player world, records frame / logic / render / world
+ * durations for a fixed window, and writes one aggregated report to the log and to
+ * {@code PhiClient/perf/}.</p>
  *
  * <p>Public contract:</p>
  * <ul>
  *   <li>{@link #get()} - shared instance used by mixins and GUI counters.</li>
  *   <li>{@link #init()} / {@link #shutdown()} - lifecycle mounted from {@code PhiClient}.</li>
- *   <li>{@link #onTick()} - auto-load hook called from {@code Minecraft.runTick}.</li>
  *   <li>{@link #markFrameStart()} / {@link #markFrameEnd()} - whole-frame boundaries.</li>
  *   <li>{@link #markLogicStart()} / {@link #markLogicEnd()} - {@code Minecraft.runTick}.</li>
  *   <li>{@link #markRenderStart()} / {@link #markRenderEnd()} - {@code EntityRenderer.updateCameraAndRender}.</li>
@@ -67,26 +64,12 @@ public final class PhiPerfProbe implements PhiLifecycle {
 
     private boolean initialized;
     private boolean enabled;
-    private boolean autoExit;
     private long windowMs = DEFAULT_WINDOW_MS;
     private long warmupMs = DEFAULT_WARMUP_MS;
-    private int capOverride;
     private boolean guiMode;
-    private String guiScreenFilter = "";
-    private long fixedWorldTime = -1L;
-    private boolean fixedPose;
-    private double fixedX;
-    private double fixedY;
-    private double fixedZ;
-    private float fixedYaw;
-    private float fixedPitch;
-    private boolean poseApplied;
-    private String autoLoadWorld = "";
-    private String autoLoadWorldName = "";
 
     private boolean running;
     private boolean finished;
-    private boolean autoLoadAttempted;
     private long eligibleSinceNanos;
     private long windowStartNanos;
     private int sampleCount;
@@ -178,33 +161,15 @@ public final class PhiPerfProbe implements PhiLifecycle {
         enabled = parseBoolean(properties, "perf.enabled", false);
         windowMs = parseLong(properties, "perf.windowMs", DEFAULT_WINDOW_MS, 5000L, 600000L);
         warmupMs = parseLong(properties, "perf.warmupMs", DEFAULT_WARMUP_MS, 0L, 60000L);
-        capOverride = (int) parseLong(properties, "perf.capOverride", 0L, 0L, 1000L);
         guiMode = parseBoolean(properties, "perf.guiMode", false);
-        guiScreenFilter = properties.getProperty("perf.guiScreen", "").trim();
-        fixedWorldTime = parseLong(properties, "perf.fixedWorldTime", -1L, -1L, 24000L);
-        fixedPose = parsePose(properties.getProperty("perf.fixedPlayer", "").trim(),
-                properties.getProperty("perf.fixedRotation", "").trim());
-        autoLoadWorld = properties.getProperty("perf.autoLoadWorld", "").trim();
-        autoLoadWorldName = properties.getProperty("perf.autoLoadWorldName", "").trim();
-        autoExit = parseBoolean(properties, "perf.autoExit", false);
 
         if (!enabled) {
             return;
         }
 
-        if (autoLoadWorldName.isEmpty()) {
-            autoLoadWorldName = autoLoadWorld;
-        }
-
         PhiLogger.info("[PerfProbe] enabled: windowMs=" + windowMs
                 + ", warmupMs=" + warmupMs
-                + ", capOverride=" + capOverride
-                + ", guiMode=" + guiMode
-                + (guiScreenFilter.isEmpty() ? "" : ", guiScreen=" + guiScreenFilter)
-                + ", fixedWorldTime=" + fixedWorldTime
-                + ", fixedPose=" + fixedPose
-                + ", autoLoadWorld='" + autoLoadWorld + "'"
-                + ", autoExit=" + autoExit);
+                + ", guiMode=" + guiMode);
     }
 
     /**
@@ -225,45 +190,9 @@ public final class PhiPerfProbe implements PhiLifecycle {
         return enabled;
     }
 
-    /**
-     * @return the configured world frame-rate override, or 0 when the vanilla setting should be used.
-     */
-    public int getCapOverride() {
-        ensureInitialized();
-        return enabled ? capOverride : 0;
-    }
-
     private void ensureInitialized() {
         if (!initialized) {
             init();
-        }
-    }
-
-    /**
-     * Handles the optional auto-load of the benchmark world. Called once per client tick.
-     */
-    public void onTick() {
-        if (!enabled || finished || autoLoadAttempted || autoLoadWorld.isEmpty()) {
-            return;
-        }
-
-        Minecraft minecraft = Minecraft.getMinecraft();
-        if (minecraft.theWorld != null || minecraft.currentScreen == null) {
-            return;
-        }
-
-        String screenName = minecraft.currentScreen.getClass().getName();
-        if (!(minecraft.currentScreen instanceof GuiMainMenu) && !screenName.endsWith("GuiPhiTitleScreen")) {
-            return;
-        }
-
-        autoLoadAttempted = true;
-        PhiLogger.info("[PerfProbe] auto-loading world folder='" + autoLoadWorld
-                + "', name='" + autoLoadWorldName + "'");
-        try {
-            minecraft.launchIntegratedServer(autoLoadWorld, autoLoadWorldName, null);
-        } catch (Throwable throwable) {
-            PhiLogger.error("[PerfProbe] auto-load failed", throwable);
         }
     }
 
@@ -277,10 +206,6 @@ public final class PhiPerfProbe implements PhiLifecycle {
 
         Minecraft minecraft = Minecraft.getMinecraft();
         long now = System.nanoTime();
-
-        if (fixedPose && !poseApplied) {
-            poseApplied = applyFixedPose(minecraft);
-        }
 
         if (!running) {
             if (!canStart(minecraft)) {
@@ -325,8 +250,8 @@ public final class PhiPerfProbe implements PhiLifecycle {
     /**
      * Pauses sampling while a screen is open instead of aborting the run. Menu frames are dominated
      * by the pause screen, so they are dropped from the window and the excluded time is added back to
-     * the deadline. The vanilla pause menu is dismissed automatically so an unattended benchmark
-     * cannot stall; other screens are waited on until {@link #PAUSE_TIMEOUT_MS} elapses.
+     * the deadline. Screens are never closed by the probe: the session must stay hands-off, otherwise
+     * ESC and the pointer state would behave differently from a normal game.
      */
     private void handleScreenOpen(Minecraft minecraft, long now) {
         if (pauseStartNanos == 0L) {
@@ -338,16 +263,6 @@ public final class PhiPerfProbe implements PhiLifecycle {
             pauseCount++;
             PhiLogger.info("[PerfProbe] sampling paused: screen opened: "
                     + minecraft.currentScreen.getClass().getName());
-        }
-
-        if (minecraft.currentScreen instanceof GuiIngameMenu) {
-            try {
-                PhiLogger.info("[PerfProbe] dismissing the pause menu to keep the window running");
-                minecraft.displayGuiScreen(null);
-            } catch (Throwable throwable) {
-                PhiLogger.error("[PerfProbe] could not dismiss the pause menu", throwable);
-            }
-            return;
         }
 
         if (guiMode) {
@@ -558,55 +473,6 @@ public final class PhiPerfProbe implements PhiLifecycle {
         }
     }
 
-    /**
-     * Moves the client and the integrated-server player to the configured benchmark pose. Both
-     * sides are written because the server owns the authoritative position and would otherwise drag
-     * the client back to the saved pose on the next tick.
-     *
-     * @param minecraft the game instance.
-     * @return true once the client player was moved.
-     */
-    private boolean applyFixedPose(Minecraft minecraft) {
-        EntityPlayer player = minecraft.thePlayer;
-        if (player == null) {
-            return false;
-        }
-
-        IntegratedServer server = minecraft.getIntegratedServer();
-        if (server != null) {
-            WorldServer worldServer = server.worldServerForDimension(player.dimension);
-            if (worldServer != null) {
-                for (EntityPlayer serverPlayer : worldServer.playerEntities) {
-                    if (!(serverPlayer instanceof EntityPlayerMP)) {
-                        continue;
-                    }
-                    EntityPlayerMP serverPlayerMp = (EntityPlayerMP) serverPlayer;
-                    serverPlayerMp.setPositionAndRotation(fixedX, fixedY, fixedZ, fixedYaw, fixedPitch);
-                    serverPlayerMp.motionX = 0.0D;
-                    serverPlayerMp.motionY = 0.0D;
-                    serverPlayerMp.motionZ = 0.0D;
-                    serverPlayerMp.fallDistance = 0.0F;
-                    serverPlayerMp.setPositionAndUpdate(fixedX, fixedY, fixedZ);
-                }
-            }
-        }
-
-        player.setPositionAndRotation(fixedX, fixedY, fixedZ, fixedYaw, fixedPitch);
-        player.motionX = 0.0D;
-        player.motionY = 0.0D;
-        player.motionZ = 0.0D;
-        player.fallDistance = 0.0F;
-        player.prevPosX = fixedX;
-        player.prevPosY = fixedY;
-        player.prevPosZ = fixedZ;
-        player.lastTickPosX = fixedX;
-        player.lastTickPosY = fixedY;
-        player.lastTickPosZ = fixedZ;
-        PhiLogger.info("[PerfProbe] benchmark pose applied: " + fixedX + "," + fixedY + "," + fixedZ
-                + " yaw=" + fixedYaw + " pitch=" + fixedPitch);
-        return true;
-    }
-
     private boolean canStart(Minecraft minecraft) {
         if (minecraft.theWorld == null || minecraft.thePlayer == null) {
             return false;
@@ -646,31 +512,6 @@ public final class PhiPerfProbe implements PhiLifecycle {
         pauseCount = 0;
         running = true;
 
-        // Re-apply the pose at the very start of the window: the pointer can still rotate the view
-        // during the warm-up, and the recorded start pose must match the configured benchmark pose.
-        if (fixedPose) {
-            applyFixedPose(minecraft);
-        }
-
-        if (guiMode && "hub".equalsIgnoreCase(guiScreenFilter)) {
-            PhiLogger.info("[PerfProbe] opening GuiPhiHub for GUI sampling");
-            minecraft.displayGuiScreen(new GuiPhiHub());
-        }
-
-        if (fixedWorldTime >= 0L && minecraft.theWorld != null) {
-            // The integrated server owns the authoritative time and syncs it to the client every
-            // tick, so a client-side write alone would be overwritten immediately.
-            IntegratedServer integratedServer = minecraft.getIntegratedServer();
-            if (integratedServer != null) {
-                WorldServer overworld = integratedServer.worldServerForDimension(0);
-                if (overworld != null) {
-                    overworld.setWorldTime(fixedWorldTime);
-                }
-            }
-            minecraft.theWorld.setWorldTime(fixedWorldTime);
-            PhiLogger.info("[PerfProbe] world time fixed to " + fixedWorldTime);
-        }
-
         GcSnapshot snapshot = readGc();
         gcCountStart = snapshot.count;
         gcTimeStart = snapshot.time;
@@ -687,8 +528,7 @@ public final class PhiPerfProbe implements PhiLifecycle {
                 + "', pos=" + format(startX) + "," + format(startY) + "," + format(startZ)
                 + ", yaw=" + format(startYaw) + ", pitch=" + format(startPitch)
                 + ", dimension=" + startDimension
-                + ", windowMs=" + windowMs
-                + ", capOverride=" + capOverride);
+                + ", windowMs=" + windowMs);
     }
 
     private void ensureBuffers() {
@@ -709,10 +549,6 @@ public final class PhiPerfProbe implements PhiLifecycle {
         running = false;
         finished = true;
         PhiLogger.warn("[PerfProbe] aborted: " + reason + " (no benchmark report)");
-        if (autoExit) {
-            PhiLogger.info("[PerfProbe] autoExit enabled, shutting down Minecraft");
-            Minecraft.getMinecraft().shutdown();
-        }
     }
 
     private void finish(String reason) {
@@ -722,10 +558,6 @@ public final class PhiPerfProbe implements PhiLifecycle {
         running = false;
         finished = true;
         writeReport(reason);
-        if (autoExit) {
-            PhiLogger.info("[PerfProbe] autoExit enabled, shutting down Minecraft");
-            Minecraft.getMinecraft().shutdown();
-        }
     }
 
     private void writeReport(String reason) {
@@ -808,19 +640,18 @@ public final class PhiPerfProbe implements PhiLifecycle {
                     + " skipTwitch=" + performance.isSkipTwitch()
                     + " skipPerspectiveShaderReload=" + performance.isSkipPerspectiveShaderReload()
                     + " guardUpdateEffects=" + performance.isGuardUpdateEffects());
-            line(report, "scene.worldFolder=" + autoLoadWorld);
             if (world != null) {
-                String worldName = autoLoadWorldName.isEmpty()
-                        ? world.getWorldInfo().getWorldName() : autoLoadWorldName;
-                long seed = world.getWorldInfo().getSeed();
                 IntegratedServer integratedServer = minecraft.getIntegratedServer();
+                line(report, "scene.worldFolder="
+                        + (integratedServer != null ? integratedServer.getFolderName() : ""));
+                long seed = world.getWorldInfo().getSeed();
                 if (integratedServer != null) {
                     WorldServer overworld = integratedServer.worldServerForDimension(0);
                     if (overworld != null) {
                         seed = overworld.getWorldInfo().getSeed();
                     }
                 }
-                line(report, "scene.worldName=" + worldName
+                line(report, "scene.worldName=" + world.getWorldInfo().getWorldName()
                         + " seed=" + seed
                         + " gameType=" + world.getWorldInfo().getGameType().getID()
                         + " worldTime=" + world.getWorldInfo().getWorldTime()
@@ -835,8 +666,7 @@ public final class PhiPerfProbe implements PhiLifecycle {
             line(report, "windowMs=" + windowMs + " samples=" + count
                     + " activeMs=" + (activeNanos / NANOS_PER_MILLI)
                     + " pausedMs=" + (pausedTotalNanos / NANOS_PER_MILLI)
-                    + " pauseCount=" + pauseCount
-                    + " fixedWorldTime=" + fixedWorldTime);
+                    + " pauseCount=" + pauseCount);
             line(report, "frame.avgFps=" + format(averageFps));
             line(report, "frame.avgMs=" + format(averageFrameMs)
                     + " p95Ms=" + format(p95FrameMs)
@@ -891,9 +721,8 @@ public final class PhiPerfProbe implements PhiLifecycle {
                 PhiLogger.warn("[PerfProbe] could not create report directory: " + directory.getAbsolutePath());
                 return;
             }
-            String suffix = capOverride > 0 ? "cap" + capOverride : "default";
             String fileName = "phase0-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date())
-                    + "-" + suffix + ".txt";
+                    + ".txt";
             File reportFile = new File(directory, fileName);
             try (Writer writer = new OutputStreamWriter(new FileOutputStream(reportFile), StandardCharsets.UTF_8)) {
                 writer.write(text);
@@ -947,45 +776,6 @@ public final class PhiPerfProbe implements PhiLifecycle {
             return fallback;
         }
         return "true".equalsIgnoreCase(raw.trim());
-    }
-
-    /**
-     * Parses {@code perf.fixedPlayer=x,y,z} and the optional {@code perf.fixedRotation=yaw,pitch}.
-     *
-     * @param position the position string.
-     * @param rotation the rotation string (may be empty).
-     * @return true when a complete position was parsed.
-     */
-    private boolean parsePose(String position, String rotation) {
-        if (position.isEmpty()) {
-            return false;
-        }
-
-        try {
-            String[] positionParts = position.split(",");
-            if (positionParts.length != 3) {
-                PhiLogger.warn("[PerfProbe] invalid perf.fixedPlayer='" + position + "', ignored");
-                return false;
-            }
-
-            this.fixedX = Double.parseDouble(positionParts[0].trim());
-            this.fixedY = Double.parseDouble(positionParts[1].trim());
-            this.fixedZ = Double.parseDouble(positionParts[2].trim());
-
-            if (!rotation.isEmpty()) {
-                String[] rotationParts = rotation.split(",");
-                if (rotationParts.length != 2) {
-                    PhiLogger.warn("[PerfProbe] invalid perf.fixedRotation='" + rotation + "', ignored");
-                    return false;
-                }
-                this.fixedYaw = Float.parseFloat(rotationParts[0].trim());
-                this.fixedPitch = Float.parseFloat(rotationParts[1].trim());
-            }
-            return true;
-        } catch (NumberFormatException exception) {
-            PhiLogger.warn("[PerfProbe] invalid perf.fixedPlayer/fixedRotation, ignored");
-            return false;
-        }
     }
 
     private static long parseLong(Properties properties, String key, long fallback, long min, long max) {
