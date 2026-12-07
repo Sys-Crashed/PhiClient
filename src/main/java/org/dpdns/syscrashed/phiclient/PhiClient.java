@@ -14,6 +14,7 @@ import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 import org.dpdns.syscrashed.phiclient.management.event.EventBusHolder;
 import org.dpdns.syscrashed.phiclient.management.event.EventManager;
 import org.dpdns.syscrashed.phiclient.management.perf.PhiPerfProbe;
+import org.dpdns.syscrashed.phiclient.management.render.PhiEntityCulling;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiPerformanceConfig;
 
 /**
@@ -153,6 +154,9 @@ public final class PhiClient {
         registerService(PhiGuiManager.class, guiManager);
         guiManager.init();
         eventManager.register(guiManager);
+
+        // World-side render helpers: entity occlusion queries are serviced once per frame.
+        eventManager.register(PhiEntityCulling.get());
 
         // TODO: mount the remaining managers here (EventManager is ready, just register listeners).
 
