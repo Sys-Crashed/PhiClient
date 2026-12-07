@@ -268,6 +268,17 @@ public final class NanoVGManager implements NvgScope.State {
         this.shapes.releaseFileImages(file);
     }
 
+    /**
+     * Forgets the verified stamp of the textures of a file, so the next lookup re-reads the file
+     * and re-uploads it when it was replaced under the same name. The textures are kept, because
+     * the owner may still be drawing them in the frame the change was noticed.
+     *
+     * @param file the file that changed on disk.
+     */
+    public void invalidateFileImages(File file) {
+        this.shapes.invalidateFileImages(file);
+    }
+
     public void drawText(String text, float x, float y, int argb, float size, Font font) {
         this.texts.drawText(text, x, y, argb, size, font);
     }

@@ -68,16 +68,60 @@ public final class NvgShapeRenderer implements NvgScope.State {
     private final java.util.Map<String, Integer> rasterCache = new java.util.HashMap<String, Integer>();
 
     /**
-     * The NanoVG images that were decoded from image files on disk, keyed by
-     * {@code <absolute path>|<last modified>|<length>} so a re-imported file uploads a fresh texture.
+     * The images that were decoded from image files on disk, keyed by
+     * {@code <absolute path>|<max edge>}. The version stamp of an entry is verified against the
+     * disk at most once per {@link #FILE_CHECK_INTERVAL_NS}: a hot draw loop that shows the same
+     * backdrop must not stat the file (three disk calls) in every frame.
      */
-    private final java.util.Map<String, Integer> fileImageCache = new java.util.HashMap<String, Integer>();
+    private final java.util.Map<String, FileImage> fileImages =
+            new java.util.HashMap<String, FileImage>();
 
     /**
-     * The pixel size of the images that were decoded from disk, keyed like the file image cache.
-     * The size is needed to crop a thumbnail out of a texture without decoding the file again.
+     * How long a decoded file image is trusted before its version stamp is verified again, in
+     * nanoseconds. A replaced or deleted file is picked up within this window.
      */
-    private final java.util.Map<String, int[]> fileImageSizes = new java.util.HashMap<String, int[]>();
+    private static final long FILE_CHECK_INTERVAL_NS = 500000000L;
+
+    /**
+     * A texture that was decoded from a file, together with the disk version it came from.
+     */
+    private static final class FileImage {
+
+        /** The NanoVG image handle. */
+        private final int image;
+
+        /** The pixel size of the decoded texture ({@code {width, height}}). */
+        private final int[] size;
+
+        /** The version stamp ({@code lastModified|length}) the texture was decoded from. */
+        private final String stamp;
+
+        /** The {@link System#nanoTime()} of the last verification against the disk. */
+        private long verifiedAt;
+
+        /** Set when the file was reported as changed, so the next lookup has to verify it. */
+        private boolean stale;
+
+        /**
+         * @param image      the NanoVG image handle.
+         * @param size       the pixel size of the decoded texture.
+         * @param stamp      the version stamp the texture was decoded from.
+         * @param verifiedAt the {@link System#nanoTime()} of the verification.
+         */
+        private FileImage(int image, int[] size, String stamp, long verifiedAt) {
+            this.image = image;
+            this.size = size;
+            this.stamp = stamp;
+            this.verifiedAt = verifiedAt;
+        }
+
+        /**
+         * @return true while the entry may be reused without touching the disk again.
+         */
+        private boolean isFresh() {
+            return !this.stale && System.nanoTime() - this.verifiedAt < FILE_CHECK_INTERVAL_NS;
+        }
+    }
 
     /**
      * @param lifecycle the lifecycle of the NanoVG context.
@@ -129,11 +173,10 @@ public final class NvgShapeRenderer implements NvgScope.State {
         }
         this.rasterCache.clear();
 
-        for (Integer image : this.fileImageCache.values()) {
-            this.deleteImage(image);
+        for (FileImage image : this.fileImages.values()) {
+            this.deleteImage(image.image);
         }
-        this.fileImageCache.clear();
-        this.fileImageSizes.clear();
+        this.fileImages.clear();
     }
 
     // ------------------------------------------------------------------ drawing
@@ -571,8 +614,10 @@ public final class NvgShapeRenderer implements NvgScope.State {
 
     /**
      * Decodes an image file of the disk into a NanoVG image and returns its handle. The image is
-     * cached until the NanoVG context is destroyed, keyed by path, last-modified time and length so
-     * a file that changes on disk uploads a new texture (and the old one is released).
+     * cached until the NanoVG context is destroyed, keyed by path and maximum edge. The version
+     * stamp of the file is verified only once per {@link #FILE_CHECK_INTERVAL_NS}, so a file that
+     * changes on disk re-uploads a new texture (and the old one is released) without a disk stat in
+     * every frame.
      *
      * @param file the image file (PNG, JPEG, BMP or GIF).
      * @return the NanoVG image handle (0 on failure).
@@ -592,19 +637,38 @@ public final class NvgShapeRenderer implements NvgScope.State {
      * @return the NanoVG image handle (0 on failure).
      */
     public int getFileImage(File file, int maxEdge) {
-        if (file == null || !file.isFile()) {
+        if (file == null) {
             return 0;
         }
 
         int edge = Math.max(16, maxEdge);
-        String key = fileKey(file, edge);
-        Integer cached = this.fileImageCache.get(key);
-        if (cached != null) {
-            return cached;
+        String key = fileImageKey(file, edge);
+        FileImage cached = this.fileImages.get(key);
+
+        if (cached != null && cached.isFresh()) {
+            return cached.image;
+        }
+
+        if (!file.isFile()) {
+            // The file disappeared: release its texture so the owner falls back instead of drawing
+            // an image that no longer exists, and the video memory is not held by a ghost file.
+            releaseEntry(key, cached);
+            return 0;
+        }
+
+        String stamp = fileStamp(file);
+
+        if (cached != null && cached.stamp.equals(stamp)) {
+            cached.verifiedAt = System.nanoTime();
+            cached.stale = false;
+            return cached.image;
         }
 
         RasterImages.Raster raster = RasterImages.loadPng(file, edge);
+
         if (raster == null) {
+            // A replaced file that cannot be decoded must not keep showing the old version.
+            releaseEntry(key, cached);
             return 0;
         }
 
@@ -621,9 +685,12 @@ public final class NvgShapeRenderer implements NvgScope.State {
         }
 
         if (image != 0) {
-            evictSamePath(file.getAbsolutePath(), fileStamp(file));
-            this.fileImageCache.put(key, image);
-            this.fileImageSizes.put(key, new int[] { raster.width, raster.height });
+            // The upload also replaces the texture of this edge, so its old handle is released and
+            // the other edges of the same path drop their outdated version (see evictOtherVersions).
+            releaseEntry(key, cached);
+            evictOtherVersions(file.getAbsolutePath(), key, stamp);
+            this.fileImages.put(key, new FileImage(image,
+                    new int[] { raster.width, raster.height }, stamp, System.nanoTime()));
         }
 
         return image;
@@ -631,7 +698,7 @@ public final class NvgShapeRenderer implements NvgScope.State {
 
     /**
      * Returns the pixel size of an image file that was already uploaded. The size is read from the
-     * upload cache, so the file is not decoded again.
+     * upload cache, so the file is not decoded and not stat-ed again.
      *
      * @param file the image file.
      * @return the size as {@code {width, height}}, or {@code null} when the file was not uploaded yet.
@@ -648,18 +715,40 @@ public final class NvgShapeRenderer implements NvgScope.State {
      * @return the size as {@code {width, height}}, or {@code null} when it was not uploaded yet.
      */
     public int[] getFileImageSize(File file, int maxEdge) {
-        if (file == null || !file.isFile()) {
+        if (file == null) {
             return null;
         }
 
-        return this.fileImageSizes.get(fileKey(file, Math.max(16, maxEdge)));
+        FileImage cached = this.fileImages.get(fileImageKey(file, Math.max(16, maxEdge)));
+        return cached == null ? null : cached.size;
+    }
+
+    /**
+     * Forgets the verified stamp of every texture of a file so the next lookup re-reads the disk
+     * version and re-uploads the file when it was replaced. The textures themselves are kept: the
+     * owner may still be drawing them in the frame the change was noticed.
+     *
+     * @param file the file that changed on disk.
+     */
+    public void invalidateFileImages(File file) {
+        if (file == null) {
+            return;
+        }
+
+        String prefix = file.getAbsolutePath() + "|";
+
+        for (java.util.Map.Entry<String, FileImage> entry : this.fileImages.entrySet()) {
+            if (entry.getKey().startsWith(prefix)) {
+                entry.getValue().stale = true;
+            }
+        }
     }
 
     /**
      * @return the cache key of an image file at a given maximum edge.
      */
-    private static String fileKey(File file, int maxEdge) {
-        return file.getAbsolutePath() + "|" + fileStamp(file) + "|" + maxEdge;
+    private static String fileImageKey(File file, int maxEdge) {
+        return file.getAbsolutePath() + "|" + maxEdge;
     }
 
     /**
@@ -670,17 +759,48 @@ public final class NvgShapeRenderer implements NvgScope.State {
     }
 
     /**
+     * Releases the texture of one cache entry (the entry itself is removed by the caller when it is
+     * still stored in the map).
+     *
+     * @param key   the key the entry is stored under.
+     * @param entry the entry, or {@code null} when there is none.
+     */
+    private void releaseEntry(String key, FileImage entry) {
+        if (entry == null) {
+            return;
+        }
+
+        this.deleteImage(entry.image);
+        this.fileImages.remove(key);
+    }
+
+    /**
      * Releases the cached textures of a given absolute path that belong to an older version of the
      * file. Textures of the same version are kept: the same image is uploaded at several maximum
      * edges (the backdrop at full size, every thumbnail at a small one) and they must not evict each
      * other, otherwise the handle one of the two holds would point at a released texture.
      *
      * @param absolutePath the absolute path whose outdated textures are released.
+     * @param keepKey      the key that was just uploaded and must stay cached.
      * @param stamp        the version stamp of the file that was just uploaded.
      */
-    private void evictSamePath(String absolutePath, String stamp) {
+    private void evictOtherVersions(String absolutePath, String keepKey, String stamp) {
         String prefix = absolutePath + "|";
-        evictFileImages(prefix, prefix + stamp + "|");
+        java.util.Iterator<java.util.Map.Entry<String, FileImage>> iterator = this.fileImages.entrySet().iterator();
+
+        while (iterator.hasNext()) {
+            java.util.Map.Entry<String, FileImage> entry = iterator.next();
+            String key = entry.getKey();
+
+            if (key.equals(keepKey) || !key.startsWith(prefix)) {
+                continue;
+            }
+
+            if (!entry.getValue().stamp.equals(stamp)) {
+                this.deleteImage(entry.getValue().image);
+                iterator.remove();
+            }
+        }
     }
 
     /**
@@ -696,24 +816,14 @@ public final class NvgShapeRenderer implements NvgScope.State {
         }
 
         String prefix = file.getAbsolutePath() + "|";
-        evictFileImages(prefix, null);
-    }
-
-    /**
-     * @param prefix the key prefix of the file.
-     * @param keep   the key prefix that must stay cached, or {@code null} to release everything.
-     */
-    private void evictFileImages(String prefix, String keep) {
-        java.util.Iterator<java.util.Map.Entry<String, Integer>> iterator = this.fileImageCache.entrySet().iterator();
+        java.util.Iterator<java.util.Map.Entry<String, FileImage>> iterator = this.fileImages.entrySet().iterator();
 
         while (iterator.hasNext()) {
-            java.util.Map.Entry<String, Integer> entry = iterator.next();
+            java.util.Map.Entry<String, FileImage> entry = iterator.next();
 
-            if (entry.getKey().startsWith(prefix)
-                    && (keep == null || !entry.getKey().startsWith(keep))) {
-                this.deleteImage(entry.getValue());
+            if (entry.getKey().startsWith(prefix)) {
+                this.deleteImage(entry.getValue().image);
                 iterator.remove();
-                this.fileImageSizes.remove(entry.getKey());
             }
         }
     }

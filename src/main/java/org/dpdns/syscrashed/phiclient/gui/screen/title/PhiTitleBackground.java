@@ -19,9 +19,10 @@ import net.minecraft.client.gui.ScaledResolution;
  * built-in resource and a user image file on disk. The source is requested with {@link #setSource}
  * and committed only when the image decodes successfully. A source that disappears while it is
  * active (the user deletes the file from the folder) or that cannot be decoded falls back to the
- * built-in artwork in the same frame instead of degrading into a black screen, and the failure is
- * reported once per source. The pixel size of the active source is decoded once (and recomputed on a
- * switch) to compute the cover crop.</p>
+ * built-in artwork as soon as the texture cache notices it (the file stamp is verified at a low
+ * frequency) instead of degrading into a black screen, and the failure is reported once per source.
+ * The pixel size of the active source is decoded once (and recomputed on a switch) to compute the
+ * cover crop.</p>
  *
  * <p>The parallax is an exact port of Soar's {@code SimpleAnimation} at speed 16: the value moves
  * towards the raw LWJGL mouse coordinate by {@code |diff| * 0.035 * speed} per {@code 50}
@@ -78,12 +79,6 @@ public final class PhiTitleBackground {
      * backdrop notice that the file disappeared, so it never turns black.
      */
     private int activeImage;
-
-    /**
-     * The version stamp of {@link #activeFile} whose texture is cached in {@link #activeImage}.
-     * Comparing it re-decodes an image that was replaced under the same name in the file manager.
-     */
-    private String activeStamp;
 
     /** Pixel size of the active source, decoded once and recomputed on a switch. */
     private int[] dimensions;
@@ -164,45 +159,31 @@ public final class PhiTitleBackground {
     }
 
     /**
-     * Resolves the texture handle of the requested source, uploading it at most once. A file source
-     * is validated against the disk before its cached handle is reused.
+     * Resolves the texture handle of the requested source, uploading it at most once. The renderer
+     * that owns the texture cache verifies the stamp of a file at a low frequency, so this call is
+     * a map read in most frames and still notices a replaced or deleted file within the validation
+     * window (a new handle, or {@code 0}, is what tells this class to commit the switch).
      *
      * @param nvg the drawing context.
      * @return the handle, or {@code 0} when the source cannot be drawn.
      */
     private int resolveImage(NanoVGManager nvg) {
         File requested = this.sourceFile;
-
-        if (requested != null && !requested.isFile()) {
-            return 0;
-        }
-
-        // The stamp is part of the identity: an image that was replaced under the same name has to
-        // be uploaded again, otherwise the backdrop would keep showing the old content.
-        if (this.activeImage != 0 && sameSource(this.activeFile, requested)
-                && (requested == null || stampOf(requested).equals(this.activeStamp))) {
-            return this.activeImage;
-        }
-
         int image = loadImage(nvg, requested);
 
         if (image == 0) {
             return 0;
         }
 
+        if (image == this.activeImage && sameSource(this.activeFile, requested)) {
+            return image;
+        }
+
         this.activeImage = image;
         this.activeFile = requested;
-        this.activeStamp = requested == null ? null : stampOf(requested);
         this.dimensions = null;
         this.warnedSource = null;
         return image;
-    }
-
-    /**
-     * @return the version stamp of a source file ({@code length|lastModified}).
-     */
-    private static String stampOf(File file) {
-        return file.length() + "|" + file.lastModified();
     }
 
     /**
@@ -212,7 +193,6 @@ public final class PhiTitleBackground {
         this.sourceFile = null;
         this.activeFile = null;
         this.activeImage = 0;
-        this.activeStamp = null;
         this.dimensions = null;
     }
 

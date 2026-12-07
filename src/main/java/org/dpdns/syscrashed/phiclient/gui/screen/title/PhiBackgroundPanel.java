@@ -167,6 +167,13 @@ public final class PhiBackgroundPanel {
      */
     private final List<File> pendingReleases = new ArrayList<File>();
 
+    /**
+     * The files that were replaced under the same name and whose cached textures still have to be
+     * re-validated, so the next thumbnail lookup uploads the new version instead of trusting the
+     * texture for the rest of the validation window.
+     */
+    private final List<File> pendingInvalidations = new ArrayList<File>();
+
     /** The hover amount of every entry (indexed like the entry list). */
     private float[] entryHover = new float[0];
 
@@ -270,7 +277,7 @@ public final class PhiBackgroundPanel {
      */
     public void draw(NanoVGManager nvg, int mouseX, int mouseY, float deltaMs) {
         this.update(deltaMs);
-        this.flushPendingImageRelease(nvg);
+        this.flushPendingImageWork(nvg);
 
         if (this.progress <= 0.0F) {
             return;
@@ -548,9 +555,13 @@ public final class PhiBackgroundPanel {
 
             if (!file.isFile()) {
                 // The image is gone for good, so its textures are freed instead of waiting for a
-                // re-upload that will never happen. A replaced file keeps its handles: the next
-                // decode uploads the new version and the old one is evicted on that upload.
+                // re-upload that will never happen.
                 this.pendingReleases.add(file);
+            } else {
+                // A replaced file keeps its handles until the next decode, but its cached stamp has
+                // to be forgotten: otherwise the re-upload would wait for the end of the regular
+                // validation window and the thumbnail would keep the old picture until then.
+                this.pendingInvalidations.add(file);
             }
         }
 
@@ -568,13 +579,20 @@ public final class PhiBackgroundPanel {
     }
 
     /**
-     * Releases the textures of the files that were deleted in the previous frame. The release is
-     * delayed by one frame, so the backdrop has already switched away from a deleted image before
-     * its handle is freed.
+     * Applies the file system changes that were noticed in the previous frame: the cached stamps of
+     * replaced files are invalidated (so the next lookup uploads the new version), and the textures
+     * of deleted files are released. The release is delayed by one frame, so the backdrop has
+     * already switched away from a deleted image before its handle is freed.
      *
      * @param nvg the drawing context.
      */
-    private void flushPendingImageRelease(NanoVGManager nvg) {
+    private void flushPendingImageWork(NanoVGManager nvg) {
+        for (File file : this.pendingInvalidations) {
+            nvg.invalidateFileImages(file);
+        }
+
+        this.pendingInvalidations.clear();
+
         if (this.pendingReleases.isEmpty()) {
             return;
         }
