@@ -39,6 +39,9 @@ import net.minecraft.client.Minecraft;
  *   <li>{@link #applyRenderSettings()} - forces VBO / FBO on the vanilla game settings.</li>
  *   <li>{@link #isDisableGlErrorChecking()} / {@link #isSkipTwitch()} /
  *       {@link #isSkipPerspectiveShaderReload()} / {@link #isGuardUpdateEffects()} - hook switches.</li>
+ *   <li>{@link #isParticle60HzLimit()} / {@link #isLimitVisGraphDepth()} /
+ *       {@link #isChunkUpdateDelay()} / {@link #isEntityOcclusionCulling()} - Phase 3 world
+ *       switches, all default off until their A/B run passes.</li>
  * </ul>
  */
 public final class PhiPerformanceConfig {
@@ -52,6 +55,10 @@ public final class PhiPerformanceConfig {
     private static final String KEY_SKIP_TWITCH = "performance.skipTwitch";
     private static final String KEY_SKIP_PERSPECTIVE_SHADER_RELOAD = "performance.skipPerspectiveShaderReload";
     private static final String KEY_GUARD_UPDATE_EFFECTS = "performance.guardUpdateEffects";
+    private static final String KEY_PARTICLE_60HZ_LIMIT = "performance.particle60HzLimit";
+    private static final String KEY_LIMIT_VIS_GRAPH_DEPTH = "performance.limitVisGraphDepth";
+    private static final String KEY_CHUNK_UPDATE_DELAY = "performance.chunkUpdateDelay";
+    private static final String KEY_ENTITY_OCCLUSION_CULLING = "performance.entityOcclusionCulling";
 
     private final File configFile;
 
@@ -60,6 +67,10 @@ public final class PhiPerformanceConfig {
     private boolean skipTwitch = true;
     private boolean skipPerspectiveShaderReload = true;
     private boolean guardUpdateEffects = true;
+    private boolean particle60HzLimit;
+    private boolean limitVisGraphDepth;
+    private boolean chunkUpdateDelay;
+    private boolean entityOcclusionCulling;
 
     private PhiPerformanceConfig() {
         this.configFile = PhiPaths.configFile("performance.properties");
@@ -85,7 +96,11 @@ public final class PhiPerformanceConfig {
                 + ", disableGlErrorChecking=" + disableGlErrorChecking
                 + ", skipTwitch=" + skipTwitch
                 + ", skipPerspectiveShaderReload=" + skipPerspectiveShaderReload
-                + ", guardUpdateEffects=" + guardUpdateEffects);
+                + ", guardUpdateEffects=" + guardUpdateEffects
+                + ", particle60HzLimit=" + particle60HzLimit
+                + ", limitVisGraphDepth=" + limitVisGraphDepth
+                + ", chunkUpdateDelay=" + chunkUpdateDelay
+                + ", entityOcclusionCulling=" + entityOcclusionCulling);
     }
 
     /**
@@ -115,6 +130,11 @@ public final class PhiPerformanceConfig {
         this.skipPerspectiveShaderReload = parseBoolean(properties, KEY_SKIP_PERSPECTIVE_SHADER_RELOAD,
                 this.skipPerspectiveShaderReload);
         this.guardUpdateEffects = parseBoolean(properties, KEY_GUARD_UPDATE_EFFECTS, this.guardUpdateEffects);
+        this.particle60HzLimit = parseBoolean(properties, KEY_PARTICLE_60HZ_LIMIT, this.particle60HzLimit);
+        this.limitVisGraphDepth = parseBoolean(properties, KEY_LIMIT_VIS_GRAPH_DEPTH, this.limitVisGraphDepth);
+        this.chunkUpdateDelay = parseBoolean(properties, KEY_CHUNK_UPDATE_DELAY, this.chunkUpdateDelay);
+        this.entityOcclusionCulling = parseBoolean(properties, KEY_ENTITY_OCCLUSION_CULLING,
+                this.entityOcclusionCulling);
     }
 
     /**
@@ -127,6 +147,10 @@ public final class PhiPerformanceConfig {
         properties.setProperty(KEY_SKIP_PERSPECTIVE_SHADER_RELOAD,
                 String.valueOf(this.skipPerspectiveShaderReload));
         properties.setProperty(KEY_GUARD_UPDATE_EFFECTS, String.valueOf(this.guardUpdateEffects));
+        properties.setProperty(KEY_PARTICLE_60HZ_LIMIT, String.valueOf(this.particle60HzLimit));
+        properties.setProperty(KEY_LIMIT_VIS_GRAPH_DEPTH, String.valueOf(this.limitVisGraphDepth));
+        properties.setProperty(KEY_CHUNK_UPDATE_DELAY, String.valueOf(this.chunkUpdateDelay));
+        properties.setProperty(KEY_ENTITY_OCCLUSION_CULLING, String.valueOf(this.entityOcclusionCulling));
 
         File parent = this.configFile.getParentFile();
         if (parent != null && !parent.exists()) {
@@ -198,6 +222,34 @@ public final class PhiPerformanceConfig {
      */
     public boolean isGuardUpdateEffects() {
         return this.guardUpdateEffects;
+    }
+
+    /**
+     * @return true when particle updates are throttled to 60 Hz.
+     */
+    public boolean isParticle60HzLimit() {
+        return this.particle60HzLimit;
+    }
+
+    /**
+     * @return true when the VisGraph scan stops after the first visible face.
+     */
+    public boolean isLimitVisGraphDepth() {
+        return this.limitVisGraphDepth;
+    }
+
+    /**
+     * @return true when chunk render updates are paced with a short sleep.
+     */
+    public boolean isChunkUpdateDelay() {
+        return this.chunkUpdateDelay;
+    }
+
+    /**
+     * @return true when entity occlusion queries may cull hidden entities.
+     */
+    public boolean isEntityOcclusionCulling() {
+        return this.entityOcclusionCulling;
     }
 
     private static boolean parseBoolean(Properties properties, String key, boolean fallback) {

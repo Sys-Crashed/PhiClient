@@ -639,7 +639,11 @@ public final class PhiPerfProbe implements PhiLifecycle {
                     + " disableGlErrorChecking=" + performance.isDisableGlErrorChecking()
                     + " skipTwitch=" + performance.isSkipTwitch()
                     + " skipPerspectiveShaderReload=" + performance.isSkipPerspectiveShaderReload()
-                    + " guardUpdateEffects=" + performance.isGuardUpdateEffects());
+                    + " guardUpdateEffects=" + performance.isGuardUpdateEffects()
+                    + " particle60HzLimit=" + performance.isParticle60HzLimit()
+                    + " limitVisGraphDepth=" + performance.isLimitVisGraphDepth()
+                    + " chunkUpdateDelay=" + performance.isChunkUpdateDelay()
+                    + " entityOcclusionCulling=" + performance.isEntityOcclusionCulling());
             if (world != null) {
                 IntegratedServer integratedServer = minecraft.getIntegratedServer();
                 line(report, "scene.worldFolder="
