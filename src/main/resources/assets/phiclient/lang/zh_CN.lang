@@ -105,6 +105,11 @@ settings.theme.title=主题
 settings.theme.desc=在深色与浅色调色板之间切换
 settings.language.title=语言
 settings.language.desc=切换界面语言
+settings.guiFpsCap.title=界面帧率
+settings.guiFpsCap.desc=将所有界面限制在默认 60 FPS
+settings.guiFpsCap.value=%s FPS
+settings.forceVbo.title=强制 VBO
+settings.forceVbo.desc=为区块渲染启用顶点缓冲对象
 
 # HUD page
 hud.editor.title=HUD 编辑器

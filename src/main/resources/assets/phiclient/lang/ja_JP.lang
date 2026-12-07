@@ -105,6 +105,11 @@ settings.theme.title=テーマ
 settings.theme.desc=ダークとライトのパレットを切り替え
 settings.language.title=言語
 settings.language.desc=インターフェースの言語を切り替え
+settings.guiFpsCap.title=インターフェースのフレームレート
+settings.guiFpsCap.desc=すべての画面を既定の 60 FPS に制限
+settings.guiFpsCap.value=%s FPS
+settings.forceVbo.title=VBO を強制
+settings.forceVbo.desc=チャンク描画に頂点バッファオブジェクトを使用
 
 # HUD page
 hud.editor.title=HUD エディター
