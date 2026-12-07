@@ -134,6 +134,7 @@ public final class PhiClient {
         // active profile, and before the first world frame so the frame-rate limits apply from the
         // start. Missing performance.properties keeps the recommended defaults.
         PhiPerformanceConfig.get().init();
+        PhiPerformanceConfig.get().applyRenderSettings();
 
         // Phase 0 performance probe: disabled unless PhiClient/perf.properties enables it. It only
         // measures and never changes rendering behaviour; mount it before the GUI so the first
