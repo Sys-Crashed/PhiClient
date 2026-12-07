@@ -36,7 +36,7 @@ minecraft {
     tweakClass = "org.dpdns.syscrashed.phiclient.injection.mixin.PhiTweaker"
     runDir = "run"
     mappings = "stable_22"
-    clientJvmArgs = ["-XX:-DisableExplicitGC"]
+    clientJvmArgs = ["-Xms2G", "-Xmx2G", "-XX:+DisableExplicitGC"]
     makeObfSourceJar = false
 }
 
@@ -353,7 +353,7 @@ afterEvaluate {
         workingDir = releaseDir
         main = 'net.minecraft.launchwrapper.Launch'
         classpath = files(fileTree("$releaseDir/libraries") { include '*.jar' }) + files(fileTree("$releaseDir/minecraft") { include '*.jar' })
-        jvmArgs = ["-Xmx1G", "-XX:-DisableExplicitGC", "-Djava.library.path=" + new File(releaseDir, "natives").absolutePath]
+        jvmArgs = ["-Xms2G", "-Xmx2G", "-XX:+DisableExplicitGC", "-Djava.library.path=" + new File(releaseDir, "natives").absolutePath]
         args = ['--tweakClass', 'org.dpdns.syscrashed.phiclient.injection.mixin.PhiTweaker',
                 '--version', '1.8.9',
                 '--gameDir', new File(releaseDir, "game").absolutePath,

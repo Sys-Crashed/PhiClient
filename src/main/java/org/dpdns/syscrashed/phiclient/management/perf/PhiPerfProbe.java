@@ -29,6 +29,7 @@ import net.minecraft.world.WorldServer;
 import org.dpdns.syscrashed.phiclient.PhiLifecycle;
 import org.dpdns.syscrashed.phiclient.compat.optifine.OptiFineCompat;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+import org.dpdns.syscrashed.phiclient.management.settings.PhiPerformanceConfig;
 import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 import org.lwjgl.opengl.Display;
 
@@ -68,6 +69,7 @@ public final class PhiPerfProbe implements PhiLifecycle {
     private long windowMs = DEFAULT_WINDOW_MS;
     private long warmupMs = DEFAULT_WARMUP_MS;
     private int capOverride;
+    private long fixedWorldTime = -1L;
     private String autoLoadWorld = "";
     private String autoLoadWorldName = "";
 
@@ -153,6 +155,7 @@ public final class PhiPerfProbe implements PhiLifecycle {
         windowMs = parseLong(properties, "perf.windowMs", DEFAULT_WINDOW_MS, 5000L, 600000L);
         warmupMs = parseLong(properties, "perf.warmupMs", DEFAULT_WARMUP_MS, 0L, 60000L);
         capOverride = (int) parseLong(properties, "perf.capOverride", 0L, 0L, 1000L);
+        fixedWorldTime = parseLong(properties, "perf.fixedWorldTime", -1L, -1L, 24000L);
         autoLoadWorld = properties.getProperty("perf.autoLoadWorld", "").trim();
         autoLoadWorldName = properties.getProperty("perf.autoLoadWorldName", "").trim();
         autoExit = parseBoolean(properties, "perf.autoExit", false);
@@ -168,6 +171,7 @@ public final class PhiPerfProbe implements PhiLifecycle {
         PhiLogger.info("[PerfProbe] enabled: windowMs=" + windowMs
                 + ", warmupMs=" + warmupMs
                 + ", capOverride=" + capOverride
+                + ", fixedWorldTime=" + fixedWorldTime
                 + ", autoLoadWorld='" + autoLoadWorld + "'"
                 + ", autoExit=" + autoExit);
     }
@@ -465,6 +469,11 @@ public final class PhiPerfProbe implements PhiLifecycle {
         pauseCount = 0;
         running = true;
 
+        if (fixedWorldTime >= 0L && minecraft.theWorld != null) {
+            minecraft.theWorld.setWorldTime(fixedWorldTime);
+            PhiLogger.info("[PerfProbe] world time fixed to " + fixedWorldTime);
+        }
+
         GcSnapshot snapshot = readGc();
         gcCountStart = snapshot.count;
         gcTimeStart = snapshot.time;
@@ -592,7 +601,16 @@ public final class PhiPerfProbe implements PhiLifecycle {
             line(report, "settings=fpsCapSetting=" + minecraft.gameSettings.limitFramerate
                     + " vsync=" + minecraft.gameSettings.enableVsync
                     + " vbo=" + minecraft.gameSettings.useVbo
+                    + " fbo=" + minecraft.gameSettings.fboEnable
                     + " fancyGraphics=" + minecraft.gameSettings.fancyGraphics);
+            PhiPerformanceConfig performance = PhiPerformanceConfig.get();
+            line(report, "performance=guiFpsCap=" + performance.getGuiFpsCap()
+                    + " forceVbo=" + performance.isForceVbo()
+                    + " forceFbo=" + performance.isForceFbo()
+                    + " disableGlErrorChecking=" + performance.isDisableGlErrorChecking()
+                    + " skipTwitch=" + performance.isSkipTwitch()
+                    + " skipPerspectiveShaderReload=" + performance.isSkipPerspectiveShaderReload()
+                    + " guardUpdateEffects=" + performance.isGuardUpdateEffects());
             line(report, "scene.worldFolder=" + autoLoadWorld);
             if (world != null) {
                 String worldName = autoLoadWorldName.isEmpty()
@@ -620,7 +638,8 @@ public final class PhiPerfProbe implements PhiLifecycle {
             line(report, "windowMs=" + windowMs + " samples=" + count
                     + " activeMs=" + (activeNanos / NANOS_PER_MILLI)
                     + " pausedMs=" + (pausedTotalNanos / NANOS_PER_MILLI)
-                    + " pauseCount=" + pauseCount);
+                    + " pauseCount=" + pauseCount
+                    + " fixedWorldTime=" + fixedWorldTime);
             line(report, "frame.avgFps=" + format(averageFps));
             line(report, "frame.avgMs=" + format(averageFrameMs)
                     + " p95Ms=" + format(p95FrameMs)

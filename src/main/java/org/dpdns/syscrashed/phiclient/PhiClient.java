@@ -14,6 +14,7 @@ import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 import org.dpdns.syscrashed.phiclient.management.event.EventBusHolder;
 import org.dpdns.syscrashed.phiclient.management.event.EventManager;
 import org.dpdns.syscrashed.phiclient.management.perf.PhiPerfProbe;
+import org.dpdns.syscrashed.phiclient.management.settings.PhiPerformanceConfig;
 
 /**
  * PhiClient singleton - the orchestration center for business-logic initialization
@@ -128,6 +129,11 @@ public final class PhiClient {
         // i18n: language tables and the persisted selection must be ready before the GUI builds
         // its first frame, so every category/component can resolve its keys from the start.
         PhiI18n.init();
+
+        // 0.2.0 performance switches: read before the probe so a benchmark report can record the
+        // active profile, and before the first world frame so the frame-rate limits apply from the
+        // start. Missing performance.properties keeps the recommended defaults.
+        PhiPerformanceConfig.get().init();
 
         // Phase 0 performance probe: disabled unless PhiClient/perf.properties enables it. It only
         // measures and never changes rendering behaviour; mount it before the GUI so the first
