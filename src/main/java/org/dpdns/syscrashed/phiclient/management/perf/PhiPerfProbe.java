@@ -21,7 +21,9 @@ import java.util.Properties;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 
 import org.dpdns.syscrashed.phiclient.PhiLifecycle;
 import org.dpdns.syscrashed.phiclient.compat.optifine.OptiFineCompat;
@@ -541,8 +543,18 @@ public final class PhiPerfProbe implements PhiLifecycle {
                     + " fancyGraphics=" + minecraft.gameSettings.fancyGraphics);
             line(report, "scene.worldFolder=" + autoLoadWorld);
             if (world != null) {
-                line(report, "scene.worldName=" + world.getWorldInfo().getWorldName()
-                        + " seed=" + world.getWorldInfo().getSeed()
+                String worldName = autoLoadWorldName.isEmpty()
+                        ? world.getWorldInfo().getWorldName() : autoLoadWorldName;
+                long seed = world.getWorldInfo().getSeed();
+                IntegratedServer integratedServer = minecraft.getIntegratedServer();
+                if (integratedServer != null) {
+                    WorldServer overworld = integratedServer.worldServerForDimension(0);
+                    if (overworld != null) {
+                        seed = overworld.getWorldInfo().getSeed();
+                    }
+                }
+                line(report, "scene.worldName=" + worldName
+                        + " seed=" + seed
                         + " gameType=" + world.getWorldInfo().getGameType().getID()
                         + " worldTime=" + world.getWorldInfo().getWorldTime()
                         + " raining=" + world.getWorldInfo().isRaining()
