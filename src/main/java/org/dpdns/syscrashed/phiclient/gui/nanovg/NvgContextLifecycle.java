@@ -65,6 +65,11 @@ public final class NvgContextLifecycle {
     /** True when the context was created successfully. */
     private boolean ready;
 
+    private ScaledResolution cachedScaledResolution;
+    private int cachedDisplayWidth = -1;
+    private int cachedDisplayHeight = -1;
+    private int cachedGuiScale = -1;
+
     /** True when the creation failed (it is never retried). */
     private boolean failed;
 
@@ -189,6 +194,20 @@ public final class NvgContextLifecycle {
      * @param task  the actual drawing logic (coordinates use the GuiScreen width/height space).
      * @param scale whether to scale by the {@link ScaledResolution} factor (GUI screens always pass true).
      */
+    private ScaledResolution scaledResolution() {
+        int guiScale = this.mc.gameSettings.guiScale;
+        if (this.cachedScaledResolution == null
+                || this.cachedDisplayWidth != this.mc.displayWidth
+                || this.cachedDisplayHeight != this.mc.displayHeight
+                || this.cachedGuiScale != guiScale) {
+            this.cachedScaledResolution = new ScaledResolution(this.mc);
+            this.cachedDisplayWidth = this.mc.displayWidth;
+            this.cachedDisplayHeight = this.mc.displayHeight;
+            this.cachedGuiScale = guiScale;
+        }
+        return this.cachedScaledResolution;
+    }
+
     public void setupAndDraw(Runnable task, boolean scale) {
         if (task == null || !ensureReady()) {
             return;
@@ -196,7 +215,7 @@ public final class NvgContextLifecycle {
 
         PhiPerfProbe.get().countSetupAndDraw();
 
-        ScaledResolution sr = new ScaledResolution(this.mc);
+        ScaledResolution sr = scaledResolution();
 
         int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);

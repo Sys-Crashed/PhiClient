@@ -31,6 +31,11 @@ final class ShaderGroupAccess {
     /** Logs the reflection failure only once (the lookup runs every frame while a blur is shown). */
     private static boolean warned;
 
+    private static Field[] listFields;
+    private static boolean fieldsResolved;
+    private static ShaderGroup cachedGroup;
+    private static List<Shader> cachedShaders;
+
     private ShaderGroupAccess() {
     }
 
@@ -46,14 +51,13 @@ final class ShaderGroupAccess {
             return null;
         }
 
-        for (Field field : ShaderGroup.class.getDeclaredFields()) {
-            if (!List.class.isAssignableFrom(field.getType())) {
-                continue;
-            }
+        if (group == cachedGroup) {
+            return cachedShaders;
+        }
 
+        for (Field field : listFields()) {
             Object value;
             try {
-                field.setAccessible(true);
                 value = field.get(group);
             } catch (Throwable t) {
                 continue;
@@ -66,15 +70,52 @@ final class ShaderGroupAccess {
             List<?> list = (List<?>) value;
             for (Object item : list) {
                 if (item instanceof Shader) {
-                    return (List<Shader>) list;
+                    cachedGroup = group;
+                    cachedShaders = (List<Shader>) list;
+                    return cachedShaders;
                 }
             }
         }
+
+        cachedGroup = group;
+        cachedShaders = null;
 
         if (!warned) {
             warned = true;
             PhiLogger.warn("Could not locate the shader list inside ShaderGroup; blur region uniforms are skipped, so the blur falls back to the full frame.");
         }
         return null;
+    }
+
+    private static Field[] listFields() {
+        if (fieldsResolved) {
+            return listFields;
+        }
+
+        Field[] declared = ShaderGroup.class.getDeclaredFields();
+        int count = 0;
+        for (Field field : declared) {
+            if (List.class.isAssignableFrom(field.getType())) {
+                count++;
+            }
+        }
+
+        Field[] candidates = new Field[count];
+        int index = 0;
+        for (Field field : declared) {
+            if (!List.class.isAssignableFrom(field.getType())) {
+                continue;
+            }
+            try {
+                field.setAccessible(true);
+                candidates[index++] = field;
+            } catch (Throwable ignored) {
+                // Leave the slot null; the caller skips it.
+            }
+        }
+
+        listFields = candidates;
+        fieldsResolved = true;
+        return listFields;
     }
 }

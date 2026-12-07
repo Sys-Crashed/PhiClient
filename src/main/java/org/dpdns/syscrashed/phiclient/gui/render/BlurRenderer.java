@@ -51,6 +51,11 @@ public final class BlurRenderer {
     private int lastHeight = -1;
     private boolean disabled;
 
+    private ScaledResolution cachedScaledResolution;
+    private int cachedDisplayWidth = -1;
+    private int cachedDisplayHeight = -1;
+    private int cachedGuiScale = -1;
+
     /**
      * Blurs the whole main framebuffer once (result is written back to the main framebuffer). If any
      * step fails, the renderer permanently disables itself and logs only once, to avoid spamming every
@@ -60,7 +65,7 @@ public final class BlurRenderer {
      * @param radius       the blur radius.
      */
     public void render(float partialTicks, float radius) {
-        ScaledResolution sr = new ScaledResolution(this.mc);
+        ScaledResolution sr = scaledResolution();
         render(partialTicks, radius, 0.0F, 0.0F, sr.getScaledWidth(), sr.getScaledHeight());
     }
 
@@ -128,8 +133,22 @@ public final class BlurRenderer {
      * GuiScreen coordinates; the {@code y} axis is flipped because the shader reads the framebuffer
      * texture with its origin at the bottom left, while GuiScreen coordinates grow downwards.
      */
+    private ScaledResolution scaledResolution() {
+        int guiScale = this.mc.gameSettings.guiScale;
+        if (this.cachedScaledResolution == null
+                || this.cachedDisplayWidth != this.mc.displayWidth
+                || this.cachedDisplayHeight != this.mc.displayHeight
+                || this.cachedGuiScale != guiScale) {
+            this.cachedScaledResolution = new ScaledResolution(this.mc);
+            this.cachedDisplayWidth = this.mc.displayWidth;
+            this.cachedDisplayHeight = this.mc.displayHeight;
+            this.cachedGuiScale = guiScale;
+        }
+        return this.cachedScaledResolution;
+    }
+
     private void applyUniforms(float radius, float x, float y, float width, float height) {
-        ScaledResolution sr = new ScaledResolution(this.mc);
+        ScaledResolution sr = scaledResolution();
 
         float scale = sr.getScaleFactor();
         int scaledWidth = sr.getScaledWidth();
