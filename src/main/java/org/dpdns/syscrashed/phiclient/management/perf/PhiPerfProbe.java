@@ -534,6 +534,12 @@ public final class PhiPerfProbe implements PhiLifecycle {
         pauseCount = 0;
         running = true;
 
+        // Re-apply the pose at the very start of the window: the pointer can still rotate the view
+        // during the warm-up, and the recorded start pose must match the configured benchmark pose.
+        if (fixedPose) {
+            applyFixedPose(minecraft);
+        }
+
         if (fixedWorldTime >= 0L && minecraft.theWorld != null) {
             // The integrated server owns the authoritative time and syncs it to the client every
             // tick, so a client-side write alone would be overwritten immediately.
