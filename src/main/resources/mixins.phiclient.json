@@ -7,6 +7,8 @@
         "MixinMinecraft",
         "MixinMinecraftPerformance",
         "MixinEntityRenderer",
-        "MixinGuiPhiHub"
+        "MixinGuiPhiHub",
+        "MixinVisGraph",
+        "MixinRenderGlobal"
     ]
 }
