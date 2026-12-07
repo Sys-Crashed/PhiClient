@@ -9,6 +9,7 @@
         "MixinEntityRenderer",
         "MixinGuiPhiHub",
         "MixinVisGraph",
-        "MixinRenderGlobal"
+        "MixinRenderGlobal",
+        "MixinChunkRenderDispatcher"
     ]
 }
