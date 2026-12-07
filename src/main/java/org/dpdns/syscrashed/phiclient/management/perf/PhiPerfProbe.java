@@ -1,0 +1,668 @@
+package org.dpdns.syscrashed.phiclient.management.perf;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.Reader;
+import java.io.Writer;
+import java.lang.management.GarbageCollectorMXBean;
+import java.lang.management.ManagementFactory;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.Arrays;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.Properties;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.world.World;
+
+import org.dpdns.syscrashed.phiclient.PhiLifecycle;
+import org.dpdns.syscrashed.phiclient.compat.optifine.OptiFineCompat;
+import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
+import org.lwjgl.opengl.Display;
+
+/**
+ * Phase 0 performance probe (package {@code org.dpdns.syscrashed.phiclient.management.perf}).
+ *
+ * <p>This is a measurement-only tool controlled by {@code PhiClient/perf.properties}. It is
+ * disabled by default and does not change rendering behaviour. When enabled it waits for a loaded
+ * single-player world, records frame / logic / render / world durations for a fixed window, and
+ * writes one aggregated report to the log and to {@code PhiClient/perf/}.</p>
+ *
+ * <p>Public contract:</p>
+ * <ul>
+ *   <li>{@link #get()} - shared instance used by mixins and GUI counters.</li>
+ *   <li>{@link #init()} / {@link #shutdown()} - lifecycle mounted from {@code PhiClient}.</li>
+ *   <li>{@link #onTick()} - auto-load hook called from {@code Minecraft.runTick}.</li>
+ *   <li>{@link #markFrameStart()} / {@link #markFrameEnd()} - whole-frame boundaries.</li>
+ *   <li>{@link #markLogicStart()} / {@link #markLogicEnd()} - {@code Minecraft.runTick}.</li>
+ *   <li>{@link #markRenderStart()} / {@link #markRenderEnd()} - {@code EntityRenderer.updateCameraAndRender}.</li>
+ *   <li>{@link #markWorldStart()} / {@link #markWorldEnd()} - {@code EntityRenderer.renderWorld}.</li>
+ *   <li>{@link #countSetupAndDraw()} / {@link #countBlur()} - NanoVG and blur counters.</li>
+ * </ul>
+ */
+public final class PhiPerfProbe implements PhiLifecycle {
+
+    private static final PhiPerfProbe INSTANCE = new PhiPerfProbe();
+
+    private static final int MAX_SAMPLES = 120000;
+    private static final long NANOS_PER_MILLI = 1000000L;
+    private static final long DEFAULT_WINDOW_MS = 60000L;
+    private static final long DEFAULT_WARMUP_MS = 3000L;
+
+    private boolean initialized;
+    private boolean enabled;
+    private boolean autoExit;
+    private long windowMs = DEFAULT_WINDOW_MS;
+    private long warmupMs = DEFAULT_WARMUP_MS;
+    private int capOverride;
+    private String autoLoadWorld = "";
+    private String autoLoadWorldName = "";
+
+    private boolean running;
+    private boolean finished;
+    private boolean autoLoadAttempted;
+    private long eligibleSinceNanos;
+    private long windowStartNanos;
+    private int sampleCount;
+
+    private long[] frameStarts;
+    private long[] frameDurations;
+    private long[] logicDurations;
+    private long[] renderDurations;
+    private long[] worldDurations;
+
+    private long frameStartNanos;
+    private long logicStartNanos;
+    private long renderStartNanos;
+    private long worldStartNanos;
+    private long frameLogicNanos;
+    private long frameRenderNanos;
+    private long frameWorldNanos;
+
+    private long setupAndDrawCount;
+    private long blurCount;
+    private long frameSetupStart;
+    private long frameBlurStart;
+    private long setupAndDrawMaxPerFrame;
+    private long blurMaxPerFrame;
+
+    private long gcCountStart;
+    private long gcTimeStart;
+    private long gcCountEnd;
+    private long gcTimeEnd;
+
+    private double startX;
+    private double startY;
+    private double startZ;
+    private float startYaw;
+    private float startPitch;
+    private int startDimension;
+    private double endX;
+    private double endY;
+    private double endZ;
+
+    private PhiPerfProbe() {
+    }
+
+    /**
+     * @return the shared probe instance.
+     */
+    public static PhiPerfProbe get() {
+        return INSTANCE;
+    }
+
+    /**
+     * Loads {@code PhiClient/perf.properties}. Missing or malformed files leave the probe disabled.
+     */
+    @Override
+    public void init() {
+        if (initialized) {
+            return;
+        }
+        initialized = true;
+
+        File file = PhiPaths.configFile("perf.properties");
+        if (!file.isFile()) {
+            return;
+        }
+
+        Properties properties = new Properties();
+        try (Reader reader = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {
+            properties.load(reader);
+        } catch (IOException exception) {
+            PhiLogger.warn("[PerfProbe] could not read perf.properties: " + exception.getMessage());
+            return;
+        }
+
+        enabled = parseBoolean(properties, "perf.enabled", false);
+        windowMs = parseLong(properties, "perf.windowMs", DEFAULT_WINDOW_MS, 5000L, 600000L);
+        warmupMs = parseLong(properties, "perf.warmupMs", DEFAULT_WARMUP_MS, 0L, 60000L);
+        capOverride = (int) parseLong(properties, "perf.capOverride", 0L, 0L, 1000L);
+        autoLoadWorld = properties.getProperty("perf.autoLoadWorld", "").trim();
+        autoLoadWorldName = properties.getProperty("perf.autoLoadWorldName", "").trim();
+        autoExit = parseBoolean(properties, "perf.autoExit", false);
+
+        if (!enabled) {
+            return;
+        }
+
+        if (autoLoadWorldName.isEmpty()) {
+            autoLoadWorldName = autoLoadWorld;
+        }
+
+        PhiLogger.info("[PerfProbe] enabled: windowMs=" + windowMs
+                + ", warmupMs=" + warmupMs
+                + ", capOverride=" + capOverride
+                + ", autoLoadWorld='" + autoLoadWorld + "'"
+                + ", autoExit=" + autoExit);
+    }
+
+    /**
+     * Writes a partial report if the game is closed before the measurement window ends.
+     */
+    @Override
+    public void shutdown() {
+        if (running) {
+            finish("shutdown");
+        }
+    }
+
+    /**
+     * @return true when the probe is enabled by configuration.
+     */
+    public boolean isEnabled() {
+        ensureInitialized();
+        return enabled;
+    }
+
+    /**
+     * @return the configured world frame-rate override, or 0 when the vanilla setting should be used.
+     */
+    public int getCapOverride() {
+        ensureInitialized();
+        return enabled ? capOverride : 0;
+    }
+
+    private void ensureInitialized() {
+        if (!initialized) {
+            init();
+        }
+    }
+
+    /**
+     * Handles the optional auto-load of the benchmark world. Called once per client tick.
+     */
+    public void onTick() {
+        if (!enabled || finished || autoLoadAttempted || autoLoadWorld.isEmpty()) {
+            return;
+        }
+
+        Minecraft minecraft = Minecraft.getMinecraft();
+        if (minecraft.theWorld != null || minecraft.currentScreen == null) {
+            return;
+        }
+
+        String screenName = minecraft.currentScreen.getClass().getName();
+        if (!(minecraft.currentScreen instanceof GuiMainMenu) && !screenName.endsWith("GuiPhiTitleScreen")) {
+            return;
+        }
+
+        autoLoadAttempted = true;
+        PhiLogger.info("[PerfProbe] auto-loading world folder='" + autoLoadWorld
+                + "', name='" + autoLoadWorldName + "'");
+        try {
+            minecraft.launchIntegratedServer(autoLoadWorld, autoLoadWorldName, null);
+        } catch (Throwable throwable) {
+            PhiLogger.error("[PerfProbe] auto-load failed", throwable);
+        }
+    }
+
+    /**
+     * Marks the start of a client frame. Starts the measurement window after the warm-up period.
+     */
+    public void markFrameStart() {
+        if (!enabled || finished) {
+            return;
+        }
+
+        Minecraft minecraft = Minecraft.getMinecraft();
+        if (!running) {
+            if (!canStart(minecraft)) {
+                eligibleSinceNanos = 0L;
+                return;
+            }
+            long now = System.nanoTime();
+            if (eligibleSinceNanos == 0L) {
+                eligibleSinceNanos = now;
+                PhiLogger.info("[PerfProbe] world ready, warming up for " + warmupMs + " ms");
+            }
+            if (now - eligibleSinceNanos < warmupMs * NANOS_PER_MILLI) {
+                return;
+            }
+            startWindow(minecraft, now);
+        }
+
+        if (minecraft.theWorld == null || minecraft.thePlayer == null) {
+            abort("world unloaded");
+            return;
+        }
+        if (minecraft.currentScreen != null) {
+            abort("screen opened: " + minecraft.currentScreen.getClass().getName());
+            return;
+        }
+
+        frameStartNanos = System.nanoTime();
+        frameLogicNanos = 0L;
+        frameRenderNanos = 0L;
+        frameWorldNanos = 0L;
+        frameSetupStart = setupAndDrawCount;
+        frameBlurStart = blurCount;
+    }
+
+    /**
+     * Marks the end of a client frame and stores the sample.
+     */
+    public void markFrameEnd() {
+        if (!enabled || finished || frameStartNanos == 0L) {
+            return;
+        }
+
+        long now = System.nanoTime();
+        long frameDuration = now - frameStartNanos;
+        long frameStart = frameStartNanos;
+        frameStartNanos = 0L;
+
+        if (!running) {
+            return;
+        }
+
+        if (sampleCount >= MAX_SAMPLES) {
+            finish("sample buffer full");
+            return;
+        }
+
+        int index = sampleCount;
+        frameStarts[index] = frameStart;
+        frameDurations[index] = frameDuration;
+        logicDurations[index] = frameLogicNanos;
+        renderDurations[index] = frameRenderNanos;
+        worldDurations[index] = frameWorldNanos;
+
+        long setupDelta = setupAndDrawCount - frameSetupStart;
+        long blurDelta = blurCount - frameBlurStart;
+        if (setupDelta > setupAndDrawMaxPerFrame) {
+            setupAndDrawMaxPerFrame = setupDelta;
+        }
+        if (blurDelta > blurMaxPerFrame) {
+            blurMaxPerFrame = blurDelta;
+        }
+
+        sampleCount++;
+
+        if (now - windowStartNanos >= windowMs * NANOS_PER_MILLI) {
+            finish("window elapsed");
+        }
+    }
+
+    /**
+     * Marks the start of {@code Minecraft.runTick}.
+     */
+    public void markLogicStart() {
+        if (enabled && running) {
+            logicStartNanos = System.nanoTime();
+        }
+    }
+
+    /**
+     * Marks the end of {@code Minecraft.runTick}.
+     */
+    public void markLogicEnd() {
+        if (enabled && running && logicStartNanos != 0L) {
+            frameLogicNanos += System.nanoTime() - logicStartNanos;
+            logicStartNanos = 0L;
+        }
+    }
+
+    /**
+     * Marks the start of {@code EntityRenderer.updateCameraAndRender}.
+     */
+    public void markRenderStart() {
+        if (enabled && running) {
+            renderStartNanos = System.nanoTime();
+        }
+    }
+
+    /**
+     * Marks the end of {@code EntityRenderer.updateCameraAndRender}.
+     */
+    public void markRenderEnd() {
+        if (enabled && running && renderStartNanos != 0L) {
+            frameRenderNanos += System.nanoTime() - renderStartNanos;
+            renderStartNanos = 0L;
+        }
+    }
+
+    /**
+     * Marks the start of {@code EntityRenderer.renderWorld}.
+     */
+    public void markWorldStart() {
+        if (enabled && running) {
+            worldStartNanos = System.nanoTime();
+        }
+    }
+
+    /**
+     * Marks the end of {@code EntityRenderer.renderWorld}.
+     */
+    public void markWorldEnd() {
+        if (enabled && running && worldStartNanos != 0L) {
+            frameWorldNanos += System.nanoTime() - worldStartNanos;
+            worldStartNanos = 0L;
+        }
+    }
+
+    /**
+     * Counts one NanoVG {@code setupAndDraw} invocation in the current frame.
+     */
+    public void countSetupAndDraw() {
+        if (enabled && running) {
+            setupAndDrawCount++;
+        }
+    }
+
+    /**
+     * Counts one blur invocation in the current frame.
+     */
+    public void countBlur() {
+        if (enabled && running) {
+            blurCount++;
+        }
+    }
+
+    private boolean canStart(Minecraft minecraft) {
+        if (minecraft.theWorld == null || minecraft.thePlayer == null) {
+            return false;
+        }
+        if (minecraft.currentScreen != null) {
+            return false;
+        }
+        if (minecraft.displayWidth <= 0 || minecraft.displayHeight <= 0) {
+            return false;
+        }
+        return minecraft.thePlayer.ticksExisted >= 20;
+    }
+
+    private void startWindow(Minecraft minecraft, long now) {
+        ensureBuffers();
+        sampleCount = 0;
+        setupAndDrawCount = 0L;
+        blurCount = 0L;
+        setupAndDrawMaxPerFrame = 0L;
+        blurMaxPerFrame = 0L;
+        frameSetupStart = 0L;
+        frameBlurStart = 0L;
+        windowStartNanos = now;
+        running = true;
+
+        GcSnapshot snapshot = readGc();
+        gcCountStart = snapshot.count;
+        gcTimeStart = snapshot.time;
+
+        EntityPlayer player = minecraft.thePlayer;
+        startX = player.posX;
+        startY = player.posY;
+        startZ = player.posZ;
+        startYaw = player.rotationYaw;
+        startPitch = player.rotationPitch;
+        startDimension = player.dimension;
+
+        PhiLogger.info("[PerfProbe] window started: world='" + minecraft.theWorld.getWorldInfo().getWorldName()
+                + "', pos=" + format(startX) + "," + format(startY) + "," + format(startZ)
+                + ", yaw=" + format(startYaw) + ", pitch=" + format(startPitch)
+                + ", dimension=" + startDimension
+                + ", windowMs=" + windowMs
+                + ", capOverride=" + capOverride);
+    }
+
+    private void ensureBuffers() {
+        if (frameStarts != null) {
+            return;
+        }
+        frameStarts = new long[MAX_SAMPLES];
+        frameDurations = new long[MAX_SAMPLES];
+        logicDurations = new long[MAX_SAMPLES];
+        renderDurations = new long[MAX_SAMPLES];
+        worldDurations = new long[MAX_SAMPLES];
+    }
+
+    private void abort(String reason) {
+        if (finished) {
+            return;
+        }
+        running = false;
+        finished = true;
+        PhiLogger.warn("[PerfProbe] aborted: " + reason + " (no benchmark report)");
+        if (autoExit) {
+            PhiLogger.info("[PerfProbe] autoExit enabled, shutting down Minecraft");
+            Minecraft.getMinecraft().shutdown();
+        }
+    }
+
+    private void finish(String reason) {
+        if (finished) {
+            return;
+        }
+        running = false;
+        finished = true;
+        writeReport(reason);
+        if (autoExit) {
+            PhiLogger.info("[PerfProbe] autoExit enabled, shutting down Minecraft");
+            Minecraft.getMinecraft().shutdown();
+        }
+    }
+
+    private void writeReport(String reason) {
+        try {
+            if (sampleCount == 0) {
+                PhiLogger.warn("[PerfProbe] no samples collected, report skipped");
+                return;
+            }
+
+            Minecraft minecraft = Minecraft.getMinecraft();
+            EntityPlayer player = minecraft.thePlayer;
+            World world = minecraft.theWorld;
+            endX = player != null ? player.posX : startX;
+            endY = player != null ? player.posY : startY;
+            endZ = player != null ? player.posZ : startZ;
+
+            GcSnapshot snapshot = readGc();
+            gcCountEnd = snapshot.count;
+            gcTimeEnd = snapshot.time;
+
+            int count = sampleCount;
+            long[] sortedFrames = Arrays.copyOf(frameDurations, count);
+            Arrays.sort(sortedFrames);
+
+            long elapsedNanos = count > 1 ? frameStarts[count - 1] - frameStarts[0] : 0L;
+            double elapsedSeconds = elapsedNanos / 1.0E9D;
+            double averageFps = elapsedSeconds > 0.0D ? (count - 1) / elapsedSeconds : 0.0D;
+            double averageFrameMs = average(frameDurations, count) / 1.0E6D;
+            double minFrameMs = sortedFrames[0] / 1.0E6D;
+            double maxFrameMs = sortedFrames[count - 1] / 1.0E6D;
+            int p95Index = Math.min(count - 1, (int) Math.ceil(count * 0.95D) - 1);
+            double p95FrameMs = sortedFrames[p95Index] / 1.0E6D;
+
+            int lowCount = Math.max(1, count / 100);
+            long slowestSum = 0L;
+            for (int index = count - lowCount; index < count; index++) {
+                slowestSum += sortedFrames[index];
+            }
+            double onePercentLowFps = slowestSum > 0L ? lowCount * 1.0E9D / slowestSum : 0.0D;
+
+            double averageLogicMs = average(logicDurations, count) / 1.0E6D;
+            double averageRenderMs = average(renderDurations, count) / 1.0E6D;
+            double averageWorldMs = average(worldDurations, count) / 1.0E6D;
+            double averageGuiMs = Math.max(0.0D, averageRenderMs - averageWorldMs);
+            double averageUnaccountedMs = averageFrameMs - averageLogicMs - averageRenderMs;
+
+            long gcCount = Math.max(0L, gcCountEnd - gcCountStart);
+            long gcTimeMs = Math.max(0L, gcTimeEnd - gcTimeStart);
+            double gcAveragePauseMs = gcCount > 0L ? (double) gcTimeMs / gcCount : 0.0D;
+
+            double setupAverage = count > 0 ? (double) setupAndDrawCount / count : 0.0D;
+            double blurAverage = count > 0 ? (double) blurCount / count : 0.0D;
+            double moved = distance(startX, startY, startZ, endX, endY, endZ);
+
+            StringBuilder report = new StringBuilder(4096);
+            line(report, "=== PHASE 0 PERF PROBE REPORT ===");
+            line(report, "finishReason=" + reason);
+            line(report, "timestamp=" + new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(new Date()));
+            line(report, "optifine=" + (OptiFineCompat.isLoaded() ? OptiFineCompat.getVersion() : "not detected"));
+            line(report, "os=" + System.getProperty("os.name") + " " + System.getProperty("os.arch"));
+            line(report, "java=" + System.getProperty("java.version") + " (" + System.getProperty("java.vm.name") + ")");
+            line(report, "cpuCores=" + Runtime.getRuntime().availableProcessors());
+            line(report, "maxMemoryMb=" + (Runtime.getRuntime().maxMemory() / (1024L * 1024L)));
+            line(report, "display=" + minecraft.displayWidth + "x" + minecraft.displayHeight
+                    + " fullscreen=" + Display.isFullscreen()
+                    + " guiScale=" + minecraft.gameSettings.guiScale
+                    + " renderDistance=" + minecraft.gameSettings.renderDistanceChunks);
+            line(report, "settings=fpsCapSetting=" + minecraft.gameSettings.limitFramerate
+                    + " vsync=" + minecraft.gameSettings.enableVsync
+                    + " vbo=" + minecraft.gameSettings.useVbo
+                    + " fancyGraphics=" + minecraft.gameSettings.fancyGraphics);
+            line(report, "scene.worldFolder=" + autoLoadWorld);
+            if (world != null) {
+                line(report, "scene.worldName=" + world.getWorldInfo().getWorldName()
+                        + " seed=" + world.getWorldInfo().getSeed()
+                        + " gameType=" + world.getWorldInfo().getGameType().getID()
+                        + " worldTime=" + world.getWorldInfo().getWorldTime()
+                        + " raining=" + world.getWorldInfo().isRaining()
+                        + " thundering=" + world.getWorldInfo().isThundering());
+            }
+            line(report, "scene.startPos=" + format(startX) + "," + format(startY) + "," + format(startZ)
+                    + " yaw=" + format(startYaw) + " pitch=" + format(startPitch)
+                    + " dimension=" + startDimension);
+            line(report, "scene.endPos=" + format(endX) + "," + format(endY) + "," + format(endZ)
+                    + " movedBlocks=" + format(moved));
+            line(report, "windowMs=" + windowMs + " samples=" + count);
+            line(report, "frame.avgFps=" + format(averageFps));
+            line(report, "frame.avgMs=" + format(averageFrameMs)
+                    + " p95Ms=" + format(p95FrameMs)
+                    + " minMs=" + format(minFrameMs)
+                    + " maxMs=" + format(maxFrameMs));
+            line(report, "frame.1pctLowFps=" + format(onePercentLowFps));
+            line(report, "logic.avgMs=" + format(averageLogicMs));
+            line(report, "render.avgMs=" + format(averageRenderMs));
+            line(report, "world.avgMs=" + format(averageWorldMs));
+            line(report, "gui.avgMs=" + format(averageGuiMs));
+            line(report, "frame.unaccountedAvgMs=" + format(averageUnaccountedMs));
+            line(report, "gui.setupAndDrawAvg=" + format(setupAverage)
+                    + " max=" + setupAndDrawMaxPerFrame);
+            line(report, "gui.blurAvg=" + format(blurAverage)
+                    + " max=" + blurMaxPerFrame);
+            line(report, "gc.count=" + gcCount + " gc.timeMs=" + gcTimeMs
+                    + " gc.avgPauseMs=" + format(gcAveragePauseMs));
+            line(report, "note=frame durations include the fps limiter wait; logic/render/world/gui are active sections.");
+            line(report, "=== END PHASE 0 REPORT ===");
+
+            String text = report.toString();
+            for (String reportLine : text.split("\\r?\\n")) {
+                PhiLogger.info("[PerfProbe] " + reportLine);
+            }
+
+            File directory = new File(PhiPaths.clientDir(), "perf");
+            if (!directory.isDirectory() && !directory.mkdirs()) {
+                PhiLogger.warn("[PerfProbe] could not create report directory: " + directory.getAbsolutePath());
+                return;
+            }
+            String suffix = capOverride > 0 ? "cap" + capOverride : "default";
+            String fileName = "phase0-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date())
+                    + "-" + suffix + ".txt";
+            File reportFile = new File(directory, fileName);
+            try (Writer writer = new OutputStreamWriter(new FileOutputStream(reportFile), StandardCharsets.UTF_8)) {
+                writer.write(text);
+            }
+            PhiLogger.info("[PerfProbe] report written to " + reportFile.getAbsolutePath());
+        } catch (Throwable throwable) {
+            PhiLogger.error("[PerfProbe] failed to write report", throwable);
+        }
+    }
+
+    private static long average(long[] values, int count) {
+        if (count <= 0) {
+            return 0L;
+        }
+        long sum = 0L;
+        for (int index = 0; index < count; index++) {
+            sum += values[index];
+        }
+        return sum / count;
+    }
+
+    private static double distance(double x1, double y1, double z1, double x2, double y2, double z2) {
+        double dx = x2 - x1;
+        double dy = y2 - y1;
+        double dz = z2 - z1;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    private static void line(StringBuilder builder, String text) {
+        builder.append(text).append('\n');
+    }
+
+    private static String format(double value) {
+        return String.format(Locale.US, "%.3f", value);
+    }
+
+    private static GcSnapshot readGc() {
+        long count = 0L;
+        long time = 0L;
+        List<GarbageCollectorMXBean> beans = ManagementFactory.getGarbageCollectorMXBeans();
+        for (GarbageCollectorMXBean bean : beans) {
+            count += Math.max(0L, bean.getCollectionCount());
+            time += Math.max(0L, bean.getCollectionTime());
+        }
+        return new GcSnapshot(count, time);
+    }
+
+    private static boolean parseBoolean(Properties properties, String key, boolean fallback) {
+        String raw = properties.getProperty(key);
+        if (raw == null) {
+            return fallback;
+        }
+        return "true".equalsIgnoreCase(raw.trim());
+    }
+
+    private static long parseLong(Properties properties, String key, long fallback, long min, long max) {
+        String raw = properties.getProperty(key);
+        if (raw == null) {
+            return fallback;
+        }
+        try {
+            long value = Long.parseLong(raw.trim());
+            return Math.max(min, Math.min(max, value));
+        } catch (NumberFormatException exception) {
+            PhiLogger.warn("[PerfProbe] invalid " + key + "='" + raw + "', using " + fallback);
+            return fallback;
+        }
+    }
+
+    private static final class GcSnapshot {
+        private final long count;
+        private final long time;
+
+        private GcSnapshot(long count, long time) {
+            this.count = count;
+            this.time = time;
+        }
+    }
+}

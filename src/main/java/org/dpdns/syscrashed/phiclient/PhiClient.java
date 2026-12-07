@@ -13,6 +13,7 @@ import org.dpdns.syscrashed.phiclient.i18n.PhiLanguageConfig;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 import org.dpdns.syscrashed.phiclient.management.event.EventBusHolder;
 import org.dpdns.syscrashed.phiclient.management.event.EventManager;
+import org.dpdns.syscrashed.phiclient.management.perf.PhiPerfProbe;
 
 /**
  * PhiClient singleton - the orchestration center for business-logic initialization
@@ -127,6 +128,12 @@ public final class PhiClient {
         // i18n: language tables and the persisted selection must be ready before the GUI builds
         // its first frame, so every category/component can resolve its keys from the start.
         PhiI18n.init();
+
+        // Phase 0 performance probe: disabled unless PhiClient/perf.properties enables it. It only
+        // measures and never changes rendering behaviour; mount it before the GUI so the first
+        // benchmark frame can already see the configured cap override.
+        registerService(PhiPerfProbe.class, PhiPerfProbe.get());
+        getService(PhiPerfProbe.class).init();
 
         // Accounts: the persisted offline account must replace the launcher session before the
         // first frame (and any world or server) ever reads it. A first launch starts with an empty
