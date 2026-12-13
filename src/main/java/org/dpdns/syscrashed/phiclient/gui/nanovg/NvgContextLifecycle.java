@@ -130,6 +130,8 @@ public final class NvgContextLifecycle {
 
             this.ready = true;
             PhiLogger.info("NanoVG context created: 0x" + Long.toHexString(this.context));
+            PhiLogger.info("OpenGL vendor: " + glString(GL11.GL_VENDOR));
+            PhiLogger.info("OpenGL renderer: " + glString(GL11.GL_RENDERER));
         } catch (Throwable t) {
             this.failed = true;
             this.context = 0L;
@@ -245,5 +247,10 @@ public final class NvgContextLifecycle {
             GL11.glPopClientAttrib();
             GL11.glPopAttrib();
         }
+    }
+
+    private static String glString(int name) {
+        String value = GL11.glGetString(name);
+        return value == null ? "<unknown>" : value;
     }
 }

@@ -40,6 +40,10 @@ if not defined JAVA_PATH (
     exit /b 1
 )
 
+:: Mark the actual Java executable as high-performance before it is started. The GPU choice is
+:: made when the process creates its OpenGL context, so this must happen before the launch below.
+call :configureGpuPreference
+
 :: Java launch parameters
 set LAUNCH_ARGS=
 set LAUNCH_ARGS=%LAUNCH_ARGS% -Xmx%MEMORY%G
@@ -146,4 +150,96 @@ set "CAND=%~1\java.exe"
 "%CAND%" -version >"%PC_JV%" 2>&1
 findstr /c:"1.8" "%PC_JV%" >nul
 if not errorlevel 1 set "JAVA_PATH=%~1\%JAVA_EXEC%"
+goto :eof
+
+:: Configure the Windows per-application GPU preference before the JVM starts.
+:: The preference is keyed by the full path of the actual Java executable, so it
+:: covers both the bundled runtime and a fallback Java 8 installation.
+:configureGpuPreference
+set "GPU_KEY=HKCU\Software\Microsoft\DirectX\UserGpuPreferences"
+set "GPU_MARKER=%CD%\game\PhiClient\gpu-preference.choice"
+
+if not exist "%CD%\game\PhiClient" mkdir "%CD%\game\PhiClient" >nul 2>&1
+
+set "WIN_MAJOR="
+for /f "tokens=4 delims=. " %%v in ('ver') do set "WIN_MAJOR=%%v"
+if not defined WIN_MAJOR goto :eof
+if %WIN_MAJOR% LSS 10 (
+    echo [PhiClient] Windows 10 or newer is required for GPU preference; skipping.
+    goto :eof
+)
+
+set "GPU_CHOICE="
+if exist "%GPU_MARKER%" set /p GPU_CHOICE=<"%GPU_MARKER%"
+if /i "%GPU_CHOICE%"=="accept" goto :gpuApply
+if /i "%GPU_CHOICE%"=="decline" goto :gpuSkip
+
+choice /C YN /N /M "[PhiClient] Use high-performance GPU preference for this Java executable? [Y/N]: "
+if "%ERRORLEVEL%"=="1" goto :gpuAccept
+if "%ERRORLEVEL%"=="2" goto :gpuDecline
+goto :gpuSkip
+
+:gpuAccept
+>"%GPU_MARKER%" echo accept
+goto :gpuApply
+
+:gpuDecline
+>"%GPU_MARKER%" echo decline
+echo [PhiClient] GPU preference declined. Delete "%GPU_MARKER%" to ask again.
+goto :eof
+
+:gpuApply
+set "JAVA_FULL="
+if exist "%JAVA_PATH%" set "JAVA_FULL=%JAVA_PATH%"
+if not defined JAVA_FULL for /f "delims=" %%J in ('where "%JAVA_EXEC%" 2^>nul') do if not defined JAVA_FULL set "JAVA_FULL=%%J"
+if not defined JAVA_FULL (
+    echo [PhiClient] WARNING: Could not resolve the Java executable; GPU preference skipped.
+    goto :eof
+)
+for %%J in ("%JAVA_FULL%") do set "JAVA_FULL=%%~fJ"
+
+set "GPU_LINE="
+reg query "%GPU_KEY%" /v "%JAVA_FULL%" >nul 2>&1
+if not errorlevel 1 (
+    for /f "delims=" %%L in ('reg query "%GPU_KEY%" /v "%JAVA_FULL%" 2^>nul ^| findstr /i "REG_SZ"') do set "GPU_LINE=%%L"
+    if not defined GPU_LINE (
+        echo [PhiClient] WARNING: Existing GPU preference for "%JAVA_FULL%" has an unsupported format; skipping.
+        goto :eof
+    )
+)
+
+set "GPU_DATA="
+if defined GPU_LINE set "GPU_DATA=!GPU_LINE:*REG_SZ=!"
+for /f "tokens=* delims= " %%D in ("!GPU_DATA!") do set "GPU_DATA=%%D"
+set "GPU_DATA=!GPU_DATA: =!"
+
+:: Rebuild the semicolon-separated preference list, dropping any old GpuPreference field
+:: and preserving the remaining fields (for example AutoHDREnable=1).
+set "GPU_NEW="
+set "GPU_REST=!GPU_DATA!"
+:gpuFieldLoop
+if not defined GPU_REST goto :gpuFieldsDone
+set "GPU_FIELD="
+for /f "tokens=1,* delims=;" %%A in ("!GPU_REST!") do (
+    set "GPU_FIELD=%%A"
+    set "GPU_REST=%%B"
+)
+if not defined GPU_FIELD goto :gpuFieldsDone
+for /f "tokens=1,* delims==" %%K in ("!GPU_FIELD!") do (
+    if /i not "%%K"=="GpuPreference" set "GPU_NEW=!GPU_NEW!%%K=%%L;"
+)
+goto :gpuFieldLoop
+
+:gpuFieldsDone
+set "GPU_DATA=!GPU_NEW!GpuPreference=2;"
+
+reg add "%GPU_KEY%" /v "%JAVA_FULL%" /t REG_SZ /d "!GPU_DATA!" /f >nul 2>&1
+if errorlevel 1 (
+    echo [PhiClient] WARNING: Failed to write the high-performance GPU preference; continuing.
+) else (
+    echo [PhiClient] High-performance GPU preference enabled for "%JAVA_FULL%".
+)
+goto :eof
+
+:gpuSkip
 goto :eof
