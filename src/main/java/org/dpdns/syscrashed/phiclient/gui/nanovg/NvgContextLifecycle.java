@@ -5,6 +5,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Font;
@@ -49,6 +51,8 @@ import net.minecraft.client.gui.ScaledResolution;
  * code can use the GuiScreen {@code width / height} coordinate space directly.</p>
  */
 public final class NvgContextLifecycle {
+
+    private static final Logger LOGGER = LogManager.getLogger("PhiClient/NanoVG");
 
     /** {@code GL_CLIENT_ALL_ATTRIB_BITS}: LWJGL 2 does not expose this constant in GL11, so it is hard-coded from gl.h. */
     private static final int GL_CLIENT_ALL_ATTRIB_BITS = 0xFFFFFFFF;
@@ -130,8 +134,8 @@ public final class NvgContextLifecycle {
 
             this.ready = true;
             PhiLogger.info("NanoVG context created: 0x" + Long.toHexString(this.context));
-            PhiLogger.info("OpenGL vendor: " + glString(GL11.GL_VENDOR));
-            PhiLogger.info("OpenGL renderer: " + glString(GL11.GL_RENDERER));
+            LOGGER.info("OpenGL vendor: {}", glString(GL11.GL_VENDOR));
+            LOGGER.info("OpenGL renderer: {}", glString(GL11.GL_RENDERER));
         } catch (Throwable t) {
             this.failed = true;
             this.context = 0L;

@@ -210,8 +210,8 @@ if not errorlevel 1 (
 
 set "GPU_DATA="
 if defined GPU_LINE set "GPU_DATA=!GPU_LINE:*REG_SZ=!"
-for /f "tokens=* delims= " %%D in ("!GPU_DATA!") do set "GPU_DATA=%%D"
-set "GPU_DATA=!GPU_DATA: =!"
+if defined GPU_DATA for /f "tokens=* delims= " %%D in ("!GPU_DATA!") do set "GPU_DATA=%%D"
+if defined GPU_DATA set "GPU_DATA=!GPU_DATA: =!"
 
 :: Rebuild the semicolon-separated preference list, dropping any old GpuPreference field
 :: and preserving the remaining fields (for example AutoHDREnable=1).
@@ -226,7 +226,7 @@ for /f "tokens=1,* delims=;" %%A in ("!GPU_REST!") do (
 )
 if not defined GPU_FIELD goto :gpuFieldsDone
 for /f "tokens=1,* delims==" %%K in ("!GPU_FIELD!") do (
-    if /i not "%%K"=="GpuPreference" set "GPU_NEW=!GPU_NEW!%%K=%%L;"
+    if not "%%K"=="" if /i not "%%K"=="GpuPreference" set "GPU_NEW=!GPU_NEW!%%K=%%L;"
 )
 goto :gpuFieldLoop
 
