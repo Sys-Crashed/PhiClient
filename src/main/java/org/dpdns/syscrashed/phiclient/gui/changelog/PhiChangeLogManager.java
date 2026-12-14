@@ -26,6 +26,13 @@ public final class PhiChangeLogManager {
         // Only i18n keys are stored here (resolved lazily in the current language); the manager
         // must not touch the i18n tables at construction time, since the singleton may be created
         // before PhiI18n.init().
+        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.IMPROVED, "changelog.entry.13"));
+        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.IMPROVED, "changelog.entry.14"));
+        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.IMPROVED, "changelog.entry.15"));
+        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.IMPROVED, "changelog.entry.16"));
+        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.ADDED, "changelog.entry.17"));
+        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.FIXED, "changelog.entry.18"));
+        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.CHANGED, "changelog.entry.19"));
         this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.ADDED, "changelog.entry.1"));
         this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.ADDED, "changelog.entry.2"));
         this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.ADDED, "changelog.entry.3"));

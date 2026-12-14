@@ -130,6 +130,13 @@ changelog.entry.9=单行输入框随光标横向滚动，F11 全屏快捷键恢�
 changelog.entry.10=账号面板布局、离线图标居中与纹理缓存问题修复
 changelog.entry.11=首启不再自动播种默认账号，需先创建离线账号才能进入游戏
 changelog.entry.12=packageRelease 仅打包发布内容，产物改为 PhiClient-v0.1.0-windows-64x.zip
+changelog.entry.13=v0.2.0 性能版：降低世界与渲染开销，帧时间更稳定
+changelog.entry.14=实体遮挡剔除默认开启：被遮挡的实体跳过模型渲染
+changelog.entry.15=缓存 GUI 文本排版、图片时间戳、ScaledResolution、着色器查找与 ChangeLog 行
+changelog.entry.16=事件分发改用绑定的 MethodHandle，并保留反射回退
+changelog.entry.17=新增粒子 60Hz 限频、VisGraph 限深与区块更新延迟实验开关（默认关闭）
+changelog.entry.18=启动器请求 Windows 高性能 GPU，并记录实际 OpenGL 渲染器
+changelog.entry.19=强制开启 VBO，世界帧率不设上限、GUI 上限 60 FPS；性能探针仅被动观测
 
 # Tips (exactly 8 entries)
 tips.1=支持开发 - 赞助链接即将上线。

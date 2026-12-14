@@ -131,6 +131,13 @@ changelog.entry.9=Text fields now scroll with the caret; the F11 fullscreen shor
 changelog.entry.10=Fixed account panel layout, centred offline icon and texture cache issues
 changelog.entry.11=No default account on first launch; create an offline account before entering the game
 changelog.entry.12=packageRelease bundles release files only; output renamed to PhiClient-v0.1.0-windows-64x.zip
+changelog.entry.13=v0.2.0 performance release: lower world/render overhead and more stable frame times
+changelog.entry.14=Entity occlusion culling enabled by default: hidden living entities skip model rendering
+changelog.entry.15=Cached GUI text layout, image stamps, ScaledResolution, shader lookups and ChangeLog rows
+changelog.entry.16=Event dispatch now uses bound MethodHandles with reflection fallback
+changelog.entry.17=Added experimental particle 60 Hz cap, VisGraph depth limit and chunk rebuild delay (off by default)
+changelog.entry.18=Launcher requests the Windows high-performance GPU and logs the active OpenGL renderer
+changelog.entry.19=VBO forced on, world FPS uncapped and GUI capped at 60 FPS; performance probe is passive-only
 
 # Tips (exactly 8 entries)
 tips.1=Support the development - the donation link is coming soon.

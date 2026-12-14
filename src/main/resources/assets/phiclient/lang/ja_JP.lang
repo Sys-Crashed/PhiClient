@@ -130,6 +130,13 @@ changelog.entry.9=テキスト入力欄がキャレットに追従して横ス�
 changelog.entry.10=アカウントパネルのレイアウト、オフラインアイコンの中央寄せ、テクスチャキャッシュの問題を修正
 changelog.entry.11=初回起動時に既定アカウントを作らず、ゲーム開始前にオフラインアカウントの作成が必要
 changelog.entry.12=packageRelease がリリース対象のみを梱包し、出力名を PhiClient-v0.1.0-windows-64x.zip に変更
+changelog.entry.13=v0.2.0 パフォーマンス版：ワールドと描画の負荷を下げ、フレームタイムを安定化
+changelog.entry.14=エンティティ遮蔽カリングを既定で有効化：遮蔽されたエンティティのモデル描画を省略
+changelog.entry.15=GUI テキストのレイアウト、画像スタンプ、ScaledResolution、シェーダー参照、ChangeLog 行をキャッシュ
+changelog.entry.16=イベント配信をバインド済み MethodHandle に変更し、リフレクションのフォールバックを保持
+changelog.entry.17=パーティクル 60Hz 制限、VisGraph 深さ制限、チャンク更新遅延の実験スイッチを追加（既定はオフ）
+changelog.entry.18=ランチャーが Windows の高パフォーマンス GPU を要求し、使用中の OpenGL レンダラーをログに記録
+changelog.entry.19=VBO を強制有効化し、ワールド FPS は上限なし、GUI は 60 FPS 上限。パフォーマンスプローブは観測専用
 
 # Tips (exactly 8 entries)
 tips.1=開発をサポートしてください - 寄付リンクは近日公開です。
