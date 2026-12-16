@@ -7,6 +7,8 @@
         "MixinMinecraft",
         "MixinMinecraftPerformance",
         "MixinEntityRenderer",
+        "MixinEntityRendererGamma",
+        "MixinOptiFineCustomColors",
         "MixinGuiPhiHub",
         "MixinVisGraph",
         "MixinRenderGlobal",

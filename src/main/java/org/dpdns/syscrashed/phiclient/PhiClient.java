@@ -13,6 +13,7 @@ import org.dpdns.syscrashed.phiclient.i18n.PhiLanguageConfig;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 import org.dpdns.syscrashed.phiclient.management.event.EventBusHolder;
 import org.dpdns.syscrashed.phiclient.management.event.EventManager;
+import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
 import org.dpdns.syscrashed.phiclient.management.perf.PhiPerfProbe;
 import org.dpdns.syscrashed.phiclient.management.render.PhiEntityCulling;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiPerformanceConfig;
@@ -49,6 +50,7 @@ public final class PhiClient {
 
     private final EventManager eventManager = new EventManager();
     private final PhiGuiManager guiManager = new PhiGuiManager();
+    private final PhiModuleManager moduleManager = new PhiModuleManager(this.eventManager);
 
     /** Managers registered for lifecycle management, in registration order. */
     private final Map<Class<?>, PhiLifecycle> services = new LinkedHashMap<Class<?>, PhiLifecycle>();
@@ -80,6 +82,13 @@ public final class PhiClient {
      */
     public PhiGuiManager getGuiManager() {
         return guiManager;
+    }
+
+    /**
+     * @return the module registry and lifecycle manager.
+     */
+    public PhiModuleManager getModuleManager() {
+        return this.moduleManager;
     }
 
     /**
@@ -149,6 +158,12 @@ public final class PhiClient {
         // until the player creates one (see PhiAccountManager).
         registerService(PhiAccountManager.class, new PhiAccountManager());
         getService(PhiAccountManager.class).init();
+
+        // Modules: restore switches, functional settings and HUD geometry before the GUI can read
+        // the registry. Active modules register their event listeners during init; no NanoVG class
+        // is touched here.
+        registerService(PhiModuleManager.class, this.moduleManager);
+        getService(PhiModuleManager.class).init();
 
         // GUI subsystem: NanoVG context + central screen (toggled with Right-Shift).
         registerService(PhiGuiManager.class, guiManager);
