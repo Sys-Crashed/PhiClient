@@ -1,2 +1,15 @@
 docs/
 AGENTS.md
+AGENTS.override.md
+CLAUDE.md
+GEMINI.md
+.agents/
+.claude/
+.codebuddy/
+.codex/
+.cursor/
+.clinerules
+.cursorrules
+.gemini/
+.windsurfrules
+.github/copilot-instructions.md
