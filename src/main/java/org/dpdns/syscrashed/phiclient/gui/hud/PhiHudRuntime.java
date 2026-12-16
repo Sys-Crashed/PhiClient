@@ -19,6 +19,7 @@ import org.dpdns.syscrashed.phiclient.management.module.PhiModule;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
 import org.dpdns.syscrashed.phiclient.management.module.impl.CpsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.FpsModule;
+import org.dpdns.syscrashed.phiclient.management.module.impl.KeyStrokeModule;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
@@ -127,6 +128,11 @@ public final class PhiHudRuntime implements PhiLifecycle {
         PhiModule cps = this.modules.getModule(CpsModule.ID);
         if (cps instanceof CpsModule) {
             this.addRenderer(CpsModule.ID, new CpsHudRenderer((CpsModule) cps));
+        }
+        PhiModule keyStroke = this.modules.getModule(KeyStrokeModule.ID);
+        if (keyStroke instanceof KeyStrokeModule) {
+            this.addRenderer(KeyStrokeModule.ID,
+                    new KeyStrokeHudRenderer((KeyStrokeModule) keyStroke));
         }
     }
 

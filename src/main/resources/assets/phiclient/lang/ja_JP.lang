@@ -75,6 +75,7 @@ setting.keystroke.showSpace.description=移動キーの下にスペースキー�
 hud.fps.label=%d FPS
 hud.cps.both=%d | %d CPS
 hud.cps.left=%d CPS
+hud.keystroke.unbound=なし
 
 # Shared statuses
 status.active=動作中

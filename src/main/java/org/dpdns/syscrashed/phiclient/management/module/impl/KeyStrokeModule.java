@@ -8,8 +8,9 @@ import org.dpdns.syscrashed.phiclient.management.module.setting.PhiBooleanSettin
  * Built-in KeyStroke display module definition (package
  * {@code org.dpdns.syscrashed.phiclient.management.module.impl}).
  *
- * <p>Checkpoint C1 registers the module and its persisted setting; key polling and HUD rendering
- * are connected in checkpoint C5.</p>
+ * <p>The module owns the optional space-bar setting. Its HUD renderer reads the live movement and
+ * jump bindings on demand, so rebinding keys updates both labels and highlights without restarting
+ * the module.</p>
  */
 public final class KeyStrokeModule extends PhiModule {
 
