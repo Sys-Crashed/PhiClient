@@ -17,6 +17,7 @@ import org.dpdns.syscrashed.phiclient.management.hud.PhiHudCatalog;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudPlacement;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModule;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
+import org.dpdns.syscrashed.phiclient.management.module.impl.CpsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.FpsModule;
 
 import net.minecraft.client.Minecraft;
@@ -122,6 +123,10 @@ public final class PhiHudRuntime implements PhiLifecycle {
         PhiModule fps = this.modules.getModule(FpsModule.ID);
         if (fps instanceof FpsModule) {
             this.addRenderer(FpsModule.ID, new FpsHudRenderer((FpsModule) fps));
+        }
+        PhiModule cps = this.modules.getModule(CpsModule.ID);
+        if (cps instanceof CpsModule) {
+            this.addRenderer(CpsModule.ID, new CpsHudRenderer((CpsModule) cps));
         }
     }
 

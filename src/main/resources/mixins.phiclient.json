@@ -6,6 +6,7 @@
     "mixins": [
         "MixinMinecraft",
         "MixinMinecraftPerformance",
+        "MixinMinecraftMouse",
         "MixinEntityRenderer",
         "MixinEntityRendererGamma",
         "MixinOptiFineCustomColors",
