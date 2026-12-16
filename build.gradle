@@ -202,6 +202,77 @@ afterEvaluate {
     }
 }
 
+// ---- High-performance GPU preference for Gradle JVM launch tasks ----
+// start.bat only marks its own bundled javaw.exe. Gradle's runClient and runRelease tasks launch
+// another Java executable, so their executable needs the same Windows per-application preference.
+def isWindowsForGpu = System.getProperty('os.name').toLowerCase().contains('windows')
+def gradleJavaExecutable = new File(System.getProperty('java.home'),
+        'bin/' + (isWindowsForGpu ? 'java.exe' : 'java'))
+def userGpuPreferencesKey = 'HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences'
+
+def requestHighPerformanceGpu = { File executable ->
+    if (!isWindowsForGpu) {
+        return
+    }
+    if (executable == null || !executable.isFile()) {
+        logger.warn("[PhiClient] Java executable not found; GPU preference skipped: ${executable}")
+        return
+    }
+
+    def executablePath = executable.canonicalPath
+    def existing = ''
+    try {
+        def query = new ProcessBuilder('reg.exe', 'query', userGpuPreferencesKey,
+                '/v', executablePath).redirectErrorStream(true).start()
+        def output = query.inputStream.getText()
+        query.waitFor()
+        if (query.exitValue() == 0) {
+            def line = output.readLines().find { it.contains('REG_SZ') }
+            if (line != null) {
+                existing = line.substring(line.indexOf('REG_SZ') + 'REG_SZ'.length()).trim()
+            }
+        }
+    } catch (Exception exception) {
+        logger.warn("[PhiClient] Could not read existing GPU preference: ${exception.message}")
+    }
+
+    def data = new StringBuilder()
+    existing.split(';').each { field ->
+        def trimmed = field.trim()
+        if (trimmed && !trimmed.toLowerCase().startsWith('gpupreference=')) {
+            data.append(trimmed).append(';')
+        }
+    }
+    data.append('GpuPreference=2;')
+
+    try {
+        def add = new ProcessBuilder('reg.exe', 'add', userGpuPreferencesKey, '/v', executablePath,
+                '/t', 'REG_SZ', '/d', data.toString(), '/f').redirectErrorStream(true).start()
+        def output = add.inputStream.getText()
+        if (add.waitFor() == 0) {
+            logger.lifecycle("[PhiClient] High-performance GPU preference enabled for ${executablePath}")
+        } else {
+            logger.warn("[PhiClient] Failed to write high-performance GPU preference for ${executablePath}: ${output.trim()}")
+        }
+    } catch (Exception exception) {
+        logger.warn("[PhiClient] Failed to write high-performance GPU preference: ${exception.message}")
+    }
+}
+
+task preferHighPerformanceGpu {
+    description = 'Marks the Java executable used by Gradle game tasks as high-performance on Windows.'
+    doLast {
+        requestHighPerformanceGpu(gradleJavaExecutable)
+    }
+}
+
+afterEvaluate {
+    tasks.runClient {
+        dependsOn preferHighPerformanceGpu
+        executable = gradleJavaExecutable.absolutePath
+    }
+}
+
 // ---- 自启动发布包（解压即跑 start.bat，不依赖任何第三方启动器）----
 // 为什么要自带启动配置：OptiFine 只有在「父加载器（系统 classpath）能看到它的 jar」时才找得到自己
 // （见 OptiFineProvisioner/OptiFineCompat 的注释），所以必须把 OptiFine 排进 -cp，
@@ -349,9 +420,10 @@ afterEvaluate {
 
     // 一条命令跑「真实混淆客户端 + OptiFine」，等价于双击 start.bat
     task runRelease(type: JavaExec) {
-        dependsOn makeRelease
+        dependsOn makeRelease, preferHighPerformanceGpu
         workingDir = releaseDir
         main = 'net.minecraft.launchwrapper.Launch'
+        executable = gradleJavaExecutable.absolutePath
         classpath = files(fileTree("$releaseDir/libraries") { include '*.jar' }) + files(fileTree("$releaseDir/minecraft") { include '*.jar' })
         jvmArgs = ["-Xms2G", "-Xmx2G", "-XX:+DisableExplicitGC", "-Djava.library.path=" + new File(releaseDir, "natives").absolutePath]
         args = ['--tweakClass', 'org.dpdns.syscrashed.phiclient.injection.mixin.PhiTweaker',
