@@ -6,6 +6,7 @@ import java.util.Map;
 import org.dpdns.syscrashed.phiclient.compat.lwjgl.Lwjgl3NativeInstaller;
 import org.dpdns.syscrashed.phiclient.compat.optifine.OptiFineCompat;
 import org.dpdns.syscrashed.phiclient.gui.PhiGuiManager;
+import org.dpdns.syscrashed.phiclient.gui.hud.PhiHudRuntime;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicManager;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
@@ -162,6 +163,11 @@ public final class PhiClient {
         // Modules: restore switches, functional settings and HUD geometry before the GUI can read
         // the registry. Active modules register their event listeners during init; no NanoVG class
         // is touched here.
+        PhiHudRuntime hudRuntime = new PhiHudRuntime(eventManager, this.moduleManager, guiManager);
+        // HUD shutdown must unregister its overlay listener before modules save and before the GUI
+        // subsystem destroys NanoVG, so it is registered before those two services even though its
+        // init runs after the GUI subsystem is ready.
+        registerService(PhiHudRuntime.class, hudRuntime);
         registerService(PhiModuleManager.class, this.moduleManager);
         getService(PhiModuleManager.class).init();
 
@@ -169,6 +175,7 @@ public final class PhiClient {
         registerService(PhiGuiManager.class, guiManager);
         guiManager.init();
         eventManager.register(guiManager);
+        hudRuntime.init();
 
         // World-side render helpers: entity occlusion queries are serviced once per frame.
         eventManager.register(PhiEntityCulling.get());

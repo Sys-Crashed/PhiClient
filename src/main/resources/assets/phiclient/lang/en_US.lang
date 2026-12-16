@@ -73,6 +73,7 @@ setting.cps.showRightClick.name=Show right clicks
 setting.cps.showRightClick.description=Include right clicks in the CPS counter
 setting.keystroke.showSpace.name=Show space bar
 setting.keystroke.showSpace.description=Show the space bar below the movement keys
+hud.fps.label=%d FPS
 
 # Shared statuses
 status.active=Active

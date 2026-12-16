@@ -72,6 +72,7 @@ setting.cps.showRightClick.name=右クリックを表示
 setting.cps.showRightClick.description=右クリックを CPS に含める
 setting.keystroke.showSpace.name=スペースキーを表示
 setting.keystroke.showSpace.description=移動キーの下にスペースキーを表示
+hud.fps.label=%d FPS
 
 # Shared statuses
 status.active=動作中

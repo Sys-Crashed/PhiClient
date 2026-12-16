@@ -72,6 +72,7 @@ setting.cps.showRightClick.name=显示右键点击
 setting.cps.showRightClick.description=将右键点击计入 CPS
 setting.keystroke.showSpace.name=显示空格键
 setting.keystroke.showSpace.description=在移动按键下方显示空格键
+hud.fps.label=%d FPS
 
 # Shared statuses
 status.active=运行中

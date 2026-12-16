@@ -9,6 +9,8 @@ import java.util.Map;
 import org.dpdns.syscrashed.phiclient.PhiLifecycle;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 import org.dpdns.syscrashed.phiclient.management.event.EventManager;
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudCatalog;
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudPlacement;
 import org.dpdns.syscrashed.phiclient.management.module.impl.CpsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.FpsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.FullbrightModule;
@@ -29,11 +31,16 @@ public final class PhiModuleManager implements PhiLifecycle {
     private static final String KEY_MODULE_PREFIX = "module.";
     private static final String KEY_MODULE_SUFFIX = ".enabled";
     private static final String KEY_SETTING_PREFIX = "setting.";
+    private static final String KEY_HUD_PREFIX = "hud.";
+    private static final String KEY_HUD_CENTER_X_SUFFIX = ".centerX";
+    private static final String KEY_HUD_CENTER_Y_SUFFIX = ".centerY";
+    private static final String KEY_HUD_SCALE_SUFFIX = ".scale";
 
     private final EventManager eventManager;
     private final PhiModuleConfig config;
     private final Map<String, PhiModule> modulesById = new LinkedHashMap<String, PhiModule>();
     private final List<PhiModule> orderedModules = new ArrayList<PhiModule>();
+    private final Map<String, PhiHudPlacement> hudPlacements = new LinkedHashMap<String, PhiHudPlacement>();
 
     private PhiModuleConfig.Snapshot snapshot = new PhiModuleConfig.Snapshot();
 
@@ -77,6 +84,7 @@ public final class PhiModuleManager implements PhiLifecycle {
 
         this.snapshot = this.config.load();
         registerBuiltInModules();
+        registerHudPlacements();
 
         List<PhiModule> requestedEnabled = new ArrayList<PhiModule>();
         for (PhiModule module : this.orderedModules) {
@@ -172,6 +180,14 @@ public final class PhiModuleManager implements PhiLifecycle {
      */
     public PhiModule getModule(String id) {
         return id != null ? this.modulesById.get(id) : null;
+    }
+
+    /**
+     * @param hudId the stable HUD identifier from {@link PhiHudCatalog}.
+     * @return the immutable current placement, or {@code null} when unknown.
+     */
+    public PhiHudPlacement getHudPlacement(String hudId) {
+        return hudId != null ? this.hudPlacements.get(hudId) : null;
     }
 
     /**
@@ -301,11 +317,94 @@ public final class PhiModuleManager implements PhiLifecycle {
         return changed;
     }
 
+    /**
+     * Replaces a HUD element's normalized placement and persists it. Invalid values are rejected;
+     * callers are expected to clamp editor gestures before committing.
+     *
+     * @param hudId   the stable HUD identifier.
+     * @param centerX the normalized horizontal center in {@code [0, 1]}.
+     * @param centerY the normalized vertical center in {@code [0, 1]}.
+     * @param scale   the scale in {@code [0.5, 2.0]}.
+     * @return true when at least one placement value changed.
+     */
+    public boolean updateHudPlacement(String hudId, float centerX, float centerY, float scale) {
+        if (!this.acceptingChanges) {
+            return false;
+        }
+        PhiHudPlacement current = this.hudPlacements.get(hudId);
+        if (current == null
+                || !PhiHudPlacement.isValidCenter(centerX)
+                || !PhiHudPlacement.isValidCenter(centerY)
+                || !PhiHudPlacement.isValidScale(scale)) {
+            return false;
+        }
+
+        PhiHudPlacement updated = current.withCenter(centerX, centerY).withScale(scale);
+        if (updated.equals(current)) {
+            return false;
+        }
+
+        this.hudPlacements.put(hudId, updated);
+        refreshSnapshot();
+        this.config.save(this.snapshot);
+        return true;
+    }
+
+    /**
+     * Resets one HUD element to its catalog default center and scale.
+     *
+     * @param hudId the stable HUD identifier.
+     * @return true when at least one placement value changed.
+     */
+    public boolean resetHudPlacement(String hudId) {
+        if (!this.acceptingChanges) {
+            return false;
+        }
+        PhiHudPlacement current = this.hudPlacements.get(hudId);
+        if (current == null) {
+            return false;
+        }
+
+        PhiHudPlacement updated = current.reset();
+        if (updated.equals(current)) {
+            return false;
+        }
+
+        this.hudPlacements.put(hudId, updated);
+        refreshSnapshot();
+        this.config.save(this.snapshot);
+        return true;
+    }
+
     private void registerBuiltInModules() {
         register(new FpsModule());
         register(new CpsModule());
         register(new FullbrightModule());
         register(new KeyStrokeModule());
+    }
+
+    private void registerHudPlacements() {
+        this.hudPlacements.clear();
+        for (PhiHudCatalog.Entry entry : PhiHudCatalog.getEntries()) {
+            PhiHudPlacement defaults = new PhiHudPlacement(
+                    entry.getDefaultCenterX(), entry.getDefaultCenterY());
+            String centerXKey = hudConfigKey(entry, KEY_HUD_CENTER_X_SUFFIX);
+            String centerYKey = hudConfigKey(entry, KEY_HUD_CENTER_Y_SUFFIX);
+            String scaleKey = hudConfigKey(entry, KEY_HUD_SCALE_SUFFIX);
+
+            float centerX = decodeHudValue(this.snapshot.get(centerXKey),
+                    defaults.getDefaultCenterX(), PhiHudPlacement.MIN_CENTER,
+                    PhiHudPlacement.MAX_CENTER, centerXKey);
+            float centerY = decodeHudValue(this.snapshot.get(centerYKey),
+                    defaults.getDefaultCenterY(), PhiHudPlacement.MIN_CENTER,
+                    PhiHudPlacement.MAX_CENTER, centerYKey);
+            float scale = decodeHudValue(this.snapshot.get(scaleKey),
+                    PhiHudPlacement.DEFAULT_SCALE, PhiHudPlacement.MIN_SCALE,
+                    PhiHudPlacement.MAX_SCALE, scaleKey);
+
+            this.hudPlacements.put(entry.getId(),
+                    defaults.withCenter(centerX, centerY).withScale(scale));
+        }
     }
 
     private boolean applySnapshot(PhiModule module) {
@@ -419,6 +518,18 @@ public final class PhiModuleManager implements PhiLifecycle {
                 }
             }
         }
+        for (PhiHudCatalog.Entry entry : PhiHudCatalog.getEntries()) {
+            PhiHudPlacement placement = this.hudPlacements.get(entry.getId());
+            if (placement == null) {
+                continue;
+            }
+            this.snapshot.put(hudConfigKey(entry, KEY_HUD_CENTER_X_SUFFIX),
+                    Float.toString(placement.getCenterX()));
+            this.snapshot.put(hudConfigKey(entry, KEY_HUD_CENTER_Y_SUFFIX),
+                    Float.toString(placement.getCenterY()));
+            this.snapshot.put(hudConfigKey(entry, KEY_HUD_SCALE_SUFFIX),
+                    Float.toString(placement.getScale()));
+        }
     }
 
     private boolean isRegistered(PhiModule module) {
@@ -445,5 +556,32 @@ public final class PhiModuleManager implements PhiLifecycle {
 
     private static String settingConfigKey(PhiModule module, PhiSetting<?> setting) {
         return KEY_SETTING_PREFIX + module.getId() + "." + setting.getKey();
+    }
+
+    private static String hudConfigKey(PhiHudCatalog.Entry entry, String suffix) {
+        return KEY_HUD_PREFIX + entry.getId() + suffix;
+    }
+
+    private static float decodeHudValue(String rawValue, float fallback, float minimum,
+            float maximum, String key) {
+        if (rawValue == null) {
+            return fallback;
+        }
+
+        float parsed;
+        try {
+            parsed = Float.parseFloat(rawValue.trim());
+        } catch (NumberFormatException exception) {
+            PhiLogger.warn(LOG_PREFIX + "invalid HUD value for '" + key
+                    + "'; using default " + fallback + ".");
+            return fallback;
+        }
+
+        if (Float.isNaN(parsed) || Float.isInfinite(parsed) || parsed < minimum || parsed > maximum) {
+            PhiLogger.warn(LOG_PREFIX + "out-of-range HUD value for '" + key
+                    + "'; using default " + fallback + ".");
+            return fallback;
+        }
+        return parsed;
     }
 }

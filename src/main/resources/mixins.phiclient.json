@@ -9,6 +9,7 @@
         "MixinEntityRenderer",
         "MixinEntityRendererGamma",
         "MixinOptiFineCustomColors",
+        "MixinGuiIngame",
         "MixinGuiPhiHub",
         "MixinVisGraph",
         "MixinRenderGlobal",
