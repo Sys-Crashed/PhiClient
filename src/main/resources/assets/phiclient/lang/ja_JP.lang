@@ -58,6 +58,20 @@ theme.dark=ダーク
 
 # Modules page
 modules.coming_soon=近日公開
+module.fps.name=FPS
+module.fps.description=現在のフレームレートを表示
+module.cps.name=CPS
+module.cps.description=1 秒あたりの左右クリック数を計測
+module.fullbright.name=フルブライト
+module.fullbright.description=保存されたガンマ設定を変更せずにワールドの明るさを上げる
+module.keystroke.name=キーストローク
+module.keystroke.description=移動とジャンプのキー状態を表示
+setting.fps.showLabel.name=ラベルを表示
+setting.fps.showLabel.description=数値の横に FPS ラベルを表示
+setting.cps.showRightClick.name=右クリックを表示
+setting.cps.showRightClick.description=右クリックを CPS に含める
+setting.keystroke.showSpace.name=スペースキーを表示
+setting.keystroke.showSpace.description=移動キーの下にスペースキーを表示
 
 # Shared statuses
 status.active=動作中

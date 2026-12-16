@@ -58,6 +58,20 @@ theme.dark=深色
 
 # Modules page
 modules.coming_soon=敬请期待
+module.fps.name=FPS
+module.fps.description=显示当前帧率
+module.cps.name=CPS
+module.cps.description=统计每秒左右键点击次数
+module.fullbright.name=全亮
+module.fullbright.description=提高世界亮度，但不修改保存的伽马设置
+module.keystroke.name=按键显示
+module.keystroke.description=显示移动与跳跃按键状态
+setting.fps.showLabel.name=显示标签
+setting.fps.showLabel.description=在数值旁显示 FPS 标签
+setting.cps.showRightClick.name=显示右键点击
+setting.cps.showRightClick.description=将右键点击计入 CPS
+setting.keystroke.showSpace.name=显示空格键
+setting.keystroke.showSpace.description=在移动按键下方显示空格键
 
 # Shared statuses
 status.active=运行中

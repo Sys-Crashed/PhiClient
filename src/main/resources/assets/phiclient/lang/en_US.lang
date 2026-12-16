@@ -59,6 +59,20 @@ theme.dark=Dark
 
 # Modules page
 modules.coming_soon=Coming Soon
+module.fps.name=FPS
+module.fps.description=Displays the current frame rate
+module.cps.name=CPS
+module.cps.description=Counts left and right clicks per second
+module.fullbright.name=Fullbright
+module.fullbright.description=Increases world brightness without changing the saved gamma setting
+module.keystroke.name=Keystrokes
+module.keystroke.description=Shows movement and jump key states
+setting.fps.showLabel.name=Show label
+setting.fps.showLabel.description=Show the FPS label next to the value
+setting.cps.showRightClick.name=Show right clicks
+setting.cps.showRightClick.description=Include right clicks in the CPS counter
+setting.keystroke.showSpace.name=Show space bar
+setting.keystroke.showSpace.description=Show the space bar below the movement keys
 
 # Shared statuses
 status.active=Active
