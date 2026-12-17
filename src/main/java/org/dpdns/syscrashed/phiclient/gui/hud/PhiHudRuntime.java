@@ -23,6 +23,7 @@ import org.dpdns.syscrashed.phiclient.management.module.impl.KeyStrokeModule;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.shader.Framebuffer;
 
 /**
  * Dispatches enabled HUD elements in one NanoVG frame (package
@@ -45,6 +46,7 @@ public final class PhiHudRuntime implements PhiLifecycle {
     private final Set<String> failedBindings = new HashSet<String>();
 
     private boolean initialized;
+    private int failedBlurTexture;
 
     /**
      * @param eventManager the client event bus.
@@ -79,6 +81,7 @@ public final class PhiHudRuntime implements PhiLifecycle {
         this.eventManager.unregister(this);
         this.bindings.clear();
         this.failedBindings.clear();
+        this.failedBlurTexture = 0;
     }
 
     /**
@@ -112,10 +115,15 @@ public final class PhiHudRuntime implements PhiLifecycle {
         }
 
         final NanoVGManager nvg = this.guiManager.getNanoVGManager();
+        final Framebuffer blurFrame = this.guiManager.getBlurRenderer().captureHudGlass(
+                event.getPartialTicks(), PhiHudStyle.GLASS_BLUR_RADIUS);
         nvg.setupAndDraw(new Runnable() {
             @Override
             public void run() {
-                PhiHudRuntime.this.drawVisible(nvg, viewportWidth, viewportHeight);
+                int blurImage = PhiHudRuntime.this.resolveBlurImage(nvg, blurFrame);
+                PhiHudRenderContext context = new PhiHudRenderContext(
+                        blurImage, viewportWidth, viewportHeight, false);
+                PhiHudRuntime.this.drawVisible(nvg, viewportWidth, viewportHeight, context);
             }
         }, true);
     }
@@ -161,7 +169,34 @@ public final class PhiHudRuntime implements PhiLifecycle {
                 && !(this.mc.currentScreen instanceof GuiPhiHub);
     }
 
-    private void drawVisible(NanoVGManager nvg, float viewportWidth, float viewportHeight) {
+    private int resolveBlurImage(NanoVGManager nvg, Framebuffer blurFrame) {
+        if (blurFrame == null || blurFrame.framebufferTexture == 0
+                || blurFrame.framebufferTexture == this.failedBlurTexture) {
+            return 0;
+        }
+
+        int image;
+        try {
+            image = nvg.getImageFromHandle(blurFrame.framebufferTexture,
+                    blurFrame.framebufferTextureWidth, -blurFrame.framebufferTextureHeight);
+        } catch (Throwable failure) {
+            this.failedBlurTexture = blurFrame.framebufferTexture;
+            PhiLogger.error(LOG_PREFIX + "could not bind the blurred background texture; "
+                    + "using opaque HUD surfaces.", failure);
+            return 0;
+        }
+        if (image == 0) {
+            this.failedBlurTexture = blurFrame.framebufferTexture;
+            PhiLogger.warn(LOG_PREFIX + "could not bind the blurred background texture; "
+                    + "using opaque HUD surfaces.");
+            return 0;
+        }
+        this.failedBlurTexture = 0;
+        return image;
+    }
+
+    private void drawVisible(NanoVGManager nvg, float viewportWidth, float viewportHeight,
+            PhiHudRenderContext context) {
         for (Binding binding : this.bindings) {
             String hudId = binding.entry.getId();
             if (this.failedBindings.contains(hudId) || !binding.module.isEnabled()) {
@@ -186,7 +221,7 @@ public final class PhiHudRuntime implements PhiLifecycle {
                 PhiHudPlacement.Layout layout = placement.layout(viewportWidth, viewportHeight,
                         size.getWidth(), size.getHeight());
                 binding.renderer.draw(nvg, layout.getX(), layout.getY(), layout.getWidth(),
-                        layout.getHeight(), layout.getScale(), false);
+                        layout.getHeight(), layout.getScale(), context);
             } catch (Throwable failure) {
                 this.failBinding(binding, failure);
             } finally {

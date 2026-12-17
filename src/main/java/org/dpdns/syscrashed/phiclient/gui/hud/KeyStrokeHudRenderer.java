@@ -6,7 +6,6 @@ import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.i18n.PhiLanguage;
 import org.dpdns.syscrashed.phiclient.management.module.impl.KeyStrokeModule;
 import org.lwjgl.input.Keyboard;
-import org.lwjgl.nanovg.NanoVG;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.GameSettings;
@@ -65,10 +64,12 @@ public final class KeyStrokeHudRenderer implements PhiHudRenderer {
 
     @Override
     public void draw(NanoVGManager nvg, float x, float y, float width, float height,
-            float scale, boolean preview) {
+            float scale, PhiHudRenderContext context) {
         this.refreshGeometry(nvg);
 
-        boolean readPressedState = !preview && this.shouldReadPressedState();
+        boolean readPressedState = context != null
+                && !context.isPreview()
+                && this.shouldReadPressedState();
         GameSettings settings = this.gameSettings();
         boolean forwardDown = readPressedState && isDown(settings != null ? settings.keyBindForward : null);
         boolean leftDown = readPressedState && isDown(settings != null ? settings.keyBindLeft : null);
@@ -82,20 +83,22 @@ public final class KeyStrokeHudRenderer implements PhiHudRenderer {
         float totalWidth = width;
 
         float topX = x + (totalWidth - scaledCellWidth) * 0.5F;
-        drawKey(nvg, topX, y, scaledCellWidth, keyHeight, scale, this.forwardLabel, forwardDown);
+        PhiHudStyle.drawKey(nvg, topX, y, scaledCellWidth, keyHeight, scale, context,
+                this.forwardLabel, forwardDown);
 
         float bottomY = y + keyHeight + gap;
-        drawKey(nvg, x, bottomY, scaledCellWidth, keyHeight, scale, this.leftLabel, leftDown);
-        drawKey(nvg, x + scaledCellWidth + gap, bottomY, scaledCellWidth, keyHeight, scale,
-                this.backLabel, backDown);
-        drawKey(nvg, x + (scaledCellWidth + gap) * 2.0F, bottomY, scaledCellWidth, keyHeight,
-                scale, this.rightLabel, rightDown);
+        PhiHudStyle.drawKey(nvg, x, bottomY, scaledCellWidth, keyHeight, scale, context,
+                this.leftLabel, leftDown);
+        PhiHudStyle.drawKey(nvg, x + scaledCellWidth + gap, bottomY, scaledCellWidth, keyHeight,
+                scale, context, this.backLabel, backDown);
+        PhiHudStyle.drawKey(nvg, x + (scaledCellWidth + gap) * 2.0F, bottomY, scaledCellWidth,
+                keyHeight, scale, context, this.rightLabel, rightDown);
 
         if (this.module.isShowSpace()) {
             float spaceY = bottomY + keyHeight + gap;
             float spaceHeight = Math.max(1.0F, y + height - spaceY);
-            drawKey(nvg, x, spaceY, totalWidth, spaceHeight, scale,
-                    this.jumpLabel, jumpDown);
+            PhiHudStyle.drawKey(nvg, x, spaceY, totalWidth, spaceHeight,
+                    scale, context, this.jumpLabel, jumpDown);
         }
     }
 
@@ -167,22 +170,6 @@ public final class KeyStrokeHudRenderer implements PhiHudRenderer {
         float height = PhiHudStyle.KEY_HEIGHT * 2.0F + PhiHudStyle.KEY_GAP
                 + (showSpace ? PhiHudStyle.KEY_GAP + PhiHudStyle.SPACE_HEIGHT : 0.0F);
         return new Metrics(width, height);
-    }
-
-    private void drawKey(NanoVGManager nvg, float x, float y, float width, float height,
-            float scale, String label, boolean pressed) {
-        int background = pressed
-                ? PhiHudStyle.KEY_PRESSED_BACKGROUND
-                : PhiHudStyle.KEY_BACKGROUND;
-        int textColor = pressed ? PhiHudStyle.TEXT_DARK : PhiHudStyle.TEXT_PRIMARY;
-        float radius = Math.min(PhiHudStyle.KEY_CORNER_RADIUS * scale, Math.min(width, height) * 0.5F);
-        nvg.drawRoundedRect(x, y, width, height, radius, background);
-
-        float fontSize = PhiHudStyle.KEY_FONT_SIZE * scale;
-        float textY = y + (height - fontSize) * 0.5F;
-        nvg.drawTextAligned(label, x + width * 0.5F, textY,
-                NanoVG.NVG_ALIGN_CENTER | NanoVG.NVG_ALIGN_TOP,
-                textColor, fontSize, Fonts.REGULAR);
     }
 
     private boolean shouldReadPressedState() {

@@ -7,8 +7,8 @@ import java.util.List;
 /**
  * The change log of the client (package {@code org.dpdns.syscrashed.phiclient.gui.changelog}).
  *
- * <p>The manager holds the entries of the current development state. They are shown in the change
- * log panel of the home page.</p>
+ * <p>The manager holds only the concise entries of the current client version. They are shown in
+ * the change log panel of the home page and are replaced when the version changes.</p>
  *
  * <p>Provided methods:</p>
  * <ul>
@@ -26,25 +26,10 @@ public final class PhiChangeLogManager {
         // Only i18n keys are stored here (resolved lazily in the current language); the manager
         // must not touch the i18n tables at construction time, since the singleton may be created
         // before PhiI18n.init().
-        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.IMPROVED, "changelog.entry.13"));
-        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.IMPROVED, "changelog.entry.14"));
-        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.IMPROVED, "changelog.entry.15"));
-        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.IMPROVED, "changelog.entry.16"));
-        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.ADDED, "changelog.entry.17"));
-        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.FIXED, "changelog.entry.18"));
-        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.CHANGED, "changelog.entry.19"));
-        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.ADDED, "changelog.entry.1"));
+        // Show only the current version's concise changes; replace this list on the next version.
+        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.CHANGED, "changelog.entry.1"));
         this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.ADDED, "changelog.entry.2"));
         this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.ADDED, "changelog.entry.3"));
-        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.ADDED, "changelog.entry.4"));
-        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.ADDED, "changelog.entry.5"));
-        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.ADDED, "changelog.entry.6"));
-        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.IMPROVED, "changelog.entry.7"));
-        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.IMPROVED, "changelog.entry.8"));
-        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.FIXED, "changelog.entry.9"));
-        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.FIXED, "changelog.entry.10"));
-        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.CHANGED, "changelog.entry.11"));
-        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.CHANGED, "changelog.entry.12"));
 
 //        // Placeholder entries: they make the list long enough to check the scrolling of the panel.
 //        for (int i = 1; i <= 100; i++) {

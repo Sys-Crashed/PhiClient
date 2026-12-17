@@ -44,9 +44,9 @@ public final class CpsHudRenderer implements PhiHudRenderer {
 
     @Override
     public void draw(NanoVGManager nvg, float x, float y, float width, float height,
-            float scale, boolean preview) {
+            float scale, PhiHudRenderContext context) {
         this.refreshText();
-        PhiHudStyle.drawTextPanel(nvg, x, y, width, height, scale, this.cachedText);
+        PhiHudStyle.drawTextPanel(nvg, x, y, width, height, scale, context, this.cachedText);
     }
 
     private void refreshText() {

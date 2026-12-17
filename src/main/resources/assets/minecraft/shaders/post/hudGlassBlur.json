@@ -1,0 +1,38 @@
+{
+    "targets": [
+        "hudGlassIntermediate",
+        "hudGlassOutput"
+    ],
+    "passes": [
+        {
+            "name": "blurArea",
+            "intarget": "minecraft:main",
+            "outtarget": "hudGlassIntermediate",
+            "uniforms": [
+                {
+                    "name": "BlurDir",
+                    "values": [ 1.0, 0.0 ]
+                },
+                {
+                    "name": "Radius",
+                    "values": [ 10.0 ]
+                }
+            ]
+        },
+        {
+            "name": "blurArea",
+            "intarget": "hudGlassIntermediate",
+            "outtarget": "hudGlassOutput",
+            "uniforms": [
+                {
+                    "name": "BlurDir",
+                    "values": [ 0.0, 1.0 ]
+                },
+                {
+                    "name": "Radius",
+                    "values": [ 10.0 ]
+                }
+            ]
+        }
+    ]
+}

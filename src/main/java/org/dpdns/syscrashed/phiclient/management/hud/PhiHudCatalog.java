@@ -19,9 +19,9 @@ import org.dpdns.syscrashed.phiclient.management.module.impl.KeyStrokeModule;
 public final class PhiHudCatalog {
 
     private static final List<Entry> ENTRIES = Collections.unmodifiableList(Arrays.asList(
-            new Entry(FpsModule.ID, FpsModule.ID, 0.08F, 0.08F),
-            new Entry(CpsModule.ID, CpsModule.ID, 0.92F, 0.08F),
-            new Entry(KeyStrokeModule.ID, KeyStrokeModule.ID, 0.10F, 0.86F)
+            new Entry(FpsModule.ID, FpsModule.ID, PhiHudShape.SKEWED, 0.08F, 0.08F),
+            new Entry(CpsModule.ID, CpsModule.ID, PhiHudShape.SKEWED, 0.92F, 0.08F),
+            new Entry(KeyStrokeModule.ID, KeyStrokeModule.ID, PhiHudShape.RECTANGLE, 0.10F, 0.86F)
     ));
 
     private PhiHudCatalog() {
@@ -77,12 +77,15 @@ public final class PhiHudCatalog {
 
         private final String id;
         private final String moduleId;
+        private final PhiHudShape shape;
         private final float defaultCenterX;
         private final float defaultCenterY;
 
-        private Entry(String id, String moduleId, float defaultCenterX, float defaultCenterY) {
+        private Entry(String id, String moduleId, PhiHudShape shape,
+                float defaultCenterX, float defaultCenterY) {
             this.id = id;
             this.moduleId = moduleId;
+            this.shape = shape;
             this.defaultCenterX = defaultCenterX;
             this.defaultCenterY = defaultCenterY;
         }
@@ -99,6 +102,13 @@ public final class PhiHudCatalog {
          */
         public String getModuleId() {
             return this.moduleId;
+        }
+
+        /**
+         * @return the HUD shape family shared by drawing and hit testing.
+         */
+        public PhiHudShape getShape() {
+            return this.shape;
         }
 
         /**

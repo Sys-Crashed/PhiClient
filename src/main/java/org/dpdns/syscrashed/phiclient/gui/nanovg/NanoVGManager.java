@@ -193,6 +193,12 @@ public final class NanoVGManager implements NvgScope.State {
         this.shapes.drawSkewRect(x, y, width, height, radius, argb);
     }
 
+    public void drawSkewImage(int image, float x, float y, float width, float height, float radius,
+            float imageWidth, float imageHeight, float alpha) {
+        this.shapes.drawSkewImage(image, x, y, width, height, radius,
+                imageWidth, imageHeight, alpha);
+    }
+
     public void drawSkewRectGradient(float x, float y, float width, float height, float radius, int from, int to) {
         this.shapes.drawSkewRectGradient(x, y, width, height, radius, from, to);
     }

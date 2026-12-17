@@ -19,10 +19,11 @@ import org.lwjgl.nanovg.NanoVG;
  * The change log panel of the home page
  * (package {@code org.dpdns.syscrashed.phiclient.gui.component}).
  *
- * <p>The panel shows the recent changes of the client: every entry has a badge with its type and a
- * description that is wrapped over several lines when it does not fit into one line. When the entries
- * do not fit into the panel, the list can be scrolled with the mouse wheel - the scroll ability and
- * its diagonal movement live in the base class {@link PhiScrollableTextPanel}.</p>
+ * <p>The panel shows only the current client version's concise changes: every entry has a badge
+ * with its type and a description that is wrapped over several lines when it does not fit into
+ * one line. When the entries do not fit into the panel, the list can be scrolled with the mouse
+ * wheel - the scroll ability and its diagonal movement live in the base class
+ * {@link PhiScrollableTextPanel}.</p>
  *
  * <p><b>Layout rule</b>: the entries follow the slanted left edge of the panel - every entry owns
  * <b>one</b> anchor on that diagonal. The badge is placed on the anchor and the description starts

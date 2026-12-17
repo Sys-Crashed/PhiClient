@@ -36,10 +36,10 @@ public interface PhiHudRenderer {
      * @param width   the scaled width.
      * @param height  the scaled height.
      * @param scale   the placement scale.
-     * @param preview true when drawing for the HUD editor preview.
+     * @param context the shared background and preview context.
      */
     void draw(NanoVGManager nvg, float x, float y, float width, float height,
-            float scale, boolean preview);
+            float scale, PhiHudRenderContext context);
 
     /**
      * Intrinsic unscaled size returned by {@link #measure(NanoVGManager, boolean)}.
