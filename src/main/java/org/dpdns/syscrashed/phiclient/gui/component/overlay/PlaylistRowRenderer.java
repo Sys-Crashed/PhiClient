@@ -1,5 +1,6 @@
 package org.dpdns.syscrashed.phiclient.gui.component.overlay;
 
+import org.dpdns.syscrashed.phiclient.gui.icon.PhiCrossIcon;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
@@ -20,6 +21,9 @@ import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
  * of the row itself lives in {@link Row}.</p>
  */
 public final class PlaylistRowRenderer {
+
+    /** Reused vector cross for the close and remove controls. */
+    private static final PhiCrossIcon CROSS_ICON = new PhiCrossIcon();
 
     /** One row of the list, interpreted according to the mode. */
     public static final class Row {
@@ -207,9 +211,7 @@ public final class PlaylistRowRenderer {
      * @param color   the color of the cross.
      */
     public static void drawCross(NanoVGManager nvg, float centerX, float centerY, float half, int color) {
-        float w = Math.max(1.0F, half * 0.22F);
-        nvg.drawLine(centerX - half, centerY - half, centerX + half, centerY + half, color, w);
-        nvg.drawLine(centerX - half, centerY + half, centerX + half, centerY - half, color, w);
+        CROSS_ICON.draw(nvg, centerX, centerY, half * 2.0F, color);
     }
 
     /**

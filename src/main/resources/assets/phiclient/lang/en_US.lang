@@ -59,8 +59,6 @@ theme.dark=Dark
 
 # Modules page
 modules.coming_soon=Coming Soon
-modules.toggle.enabled=Enabled
-modules.toggle.disabled=Disabled
 modules.toggle.failed.title=Module switch
 modules.toggle.failed.message=Could not change the state of %s
 module.fps.name=FPS

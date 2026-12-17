@@ -1,23 +1,21 @@
 package org.dpdns.syscrashed.phiclient.gui.screen.category.modules;
 
 import org.dpdns.syscrashed.phiclient.gui.component.PhiComponent;
+import org.dpdns.syscrashed.phiclient.gui.icon.PhiCheckIcon;
+import org.dpdns.syscrashed.phiclient.gui.icon.PhiCrossIcon;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
-import org.dpdns.syscrashed.phiclient.gui.layout.SkewedRect;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
-import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
-import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
-import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 
 /**
- * The power control at the lower-right corner of a module preview
+ * The page-level check/cross power control of the module browser
  * (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category.modules}).
  *
- * <p>The control is a controlled button: it never changes its own state. The owner calls
- * {@link #setEnabled(boolean)} with the module's real manager state, and a click only asks the owner
- * to attempt the transition. The label, background, track and knob therefore cannot present a false
- * enabled state when the module manager rejects a change.</p>
+ * <p>The control is a controlled icon button placed at the lower-right corner of the whole page. A
+ * vector check represents an enabled module and a vector cross represents a disabled module; no
+ * switch track or textual glyph is used. The owner supplies the module's real manager state, and a
+ * click only asks the owner to attempt the transition.</p>
  */
 public final class ModulePowerButton extends PhiComponent {
 
@@ -31,12 +29,13 @@ public final class ModulePowerButton extends PhiComponent {
     /** Duration of the state transition in milliseconds. */
     private static final float TRANSITION_MS = 160.0F;
 
+    private final PhiCheckIcon checkIcon = new PhiCheckIcon();
+    private final PhiCrossIcon crossIcon = new PhiCrossIcon();
     private final PhiSheen sheen = new PhiSheen();
 
     private ActionListener listener;
     private boolean enabled;
     private float enabledAmount;
-    private float uiScale = 1.0F;
     private float cornerRadius;
     private long lastFrame = System.currentTimeMillis();
 
@@ -55,16 +54,13 @@ public final class ModulePowerButton extends PhiComponent {
      * @param width        the bounding width.
      * @param height       the bounding height.
      * @param cornerRadius the scaled corner radius.
-     * @param uiScale      the design scale factor.
      */
-    public void configure(float x, float y, float width, float height, float cornerRadius,
-                          float uiScale) {
+    public void configure(float x, float y, float width, float height, float cornerRadius) {
         this.x = x;
         this.y = y;
         this.width = width;
         this.height = height;
         this.cornerRadius = cornerRadius;
-        this.uiScale = uiScale;
     }
 
     /**
@@ -120,37 +116,19 @@ public final class ModulePowerButton extends PhiComponent {
         int offBackground = PhiTheme.mix(PhiTheme.level4(), PhiTheme.level5(), getHoverProgress());
         int background = PhiTheme.mix(offBackground, PhiTheme.accent(), this.enabledAmount);
         nvg.drawSkewRect(drawX, drawY, drawWidth, drawHeight, radius, background);
+
         int contrast = contrastOnAccent(background);
         this.sheen.drawSkew(nvg, drawX, drawY, drawWidth, drawHeight, radius,
                 getHoverProgress(), contrast);
 
-        float padding = 15.0F * this.uiScale;
-        SkewedRect content = new SkewedRect(drawX, drawY, drawWidth, drawHeight, padding);
-        float contentLeft = content.contentLeft();
-        float contentRight = content.contentRight();
-
-        float trackWidth = 30.0F * this.uiScale;
-        float trackHeight = 13.0F * this.uiScale;
-        float trackY = drawY + (drawHeight - trackHeight) * 0.5F;
-        int accentContrast = contrastOnAccent(PhiTheme.accent());
-        int track = PhiTheme.mix(PhiTheme.level5(), accentContrast, this.enabledAmount);
-        nvg.drawSkewRect(contentLeft, trackY, trackWidth, trackHeight,
-                trackHeight * 0.5F, track);
-
-        float inset = 2.0F * this.uiScale;
-        float knobSize = trackHeight - inset * 2.0F;
-        float travel = trackWidth - knobSize - inset * 2.0F;
-        float knobX = contentLeft + inset + travel * this.enabledAmount;
-        float knobY = trackY + inset;
-        int knob = PhiTheme.mix(PhiTheme.textPrimary(), PhiTheme.accent(), this.enabledAmount);
-        nvg.drawSkewRect(knobX, knobY, knobSize, knobSize, knobSize * 0.5F, knob);
-
-        String label = PhiI18n.get(this.enabled ? "modules.toggle.enabled" : "modules.toggle.disabled");
-        float fontSize = 14.0F * this.uiScale;
-        float textX = contentLeft + trackWidth + 10.0F * this.uiScale;
-        float textY = drawY + (drawHeight - fontSize) * 0.5F;
-        FittedText.draw(nvg, label, textX, textY, Math.max(0.0F, contentRight - textX),
-                contrast, fontSize, Fonts.REGULAR);
+        float stateAmount = this.enabled ? this.enabledAmount : 1.0F - this.enabledAmount;
+        float iconSize = Math.min(drawWidth, drawHeight) * 0.50F
+                * (0.90F + 0.10F * stateAmount);
+        if (this.enabled) {
+            this.checkIcon.draw(nvg, centerX, centerY, iconSize, contrast);
+        } else {
+            this.crossIcon.draw(nvg, centerX, centerY, iconSize, contrast);
+        }
     }
 
     @Override

@@ -58,8 +58,6 @@ theme.dark=深色
 
 # Modules page
 modules.coming_soon=敬请期待
-modules.toggle.enabled=已开启
-modules.toggle.disabled=已关闭
 modules.toggle.failed.title=模块开关
 modules.toggle.failed.message=无法切换 %s 的状态
 module.fps.name=FPS

@@ -33,14 +33,14 @@ public final class ModuleBrowserLayout {
     /** Width-to-height ratio of the preview shape. */
     private static final float PREVIEW_ASPECT = 16.0F / 9.0F;
 
-    /** Inset between the preview shape and the controls placed inside it. */
-    private static final float PREVIEW_PADDING = 18.0F;
+    /** Inset between the page content corner and the power button in design pixels. */
+    private static final float PAGE_BUTTON_INSET = 18.0F;
 
     /** Width of the power button in design pixels. */
-    private static final float POWER_BUTTON_WIDTH = 154.0F;
+    private static final float POWER_BUTTON_WIDTH = 62.0F;
 
     /** Height of the power button in design pixels. */
-    private static final float POWER_BUTTON_HEIGHT = 38.0F;
+    private static final float POWER_BUTTON_HEIGHT = 50.0F;
 
     private float uiScale = 1.0F;
 
@@ -102,12 +102,13 @@ public final class ModuleBrowserLayout {
                 - PhiSkew.offset(this.previewHeight) * 0.5F;
         this.previewY = columnCentreY - this.previewHeight * 0.5F;
 
-        float previewPadding = PREVIEW_PADDING * scale;
+        float pageRight = layout.getRightEdgeXAt(contentBottom) - padding;
+        float pageButtonInset = PAGE_BUTTON_INSET * scale;
         this.powerButtonWidth = POWER_BUTTON_WIDTH * scale;
         this.powerButtonHeight = POWER_BUTTON_HEIGHT * scale;
-        this.powerButtonX = this.previewX + this.previewWidth - previewPadding
+        this.powerButtonX = pageRight - pageButtonInset
                 - this.powerButtonWidth;
-        this.powerButtonY = this.previewY + this.previewHeight - previewPadding
+        this.powerButtonY = contentBottom - pageButtonInset
                 - this.powerButtonHeight;
     }
 

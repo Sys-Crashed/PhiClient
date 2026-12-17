@@ -58,8 +58,6 @@ theme.dark=ダーク
 
 # Modules page
 modules.coming_soon=近日公開
-modules.toggle.enabled=有効
-modules.toggle.disabled=無効
 modules.toggle.failed.title=モジュール切替
 modules.toggle.failed.message=%s の状態を変更できませんでした
 module.fps.name=FPS
