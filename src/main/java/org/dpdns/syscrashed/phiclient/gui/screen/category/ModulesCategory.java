@@ -15,13 +15,17 @@ import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleBrowserV
  */
 public class ModulesCategory extends PhiCategory {
 
-    private final ModuleBrowserView browser = new ModuleBrowserView();
+    private final ModuleBrowserView browser;
 
     /**
      * Creates the modules page.
      */
     public ModulesCategory() {
         super("Modules", PhiIcons.MODULES);
+
+        PhiClient client = PhiClient.getInstance();
+        this.browser = new ModuleBrowserView(client.getModuleManager(),
+                client.getGuiManager().getToast());
     }
 
     @Override

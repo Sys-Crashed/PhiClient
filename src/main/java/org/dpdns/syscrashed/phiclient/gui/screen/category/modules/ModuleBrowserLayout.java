@@ -33,6 +33,15 @@ public final class ModuleBrowserLayout {
     /** Width-to-height ratio of the preview shape. */
     private static final float PREVIEW_ASPECT = 16.0F / 9.0F;
 
+    /** Inset between the preview shape and the controls placed inside it. */
+    private static final float PREVIEW_PADDING = 18.0F;
+
+    /** Width of the power button in design pixels. */
+    private static final float POWER_BUTTON_WIDTH = 154.0F;
+
+    /** Height of the power button in design pixels. */
+    private static final float POWER_BUTTON_HEIGHT = 38.0F;
+
     private float uiScale = 1.0F;
 
     private float listX;
@@ -47,6 +56,11 @@ public final class ModuleBrowserLayout {
     private float previewY;
     private float previewWidth;
     private float previewHeight;
+
+    private float powerButtonX;
+    private float powerButtonY;
+    private float powerButtonWidth;
+    private float powerButtonHeight;
 
     /**
      * Recomputes the geometry for the current hub.
@@ -87,6 +101,14 @@ public final class ModuleBrowserLayout {
         this.previewX = columnCentreX - this.previewWidth * 0.5F
                 - PhiSkew.offset(this.previewHeight) * 0.5F;
         this.previewY = columnCentreY - this.previewHeight * 0.5F;
+
+        float previewPadding = PREVIEW_PADDING * scale;
+        this.powerButtonWidth = POWER_BUTTON_WIDTH * scale;
+        this.powerButtonHeight = POWER_BUTTON_HEIGHT * scale;
+        this.powerButtonX = this.previewX + this.previewWidth - previewPadding
+                - this.powerButtonWidth;
+        this.powerButtonY = this.previewY + this.previewHeight - previewPadding
+                - this.powerButtonHeight;
     }
 
     /** @return the design scale factor. */
@@ -147,6 +169,26 @@ public final class ModuleBrowserLayout {
     /** @return the height of the preview shape. */
     public float previewHeight() {
         return this.previewHeight;
+    }
+
+    /** @return the left x of the power button's bounding box. */
+    public float powerButtonX() {
+        return this.powerButtonX;
+    }
+
+    /** @return the top y of the power button's bounding box. */
+    public float powerButtonY() {
+        return this.powerButtonY;
+    }
+
+    /** @return the bounding width of the power button. */
+    public float powerButtonWidth() {
+        return this.powerButtonWidth;
+    }
+
+    /** @return the bounding height of the power button. */
+    public float powerButtonHeight() {
+        return this.powerButtonHeight;
     }
 
     /** @return the corner radius used by the preview shape. */

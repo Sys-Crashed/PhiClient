@@ -9,7 +9,10 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
+import org.dpdns.syscrashed.phiclient.gui.widget.PhiToast;
+import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModule;
+import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
 
 /**
  * The module browser view
@@ -27,6 +30,9 @@ public final class ModuleBrowserView {
 
     private final ModuleBrowserLayout geometry = new ModuleBrowserLayout();
     private final ModuleBrowserList list = new ModuleBrowserList();
+    private final ModulePowerButton powerButton = new ModulePowerButton();
+    private final PhiModuleManager moduleManager;
+    private final PhiToast toast;
 
     private List<PhiModule> modules = Collections.emptyList();
 
@@ -37,6 +43,26 @@ public final class ModuleBrowserView {
     private int carouselTargetIndex = -1;
     private long carouselStart;
     private boolean carouselInitialised;
+
+    /**
+     * Creates the browser view.
+     *
+     * @param moduleManager the authoritative module registry.
+     * @param toast         the shared toast used for rejected transitions.
+     */
+    public ModuleBrowserView(PhiModuleManager moduleManager, PhiToast toast) {
+        if (moduleManager == null) {
+            throw new IllegalArgumentException("Module manager must not be null.");
+        }
+        this.moduleManager = moduleManager;
+        this.toast = toast;
+        this.powerButton.setActionListener(new ModulePowerButton.ActionListener() {
+            @Override
+            public void onToggleRequested() {
+                ModuleBrowserView.this.toggleSelectedModule();
+            }
+        });
+    }
 
     /**
      * Recomputes both columns for the current hub layout.
@@ -52,6 +78,9 @@ public final class ModuleBrowserView {
                 this.geometry.uiScale());
         this.modules = modules != null
                 ? new ArrayList<PhiModule>(modules) : Collections.<PhiModule>emptyList();
+        this.powerButton.configure(this.geometry.powerButtonX(), this.geometry.powerButtonY(),
+                this.geometry.powerButtonWidth(), this.geometry.powerButtonHeight(),
+                this.geometry.rowRadius(), this.geometry.uiScale());
     }
 
     /**
@@ -66,6 +95,11 @@ public final class ModuleBrowserView {
         updateSelectionTransition();
         drawPreview(nvg);
         this.list.draw(nvg, mouseX, mouseY, partialTicks);
+        PhiModule selected = this.list.getSelectedModule();
+        if (selected != null) {
+            this.powerButton.setEnabled(selected.isEnabled());
+            this.powerButton.draw(nvg, mouseX, mouseY, partialTicks);
+        }
     }
 
     /**
@@ -74,6 +108,11 @@ public final class ModuleBrowserView {
      * @param mouseButton the mouse button.
      */
     public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+        if (this.list.getSelectedModule() != null
+                && this.powerButton.contains(mouseX, mouseY)) {
+            this.powerButton.mouseClicked(mouseX, mouseY, mouseButton);
+            return;
+        }
         this.list.mouseClicked(mouseX, mouseY, mouseButton);
     }
 
@@ -139,6 +178,23 @@ public final class ModuleBrowserView {
         nvg.scale(scale, scale);
         icon.draw(nvg, 0.0F, 0.0F, size, PhiTheme.withAlpha(PhiTheme.accent(), alpha));
         nvg.restore();
+    }
+
+    private void toggleSelectedModule() {
+        PhiModule selected = this.list.getSelectedModule();
+        if (selected == null) {
+            return;
+        }
+
+        boolean requested = !selected.isEnabled();
+        boolean applied = this.moduleManager.setEnabled(selected, requested);
+        this.powerButton.setEnabled(selected.isEnabled());
+
+        if (!applied && selected.isEnabled() != requested && this.toast != null) {
+            this.toast.show(PhiI18n.get("modules.toggle.failed.title"),
+                    PhiI18n.tr("modules.toggle.failed.message",
+                            PhiI18n.get(selected.getNameKey())));
+        }
     }
 
     private void updateSelectionTransition() {
