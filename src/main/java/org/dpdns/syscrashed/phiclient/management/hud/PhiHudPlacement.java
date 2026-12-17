@@ -147,10 +147,28 @@ public final class PhiHudPlacement {
      */
     public Layout layout(float viewportWidth, float viewportHeight,
             float intrinsicWidth, float intrinsicHeight) {
+        return layout(viewportWidth, viewportHeight, intrinsicWidth, intrinsicHeight, 1.0F);
+    }
+
+    /**
+     * Computes the top-left corner and scaled size for the current viewport. The viewport scale is
+     * applied uniformly to both axes before the user's placement scale, so the HUD keeps its aspect
+     * ratio while following the window width.
+     *
+     * @param viewportWidth  the current GUI-scaled viewport width.
+     * @param viewportHeight the current GUI-scaled viewport height.
+     * @param intrinsicWidth  the measured width at scale {@code 1.0}.
+     * @param intrinsicHeight the measured height at scale {@code 1.0}.
+     * @param viewportScale   the uniform window-width-derived scale factor.
+     * @return the clamped local layout for this frame.
+     */
+    public Layout layout(float viewportWidth, float viewportHeight,
+            float intrinsicWidth, float intrinsicHeight, float viewportScale) {
         float safeViewportWidth = nonNegative(viewportWidth);
         float safeViewportHeight = nonNegative(viewportHeight);
-        float width = nonNegative(intrinsicWidth) * this.scale;
-        float height = nonNegative(intrinsicHeight) * this.scale;
+        float effectiveScale = this.scale * nonNegative(viewportScale);
+        float width = nonNegative(intrinsicWidth) * effectiveScale;
+        float height = nonNegative(intrinsicHeight) * effectiveScale;
 
         float maxX = Math.max(0.0F, safeViewportWidth - width);
         float maxY = Math.max(0.0F, safeViewportHeight - height);
@@ -159,7 +177,7 @@ public final class PhiHudPlacement {
 
         float x = Math.max(0.0F, Math.min(maxX, preferredX));
         float y = Math.max(0.0F, Math.min(maxY, preferredY));
-        return new Layout(x, y, width, height, this.scale);
+        return new Layout(x, y, width, height, effectiveScale);
     }
 
     /**

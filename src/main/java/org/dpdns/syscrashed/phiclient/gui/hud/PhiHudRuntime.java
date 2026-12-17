@@ -7,6 +7,7 @@ import java.util.Set;
 
 import org.dpdns.syscrashed.phiclient.PhiLifecycle;
 import org.dpdns.syscrashed.phiclient.gui.PhiGuiManager;
+import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.screen.GuiPhiHub;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
@@ -187,7 +188,7 @@ public final class PhiHudRuntime implements PhiLifecycle {
                 }
 
                 PhiHudPlacement.Layout layout = placement.layout(viewportWidth, viewportHeight,
-                        size.getWidth(), size.getHeight());
+                        size.getWidth(), size.getHeight(), viewportScale(viewportWidth));
                 binding.renderer.draw(nvg, layout.getX(), layout.getY(), layout.getWidth(),
                         layout.getHeight(), layout.getScale(), context);
             } catch (Throwable failure) {
@@ -202,6 +203,21 @@ public final class PhiHudRuntime implements PhiLifecycle {
                 }
             }
         }
+    }
+
+    /**
+     * Converts the GUI-scaled viewport width into the same design-space scale used by PhiHub.
+     * Applying it to both axes keeps every HUD element's proportions fixed while its on-screen
+     * size follows the window width.
+     *
+     * @param viewportWidth the GUI-scaled viewport width.
+     * @return the non-negative uniform viewport scale.
+     */
+    static float viewportScale(float viewportWidth) {
+        if (Float.isNaN(viewportWidth) || Float.isInfinite(viewportWidth) || viewportWidth <= 0.0F) {
+            return 0.0F;
+        }
+        return viewportWidth / PhiMetrics.DESIGN_WIDTH;
     }
 
     private void failBinding(Binding binding, Throwable failure) {
