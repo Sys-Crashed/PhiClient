@@ -10,7 +10,6 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModule;
-import org.lwjgl.nanovg.NanoVG;
 
 /**
  * The module browser view
@@ -107,14 +106,6 @@ public final class ModuleBrowserView {
         float centerX = x + width * 0.5F + PhiSkew.offset(height) * 0.5F;
         float centerY = y + height * 0.5F;
         float minimum = Math.min(width, height);
-        float haloRadius = minimum * 0.33F;
-        nvg.drawCircle(centerX, centerY, haloRadius,
-                PhiTheme.withAlpha(PhiTheme.accent(), 0.055F));
-        nvg.beginPath();
-        nvg.arc(centerX, centerY, haloRadius, 0.0F, (float) (Math.PI * 2.0D), NanoVG.NVG_CW);
-        nvg.strokePath(PhiTheme.withAlpha(PhiTheme.accent(), 0.13F),
-                Math.max(1.0F, 1.2F * this.geometry.uiScale()));
-
         float iconSize = minimum * 0.44F;
         float travel = height * 0.30F;
 
