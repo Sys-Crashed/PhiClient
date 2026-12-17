@@ -1,21 +1,21 @@
 package org.dpdns.syscrashed.phiclient.gui.screen.category;
 
+import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
-import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
-import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
-import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
-import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
-import org.lwjgl.nanovg.NanoVG;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleBrowserView;
 
 /**
  * The modules page of the PhiHub (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category}).
  *
- * <p>The real module system is not implemented yet, so the page only shows a "Coming Soon" placeholder
- * in the middle of the content area. The real module UI replaces the placeholder in a later stage.</p>
+ * <p>The page hosts the Phigros-inspired module browser: a dial list on the left keeps the selected
+ * module centred while a 16:9 preview shape on the right shows its artwork. The page coordinates the
+ * view with the shared module registry and forwards the input that {@code GuiPhiHub} dispatches.</p>
  */
 public class ModulesCategory extends PhiCategory {
+
+    private final ModuleBrowserView browser = new ModuleBrowserView();
 
     /**
      * Creates the modules page.
@@ -25,22 +25,23 @@ public class ModulesCategory extends PhiCategory {
     }
 
     @Override
+    public void layout(PhiHubLayout layout) {
+        this.browser.layout(layout,
+                PhiClient.getInstance().getModuleManager().getModules());
+    }
+
+    @Override
     public void draw(NanoVGManager nvg, PhiHubLayout layout, int mouseX, int mouseY, float partialTicks) {
-        // The placeholder sits in the middle of the content area. Its center is computed between the
-        // slanted left edge (navigation band) and the slanted right edge of the hub at the same height,
-        // so it always stays centered inside the parallelogram.
-        float top = layout.getHubY() + layout.getPadding();
-        float bottom = layout.getHubY() + layout.getHubHeight() - layout.getPadding();
-        float centerY = (top + bottom) * 0.5F;
+        this.browser.draw(nvg, mouseX, mouseY, partialTicks);
+    }
 
-        float left = contentLeft(layout, centerY);
-        float right = contentRight(layout, centerY);
-        float centerX = (left + right) * 0.5F;
+    @Override
+    public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+        this.browser.mouseClicked(mouseX, mouseY, mouseButton);
+    }
 
-        float size = PhiMetrics.FONT_NAME * layout.getUiScale();
-
-        nvg.drawTextAligned(PhiI18n.get("modules.coming_soon"), centerX, centerY,
-                NanoVG.NVG_ALIGN_CENTER | NanoVG.NVG_ALIGN_MIDDLE,
-                PhiTheme.textSecondary(), size, Fonts.REGULAR);
+    @Override
+    public boolean onWheel(float notches, int mouseX, int mouseY) {
+        return this.browser.onWheel(notches, mouseX, mouseY);
     }
 }

@@ -46,8 +46,11 @@ public class PhiScrollState {
     /** The lower bound of the scroll range (usually 0, negative for dial style lists). */
     private float minOffset;
 
-    /** An explicit upper bound of the scroll range (-1 = derive it from the content sizes). */
-    private float explicitMax = -1.0F;
+    /** An explicit upper bound of the scroll range. */
+    private float explicitMax;
+
+    /** Whether the current range was set explicitly instead of being derived from the content. */
+    private boolean explicitRange;
 
     /**
      * Updates the sizes of the scrollable content. The valid range of the scroll offset is reset to
@@ -60,7 +63,8 @@ public class PhiScrollState {
         this.contentHeight = contentHeight;
         this.viewportHeight = viewportHeight;
         this.minOffset = 0.0F;
-        this.explicitMax = -1.0F;
+        this.explicitMax = 0.0F;
+        this.explicitRange = false;
     }
 
     /**
@@ -73,6 +77,22 @@ public class PhiScrollState {
     public void setOffsetRange(float min, float max) {
         this.minOffset = Math.min(min, max);
         this.explicitMax = Math.max(min, max);
+        this.explicitRange = true;
+    }
+
+    /**
+     * Animates to an explicit offset with the same easing as a wheel step. A request made while
+     * another animation is running starts from the current position, so repeated selections remain
+     * responsive and never accumulate stale targets.
+     *
+     * @param offset the target offset, clamped to the valid range.
+     */
+    public void animateTo(float offset) {
+        float target = clamp(offset, this.minOffset, getMaxOffset());
+        this.animFrom = this.offset;
+        this.animTo = target;
+        this.animStart = System.currentTimeMillis();
+        this.velocity = 0.0F;
     }
 
     /**
@@ -169,7 +189,7 @@ public class PhiScrollState {
      * @return the maximum scroll offset of the list.
      */
     public float getMaxOffset() {
-        if (this.explicitMax >= 0.0F) {
+        if (this.explicitRange) {
             return this.explicitMax;
         }
 

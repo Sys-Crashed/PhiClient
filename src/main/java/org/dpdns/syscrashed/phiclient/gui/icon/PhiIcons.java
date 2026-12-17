@@ -186,6 +186,95 @@ public enum PhiIcons implements PhiIcon {
         }
     },
 
+    /** Frame rate - a speedometer arc with a needle. */
+    GAUGE {
+        @Override
+        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
+            float lineWidth = Math.max(1.0F, size * 0.085F);
+            float radius = size * 0.36F;
+            float centerYOffset = size * 0.10F;
+
+            nvg.beginPath();
+            nvg.arc(centerX, centerY + centerYOffset, radius,
+                    (float) (Math.PI * 0.80D), (float) (Math.PI * 2.20D), NanoVG.NVG_CW);
+            nvg.strokePath(color, lineWidth);
+
+            nvg.beginPath();
+            nvg.moveTo(centerX, centerY + centerYOffset);
+            nvg.lineTo(centerX + size * 0.20F, centerY - size * 0.18F);
+            nvg.strokePath(color, lineWidth);
+            nvg.drawCircle(centerX, centerY + centerYOffset, size * 0.075F, color);
+        }
+    },
+
+    /** Clicks per second - a mouse with its two primary buttons. */
+    MOUSE {
+        @Override
+        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
+            float lineWidth = Math.max(1.0F, size * 0.08F);
+            float halfWidth = size * 0.27F;
+            float halfHeight = size * 0.39F;
+
+            nvg.beginPath();
+            nvg.addRoundedRect(centerX - halfWidth, centerY - halfHeight,
+                    halfWidth * 2.0F, halfHeight * 2.0F, size * 0.22F);
+            nvg.strokePath(color, lineWidth);
+
+            nvg.drawLine(centerX, centerY - halfHeight, centerX, centerY - size * 0.04F, color, lineWidth);
+            nvg.drawLine(centerX - halfWidth, centerY - size * 0.04F,
+                    centerX + halfWidth, centerY - size * 0.04F, color, lineWidth);
+        }
+    },
+
+    /** Fullbright - a sun with short rays. */
+    SUN {
+        @Override
+        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
+            float lineWidth = Math.max(1.0F, size * 0.08F);
+            float radius = size * 0.19F;
+
+            nvg.beginPath();
+            nvg.arc(centerX, centerY, radius, 0.0F, (float) (Math.PI * 2.0D), NanoVG.NVG_CW);
+            nvg.strokePath(color, lineWidth);
+
+            for (int i = 0; i < 8; i++) {
+                float angle = (float) (i * Math.PI / 4.0D);
+                float cos = (float) Math.cos(angle);
+                float sin = (float) Math.sin(angle);
+                nvg.drawLine(centerX + cos * size * 0.29F, centerY + sin * size * 0.29F,
+                        centerX + cos * size * 0.42F, centerY + sin * size * 0.42F,
+                        color, lineWidth);
+            }
+        }
+    },
+
+    /** Keystrokes - a compact keyboard with two key rows and a space bar. */
+    KEYBOARD {
+        @Override
+        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
+            float lineWidth = Math.max(1.0F, size * 0.075F);
+            float halfWidth = size * 0.43F;
+            float halfHeight = size * 0.29F;
+
+            nvg.beginPath();
+            nvg.addRoundedRect(centerX - halfWidth, centerY - halfHeight,
+                    halfWidth * 2.0F, halfHeight * 2.0F, size * 0.08F);
+            nvg.strokePath(color, lineWidth);
+
+            float keySize = size * 0.075F;
+            for (int row = 0; row < 2; row++) {
+                float y = centerY - size * 0.13F + row * size * 0.16F;
+                for (int column = 0; column < 3; column++) {
+                    float x = centerX - size * 0.24F + column * size * 0.20F;
+                    nvg.drawRect(x, y, keySize, keySize, color);
+                    nvg.drawRect(x + size * 0.10F, y, keySize, keySize, color);
+                }
+            }
+            nvg.drawRect(centerX - size * 0.20F, centerY + size * 0.18F, size * 0.40F,
+                    Math.max(1.0F, keySize * 0.65F), color);
+        }
+    },
+
     /** Previous track - a bar at the left and a triangle pointing left. */
     PREVIOUS {
         @Override
