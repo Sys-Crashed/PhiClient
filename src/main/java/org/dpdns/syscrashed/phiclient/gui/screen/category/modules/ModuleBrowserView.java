@@ -21,7 +21,7 @@ import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
  * <p>The view owns the left dial and the right preview shape. The preview shows the selected
  * module's artwork in the centre of a 16:9 parallelogram; changing the selection slides the old
  * artwork out and brings the next one in along the scroll direction, matching the vertical cover
- * carousel of Phigros. The check/cross power control sits at the lower-right corner of the whole
+ * carousel of Phigros. The Soar-style checkbox switch sits at the lower-right corner of the whole
  * page; the settings page is added by C7.</p>
  */
 public final class ModuleBrowserView {
@@ -80,8 +80,7 @@ public final class ModuleBrowserView {
         this.modules = modules != null
                 ? new ArrayList<PhiModule>(modules) : Collections.<PhiModule>emptyList();
         this.powerButton.configure(this.geometry.powerButtonX(), this.geometry.powerButtonY(),
-                this.geometry.powerButtonWidth(), this.geometry.powerButtonHeight(),
-                this.geometry.rowRadius());
+                this.geometry.powerButtonWidth(), this.geometry.powerButtonHeight());
     }
 
     /**

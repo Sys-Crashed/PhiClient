@@ -37,10 +37,10 @@ public final class ModuleBrowserLayout {
     private static final float PAGE_BUTTON_INSET = 18.0F;
 
     /** Width of the power button in design pixels. */
-    private static final float POWER_BUTTON_WIDTH = 62.0F;
+    private static final float POWER_BUTTON_WIDTH = 88.0F;
 
     /** Height of the power button in design pixels. */
-    private static final float POWER_BUTTON_HEIGHT = 50.0F;
+    private static final float POWER_BUTTON_HEIGHT = 42.0F;
 
     private float uiScale = 1.0F;
 

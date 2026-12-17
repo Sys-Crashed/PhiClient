@@ -1,70 +1,61 @@
 package org.dpdns.syscrashed.phiclient.gui.screen.category.modules;
 
 import org.dpdns.syscrashed.phiclient.gui.component.PhiComponent;
-import org.dpdns.syscrashed.phiclient.gui.icon.PhiCheckIcon;
-import org.dpdns.syscrashed.phiclient.gui.icon.PhiCrossIcon;
-import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
+import org.dpdns.syscrashed.phiclient.gui.component.shape.PhiRoundedSquareShape;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
-import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
 
 /**
- * The page-level check/cross power control of the module browser
+ * The page-level checkbox switch of the module browser
  * (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category.modules}).
  *
- * <p>The control is a controlled icon button placed at the lower-right corner of the whole page. A
- * vector check represents an enabled module and a vector cross represents a disabled module; no
- * switch track or textual glyph is used. The owner supplies the module's real manager state, and a
- * click only asks the owner to attempt the transition.</p>
+ * <p>The visual follows SoarClient's compact checkbox/toggle control: a rounded capsule track,
+ * an accent gradient that fades in for the enabled state, and a circular knob that slides between
+ * the two inset positions. The control is placed at the lower-right corner of the whole page and
+ * remains controlled by the module manager: a click only asks the owner to attempt the
+ * transition.</p>
  */
 public final class ModulePowerButton extends PhiComponent {
 
     /** Receives a request to toggle the currently selected module. */
     public interface ActionListener {
 
-        /** Called when the user presses the power button. */
+        /** Called when the user presses the switch. */
         void onToggleRequested();
     }
 
-    /** Duration of the state transition in milliseconds. */
-    private static final float TRANSITION_MS = 160.0F;
-
-    private final PhiCheckIcon checkIcon = new PhiCheckIcon();
-    private final PhiCrossIcon crossIcon = new PhiCrossIcon();
-    private final PhiSheen sheen = new PhiSheen();
+    /** Duration of the slider and track-color transition in milliseconds. */
+    private static final float TRANSITION_MS = 180.0F;
 
     private ActionListener listener;
     private boolean enabled;
     private float enabledAmount;
-    private float cornerRadius;
     private long lastFrame = System.currentTimeMillis();
 
     /**
-     * Creates an unconfigured power button. Geometry and scale are supplied by the browser layout.
+     * Creates an unconfigured switch. Geometry is supplied by the browser layout.
      */
     public ModulePowerButton() {
-        super(0.0F, 0.0F, 0.0F, 0.0F);
+        super(0.0F, 0.0F, 0.0F, 0.0F, PhiRoundedSquareShape.INSTANCE);
     }
 
     /**
-     * Updates the button rectangle for the current hub geometry.
+     * Updates the switch rectangle for the current hub geometry.
      *
-     * @param x            the left x of the bounding box.
-     * @param y            the top y of the bounding box.
-     * @param width        the bounding width.
-     * @param height       the bounding height.
-     * @param cornerRadius the scaled corner radius.
+     * @param x      the left x of the capsule.
+     * @param y      the top y of the capsule.
+     * @param width  the capsule width.
+     * @param height the capsule height.
      */
-    public void configure(float x, float y, float width, float height, float cornerRadius) {
+    public void configure(float x, float y, float width, float height) {
         this.x = x;
         this.y = y;
         this.width = width;
         this.height = height;
-        this.cornerRadius = cornerRadius;
     }
 
     /**
-     * @param listener the callback invoked when the user presses the button.
+     * @param listener the callback invoked when the user presses the switch.
      */
     public void setActionListener(ActionListener listener) {
         this.listener = listener;
@@ -82,7 +73,7 @@ public final class ModulePowerButton extends PhiComponent {
     /**
      * @param pointX the point x.
      * @param pointY the point y.
-     * @return true when the point is inside the slanted button shape.
+     * @return true when the point is inside the capsule.
      */
     public boolean contains(float pointX, float pointY) {
         return isInside(pointX, pointY);
@@ -95,7 +86,6 @@ public final class ModulePowerButton extends PhiComponent {
         }
 
         updateHover(mouseX, mouseY);
-        this.sheen.update(isHovered());
 
         long now = System.currentTimeMillis();
         float deltaMs = Math.min(100.0F, now - this.lastFrame);
@@ -104,31 +94,27 @@ public final class ModulePowerButton extends PhiComponent {
         this.enabledAmount += (target - this.enabledAmount)
                 * Math.min(1.0F, deltaMs / TRANSITION_MS);
 
-        float pressScale = getPressScale();
-        float drawWidth = this.width * pressScale;
-        float drawHeight = this.height * pressScale;
-        float centerX = this.x + this.width * 0.5F + PhiSkew.offset(this.height) * 0.5F;
-        float centerY = this.y + this.height * 0.5F;
-        float drawX = centerX - drawWidth * 0.5F - PhiSkew.offset(drawHeight) * 0.5F;
-        float drawY = centerY - drawHeight * 0.5F;
-        float radius = this.cornerRadius * pressScale;
+        // SoarClient proportions: a 34x16 track, 7px corner radius, 11px knob and a 2.5px inset.
+        float radius = this.height * (7.0F / 16.0F);
+        float inset = this.height * (2.5F / 16.0F);
+        float knobSize = this.height * (11.0F / 16.0F);
+        float travel = this.width - knobSize - inset * 2.0F;
 
-        int offBackground = PhiTheme.mix(PhiTheme.level4(), PhiTheme.level5(), getHoverProgress());
-        int background = PhiTheme.mix(offBackground, PhiTheme.accent(), this.enabledAmount);
-        nvg.drawSkewRect(drawX, drawY, drawWidth, drawHeight, radius, background);
+        int track = PhiTheme.mix(PhiTheme.level4(), PhiTheme.level5(), getHoverProgress());
+        nvg.drawRoundedRect(this.x, this.y, this.width, this.height, radius, track);
 
-        int contrast = contrastOnAccent(background);
-        this.sheen.drawSkew(nvg, drawX, drawY, drawWidth, drawHeight, radius,
-                getHoverProgress(), contrast);
-
-        float stateAmount = this.enabled ? this.enabledAmount : 1.0F - this.enabledAmount;
-        float iconSize = Math.min(drawWidth, drawHeight) * 0.50F
-                * (0.90F + 0.10F * stateAmount);
-        if (this.enabled) {
-            this.checkIcon.draw(nvg, centerX, centerY, iconSize, contrast);
-        } else {
-            this.crossIcon.draw(nvg, centerX, centerY, iconSize, contrast);
+        if (this.enabledAmount > 0.001F) {
+            int accent = PhiTheme.accent();
+            nvg.drawGradientRoundedRect(this.x, this.y, this.width, this.height, radius,
+                    PhiTheme.withAlpha(accent, this.enabledAmount),
+                    PhiTheme.withAlpha(accent, this.enabledAmount * 0.72F));
         }
+
+        int contrast = contrastOnAccent(PhiTheme.accent());
+        int knobColor = PhiTheme.mix(PhiTheme.textSecondary(), contrast, this.enabledAmount);
+        float knobX = this.x + inset + travel * this.enabledAmount;
+        float knobY = this.y + inset;
+        nvg.drawRoundedRect(knobX, knobY, knobSize, knobSize, knobSize * 0.5F, knobColor);
     }
 
     @Override
@@ -137,8 +123,6 @@ public final class ModulePowerButton extends PhiComponent {
             return;
         }
 
-        beginPress();
-        this.sheen.restart();
         this.listener.onToggleRequested();
     }
 
