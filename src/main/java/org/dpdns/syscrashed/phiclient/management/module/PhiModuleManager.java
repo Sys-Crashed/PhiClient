@@ -35,6 +35,7 @@ public final class PhiModuleManager implements PhiLifecycle {
     private static final String KEY_HUD_CENTER_X_SUFFIX = ".centerX";
     private static final String KEY_HUD_CENTER_Y_SUFFIX = ".centerY";
     private static final String KEY_HUD_SCALE_SUFFIX = ".scale";
+    private static final String KEY_HUD_ROUNDED_CORNERS = "hud.roundedCorners";
 
     private final EventManager eventManager;
     private final PhiModuleConfig config;
@@ -47,6 +48,7 @@ public final class PhiModuleManager implements PhiLifecycle {
     private boolean initialized;
     private boolean acceptingChanges;
     private boolean shuttingDown;
+    private boolean hudRoundedCorners = true;
 
     /**
      * Creates a manager using {@code PhiClient/modules.properties}.
@@ -85,6 +87,7 @@ public final class PhiModuleManager implements PhiLifecycle {
         this.snapshot = this.config.load();
         registerBuiltInModules();
         registerHudPlacements();
+        applyHudRoundedCorners();
 
         List<PhiModule> requestedEnabled = new ArrayList<PhiModule>();
         for (PhiModule module : this.orderedModules) {
@@ -376,6 +379,33 @@ public final class PhiModuleManager implements PhiLifecycle {
         return true;
     }
 
+    /**
+     * @return true when HUD surfaces use rounded corners.
+     */
+    public boolean isHudRoundedCorners() {
+        return this.hudRoundedCorners;
+    }
+
+    /**
+     * Updates and persists the global HUD rounded-corner preference.
+     *
+     * @param roundedCorners whether HUD surfaces should use rounded corners.
+     * @return true when the requested state is in effect.
+     */
+    public boolean setHudRoundedCorners(boolean roundedCorners) {
+        if (!this.acceptingChanges) {
+            return false;
+        }
+        if (this.hudRoundedCorners == roundedCorners) {
+            return true;
+        }
+
+        this.hudRoundedCorners = roundedCorners;
+        refreshSnapshot();
+        this.config.save(this.snapshot);
+        return true;
+    }
+
     private void registerBuiltInModules() {
         register(new FpsModule());
         register(new CpsModule());
@@ -405,6 +435,22 @@ public final class PhiModuleManager implements PhiLifecycle {
             this.hudPlacements.put(entry.getId(),
                     defaults.withCenter(centerX, centerY).withScale(scale));
         }
+    }
+
+    private void applyHudRoundedCorners() {
+        this.hudRoundedCorners = true;
+        String rawValue = this.snapshot.get(KEY_HUD_ROUNDED_CORNERS);
+        if (rawValue == null) {
+            return;
+        }
+
+        Boolean value = decodeBoolean(rawValue);
+        if (value == null) {
+            PhiLogger.warn(LOG_PREFIX + "invalid HUD value for '" + KEY_HUD_ROUNDED_CORNERS
+                    + "'; using default true.");
+            return;
+        }
+        this.hudRoundedCorners = value.booleanValue();
     }
 
     private boolean applySnapshot(PhiModule module) {
@@ -530,6 +576,7 @@ public final class PhiModuleManager implements PhiLifecycle {
             this.snapshot.put(hudConfigKey(entry, KEY_HUD_SCALE_SUFFIX),
                     Float.toString(placement.getScale()));
         }
+        this.snapshot.put(KEY_HUD_ROUNDED_CORNERS, Boolean.toString(this.hudRoundedCorners));
     }
 
     private boolean isRegistered(PhiModule module) {

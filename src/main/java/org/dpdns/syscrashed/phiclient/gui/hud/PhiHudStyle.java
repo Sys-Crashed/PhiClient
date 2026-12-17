@@ -11,21 +11,16 @@ import org.lwjgl.nanovg.NanoVG;
  * Shared visual metrics and drawing helpers for built-in HUD elements (package
  * {@code org.dpdns.syscrashed.phiclient.gui.hud}).
  *
- * <p>Every HUD surface follows the same black/white glass language: a blurred snapshot of the
- * current frame is masked to the element's shape, then a translucent black tint is used in the
- * dark theme and a translucent white tint in the light theme. FPS and CPS use the global rounded
- * parallelogram shape; KeyStroke uses axis-aligned rounded rectangles. All geometry is expressed
- * at scale {@code 1.0} and multiplied by the placement scale at draw time.</p>
+ * <p>Every HUD surface follows the same black/white language: a translucent black surface is used
+ * in the dark theme and a translucent white surface in the light theme. FPS and CPS use the global
+ * parallelogram shape; KeyStroke uses axis-aligned rectangles. The Settings page can disable
+ * rounded corners globally, in which case every HUD corner radius becomes zero. All geometry is
+ * expressed at scale {@code 1.0} and multiplied by the placement scale at draw time.</p>
  */
 final class PhiHudStyle {
 
-    /** Blur radius used for the single per-frame HUD glass snapshot. */
-    static final float GLASS_BLUR_RADIUS = 10.0F;
-
-    private static final int DARK_GLASS_TINT = 0x99000000;
-    private static final int LIGHT_GLASS_TINT = 0xA6FFFFFF;
-    private static final int DARK_GLASS_FALLBACK = 0xE6000000;
-    private static final int LIGHT_GLASS_FALLBACK = 0xE6FFFFFF;
+    private static final int DARK_SURFACE = 0xA6000000;
+    private static final int LIGHT_SURFACE = 0xB8FFFFFF;
     private static final int DARK_INVERTED_SURFACE = 0xF2F5F7FA;
     private static final int LIGHT_INVERTED_SURFACE = 0xF2111318;
     private static final int DARK_INVERTED_TEXT = 0xFF111318;
@@ -71,7 +66,7 @@ final class PhiHudStyle {
     }
 
     /**
-     * Draws a skewed text panel with the theme-aware glass background.
+     * Draws a skewed text panel with the theme-aware translucent surface.
      *
      * @param nvg     the active NanoVG facade.
      * @param x       the left coordinate of the bounding rectangle.
@@ -79,14 +74,15 @@ final class PhiHudStyle {
      * @param width   the scaled bounding width, including the skew overhang.
      * @param height  the scaled height.
      * @param scale   the placement scale.
-     * @param context the shared blur/preview context.
+     * @param context the shared presentation context.
      * @param text    the text to draw.
      */
     static void drawTextPanel(NanoVGManager nvg, float x, float y, float width, float height,
             float scale, PhiHudRenderContext context, String text) {
         float shapeWidth = Math.max(1.0F, width - PhiSkew.offset(height));
-        float radius = Math.min(PANEL_CORNER_RADIUS * scale, Math.min(shapeWidth, height) * 0.5F);
-        drawGlassSurface(nvg, PhiHudShape.SKEWED, x, y, shapeWidth, height, radius, context);
+        float radius = cornerRadius(context, PANEL_CORNER_RADIUS * scale,
+                Math.min(shapeWidth, height) * 0.5F);
+        drawSurface(nvg, PhiHudShape.SKEWED, x, y, shapeWidth, height, radius);
 
         float contentLeft = PhiSkew.contentLeft(x, height, PANEL_PADDING_X * scale);
         float fontSize = FONT_SIZE * scale;
@@ -95,7 +91,7 @@ final class PhiHudStyle {
     }
 
     /**
-     * Draws one KeyStroke key with the theme-aware glass background and pressed inversion.
+     * Draws one KeyStroke key with the theme-aware translucent surface and pressed inversion.
      *
      * @param nvg     the active NanoVG facade.
      * @param x       the left coordinate.
@@ -103,14 +99,15 @@ final class PhiHudStyle {
      * @param width   the scaled width.
      * @param height  the scaled height.
      * @param scale   the placement scale.
-     * @param context the shared blur/preview context.
+     * @param context the shared presentation context.
      * @param label   the bound key label.
      * @param pressed whether the key is visibly pressed.
      */
     static void drawKey(NanoVGManager nvg, float x, float y, float width, float height,
             float scale, PhiHudRenderContext context, String label, boolean pressed) {
-        float radius = Math.min(KEY_CORNER_RADIUS * scale, Math.min(width, height) * 0.5F);
-        drawGlassSurface(nvg, PhiHudShape.RECTANGLE, x, y, width, height, radius, context);
+        float radius = cornerRadius(context, KEY_CORNER_RADIUS * scale,
+                Math.min(width, height) * 0.5F);
+        drawSurface(nvg, PhiHudShape.RECTANGLE, x, y, width, height, radius);
 
         if (pressed) {
             nvg.drawRoundedRect(x, y, width, height, radius, invertedSurfaceColor());
@@ -124,22 +121,17 @@ final class PhiHudStyle {
                 color, fontSize, Fonts.REGULAR);
     }
 
-    private static void drawGlassSurface(NanoVGManager nvg, PhiHudShape shape, float x, float y,
-            float width, float height, float radius, PhiHudRenderContext context) {
-        boolean hasBlur = context != null && context.hasBlur();
-        if (hasBlur) {
-            int blurImage = context.getBlurImage();
-            if (shape == PhiHudShape.RECTANGLE) {
-                nvg.drawImageRegion(blurImage, x, y, width, height, radius,
-                        x, y, width, height, context.getViewportWidth(),
-                        context.getViewportHeight(), 1.0F);
-            } else {
-                nvg.drawSkewImage(blurImage, x, y, width, height, radius,
-                        context.getViewportWidth(), context.getViewportHeight(), 1.0F);
-            }
+    private static float cornerRadius(PhiHudRenderContext context, float scaledRadius,
+            float maximumRadius) {
+        if (context != null && !context.areCornersRounded()) {
+            return 0.0F;
         }
+        return Math.min(scaledRadius, maximumRadius);
+    }
 
-        int tint = glassTint(hasBlur);
+    private static void drawSurface(NanoVGManager nvg, PhiHudShape shape, float x, float y,
+            float width, float height, float radius) {
+        int tint = surfaceColor();
         if (shape == PhiHudShape.RECTANGLE) {
             nvg.drawRoundedRect(x, y, width, height, radius, tint);
         } else {
@@ -151,10 +143,8 @@ final class PhiHudStyle {
         return PhiTheme.textPrimary();
     }
 
-    static int glassTint(boolean hasBlur) {
-        int dark = hasBlur ? DARK_GLASS_TINT : DARK_GLASS_FALLBACK;
-        int light = hasBlur ? LIGHT_GLASS_TINT : LIGHT_GLASS_FALLBACK;
-        return themedColor(dark, light);
+    static int surfaceColor() {
+        return themedColor(DARK_SURFACE, LIGHT_SURFACE);
     }
 
     static int invertedSurfaceColor() {

@@ -1,6 +1,8 @@
 package org.dpdns.syscrashed.phiclient.gui.screen.category;
 
+import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.component.PhiCard;
+import org.dpdns.syscrashed.phiclient.gui.component.PhiComponent;
 import org.dpdns.syscrashed.phiclient.gui.component.PhiLanguageSelector;
 import org.dpdns.syscrashed.phiclient.gui.component.PhiToggle;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
@@ -9,14 +11,14 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
+import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
 
 /**
  * The settings page of the PhiHub (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category}).
  *
- * <p>The page hosts the theme switch of the design specification: a toggle that switches between the
- * dark and the light palette of the interface, plus the three-segment language selector. The
- * performance policy of the client (forced VBO, 60 fps GUI cap) is fixed and deliberately not
- * exposed as a setting.</p>
+ * <p>The page hosts the theme toggle, the HUD rounded-corner toggle and the three-segment language
+ * selector. The performance policy of the client (forced VBO, 60 fps GUI cap) is fixed and
+ * deliberately not exposed as a setting.</p>
  *
  * <p>Provided methods:</p>
  * <ul>
@@ -36,6 +38,10 @@ public class SettingsCategory extends PhiCategory {
 
     private final PhiToggle themeToggle;
 
+    private final PhiModuleManager modules;
+
+    private final PhiToggle hudRoundedToggle;
+
     private final PhiLanguageSelector languageSelector = new PhiLanguageSelector(0.0F, 0.0F, 0.0F, 0.0F);
 
     /**
@@ -44,11 +50,25 @@ public class SettingsCategory extends PhiCategory {
     public SettingsCategory() {
         super("Setting", PhiIcons.SETTINGS);
 
+        this.modules = PhiClient.getInstance().getModuleManager();
+
         this.themeToggle = new PhiToggle(0.0F, 0.0F, 0.0F, 0.0F, PhiTheme.isLight());
         this.themeToggle.setOnToggled(new PhiToggle.Listener() {
             @Override
             public void onToggled(boolean value) {
                 PhiTheme.setActive(value ? PhiTheme.LIGHT : PhiTheme.DARK);
+            }
+        });
+
+        this.hudRoundedToggle = new PhiToggle(0.0F, 0.0F, 0.0F, 0.0F,
+                this.modules.isHudRoundedCorners());
+        this.hudRoundedToggle.setOnToggled(new PhiToggle.Listener() {
+            @Override
+            public void onToggled(boolean value) {
+                if (!SettingsCategory.this.modules.setHudRoundedCorners(value)) {
+                    SettingsCategory.this.hudRoundedToggle.setValue(
+                            SettingsCategory.this.modules.isHudRoundedCorners());
+                }
             }
         });
     }
@@ -58,67 +78,54 @@ public class SettingsCategory extends PhiCategory {
         clearComponents();
 
         float uiScale = layout.getUiScale();
-        float cardHeight = PhiMetrics.CARD_HEIGHT * uiScale;
         float spacing = PhiMetrics.CARD_SPACING * uiScale;
-        float cardPadding = PhiMetrics.CARD_PADDING * uiScale;
         float top = layout.getHubY() + layout.getPadding();
-
-        // Theme row: a card with the theme switch on its right side.
-        float cardBottom = top + cardHeight;
-        float cardX = contentLeft(layout, cardBottom);
-        float cardWidth = contentRight(layout, cardBottom) - cardX;
-
         float toggleWidth = TOGGLE_WIDTH * uiScale;
         float toggleHeight = TOGGLE_HEIGHT * uiScale;
-        float toggleY = top + (cardHeight - toggleHeight) * 0.5F;
 
-        // The switch shares the content column of the card - the same right edge as the status text of
-        // the other cards, otherwise the two would not be aligned.
-        float toggleX = PhiSkew.contentRight(cardX, cardWidth, cardPadding) - toggleWidth;
-
-        this.themeToggle.setX(toggleX);
-        this.themeToggle.setY(toggleY);
-        this.themeToggle.setWidth(toggleWidth);
-        this.themeToggle.setHeight(toggleHeight);
         this.themeToggle.setValue(PhiTheme.isLight());
+        top = addSettingCard(layout, top, "settings.theme.title", "settings.theme.desc",
+                this.themeToggle, toggleWidth, toggleHeight) + spacing;
 
-        PhiCard themeCard = new PhiCard(cardX, top, cardWidth, cardHeight, uiScale,
-                PhiI18n.get("settings.theme.title"), PhiI18n.get("settings.theme.desc"), null);
-        themeCard.setTrailing(this.themeToggle);
+        this.hudRoundedToggle.setValue(this.modules.isHudRoundedCorners());
+        top = addSettingCard(layout, top, "settings.hud_rounded.title", "settings.hud_rounded.desc",
+                this.hudRoundedToggle, toggleWidth, toggleHeight) + spacing;
 
-        this.components.add(themeCard);
-
-        // Language row: a card with the three-segment language selector on its right side. The
-        // selector shares the content column of the card, the same right edge as the theme switch.
-        top += cardHeight + spacing;
-        cardBottom = top + cardHeight;
-        cardX = contentLeft(layout, cardBottom);
-        cardWidth = contentRight(layout, cardBottom) - cardX;
-
-        float selectorWidth = LANGUAGE_WIDTH * uiScale;
-        float selectorHeight = TOGGLE_HEIGHT * uiScale;
-        float selectorY = top + (cardHeight - selectorHeight) * 0.5F;
-        float selectorX = PhiSkew.contentRight(cardX, cardWidth, cardPadding) - selectorWidth;
-
-        this.languageSelector.setX(selectorX);
-        this.languageSelector.setY(selectorY);
-        this.languageSelector.setWidth(selectorWidth);
-        this.languageSelector.setHeight(selectorHeight);
-
-        PhiCard languageCard = new PhiCard(cardX, top, cardWidth, cardHeight, uiScale,
-                PhiI18n.get("settings.language.title"), PhiI18n.get("settings.language.desc"), null);
-        languageCard.setTrailing(this.languageSelector);
-
-        this.components.add(languageCard);
+        addSettingCard(layout, top, "settings.language.title", "settings.language.desc",
+                this.languageSelector, LANGUAGE_WIDTH * uiScale, toggleHeight);
     }
 
     @Override
     public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
-        // The theme switch and the language selector are not part of the component list (the cards
-        // draw them), so they have to receive the clicks on their own.
+        // Trailing controls are drawn by their cards, so they receive clicks separately.
         this.themeToggle.mouseClicked(mouseX, mouseY, mouseButton);
+        this.hudRoundedToggle.mouseClicked(mouseX, mouseY, mouseButton);
         this.languageSelector.mouseClicked(mouseX, mouseY, mouseButton);
 
         super.mouseClicked(mouseX, mouseY, mouseButton);
+    }
+
+    /**
+     * Lays out one settings row and returns its bottom coordinate.
+     */
+    private float addSettingCard(PhiHubLayout layout, float top, String titleKey,
+            String descriptionKey, PhiComponent trailing, float trailingWidth, float trailingHeight) {
+        float uiScale = layout.getUiScale();
+        float cardHeight = PhiMetrics.CARD_HEIGHT * uiScale;
+        float cardBottom = top + cardHeight;
+        float cardX = contentLeft(layout, cardBottom);
+        float cardWidth = contentRight(layout, cardBottom) - cardX;
+        float cardPadding = PhiMetrics.CARD_PADDING * uiScale;
+
+        trailing.setX(PhiSkew.contentRight(cardX, cardWidth, cardPadding) - trailingWidth);
+        trailing.setY(top + (cardHeight - trailingHeight) * 0.5F);
+        trailing.setWidth(trailingWidth);
+        trailing.setHeight(trailingHeight);
+
+        PhiCard card = new PhiCard(cardX, top, cardWidth, cardHeight, uiScale,
+                PhiI18n.get(titleKey), PhiI18n.get(descriptionKey), null);
+        card.setTrailing(trailing);
+        this.components.add(card);
+        return cardBottom;
     }
 }

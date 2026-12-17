@@ -36,7 +36,6 @@ import net.minecraft.util.ResourceLocation;
  * <p>Provided methods:</p>
  * <ul>
  *   <li>{@link #render(float, float)} - blurs the current main framebuffer (writes the result back).</li>
- *   <li>{@link #captureHudGlass(float, float)} - blurs into an offscreen target for shape-masked HUD glass.</li>
  *   <li>{@link #delete()} - releases the self-managed resources (called on game exit).</li>
  * </ul>
  */
@@ -45,25 +44,12 @@ public final class BlurRenderer {
     /** The blur post-processing script. */
     private static final ResourceLocation BLUR_SHADER = new ResourceLocation("shaders/post/blurArea.json");
 
-    /** Offscreen full-frame blur used by HUD glass surfaces without modifying the main framebuffer. */
-    private static final ResourceLocation HUD_GLASS_SHADER =
-            new ResourceLocation("shaders/post/hudGlassBlur.json");
-
-    private static final String HUD_GLASS_INTERMEDIATE = "hudGlassIntermediate";
-    private static final String HUD_GLASS_OUTPUT = "hudGlassOutput";
-    private static final int GL_LINEAR = 9729;
-
     private final Minecraft mc = Minecraft.getMinecraft();
 
     private ShaderGroup shaderGroup;
     private int lastWidth = -1;
     private int lastHeight = -1;
     private boolean disabled;
-
-    private ShaderGroup hudGlassGroup;
-    private int hudGlassLastWidth = -1;
-    private int hudGlassLastHeight = -1;
-    private boolean hudGlassDisabled;
 
     private ScaledResolution cachedScaledResolution;
     private int cachedDisplayWidth = -1;
@@ -142,78 +128,6 @@ public final class BlurRenderer {
     }
 
     /**
-     * Renders a full-frame blurred copy to an offscreen framebuffer while leaving the main
-     * framebuffer untouched.
-     *
-     * <p>The returned framebuffer's color texture is intended to be sampled by NanoVG and masked to
-     * each HUD shape, matching the shape-masked glass approach used by SoarClient v8 without
-     * changing the main framebuffer outside the HUD.</p>
-     *
-     * @param partialTicks the render interpolation factor.
-     * @param radius       the blur radius.
-     * @return the blurred output framebuffer, or {@code null} when the blur is unavailable.
-     */
-    public Framebuffer captureHudGlass(float partialTicks, float radius) {
-        if (this.hudGlassDisabled) {
-            return null;
-        }
-
-        try {
-            if (!OpenGlHelper.shadersSupported) {
-                this.hudGlassDisabled = true;
-                PhiLogger.warn("HUD glass blur disabled: shaders are not supported.");
-                return null;
-            }
-
-            if (this.hudGlassGroup == null
-                    || this.hudGlassLastWidth != this.mc.displayWidth
-                    || this.hudGlassLastHeight != this.mc.displayHeight) {
-                if (this.hudGlassGroup != null) {
-                    this.hudGlassGroup.deleteShaderGroup();
-                    this.hudGlassGroup = null;
-                }
-
-                Framebuffer main = this.mc.getFramebuffer();
-                this.hudGlassGroup = new ShaderGroup(this.mc.getTextureManager(),
-                        this.mc.getResourceManager(), main, HUD_GLASS_SHADER);
-                this.hudGlassGroup.createBindFramebuffers(this.mc.displayWidth, this.mc.displayHeight);
-
-                Framebuffer intermediate = this.hudGlassGroup.getFramebufferRaw(HUD_GLASS_INTERMEDIATE);
-                Framebuffer output = this.hudGlassGroup.getFramebufferRaw(HUD_GLASS_OUTPUT);
-                if (output == null) {
-                    throw new IllegalStateException("HUD glass blur output target is missing.");
-                }
-                if (intermediate != null) {
-                    intermediate.setFramebufferFilter(GL_LINEAR);
-                }
-                output.setFramebufferFilter(GL_LINEAR);
-
-                this.hudGlassLastWidth = this.mc.displayWidth;
-                this.hudGlassLastHeight = this.mc.displayHeight;
-            }
-
-            applyRadius(this.hudGlassGroup, radius);
-            PhiPerfProbe.get().countBlur();
-            this.hudGlassGroup.loadShaderGroup(partialTicks);
-            return this.hudGlassGroup.getFramebufferRaw(HUD_GLASS_OUTPUT);
-        } catch (Throwable failure) {
-            this.hudGlassDisabled = true;
-            if (this.hudGlassGroup != null) {
-                try {
-                    this.hudGlassGroup.deleteShaderGroup();
-                } catch (Throwable ignored) {
-                    // The original failure is more useful than a cleanup failure.
-                }
-                this.hudGlassGroup = null;
-            }
-            PhiLogger.error("HUD glass blur failed and has been disabled", failure);
-            return null;
-        } finally {
-            this.mc.getFramebuffer().bindFramebuffer(true);
-        }
-    }
-
-    /**
      * Sets the uniforms for both passes: {@code BlurXY} is the region origin, {@code BlurCoord} is the
      * region size (both halved to match the half-resolution blur). The region is given in scaled
      * GuiScreen coordinates; the {@code y} axis is flipped because the shader reads the framebuffer
@@ -258,20 +172,6 @@ public final class BlurRenderer {
         }
     }
 
-    private static void applyRadius(ShaderGroup group, float radius) {
-        List<Shader> shaders = ShaderGroupAccess.getShaders(group);
-        if (shaders == null) {
-            return;
-        }
-
-        for (Shader shader : shaders) {
-            ShaderManager manager = shader.getShaderManager();
-            if (manager != null) {
-                setUniform(manager, "Radius", radius);
-            }
-        }
-    }
-
     private static void setUniform(ShaderManager manager, String name, float a, float b) {
         ShaderUniform uniform = manager.getShaderUniform(name);
         if (uniform != null) {
@@ -293,10 +193,6 @@ public final class BlurRenderer {
         if (this.shaderGroup != null) {
             this.shaderGroup.deleteShaderGroup();
             this.shaderGroup = null;
-        }
-        if (this.hudGlassGroup != null) {
-            this.hudGlassGroup.deleteShaderGroup();
-            this.hudGlassGroup = null;
         }
     }
 }

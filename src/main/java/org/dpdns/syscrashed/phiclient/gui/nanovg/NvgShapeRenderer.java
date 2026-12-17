@@ -384,49 +384,6 @@ public final class NvgShapeRenderer implements NvgScope.State {
     }
 
     /**
-     * Fills the global rounded parallelogram shape with an image mapped in screen coordinates.
-     *
-     * <p>The path is constructed in the sheared shape coordinate system, then the transform is
-     * restored before the image pattern is applied. This masks a full-screen image (for example a
-     * blurred framebuffer texture) to the parallelogram without blurring outside the shape.</p>
-     *
-     * @param image         the NanoVG image handle.
-     * @param x             the left x of the shape's bottom edge.
-     * @param y             the top y of the shape.
-     * @param width         the horizontal edge width of the parallelogram.
-     * @param height        the height of the shape.
-     * @param radius        the corner radius.
-     * @param imageWidth    the mapped image width in current NanoVG coordinates.
-     * @param imageHeight   the mapped image height in current NanoVG coordinates.
-     * @param alpha         the image alpha.
-     */
-    public void drawSkewImage(int image, float x, float y, float width, float height, float radius,
-            float imageWidth, float imageHeight, float alpha) {
-        if (image == 0 || width <= 0.0F || height <= 0.0F
-                || imageWidth <= 0.0F || imageHeight <= 0.0F) {
-            return;
-        }
-
-        long context = this.lifecycle.getContext();
-        NvgScope.pushShape(this, x, y, height);
-        try {
-            NanoVG.nvgBeginPath(context);
-            NanoVG.nvgRoundedRect(context, 0.0F, 0.0F, width, height, radius);
-        } finally {
-            NvgScope.pop(this);
-        }
-
-        if (this.scratchImagePaint == null) {
-            this.scratchImagePaint = NVGPaint.create();
-        }
-
-        NanoVG.nvgImagePattern(context, 0.0F, 0.0F, imageWidth, imageHeight, 0.0F,
-                image, alpha, this.scratchImagePaint);
-        NanoVG.nvgFillPaint(context, this.scratchImagePaint);
-        NanoVG.nvgFill(context);
-    }
-
-    /**
      * Draws the global shape of the interface filled with a vertical linear gradient.
      *
      * @param x      the left x of the bounding box.
