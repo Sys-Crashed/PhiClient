@@ -1,6 +1,7 @@
 package org.dpdns.syscrashed.phiclient.gui.icon;
 
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
+import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.lwjgl.nanovg.NanoVG;
 
 /**
@@ -112,29 +113,26 @@ public enum PhiIcons implements PhiIcon {
     MORE_SETTINGS {
         @Override
         public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float w = size * 0.075F;
-            float outer = size * 0.34F;
-            float toothLength = size * 0.10F;
+            float ringRadius = size * 0.25F;
+            float ringWidth = Math.max(1.2F, size * 0.13F);
+            float toothStart = size * 0.29F;
+            float toothEnd = size * 0.40F;
+            float toothWidth = Math.max(1.1F, size * 0.11F);
+            float toothCap = size * 0.055F;
 
-            // Teeth: short spokes that stick out of the ring.
+            // Thick ring and rounded teeth form one compact cog instead of a thin sun-like outline.
+            nvg.beginPath();
+            nvg.arc(centerX, centerY, ringRadius, 0.0F, (float) (Math.PI * 2.0D), NanoVG.NVG_CW);
+            nvg.strokePath(color, ringWidth);
+
             for (int i = 0; i < 8; i++) {
                 float angle = (float) (i * Math.PI / 4.0D);
                 float cos = (float) Math.cos(angle);
                 float sin = (float) Math.sin(angle);
-
-                nvg.drawLine(centerX + cos * outer, centerY + sin * outer,
-                        centerX + cos * (outer + toothLength), centerY + sin * (outer + toothLength), color, w);
+                nvg.drawLine(centerX + cos * toothStart, centerY + sin * toothStart,
+                        centerX + cos * toothEnd, centerY + sin * toothEnd, color, toothWidth);
+                nvg.drawCircle(centerX + cos * toothEnd, centerY + sin * toothEnd, toothCap, color);
             }
-
-            // Ring.
-            nvg.beginPath();
-            nvg.arc(centerX, centerY, outer, 0.0F, (float) (Math.PI * 2.0D), NanoVG.NVG_CW);
-            nvg.strokePath(color, w);
-
-            // Hole in the middle.
-            nvg.beginPath();
-            nvg.arc(centerX, centerY, size * 0.13F, 0.0F, (float) (Math.PI * 2.0D), NanoVG.NVG_CW);
-            nvg.strokePath(color, w);
         }
     },
 
@@ -190,20 +188,40 @@ public enum PhiIcons implements PhiIcon {
     GAUGE {
         @Override
         public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float lineWidth = Math.max(1.0F, size * 0.085F);
-            float radius = size * 0.36F;
             float centerYOffset = size * 0.10F;
+            float radius = size * 0.35F;
+            float lineWidth = Math.max(1.2F, size * 0.085F);
+            int soft = PhiTheme.withAlpha(color, 0.14F);
+            int secondary = PhiTheme.withAlpha(color, 0.48F);
+
+            nvg.drawCircle(centerX, centerY, size * 0.46F, soft);
 
             nvg.beginPath();
             nvg.arc(centerX, centerY + centerYOffset, radius,
                     (float) (Math.PI * 0.80D), (float) (Math.PI * 2.20D), NanoVG.NVG_CW);
             nvg.strokePath(color, lineWidth);
 
+            if (size >= 26.0F) {
+                for (int i = 0; i < 5; i++) {
+                    double angle = Math.PI * (0.88D + i * 0.31D);
+                    float cos = (float) Math.cos(angle);
+                    float sin = (float) Math.sin(angle);
+                    float inner = radius * 0.78F;
+                    float outer = radius * 0.92F;
+                    nvg.drawLine(centerX + cos * inner, centerY + centerYOffset + sin * inner,
+                            centerX + cos * outer, centerY + centerYOffset + sin * outer,
+                            secondary, Math.max(1.0F, size * 0.035F));
+                }
+            }
+
             nvg.beginPath();
-            nvg.moveTo(centerX, centerY + centerYOffset);
-            nvg.lineTo(centerX + size * 0.20F, centerY - size * 0.18F);
-            nvg.strokePath(color, lineWidth);
-            nvg.drawCircle(centerX, centerY + centerYOffset, size * 0.075F, color);
+            nvg.moveTo(centerX - size * 0.05F, centerY + centerYOffset + size * 0.025F);
+            nvg.lineTo(centerX + size * 0.06F, centerY + centerYOffset - size * 0.015F);
+            nvg.lineTo(centerX + size * 0.25F, centerY - size * 0.21F);
+            nvg.closePath();
+            nvg.fillPath(color);
+            nvg.drawCircle(centerX, centerY + centerYOffset, size * 0.095F, color);
+            nvg.drawCircle(centerX, centerY + centerYOffset, size * 0.038F, soft);
         }
     },
 
@@ -212,17 +230,28 @@ public enum PhiIcons implements PhiIcon {
         @Override
         public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
             float lineWidth = Math.max(1.0F, size * 0.08F);
-            float halfWidth = size * 0.27F;
-            float halfHeight = size * 0.39F;
+            float halfWidth = size * 0.28F;
+            float halfHeight = size * 0.40F;
+            float radius = size * 0.24F;
+            int soft = PhiTheme.withAlpha(color, 0.16F);
+            int button = PhiTheme.withAlpha(color, 0.58F);
+
+            nvg.drawRoundedRect(centerX - halfWidth, centerY - halfHeight,
+                    halfWidth * 2.0F, halfHeight * 2.0F, radius, soft);
+            nvg.drawRoundedRectVarying(centerX - halfWidth + lineWidth, centerY - halfHeight + lineWidth,
+                    halfWidth - lineWidth * 1.2F, size * 0.28F, radius * 0.72F, radius * 0.45F,
+                    size * 0.04F, size * 0.04F, button);
 
             nvg.beginPath();
             nvg.addRoundedRect(centerX - halfWidth, centerY - halfHeight,
-                    halfWidth * 2.0F, halfHeight * 2.0F, size * 0.22F);
+                    halfWidth * 2.0F, halfHeight * 2.0F, radius);
             nvg.strokePath(color, lineWidth);
 
             nvg.drawLine(centerX, centerY - halfHeight, centerX, centerY - size * 0.04F, color, lineWidth);
             nvg.drawLine(centerX - halfWidth, centerY - size * 0.04F,
                     centerX + halfWidth, centerY - size * 0.04F, color, lineWidth);
+            nvg.drawRoundedRect(centerX - size * 0.04F, centerY - size * 0.26F,
+                    size * 0.08F, size * 0.16F, size * 0.04F, color);
         }
     },
 
@@ -230,20 +259,27 @@ public enum PhiIcons implements PhiIcon {
     SUN {
         @Override
         public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float lineWidth = Math.max(1.0F, size * 0.08F);
-            float radius = size * 0.19F;
+            float lineWidth = Math.max(1.2F, size * 0.075F);
+            int soft = PhiTheme.withAlpha(color, 0.13F);
+            int ring = PhiTheme.withAlpha(color, 0.42F);
 
+            nvg.drawCircle(centerX, centerY, size * 0.47F, soft);
+            nvg.drawCircle(centerX, centerY, size * 0.17F, color);
             nvg.beginPath();
-            nvg.arc(centerX, centerY, radius, 0.0F, (float) (Math.PI * 2.0D), NanoVG.NVG_CW);
-            nvg.strokePath(color, lineWidth);
+            nvg.arc(centerX, centerY, size * 0.25F, 0.0F, (float) (Math.PI * 2.0D), NanoVG.NVG_CW);
+            nvg.strokePath(ring, Math.max(1.0F, size * 0.038F));
 
             for (int i = 0; i < 8; i++) {
                 float angle = (float) (i * Math.PI / 4.0D);
                 float cos = (float) Math.cos(angle);
                 float sin = (float) Math.sin(angle);
-                nvg.drawLine(centerX + cos * size * 0.29F, centerY + sin * size * 0.29F,
-                        centerX + cos * size * 0.42F, centerY + sin * size * 0.42F,
+                float start = size * 0.31F;
+                float end = size * 0.42F;
+                nvg.drawLine(centerX + cos * start, centerY + sin * start,
+                        centerX + cos * end, centerY + sin * end,
                         color, lineWidth);
+                nvg.drawCircle(centerX + cos * end, centerY + sin * end,
+                        Math.max(0.9F, size * 0.0375F), color);
             }
         }
     },
@@ -253,25 +289,34 @@ public enum PhiIcons implements PhiIcon {
         @Override
         public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
             float lineWidth = Math.max(1.0F, size * 0.075F);
-            float halfWidth = size * 0.43F;
-            float halfHeight = size * 0.29F;
+            float halfWidth = size * 0.44F;
+            float halfHeight = size * 0.31F;
+            float radius = size * 0.09F;
+            int soft = PhiTheme.withAlpha(color, 0.15F);
+            int key = PhiTheme.withAlpha(color, 0.90F);
 
+            nvg.drawRoundedRect(centerX - halfWidth, centerY - halfHeight,
+                    halfWidth * 2.0F, halfHeight * 2.0F, radius, soft);
             nvg.beginPath();
             nvg.addRoundedRect(centerX - halfWidth, centerY - halfHeight,
-                    halfWidth * 2.0F, halfHeight * 2.0F, size * 0.08F);
+                    halfWidth * 2.0F, halfHeight * 2.0F, radius);
             nvg.strokePath(color, lineWidth);
 
-            float keySize = size * 0.075F;
+            float keyWidth = size * 0.13F;
+            float keyHeight = size * 0.085F;
+            float keyGap = size * 0.04F;
+            float rowWidth = keyWidth * 3.0F + keyGap * 2.0F;
+            float keyLeft = centerX - rowWidth * 0.5F;
             for (int row = 0; row < 2; row++) {
-                float y = centerY - size * 0.13F + row * size * 0.16F;
+                float y = centerY - size * 0.16F + row * (keyHeight + keyGap * 0.7F);
                 for (int column = 0; column < 3; column++) {
-                    float x = centerX - size * 0.24F + column * size * 0.20F;
-                    nvg.drawRect(x, y, keySize, keySize, color);
-                    nvg.drawRect(x + size * 0.10F, y, keySize, keySize, color);
+                    float x = keyLeft + column * (keyWidth + keyGap);
+                    nvg.drawRoundedRect(x, y, keyWidth, keyHeight,
+                            Math.max(0.8F, size * 0.025F), key);
                 }
             }
-            nvg.drawRect(centerX - size * 0.20F, centerY + size * 0.18F, size * 0.40F,
-                    Math.max(1.0F, keySize * 0.65F), color);
+            nvg.drawRoundedRect(centerX - size * 0.20F, centerY + size * 0.12F, size * 0.40F,
+                    keyHeight, Math.max(0.8F, size * 0.025F), key);
         }
     },
 

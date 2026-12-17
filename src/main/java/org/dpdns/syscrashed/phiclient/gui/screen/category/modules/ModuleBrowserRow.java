@@ -122,17 +122,21 @@ public final class ModuleBrowserRow extends PhiComponent {
             drawSelectionFrame(nvg);
         }
 
-        int background = this.selected ? PhiTheme.level5()
-                : PhiTheme.mix(PhiTheme.level3(), PhiTheme.level4(), getHoverProgress());
-        nvg.drawSkewRect(this.x, this.y, this.width, this.height, this.cornerRadius, background);
+        if (this.selected) {
+            nvg.drawSkewRectGradientDiagonal(this.x, this.y, this.width, this.height,
+                    this.cornerRadius, PhiTheme.level5(), PhiTheme.level4());
+        } else {
+            int background = PhiTheme.mix(PhiTheme.level3(), PhiTheme.level4(), getHoverProgress());
+            nvg.drawSkewRect(this.x, this.y, this.width, this.height, this.cornerRadius, background);
+        }
         this.sheen.drawSkew(nvg, this.x, this.y, this.width, this.height, this.cornerRadius,
                 getHoverProgress(), PhiTheme.sheen());
 
-        float padding = 14.0F * this.uiScale;
+        float padding = 16.0F * this.uiScale;
         SkewedRect content = new SkewedRect(this.x, this.y, this.width, this.height, padding);
         float contentLeft = content.contentLeft();
         float contentRight = content.contentRight();
-        float iconSize = this.height * 0.44F;
+        float iconSize = this.height * 0.46F;
         float iconCenterY = this.y + this.height * 0.5F;
 
         this.icon.draw(nvg, contentLeft + iconSize * 0.5F, iconCenterY, iconSize,
@@ -142,7 +146,7 @@ public final class ModuleBrowserRow extends PhiComponent {
         float gearX = contentRight - gearSize;
         float textX = contentLeft + iconSize + 10.0F * this.uiScale;
         float textRight = hasSettings() ? gearX - 8.0F * this.uiScale : contentRight;
-        float fontSize = 16.0F * this.uiScale;
+        float fontSize = 18.0F * this.uiScale;
         float textY = this.y + (this.height - fontSize) * 0.5F;
 
         FittedText.draw(nvg, PhiI18n.get(this.module.getNameKey()), textX, textY,
@@ -150,11 +154,12 @@ public final class ModuleBrowserRow extends PhiComponent {
 
         if (hasSettings()) {
             float gearY = this.y + (this.height - gearSize) * 0.5F;
-            int gearBackground = PhiTheme.mix(PhiTheme.level4(), PhiTheme.level5(), this.gearHover);
-            nvg.drawRoundedRect(gearX, gearY, gearSize, gearSize,
-                    this.uiScale * 8.0F, gearBackground);
+            if (this.gearHover > 0.001F) {
+                nvg.drawRoundedRect(gearX, gearY, gearSize, gearSize, gearSize * 0.32F,
+                        PhiTheme.withAlpha(PhiTheme.level4(), this.gearHover * 0.88F));
+            }
             PhiIcons.MORE_SETTINGS.draw(nvg, gearX + gearSize * 0.5F,
-                    gearY + gearSize * 0.5F, gearSize * 0.62F,
+                    gearY + gearSize * 0.5F, gearSize * 0.68F,
                     PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.accent(), this.gearHover));
         }
     }
@@ -178,7 +183,7 @@ public final class ModuleBrowserRow extends PhiComponent {
     }
 
     private void drawSelectionFrame(NanoVGManager nvg) {
-        float border = 3.0F * this.uiScale;
+        float border = 3.5F * this.uiScale;
         float centerX = this.x + this.width * 0.5F + PhiSkew.offset(this.height) * 0.5F;
         float centerY = this.y + this.height * 0.5F;
         float outerWidth = this.width + border * 2.0F;
@@ -187,7 +192,7 @@ public final class ModuleBrowserRow extends PhiComponent {
         float outerY = centerY - outerHeight * 0.5F;
 
         nvg.drawSkewRect(outerX, outerY, outerWidth, outerHeight, this.cornerRadius + border,
-                PhiTheme.withAlpha(PhiTheme.accent(), 0.34F));
+                PhiTheme.withAlpha(PhiTheme.accent(), 0.30F));
     }
 
     private boolean hasSettings() {
@@ -195,12 +200,12 @@ public final class ModuleBrowserRow extends PhiComponent {
     }
 
     private float gearSize() {
-        return 28.0F * this.uiScale;
+        return 30.0F * this.uiScale;
     }
 
     private boolean insideGear(int mouseX, int mouseY) {
         float gearSize = gearSize();
-        float padding = 14.0F * this.uiScale;
+        float padding = 16.0F * this.uiScale;
         float gearX = PhiSkew.contentRight(this.x, this.width, padding) - gearSize;
         float gearY = this.y + (this.height - gearSize) * 0.5F;
         return mouseX >= gearX && mouseX <= gearX + gearSize

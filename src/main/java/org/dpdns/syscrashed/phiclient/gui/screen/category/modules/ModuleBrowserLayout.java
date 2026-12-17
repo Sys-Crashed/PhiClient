@@ -8,27 +8,27 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
  * Geometry of the module browser
  * (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category.modules}).
  *
- * <p>The content band is split into a narrow dial list on the left and a larger preview column on
- * the right. Both columns share the slope of the hub edges, so their boundaries stay parallel at
- * every height. The selected module is always centred vertically in the left column while the right
- * column contains a geometrically centred 16:9 preview shape of the same skew family.</p>
+ * <p>The content band is split evenly into a dial list on the left and a preview column on the
+ * right. Both columns share the slope of the hub edges, so their boundaries stay parallel at every
+ * height. The selected module is always centred vertically in the left column while the right column
+ * contains a geometrically centred 16:9 preview shape of the same skew family.</p>
  */
 public final class ModuleBrowserLayout {
 
     /** Share of the content band reserved for the module dial. */
-    private static final float LIST_WIDTH_RATIO = 0.38F;
+    private static final float LIST_WIDTH_RATIO = 0.50F;
 
     /** Horizontal gap between the dial and the preview column in design pixels. */
     private static final float COLUMN_GAP = 12.0F;
 
     /** Height of one module row in design pixels. */
-    private static final float ROW_HEIGHT = 62.0F;
+    private static final float ROW_HEIGHT = 64.0F;
 
     /** Vertical gap between two module rows in design pixels. */
     private static final float ROW_GAP = 10.0F;
 
     /** Horizontal inset of a row from its column in design pixels. */
-    private static final float ROW_INSET = 8.0F;
+    private static final float ROW_INSET = 6.0F;
 
     /** Width-to-height ratio of the preview shape. */
     private static final float PREVIEW_ASPECT = 16.0F / 9.0F;
