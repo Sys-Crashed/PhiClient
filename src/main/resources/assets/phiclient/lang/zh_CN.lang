@@ -57,7 +57,15 @@ theme.light=浅色
 theme.dark=深色
 
 # Modules page
-modules.coming_soon=敬请期待
+modules.search=搜索模块
+modules.filter.all=全部
+modules.category.hud=HUD
+modules.category.player=玩家
+modules.category.render=渲染
+modules.category.world=世界
+modules.category.other=其他
+modules.empty.registry=暂无可用模块
+modules.empty.results=没有匹配的模块
 modules.toggle.failed.title=模块开关
 modules.toggle.failed.message=无法切换 %s 的状态
 module.fps.name=FPS

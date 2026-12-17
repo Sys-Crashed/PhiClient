@@ -58,7 +58,15 @@ theme.light=Light
 theme.dark=Dark
 
 # Modules page
-modules.coming_soon=Coming Soon
+modules.search=Search modules
+modules.filter.all=All
+modules.category.hud=HUD
+modules.category.player=Player
+modules.category.render=Render
+modules.category.world=World
+modules.category.other=Other
+modules.empty.registry=No modules available
+modules.empty.results=No matching modules
 modules.toggle.failed.title=Module switch
 modules.toggle.failed.message=Could not change the state of %s
 module.fps.name=FPS

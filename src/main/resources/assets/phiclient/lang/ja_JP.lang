@@ -57,7 +57,15 @@ theme.light=ライト
 theme.dark=ダーク
 
 # Modules page
-modules.coming_soon=近日公開
+modules.search=モジュールを検索
+modules.filter.all=すべて
+modules.category.hud=HUD
+modules.category.player=プレイヤー
+modules.category.render=レンダー
+modules.category.world=ワールド
+modules.category.other=その他
+modules.empty.registry=利用可能なモジュールがありません
+modules.empty.results=一致するモジュールがありません
 modules.toggle.failed.title=モジュール切替
 modules.toggle.failed.message=%s の状態を変更できませんでした
 module.fps.name=FPS

@@ -244,6 +244,17 @@ public abstract class PhiCategory {
     }
 
     /**
+     * Gives the active page a chance to consume Escape before the hub itself closes. Pages with an
+     * editable field or an in-page back operation override this method; returning {@code true}
+     * means the page handled Escape and the hub must stay open.
+     *
+     * @return true when the page consumed the back action.
+     */
+    public boolean handleBack() {
+        return false;
+    }
+
+    /**
      * Forwards a wheel event to every component that can be scrolled.
      *
      * @param notches the number of wheel notches (positive scrolls towards the end of the content).

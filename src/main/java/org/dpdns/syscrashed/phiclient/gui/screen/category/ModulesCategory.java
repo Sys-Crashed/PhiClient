@@ -45,6 +45,16 @@ public class ModulesCategory extends PhiCategory {
     }
 
     @Override
+    public void keyTyped(char typedChar, int keyCode) {
+        this.browser.keyTyped(typedChar, keyCode);
+    }
+
+    @Override
+    public boolean handleBack() {
+        return this.browser.handleBack();
+    }
+
+    @Override
     public boolean onWheel(float notches, int mouseX, int mouseY) {
         return this.browser.onWheel(notches, mouseX, mouseY);
     }

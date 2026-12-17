@@ -47,7 +47,7 @@ public class PhiSearchField extends PhiComponent {
         void onSubmit(String text);
     }
 
-    private final float uiScale;
+    private float uiScale;
 
     private final TextInputState input = new TextInputState();
 
@@ -80,6 +80,24 @@ public class PhiSearchField extends PhiComponent {
      */
     public PhiSearchField(float x, float y, float width, float height, float uiScale) {
         super(x, y, width, height);
+        this.uiScale = uiScale;
+    }
+
+    /**
+     * Updates the bounds and design scale after the hub geometry changed while preserving the
+     * current text, caret and focus.
+     *
+     * @param x       the left x of the bounding box.
+     * @param y       the top y of the bounding box.
+     * @param width   the width of the bounding box.
+     * @param height  the height of the bounding box.
+     * @param uiScale the design scale factor.
+     */
+    public void configure(float x, float y, float width, float height, float uiScale) {
+        setX(x);
+        setY(y);
+        setWidth(width);
+        setHeight(height);
         this.uiScale = uiScale;
     }
 
@@ -135,6 +153,13 @@ public class PhiSearchField extends PhiComponent {
     public void blur() {
         this.focused = false;
         this.pendingCaretX = Float.NaN;
+    }
+
+    /**
+     * @return true when this field currently owns keyboard input.
+     */
+    public boolean isFocused() {
+        return this.focused;
     }
 
     @Override

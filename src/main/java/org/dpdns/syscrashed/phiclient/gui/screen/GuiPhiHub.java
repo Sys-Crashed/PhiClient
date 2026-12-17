@@ -393,7 +393,7 @@ public class GuiPhiHub extends GuiScreen {
                     if (this.currentCategory.hasModalOverlay()) {
                         // ESC closes the open modal first, not the whole hub.
                         this.keyTyped('\0', key);
-                    } else {
+                    } else if (!this.currentCategory.handleBack()) {
                         close();
                     }
                     return;
