@@ -2,7 +2,6 @@ package org.dpdns.syscrashed.phiclient.gui.hud.editor;
 
 import java.util.List;
 
-import org.dpdns.syscrashed.phiclient.gui.component.PhiToggle;
 import org.dpdns.syscrashed.phiclient.gui.hud.PhiHudRenderContext;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
@@ -24,7 +23,8 @@ import org.lwjgl.nanovg.NanoVG;
  * <p>The view draws the compact editor chrome directly over the screen that {@code GuiHudEditor}
  * has already blurred. The enabled HUD elements use the same shared renderers as the in-game
  * overlay and keep their real viewport coordinates, with selection feedback, centre guides, snap
- * guides and the empty state layered above them.</p>
+ * guides and the empty state layered above them. Selection information follows the selected HUD
+ * element instead of occupying fixed top or bottom bars.</p>
  */
 public final class HudEditorRenderer {
 
@@ -32,7 +32,6 @@ public final class HudEditorRenderer {
     private static final float TITLE_SIZE = 19.0F;
     private static final float DESCRIPTION_SIZE = 12.5F;
     private static final float CONTROL_TEXT_SIZE = 11.5F;
-    private static final float HINT_SIZE = 11.0F;
     private static final float LABEL_SIZE = 10.5F;
 
     private final PhiSheen resetSheen = new PhiSheen();
@@ -65,42 +64,7 @@ public final class HudEditorRenderer {
         }
 
         drawEditingSurface(nvg, geometry, controller, items);
-        drawInfoBar(nvg, geometry, controller, mouseX, mouseY, partialTicks);
-        drawFooter(nvg, geometry);
-    }
-
-    private void drawInfoBar(NanoVGManager nvg, HudEditorLayout geometry,
-            HudEditorController controller, int mouseX, int mouseY, float partialTicks) {
-        float scale = geometry.uiScale();
-        nvg.drawSkewRect(geometry.infoX(), geometry.infoY(), geometry.infoWidth(),
-                geometry.infoHeight(), geometry.barRadius(), PhiTheme.level3());
-
-        HudEditorController.Item selected = controller.getSelectedItem();
-        String selectedText = selected != null
-                ? PhiI18n.tr("hud.editor.selected",
-                        PhiI18n.get(selected.module.getNameKey()))
-                : PhiI18n.get("hud.editor.no_selection");
-        float bodySize = PhiMetrics.FONT_BODY * scale;
-
-        FittedText.draw(nvg, selectedText, geometry.selectedTextX(), geometry.selectedTextY(),
-                geometry.selectedTextWidth(),
-                selected != null ? PhiTheme.textPrimary() : PhiTheme.textSecondary(),
-                bodySize, Fonts.REGULAR);
-
-        if (selected != null && selected.placement != null) {
-            String scaleText = PhiI18n.tr("hud.editor.scale",
-                    Integer.valueOf(Math.round(selected.placement.getScale() * 100.0F)));
-            FittedText.draw(nvg, scaleText, geometry.scaleTextX(), geometry.scaleTextY(),
-                    geometry.scaleTextWidth(), PhiTheme.textPrimary(), bodySize, Fonts.REGULAR);
-        }
-
-        FittedText.draw(nvg, PhiI18n.get("hud.editor.snap"), geometry.snapLabelX(),
-                geometry.snapLabelY(), geometry.snapLabelWidth(), PhiTheme.textSecondary(),
-                bodySize, Fonts.REGULAR);
-
-        PhiToggle snapToggle = controller.getSnapToggle();
-        snapToggle.draw(nvg, mouseX, mouseY, partialTicks);
-        drawResetButton(nvg, geometry, selected, mouseX, mouseY);
+        drawResetButton(nvg, geometry, controller.getSelectedItem(), mouseX, mouseY);
     }
 
     private void drawResetButton(NanoVGManager nvg, HudEditorLayout geometry,
@@ -235,7 +199,13 @@ public final class HudEditorRenderer {
 
     private static void drawSelectionLabel(NanoVGManager nvg, HudEditorLayout geometry,
             HudEditorController.Item item) {
-        String text = PhiI18n.get(item.module.getNameKey());
+        String name = PhiI18n.get(item.module.getNameKey());
+        String text = name;
+        if (item.placement != null) {
+            String scaleText = PhiI18n.tr("hud.editor.scale",
+                    Integer.valueOf(Math.round(item.placement.getScale() * 100.0F)));
+            text = name + "  " + scaleText;
+        }
         float scale = geometry.uiScale();
         float fontSize = LABEL_SIZE * scale;
         float padding = 6.0F * scale;
@@ -262,14 +232,6 @@ public final class HudEditorRenderer {
         float contentLeft = PhiSkew.contentLeft(tagX, tagHeight, padding);
         float textY = tagY + (tagHeight - fontSize) * 0.5F;
         nvg.drawText(text, contentLeft, textY, PhiTheme.level0(), fontSize, Fonts.REGULAR);
-    }
-
-    private void drawFooter(NanoVGManager nvg, HudEditorLayout geometry) {
-        nvg.drawSkewRect(geometry.footerX(), geometry.footerY(), geometry.footerWidth(),
-                geometry.footerHeight(), geometry.barRadius(), PhiTheme.level2());
-        FittedText.draw(nvg, PhiI18n.get("hud.editor.hint"), geometry.footerTextX(),
-                geometry.footerTextY(), geometry.footerTextWidth(), PhiTheme.textSecondary(),
-                HINT_SIZE * geometry.uiScale(), Fonts.REGULAR);
     }
 
     private void drawEmptyState(NanoVGManager nvg, HudEditorLayout geometry,

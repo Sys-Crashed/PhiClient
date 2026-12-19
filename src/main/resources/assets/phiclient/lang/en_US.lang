@@ -142,12 +142,8 @@ settings.language.desc=Switch the interface language
 
 # HUD page
 hud.editor.button=HUD Editor
-hud.editor.selected=Selected: %s
-hud.editor.no_selection=No HUD selected
 hud.editor.scale=Scale %d%%
-hud.editor.snap=Snap
 hud.editor.reset=Reset position and scale
-hud.editor.hint=Drag to move · Scroll to resize · Esc cancels / returns
 hud.editor.empty.title=No enabled HUD elements
 hud.editor.empty.description=Enable FPS, CPS or Keystrokes in Modules to edit their placement here.
 hud.editor.empty.modules=Open Modules

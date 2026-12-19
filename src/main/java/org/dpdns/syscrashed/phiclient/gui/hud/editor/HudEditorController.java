@@ -5,7 +5,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import org.dpdns.syscrashed.phiclient.gui.component.PhiToggle;
 import org.dpdns.syscrashed.phiclient.gui.hud.PhiHudRenderer;
 import org.dpdns.syscrashed.phiclient.gui.hud.PhiHudRendererRegistry;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
@@ -23,8 +22,8 @@ import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
  * Interaction state machine of the HUD editor
  * (package {@code org.dpdns.syscrashed.phiclient.gui.hud.editor}).
  *
- * <p>The controller owns the measured fullscreen HUD scene, selection, press/drag state, snapping,
- * wheel scaling and persistence. Drags and wheel bursts are kept as an uncommitted working
+ * <p>The controller owns the measured fullscreen HUD scene, selection, press/drag state, always-on
+ * snapping, wheel scaling and persistence. Drags and wheel bursts are kept as an uncommitted working
  * placement and are written through {@link PhiModuleManager} only once the gesture finishes. A
  * drag cancelled by Escape, leaving the editor or a viewport-size change is discarded without
  * modifying the persisted placement.</p>
@@ -41,7 +40,6 @@ public final class HudEditorController {
     private final PhiHudRendererRegistry renderers;
     private final PhiToast toast;
     private final HudEditorLayout geometry = new HudEditorLayout();
-    private final PhiToggle snapToggle = new PhiToggle(0.0F, 0.0F, 0.0F, 0.0F, true);
     private final List<Item> allItems = new ArrayList<Item>();
     private final List<Item> visibleItems = new ArrayList<Item>();
     private final List<HudEditorSnap.Rect> snapTargets = new ArrayList<HudEditorSnap.Rect>();
@@ -49,7 +47,6 @@ public final class HudEditorController {
 
     private Runnable openModulesListener;
 
-    private boolean snapEnabled = true;
     private String selectedId;
     private String gestureId;
     private PhiHudPlacement workingPlacement;
@@ -87,13 +84,6 @@ public final class HudEditorController {
         for (PhiHudCatalog.Entry entry : PhiHudCatalog.getEntries()) {
             this.allItems.add(new Item(entry));
         }
-
-        this.snapToggle.setOnToggled(new PhiToggle.Listener() {
-            @Override
-            public void onToggled(boolean value) {
-                HudEditorController.this.snapEnabled = value;
-            }
-        });
     }
 
     /**
@@ -121,11 +111,6 @@ public final class HudEditorController {
         this.laidOutWidth = viewportWidth;
         this.laidOutHeight = viewportHeight;
         this.geometry.update(viewportWidth, viewportHeight);
-        this.snapToggle.setX(this.geometry.snapToggleX());
-        this.snapToggle.setY(this.geometry.snapToggleY());
-        this.snapToggle.setWidth(this.geometry.snapToggleWidth());
-        this.snapToggle.setHeight(this.geometry.snapToggleHeight());
-        this.snapToggle.setValue(this.snapEnabled);
     }
 
     /**
@@ -162,19 +147,8 @@ public final class HudEditorController {
             return;
         }
 
-        if (this.geometry.containsSnapToggle(mouseX, mouseY)) {
-            this.snapToggle.mouseClicked(mouseX, mouseY, mouseButton);
-            this.snapEnabled = this.snapToggle.isValue();
-            return;
-        }
-
         if (this.geometry.containsReset(mouseX, mouseY)) {
             resetSelected();
-            return;
-        }
-
-        if (this.geometry.containsInfoBar(mouseX, mouseY)
-                || this.geometry.containsFooter(mouseX, mouseY)) {
             return;
         }
 
@@ -222,10 +196,6 @@ public final class HudEditorController {
     public boolean onWheel(float notches, int mouseX, int mouseY) {
         if (!this.geometry.containsCanvas(mouseX, mouseY)) {
             return false;
-        }
-        if (this.geometry.containsInfoBar(mouseX, mouseY)
-                || this.geometry.containsFooter(mouseX, mouseY)) {
-            return true;
         }
         if (this.visibleItems.isEmpty() || this.pressActive || notches == 0.0F
                 || Float.isNaN(notches) || Float.isInfinite(notches)) {
@@ -444,33 +414,23 @@ public final class HudEditorController {
 
         float rawX = localX - this.dragGrabX;
         float rawY = localY - this.dragGrabY;
-        float maxX = Math.max(0.0F, this.geometry.canvasWidth() - active.width);
-        float maxY = Math.max(0.0F, this.geometry.canvasHeight() - active.height);
 
-        float finalX;
-        float finalY;
-        if (this.snapEnabled) {
-            this.snapTargets.clear();
-            for (Item item : this.visibleItems) {
-                if (item != active) {
-                    this.snapTargets.add(new HudEditorSnap.Rect(item.x, item.y,
-                            item.width, item.height));
-                }
+        this.snapTargets.clear();
+        for (Item item : this.visibleItems) {
+            if (item != active) {
+                this.snapTargets.add(new HudEditorSnap.Rect(item.x, item.y,
+                        item.width, item.height));
             }
-            HudEditorSnap.Result result = HudEditorSnap.resolve(rawX, rawY,
-                    active.width, active.height, this.geometry.canvasWidth(),
-                    this.geometry.canvasHeight(), this.snapTargets, SNAP_THRESHOLD);
-            finalX = result.getX();
-            finalY = result.getY();
-            this.hasGuideX = result.hasGuideX();
-            this.guideX = result.getGuideX();
-            this.hasGuideY = result.hasGuideY();
-            this.guideY = result.getGuideY();
-        } else {
-            finalX = clamp(rawX, 0.0F, maxX);
-            finalY = clamp(rawY, 0.0F, maxY);
-            clearGuides();
         }
+        HudEditorSnap.Result result = HudEditorSnap.resolve(rawX, rawY,
+                active.width, active.height, this.geometry.canvasWidth(),
+                this.geometry.canvasHeight(), this.snapTargets, SNAP_THRESHOLD);
+        float finalX = result.getX();
+        float finalY = result.getY();
+        this.hasGuideX = result.hasGuideX();
+        this.guideX = result.getGuideX();
+        this.hasGuideY = result.hasGuideY();
+        this.guideY = result.getGuideY();
 
         float centerX = clamp((finalX + active.width * 0.5F)
                 / this.geometry.canvasWidth(), 0.0F, 1.0F);
@@ -628,10 +588,6 @@ public final class HudEditorController {
 
     Item getSelectedItem() {
         return findVisible(this.selectedId);
-    }
-
-    PhiToggle getSnapToggle() {
-        return this.snapToggle;
     }
 
     boolean isDragging() {
