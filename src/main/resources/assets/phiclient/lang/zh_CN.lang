@@ -156,7 +156,7 @@ changelog.type.fixed=修复
 changelog.type.improved=改进
 changelog.type.changed=变更
 changelog.type.removed=移除
-changelog.entry.1=v0.2.1：采用柔和阴影并重新校准默认尺寸，打磨黑白半透明 HUD；FPS/CPS 使用平行四边形，KeyStroke 使用矩形按键，并在设置页加入圆角开关
+changelog.entry.1=v0.2.1：打磨 HUD 柔影、默认尺寸与动画；FPS/CPS 使用平行四边形，KeyStroke 使用矩形按键，设置页可切换圆角
 changelog.entry.2=新增 FPS、CPS、全亮与按键显示模块，接入游戏运行钩子与单帧 HUD 渲染
 changelog.entry.3=新增可持久化的 Module 核心，统一管理开关、设置与 HUD 位置
 

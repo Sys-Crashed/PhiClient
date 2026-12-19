@@ -2,6 +2,7 @@ package org.dpdns.syscrashed.phiclient.gui.hud;
 
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
+import org.dpdns.syscrashed.phiclient.gui.util.PhiMotionValue;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.i18n.PhiLanguage;
 import org.dpdns.syscrashed.phiclient.management.module.impl.KeyStrokeModule;
@@ -17,12 +18,20 @@ import net.minecraft.client.settings.KeyBinding;
  * <p>Draws W above A/S/D and an optional full-width jump key. Labels come from the live
  * {@link KeyBinding} codes rather than hard-coded WASD names, and the geometry is remeasured only
  * when a binding, {@code showSpace} or the active language changes. Pressed highlights are read
- * only for the real HUD while no screen is open; preview mode always draws the unpressed state.</p>
+ * only for the real HUD while no screen is open and are smoothed independently at Soar speed 16;
+ * preview mode always targets the unpressed state.</p>
  */
 public final class KeyStrokeHudRenderer implements PhiHudRenderer {
 
+    private static final float PRESS_ANIMATION_SPEED = 16.0F;
+
     private final KeyStrokeModule module;
     private final float baseScale;
+    private final PhiMotionValue forwardPress = new PhiMotionValue();
+    private final PhiMotionValue leftPress = new PhiMotionValue();
+    private final PhiMotionValue backPress = new PhiMotionValue();
+    private final PhiMotionValue rightPress = new PhiMotionValue();
+    private final PhiMotionValue jumpPress = new PhiMotionValue();
 
     private boolean geometryValid;
     private int cachedForwardCode = Integer.MIN_VALUE;
@@ -84,6 +93,17 @@ public final class KeyStrokeHudRenderer implements PhiHudRenderer {
         boolean backDown = readPressedState && isDown(settings != null ? settings.keyBindBack : null);
         boolean rightDown = readPressedState && isDown(settings != null ? settings.keyBindRight : null);
         boolean jumpDown = readPressedState && isDown(settings != null ? settings.keyBindJump : null);
+        long now = System.currentTimeMillis();
+        float forwardProgress = this.forwardPress.update(forwardDown ? 1.0F : 0.0F,
+                PRESS_ANIMATION_SPEED, now);
+        float leftProgress = this.leftPress.update(leftDown ? 1.0F : 0.0F,
+                PRESS_ANIMATION_SPEED, now);
+        float backProgress = this.backPress.update(backDown ? 1.0F : 0.0F,
+                PRESS_ANIMATION_SPEED, now);
+        float rightProgress = this.rightPress.update(rightDown ? 1.0F : 0.0F,
+                PRESS_ANIMATION_SPEED, now);
+        float jumpProgress = this.jumpPress.update(jumpDown ? 1.0F : 0.0F,
+                PRESS_ANIMATION_SPEED, now);
 
         float gap = PhiHudStyle.KEY_GAP * drawScale;
         float keyHeight = PhiHudStyle.KEY_HEIGHT * drawScale;
@@ -92,21 +112,21 @@ public final class KeyStrokeHudRenderer implements PhiHudRenderer {
 
         float topX = x + (totalWidth - scaledCellWidth) * 0.5F;
         PhiHudStyle.drawKey(nvg, topX, y, scaledCellWidth, keyHeight, drawScale, context,
-                this.forwardLabel, forwardDown);
+                this.forwardLabel, forwardProgress);
 
         float bottomY = y + keyHeight + gap;
         PhiHudStyle.drawKey(nvg, x, bottomY, scaledCellWidth, keyHeight, drawScale, context,
-                this.leftLabel, leftDown);
+                this.leftLabel, leftProgress);
         PhiHudStyle.drawKey(nvg, x + scaledCellWidth + gap, bottomY, scaledCellWidth, keyHeight,
-                drawScale, context, this.backLabel, backDown);
+                drawScale, context, this.backLabel, backProgress);
         PhiHudStyle.drawKey(nvg, x + (scaledCellWidth + gap) * 2.0F, bottomY, scaledCellWidth,
-                keyHeight, drawScale, context, this.rightLabel, rightDown);
+                keyHeight, drawScale, context, this.rightLabel, rightProgress);
 
         if (this.module.isShowSpace()) {
             float spaceY = bottomY + keyHeight + gap;
             float spaceHeight = Math.max(1.0F, y + height - spaceY);
             PhiHudStyle.drawKey(nvg, x, spaceY, totalWidth, spaceHeight,
-                    drawScale, context, this.jumpLabel, jumpDown);
+                    drawScale, context, this.jumpLabel, jumpProgress);
         }
     }
 

@@ -23,8 +23,9 @@ import org.lwjgl.nanovg.NanoVG;
  * <p>The view draws the compact editor chrome directly over the screen that {@code GuiHudEditor}
  * has already blurred. The enabled HUD elements use the same shared renderers as the in-game
  * overlay and keep their real viewport coordinates, with selection feedback, centre guides, snap
- * guides and the empty state layered above them. Selection information follows the selected HUD
- * element instead of occupying fixed top or bottom bars.</p>
+ * guides and the empty state layered above them. Selection outlines fade between HUD elements at
+ * Soar speed 14, while selection information follows the selected element instead of occupying
+ * fixed top or bottom bars.</p>
  */
 public final class HudEditorRenderer {
 
@@ -33,6 +34,7 @@ public final class HudEditorRenderer {
     private static final float DESCRIPTION_SIZE = 12.5F;
     private static final float CONTROL_TEXT_SIZE = 11.5F;
     private static final float LABEL_SIZE = 10.5F;
+    private static final float SELECTION_ANIMATION_SPEED = 14.0F;
 
     private final PhiSheen emptyActionSheen = new PhiSheen();
 
@@ -100,10 +102,7 @@ public final class HudEditorRenderer {
             drawGuides(nvg, geometry, controller);
         }
 
-        HudEditorController.Item selected = controller.getSelectedItem();
-        if (selected != null) {
-            drawSelection(nvg, geometry, selected);
-        }
+        drawSelection(nvg, geometry, controller, items);
     }
 
     private static void drawCentreGuides(NanoVGManager nvg, HudEditorLayout geometry) {
@@ -130,11 +129,30 @@ public final class HudEditorRenderer {
     }
 
     private static void drawSelection(NanoVGManager nvg, HudEditorLayout geometry,
-            HudEditorController.Item item) {
+            HudEditorController controller, List<HudEditorController.Item> items) {
+        HudEditorController.Item selected = controller.getSelectedItem();
+        long now = System.currentTimeMillis();
+        for (HudEditorController.Item item : items) {
+            item.selectionAnimation.update(item == selected ? 1.0F : 0.0F,
+                    SELECTION_ANIMATION_SPEED, now);
+        }
+        for (HudEditorController.Item item : items) {
+            float progress = item.selectionAnimation.getValue();
+            if (progress > 0.001F) {
+                drawSelectionOutline(nvg, geometry, item, progress);
+            }
+        }
+        if (selected != null) {
+            drawSelectionLabel(nvg, geometry, selected);
+        }
+    }
+
+    private static void drawSelectionOutline(NanoVGManager nvg, HudEditorLayout geometry,
+            HudEditorController.Item item, float progress) {
         float scale = geometry.uiScale();
         float lineWidth = Math.max(1.0F, 1.5F * scale);
         float radius = Math.max(1.0F, 5.0F * scale);
-        int color = PhiTheme.accent();
+        int color = PhiTheme.withAlpha(PhiTheme.accent(), progress);
 
         if (item.entry.getShape() == PhiHudShape.SKEWED) {
             float shapeWidth = Math.max(0.0F, item.width - PhiSkew.offset(item.height));
@@ -149,8 +167,6 @@ public final class HudEditorRenderer {
             nvg.drawRoundedRectOutline(item.x, item.y, item.width, item.height, radius,
                     lineWidth, color);
         }
-
-        drawSelectionLabel(nvg, geometry, item);
     }
 
     private static void drawSelectionLabel(NanoVGManager nvg, HudEditorLayout geometry,

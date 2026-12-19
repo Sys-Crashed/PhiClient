@@ -23,10 +23,7 @@ final class PhiHudStyle {
 
     private static final int DARK_SURFACE = 0x66000000;
     private static final int LIGHT_SURFACE = 0xB3FFFFFF;
-    private static final int DARK_INVERTED_SURFACE = 0xF2F5F7FA;
-    private static final int LIGHT_INVERTED_SURFACE = 0xF2111318;
-    private static final int DARK_INVERTED_TEXT = 0xFF111318;
-    private static final int LIGHT_INVERTED_TEXT = 0xFFF5F7FA;
+    private static final float PRESS_HIGHLIGHT_ALPHA = 120.0F / 255.0F;
     private static final int[] SHADOW_COLORS = {
             0x04000000, 0x06000000, 0x0A000000, 0x14000000
     };
@@ -96,7 +93,9 @@ final class PhiHudStyle {
     }
 
     /**
-     * Draws one KeyStroke key with the theme-aware translucent surface and pressed inversion.
+     * Draws one KeyStroke key with the theme-aware translucent surface and animated press
+     * highlight. The highlight grows from the centre and fades with the supplied progress while
+     * the surface, shadow and label remain stable.
      *
      * @param nvg     the active NanoVG facade.
      * @param x       the left coordinate.
@@ -105,25 +104,34 @@ final class PhiHudStyle {
      * @param height  the scaled height.
      * @param scale   the placement scale.
      * @param context the shared presentation context.
-     * @param label   the bound key label.
-     * @param pressed whether the key is visibly pressed.
+     * @param label         the bound key label.
+     * @param pressProgress the animated press progress in {@code [0, 1]}.
      */
     static void drawKey(NanoVGManager nvg, float x, float y, float width, float height,
-            float scale, PhiHudRenderContext context, String label, boolean pressed) {
+            float scale, PhiHudRenderContext context, String label, float pressProgress) {
         float radius = cornerRadius(context, KEY_CORNER_RADIUS * scale,
                 Math.min(width, height) * 0.5F);
         drawSurface(nvg, PhiHudShape.RECTANGLE, x, y, width, height, radius, scale);
 
-        if (pressed) {
-            nvg.drawRoundedRect(x, y, width, height, radius, invertedSurfaceColor());
+        float progress = Math.max(0.0F, Math.min(1.0F, pressProgress));
+        if (progress > 0.001F) {
+            float highlightWidth = Math.max(1.0F, width * progress);
+            float highlightHeight = Math.max(1.0F, height * progress);
+            float highlightX = x + (width - highlightWidth) * 0.5F;
+            float highlightY = y + (height - highlightHeight) * 0.5F;
+            float highlightRadius = Math.min(radius * progress,
+                    Math.min(highlightWidth, highlightHeight) * 0.5F);
+            int highlightColor = PhiTheme.withAlpha(textColor(),
+                    PRESS_HIGHLIGHT_ALPHA * progress);
+            nvg.drawRoundedRect(highlightX, highlightY, highlightWidth, highlightHeight,
+                    highlightRadius, highlightColor);
         }
 
-        int color = pressed ? invertedTextColor() : textColor();
         float fontSize = KEY_FONT_SIZE * scale;
         float textY = y + (height - fontSize) * 0.5F;
         nvg.drawTextAligned(label, x + width * 0.5F, textY,
                 NanoVG.NVG_ALIGN_CENTER | NanoVG.NVG_ALIGN_TOP,
-                color, fontSize, Fonts.REGULAR);
+                textColor(), fontSize, Fonts.REGULAR);
     }
 
     private static float cornerRadius(PhiHudRenderContext context, float scaledRadius,
@@ -177,14 +185,6 @@ final class PhiHudStyle {
 
     static int surfaceColor() {
         return themedColor(DARK_SURFACE, LIGHT_SURFACE);
-    }
-
-    static int invertedSurfaceColor() {
-        return themedColor(DARK_INVERTED_SURFACE, LIGHT_INVERTED_SURFACE);
-    }
-
-    static int invertedTextColor() {
-        return themedColor(DARK_INVERTED_TEXT, LIGHT_INVERTED_TEXT);
     }
 
     /**

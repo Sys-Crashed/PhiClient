@@ -9,6 +9,7 @@ import org.dpdns.syscrashed.phiclient.gui.hud.PhiHudRenderer;
 import org.dpdns.syscrashed.phiclient.gui.hud.PhiHudRendererRegistry;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
+import org.dpdns.syscrashed.phiclient.gui.util.PhiMotionValue;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiToast;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
@@ -610,6 +611,7 @@ public final class HudEditorController {
         float height;
         float effectiveScale;
         PhiHudPlacement placement;
+        final PhiMotionValue selectionAnimation = new PhiMotionValue();
 
         private Item(PhiHudCatalog.Entry entry) {
             this.id = entry.getId();
