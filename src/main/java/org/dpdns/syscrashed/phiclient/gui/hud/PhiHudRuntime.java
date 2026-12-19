@@ -18,9 +18,6 @@ import org.dpdns.syscrashed.phiclient.management.hud.PhiHudCatalog;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudPlacement;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModule;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
-import org.dpdns.syscrashed.phiclient.management.module.impl.CpsModule;
-import org.dpdns.syscrashed.phiclient.management.module.impl.FpsModule;
-import org.dpdns.syscrashed.phiclient.management.module.impl.KeyStrokeModule;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
@@ -42,6 +39,7 @@ public final class PhiHudRuntime implements PhiLifecycle {
     private final EventManager eventManager;
     private final PhiModuleManager modules;
     private final PhiGuiManager guiManager;
+    private final PhiHudRendererRegistry renderers;
     private final List<Binding> bindings = new ArrayList<Binding>();
     private final Set<String> failedBindings = new HashSet<String>();
 
@@ -59,6 +57,7 @@ public final class PhiHudRuntime implements PhiLifecycle {
         this.eventManager = eventManager;
         this.modules = modules;
         this.guiManager = guiManager;
+        this.renderers = guiManager.getHudRendererRegistry();
     }
 
     @Override
@@ -67,6 +66,7 @@ public final class PhiHudRuntime implements PhiLifecycle {
             return;
         }
         this.initialized = true;
+        this.renderers.registerBuiltIns(this.modules);
         this.registerBuiltInRenderers();
         this.eventManager.register(this);
     }
@@ -124,18 +124,14 @@ public final class PhiHudRuntime implements PhiLifecycle {
     }
 
     private void registerBuiltInRenderers() {
-        PhiModule fps = this.modules.getModule(FpsModule.ID);
-        if (fps instanceof FpsModule) {
-            this.addRenderer(FpsModule.ID, new FpsHudRenderer((FpsModule) fps));
-        }
-        PhiModule cps = this.modules.getModule(CpsModule.ID);
-        if (cps instanceof CpsModule) {
-            this.addRenderer(CpsModule.ID, new CpsHudRenderer((CpsModule) cps));
-        }
-        PhiModule keyStroke = this.modules.getModule(KeyStrokeModule.ID);
-        if (keyStroke instanceof KeyStrokeModule) {
-            this.addRenderer(KeyStrokeModule.ID,
-                    new KeyStrokeHudRenderer((KeyStrokeModule) keyStroke));
+        for (PhiHudCatalog.Entry entry : PhiHudCatalog.getEntries()) {
+            PhiHudRenderer renderer = this.renderers.getRenderer(entry.getId());
+            if (renderer == null) {
+                PhiLogger.warn(LOG_PREFIX + "renderer for HUD '" + entry.getId()
+                        + "' is unavailable.");
+                continue;
+            }
+            this.addRenderer(entry.getId(), renderer);
         }
     }
 

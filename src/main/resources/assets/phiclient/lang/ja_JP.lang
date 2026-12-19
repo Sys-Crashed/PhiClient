@@ -94,7 +94,6 @@ hud.keystroke.unbound=なし
 
 # Shared statuses
 status.active=動作中
-status.planned=予定
 
 # Music page
 music.not_found=音楽が見つかりません
@@ -142,8 +141,17 @@ settings.language.title=言語
 settings.language.desc=インターフェースの言語を切り替え
 
 # HUD page
-hud.editor.title=HUD エディター
-hud.editor.desc=HUD 要素をドラッグ＆ドロップで配置
+hud.editor.selected=選択中: %s
+hud.editor.no_selection=HUD 要素が選択されていません
+hud.editor.scale=サイズ %d%%
+hud.editor.snap=スナップ
+hud.editor.reset=位置とサイズをリセット
+hud.editor.hint=ドラッグで移動 · ホイールでサイズ変更 · Esc でキャンセル
+hud.editor.empty.title=有効な HUD 要素がありません
+hud.editor.empty.description=Modules で FPS、CPS、キーストロークを有効にしてから配置を編集してください。
+hud.editor.empty.modules=Modules を開く
+hud.editor.save_failed.title=HUD の配置を保存できませんでした
+hud.editor.save_failed.message=%s の配置を保存できませんでした。
 
 # ChangeLog
 changelog.panel.title=更新履歴

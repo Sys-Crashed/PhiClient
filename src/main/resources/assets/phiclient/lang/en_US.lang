@@ -95,7 +95,6 @@ hud.keystroke.unbound=None
 
 # Shared statuses
 status.active=Active
-status.planned=Planned
 
 # Music page
 music.not_found=No music found
@@ -143,8 +142,17 @@ settings.language.title=Language
 settings.language.desc=Switch the interface language
 
 # HUD page
-hud.editor.title=HUD editor
-hud.editor.desc=Drag and drop placement of the HUD elements
+hud.editor.selected=Selected: %s
+hud.editor.no_selection=No HUD selected
+hud.editor.scale=Scale %d%%
+hud.editor.snap=Snap
+hud.editor.reset=Reset position and scale
+hud.editor.hint=Drag to move · Scroll to resize · Esc cancels a drag
+hud.editor.empty.title=No enabled HUD elements
+hud.editor.empty.description=Enable FPS, CPS or Keystrokes in Modules to edit their placement here.
+hud.editor.empty.modules=Open Modules
+hud.editor.save_failed.title=HUD placement was not saved
+hud.editor.save_failed.message=Could not save the placement for %s.
 
 # ChangeLog
 changelog.panel.title=ChangeLog

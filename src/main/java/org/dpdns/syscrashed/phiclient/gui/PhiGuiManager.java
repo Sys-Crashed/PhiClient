@@ -1,7 +1,7 @@
 package org.dpdns.syscrashed.phiclient.gui;
 
 import org.dpdns.syscrashed.phiclient.PhiLifecycle;
-import org.dpdns.syscrashed.phiclient.management.music.PhiMusicManager;
+import org.dpdns.syscrashed.phiclient.gui.hud.PhiHudRendererRegistry;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.render.BlurRenderer;
 import org.dpdns.syscrashed.phiclient.gui.screen.GuiPhiHub;
@@ -9,6 +9,7 @@ import org.dpdns.syscrashed.phiclient.gui.widget.PhiToast;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 import org.dpdns.syscrashed.phiclient.management.event.EventTarget;
 import org.dpdns.syscrashed.phiclient.management.event.impl.EventTick;
+import org.dpdns.syscrashed.phiclient.management.music.PhiMusicManager;
 import org.lwjgl.input.Keyboard;
 
 import net.minecraft.client.Minecraft;
@@ -37,6 +38,7 @@ public final class PhiGuiManager implements PhiLifecycle {
 
     private final NanoVGManager nanoVGManager = new NanoVGManager();
     private final BlurRenderer blurRenderer = new BlurRenderer();
+    private final PhiHudRendererRegistry hudRendererRegistry = new PhiHudRendererRegistry();
 
     private final PhiToast toast = new PhiToast();
 
@@ -47,6 +49,13 @@ public final class PhiGuiManager implements PhiLifecycle {
      */
     public NanoVGManager getNanoVGManager() {
         return nanoVGManager;
+    }
+
+    /**
+     * @return the shared registry of HUD element renderers.
+     */
+    public PhiHudRendererRegistry getHudRendererRegistry() {
+        return this.hudRendererRegistry;
     }
 
     /**

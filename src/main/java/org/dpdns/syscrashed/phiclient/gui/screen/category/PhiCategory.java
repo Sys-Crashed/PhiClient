@@ -255,6 +255,22 @@ public abstract class PhiCategory {
     }
 
     /**
+     * Called when the hub leaves this page or begins closing it. Pages with uncommitted direct
+     * manipulation can discard transient state here so no half-finished gesture survives a page
+     * switch or shutdown of the hub.
+     */
+    public void onPageHidden() {
+    }
+
+    /**
+     * @return true while the page owns the active pointer gesture and must receive the matching
+     *         mouse release before the navigation band or another control.
+     */
+    public boolean capturesPointer() {
+        return false;
+    }
+
+    /**
      * Forwards a wheel event to every component that can be scrolled.
      *
      * @param notches the number of wheel notches (positive scrolls towards the end of the content).

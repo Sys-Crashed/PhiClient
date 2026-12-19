@@ -94,7 +94,6 @@ hud.keystroke.unbound=无
 
 # Shared statuses
 status.active=运行中
-status.planned=计划中
 
 # Music page
 music.not_found=未找到音乐
@@ -142,8 +141,17 @@ settings.language.title=语言
 settings.language.desc=切换界面语言
 
 # HUD page
-hud.editor.title=HUD 编辑器
-hud.editor.desc=拖拽摆放 HUD 元素
+hud.editor.selected=当前元素：%s
+hud.editor.no_selection=未选择 HUD 元素
+hud.editor.scale=缩放 %d%%
+hud.editor.snap=吸附
+hud.editor.reset=复位位置与缩放
+hud.editor.hint=拖动移动 · 滚轮缩放 · Esc 取消拖动
+hud.editor.empty.title=没有已启用的 HUD 元素
+hud.editor.empty.description=请先在 Modules 中启用 FPS、CPS 或按键显示，再在这里调整位置。
+hud.editor.empty.modules=前往 Modules
+hud.editor.save_failed.title=HUD 位置未保存
+hud.editor.save_failed.message=无法保存 %s 的位置。
 
 # ChangeLog
 changelog.panel.title=更新日志

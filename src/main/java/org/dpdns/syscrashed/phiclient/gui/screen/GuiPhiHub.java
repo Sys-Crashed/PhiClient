@@ -111,8 +111,8 @@ public class GuiPhiHub extends GuiScreen {
     public GuiPhiHub() {
         HomeCategory home = new HomeCategory();
 
-        // The quick access tools of the home page open the other pages of the hub.
-        home.setPageSwitcher(new PhiCategory.PageSwitcher() {
+        // Quick-access controls and empty states can open another page of the hub.
+        PhiCategory.PageSwitcher pageSwitcher = new PhiCategory.PageSwitcher() {
             @Override
             public void openPage(String pageId) {
                 for (PhiCategory category : GuiPhiHub.this.categories) {
@@ -122,13 +122,17 @@ public class GuiPhiHub extends GuiScreen {
                     }
                 }
             }
-        });
+        };
+        home.setPageSwitcher(pageSwitcher);
+
+        HudCategory hud = new HudCategory();
+        hud.setPageSwitcher(pageSwitcher);
 
         this.categories.add(home);
         this.categories.add(new ModulesCategory());
         this.categories.add(new MusicCategory());
         this.categories.add(new SettingsCategory());
-        this.categories.add(new HudCategory());
+        this.categories.add(hud);
 
         this.currentCategory = this.categories.get(0);
 
@@ -315,7 +319,7 @@ public class GuiPhiHub extends GuiScreen {
         }
 
         // A modal overlay owns the input: the navigation band must not switch pages behind it.
-        if (!this.currentCategory.hasModalOverlay()
+        if (!this.currentCategory.capturesPointer() && !this.currentCategory.hasModalOverlay()
                 && this.navBar.mouseClicked(mouseX, mouseY, mouseButton)) {
             return;
         }
@@ -335,12 +339,13 @@ public class GuiPhiHub extends GuiScreen {
             return;
         }
 
-        if (!this.currentCategory.hasModalOverlay()
+        boolean pointerCaptured = this.currentCategory.capturesPointer();
+        if (!pointerCaptured && !this.currentCategory.hasModalOverlay()
                 && this.navBar.mouseReleased(mouseX, mouseY, mouseButton)) {
             return;
         }
 
-        if (this.categoryTransition.getValueFloat() < 1.0F) {
+        if (!pointerCaptured && this.categoryTransition.getValueFloat() < 1.0F) {
             return;
         }
 
@@ -440,6 +445,8 @@ public class GuiPhiHub extends GuiScreen {
 
     @Override
     public void onGuiClosed() {
+        this.currentCategory.onPageHidden();
+
         // Keys like W / Shift may be held when the screen opened; clear them so the player does not
         // drift after closing.
         KeyBinding.unPressAllKeys();
@@ -462,6 +469,7 @@ public class GuiPhiHub extends GuiScreen {
             return;
         }
 
+        this.currentCategory.onPageHidden();
         this.currentCategory = category;
         this.navBar.setSelected(category);
 
@@ -491,6 +499,7 @@ public class GuiPhiHub extends GuiScreen {
      * Closes the screen: plays the exit animation, after which {@link #drawScreen} returns to the game.
      */
     private void close() {
+        this.currentCategory.onPageHidden();
         this.introAnimation.setDirection(Direction.BACKWARDS);
     }
 }
