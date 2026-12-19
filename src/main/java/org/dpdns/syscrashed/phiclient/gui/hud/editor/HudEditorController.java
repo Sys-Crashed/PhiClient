@@ -1,4 +1,4 @@
-package org.dpdns.syscrashed.phiclient.gui.screen.category.hud;
+package org.dpdns.syscrashed.phiclient.gui.hud.editor;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -8,7 +8,6 @@ import java.util.Set;
 import org.dpdns.syscrashed.phiclient.gui.component.PhiToggle;
 import org.dpdns.syscrashed.phiclient.gui.hud.PhiHudRenderer;
 import org.dpdns.syscrashed.phiclient.gui.hud.PhiHudRendererRegistry;
-import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiToast;
@@ -22,12 +21,12 @@ import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
 
 /**
  * Interaction state machine of the HUD editor
- * (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category.hud}).
+ * (package {@code org.dpdns.syscrashed.phiclient.gui.hud.editor}).
  *
- * <p>The controller owns the measured HUD preview scene, selection, press/drag state, snapping,
+ * <p>The controller owns the measured fullscreen HUD scene, selection, press/drag state, snapping,
  * wheel scaling and persistence. Drags and wheel bursts are kept as an uncommitted working
  * placement and are written through {@link PhiModuleManager} only once the gesture finishes. A
- * drag cancelled by Escape, a page switch, a layout change or language switch is discarded without
+ * drag cancelled by Escape, leaving the editor or a viewport-size change is discarded without
  * modifying the persisted placement.</p>
  */
 public final class HudEditorController {
@@ -66,6 +65,8 @@ public final class HudEditorController {
     private float guideX;
     private boolean hasGuideY;
     private float guideY;
+    private float laidOutWidth = -1.0F;
+    private float laidOutHeight = -1.0F;
 
     /**
      * Creates the editor controller.
@@ -103,19 +104,23 @@ public final class HudEditorController {
     }
 
     /**
-     * Recomputes editor geometry for a new hub layout. An in-progress drag is cancelled because
-     * its preview coordinates no longer describe the same canvas.
+     * Recomputes editor geometry for the current scaled Minecraft viewport. An in-progress drag is
+     * cancelled because its screen coordinates no longer describe the same canvas.
      *
-     * @param layout the current hub geometry.
+     * @param viewportWidth  the scaled viewport width.
+     * @param viewportHeight the scaled viewport height.
      */
-    public void updateLayout(PhiHubLayout layout) {
-        if (layout == null) {
+    public void updateLayout(float viewportWidth, float viewportHeight) {
+        if (Float.compare(this.laidOutWidth, viewportWidth) == 0
+                && Float.compare(this.laidOutHeight, viewportHeight) == 0) {
             return;
         }
         if (this.pressActive) {
             cancelActiveGesture();
         }
-        this.geometry.update(layout);
+        this.laidOutWidth = viewportWidth;
+        this.laidOutHeight = viewportHeight;
+        this.geometry.update(viewportWidth, viewportHeight);
         this.snapToggle.setX(this.geometry.snapToggleX());
         this.snapToggle.setY(this.geometry.snapToggleY());
         this.snapToggle.setWidth(this.geometry.snapToggleWidth());
@@ -168,6 +173,11 @@ public final class HudEditorController {
             return;
         }
 
+        if (this.geometry.containsInfoBar(mouseX, mouseY)
+                || this.geometry.containsFooter(mouseX, mouseY)) {
+            return;
+        }
+
         if (!this.geometry.containsCanvas(mouseX, mouseY)) {
             return;
         }
@@ -201,17 +211,21 @@ public final class HudEditorController {
     }
 
     /**
-     * Handles wheel scaling inside the preview canvas. Empty canvas space consumes the wheel so it
-     * can never scroll the page.
+     * Handles wheel scaling over the fullscreen editor. Empty screen space consumes the wheel so it
+     * can never scroll any underlying interface.
      *
      * @param notches the wheel notches.
      * @param mouseX  the pointer x.
      * @param mouseY  the pointer y.
-     * @return true when the wheel was over the preview canvas.
+     * @return true when the wheel was over the fullscreen editor.
      */
     public boolean onWheel(float notches, int mouseX, int mouseY) {
         if (!this.geometry.containsCanvas(mouseX, mouseY)) {
             return false;
+        }
+        if (this.geometry.containsInfoBar(mouseX, mouseY)
+                || this.geometry.containsFooter(mouseX, mouseY)) {
+            return true;
         }
         if (this.visibleItems.isEmpty() || this.pressActive || notches == 0.0F
                 || Float.isNaN(notches) || Float.isInfinite(notches)) {
@@ -348,7 +362,7 @@ public final class HudEditorController {
 
             PhiHudPlacement.Layout layout = placement.layout(this.geometry.canvasWidth(),
                     this.geometry.canvasHeight(), size.getWidth(), size.getHeight(),
-                    this.geometry.previewViewportScale());
+                    this.geometry.viewportScale());
             item.intrinsicWidth = size.getWidth();
             item.intrinsicHeight = size.getHeight();
             item.x = layout.getX();

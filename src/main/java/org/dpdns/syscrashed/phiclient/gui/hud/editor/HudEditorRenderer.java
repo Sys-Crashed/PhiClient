@@ -1,4 +1,4 @@
-package org.dpdns.syscrashed.phiclient.gui.screen.category.hud;
+package org.dpdns.syscrashed.phiclient.gui.hud.editor;
 
 import java.util.List;
 
@@ -19,12 +19,12 @@ import org.lwjgl.nanovg.NanoVG;
 
 /**
  * Renderer of the HUD editor
- * (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category.hud}).
+ * (package {@code org.dpdns.syscrashed.phiclient.gui.hud.editor}).
  *
- * <p>The view draws the editor chrome, the aspect-correct viewport canvas, the same shared HUD
- * renderers used by the in-game overlay, selection feedback, snap guides and the empty state. It
- * uses the hub's existing NanoVG frame and does not introduce a modal overlay or a second blur
- * pass.</p>
+ * <p>The view draws the compact editor chrome directly over the screen that {@code GuiHudEditor}
+ * has already blurred. The enabled HUD elements use the same shared renderers as the in-game
+ * overlay and keep their real viewport coordinates, with selection feedback, centre guides, snap
+ * guides and the empty state layered above them.</p>
  */
 public final class HudEditorRenderer {
 
@@ -55,7 +55,7 @@ public final class HudEditorRenderer {
 
         HudEditorLayout geometry = controller.getGeometry();
         List<HudEditorController.Item> items = controller.getVisibleItems();
-        if (geometry.contentHeight() <= 0.0F || geometry.contentWidth() <= 0.0F) {
+        if (geometry.viewportWidth() <= 0.0F || geometry.viewportHeight() <= 0.0F) {
             return;
         }
 
@@ -64,8 +64,8 @@ public final class HudEditorRenderer {
             return;
         }
 
+        drawEditingSurface(nvg, geometry, controller, items);
         drawInfoBar(nvg, geometry, controller, mouseX, mouseY, partialTicks);
-        drawPreviewCanvas(nvg, geometry, controller, items);
         drawFooter(nvg, geometry);
     }
 
@@ -145,21 +145,11 @@ public final class HudEditorRenderer {
                 Math.max(0.0F, contentRight - textX), textColor, textSize, Fonts.REGULAR);
     }
 
-    private void drawPreviewCanvas(NanoVGManager nvg, HudEditorLayout geometry,
+    private void drawEditingSurface(NanoVGManager nvg, HudEditorLayout geometry,
             HudEditorController controller, List<HudEditorController.Item> items) {
-        nvg.drawSkewRect(geometry.previewX(), geometry.previewY(), geometry.previewWidth(),
-                geometry.previewHeight(), geometry.previewRadius(), PhiTheme.level2());
-        if (geometry.canvasWidth() <= 0.0F || geometry.canvasHeight() <= 0.0F) {
-            return;
-        }
-
-        nvg.drawRoundedRect(geometry.canvasX(), geometry.canvasY(), geometry.canvasWidth(),
-                geometry.canvasHeight(), geometry.canvasRadius(), PhiTheme.level0());
-
-        nvg.save();
-        nvg.scissor(geometry.canvasX(), geometry.canvasY(), geometry.canvasWidth(),
-                geometry.canvasHeight());
-        nvg.translate(geometry.canvasX(), geometry.canvasY());
+        // Soar keeps the blurred game visible and marks the viewport centre, so alignment remains
+        // readable without putting the editor back inside a framed preview canvas.
+        drawCentreGuides(nvg, geometry);
 
         PhiHudRenderContext context = new PhiHudRenderContext(
                 controller.areCornersRounded(), true);
@@ -194,7 +184,15 @@ public final class HudEditorRenderer {
         if (selected != null) {
             drawSelection(nvg, geometry, selected);
         }
-        nvg.restore();
+    }
+
+    private static void drawCentreGuides(NanoVGManager nvg, HudEditorLayout geometry) {
+        int color = PhiTheme.withAlpha(PhiTheme.textSecondary(), 0.22F);
+        float thickness = Math.max(1.0F, geometry.uiScale() * 1.2F);
+        float centerX = geometry.viewportWidth() * 0.5F;
+        float centerY = geometry.viewportHeight() * 0.5F;
+        nvg.drawLine(centerX, 0.0F, centerX, geometry.viewportHeight(), color, thickness);
+        nvg.drawLine(0.0F, centerY, geometry.viewportWidth(), centerY, color, thickness);
     }
 
     private static void drawGuides(NanoVGManager nvg, HudEditorLayout geometry,
@@ -278,7 +276,7 @@ public final class HudEditorRenderer {
             int mouseX, int mouseY) {
         float scale = geometry.uiScale();
         nvg.drawSkewRect(geometry.emptyX(), geometry.emptyY(), geometry.emptyWidth(),
-                geometry.emptyHeight(), geometry.previewRadius(), PhiTheme.level2());
+                geometry.emptyHeight(), geometry.panelRadius(), PhiTheme.level2());
 
         float padding = PANEL_PADDING * scale;
         float safeLeft = PhiSkew.contentLeft(geometry.emptyX(), geometry.emptyHeight(), padding);

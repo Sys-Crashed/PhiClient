@@ -6,7 +6,7 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
  * Shared renderer contract for one editable HUD element (package
  * {@code org.dpdns.syscrashed.phiclient.gui.hud}).
  *
- * <p>The same implementation serves the real in-game overlay and the later HUD editor preview.
+ * <p>The same implementation serves the real in-game overlay and the fullscreen HUD editor.
  * Renderers measure their content at scale {@code 1.0} and draw inside a caller-provided local
  * rectangle; they never read or mutate the persisted placement and never manage the NanoVG
  * context lifecycle themselves.</p>

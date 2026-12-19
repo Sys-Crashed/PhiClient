@@ -1,10 +1,10 @@
-package org.dpdns.syscrashed.phiclient.gui.screen.category.hud;
+package org.dpdns.syscrashed.phiclient.gui.hud.editor;
 
 import java.util.List;
 
 /**
  * Snapping math of the HUD editor
- * (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category.hud}).
+ * (package {@code org.dpdns.syscrashed.phiclient.gui.hud.editor}).
  *
  * <p>The resolver compares the dragged element's leading edge, centre and trailing edge with the
  * viewport edges, viewport centre lines and the same three anchors of every other visible HUD

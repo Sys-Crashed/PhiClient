@@ -9,6 +9,7 @@ import org.dpdns.syscrashed.phiclient.PhiLifecycle;
 import org.dpdns.syscrashed.phiclient.gui.PhiGuiManager;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
+import org.dpdns.syscrashed.phiclient.gui.screen.GuiHudEditor;
 import org.dpdns.syscrashed.phiclient.gui.screen.GuiPhiHub;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 import org.dpdns.syscrashed.phiclient.management.event.EventManager;
@@ -29,7 +30,8 @@ import net.minecraft.client.gui.ScaledResolution;
  * <p>The runtime listens to {@link EventRenderOverlay} for the whole session. With no visible HUD
  * it returns without opening NanoVG; with one or more elements it opens exactly one frame, applies
  * each element's normalized placement and isolates renderer failures so one broken element cannot
- * affect the others or the main loop.</p>
+ * affect the others or the main loop. While PhiHub or the fullscreen HUD editor owns the screen,
+ * the real overlay is suppressed so the editor can draw the shared renderers exactly once.</p>
  */
 public final class PhiHudRuntime implements PhiLifecycle {
 
@@ -157,7 +159,8 @@ public final class PhiHudRuntime implements PhiLifecycle {
                 && this.mc.thePlayer != null
                 && this.mc.gameSettings != null
                 && !this.mc.gameSettings.hideGUI
-                && !(this.mc.currentScreen instanceof GuiPhiHub);
+                && !(this.mc.currentScreen instanceof GuiPhiHub)
+                && !(this.mc.currentScreen instanceof GuiHudEditor);
     }
 
     private void drawVisible(NanoVGManager nvg, float viewportWidth, float viewportHeight,

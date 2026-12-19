@@ -3,6 +3,7 @@ package org.dpdns.syscrashed.phiclient.gui.navigation;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
@@ -13,6 +14,7 @@ import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.HoverTint;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiTooltip;
+import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 
 /**
  * The navigation band of the PhiHub (package {@code org.dpdns.syscrashed.phiclient.gui.navigation}).
@@ -32,9 +34,14 @@ import org.dpdns.syscrashed.phiclient.gui.widget.PhiTooltip;
  * their shape. The mark is purely decorative - it is not listed as an entry, it has no hover, no
  * click and no tooltip - and the entries start below it.</p>
  *
+ * <p>A separate action button sits at the bottom of the band. It is not a category: pressing it
+ * asks the hub to exit and hand off to the fullscreen blurred HUD editor, matching SoarClient's
+ * layout button.</p>
+ *
  * <p>Provided methods:</p>
  * <ul>
- *   <li>{@link #setCategories(List)} / {@link #setSelectionListener(SelectionListener)} - configuration.</li>
+ *   <li>{@link #setCategories(List)} / {@link #setSelectionListener(SelectionListener)} /
+ *       {@link #setHudEditorListener(ActionListener)} - configuration.</li>
  *   <li>{@link #setSelected(PhiCategory)} / {@link #getSelected()} - the active page.</li>
  *   <li>{@link #layout(PhiHubLayout)} - recomputes the geometry of the entries.</li>
  *   <li>{@link #update(int, int, float)} - the hover detection and the tooltip.</li>
@@ -53,6 +60,13 @@ public class PhiNavBar {
         void onCategorySelected(PhiCategory category);
     }
 
+    /** Callback that is invoked by the bottom HUD-editor action button. */
+    public interface ActionListener {
+
+        /** Called when the user releases the HUD-editor button inside its hit area. */
+        void onAction();
+    }
+
     /** Duration of the press feedback. */
     private static final float PRESS_FEEDBACK_MS = 80.0F;
 
@@ -67,6 +81,7 @@ public class PhiNavBar {
     private final PhiLogoRenderer logo = new PhiLogoRenderer();
 
     private SelectionListener listener;
+    private ActionListener hudEditorListener;
 
     private PhiCategory selected;
 
@@ -87,9 +102,16 @@ public class PhiNavBar {
     private float[] itemWidths = new float[0];
     private float[] itemLeftXs = new float[0];
 
+    private float actionTop;
+    private float actionLeftX;
+    private float actionWidth;
+    private float actionHeight;
+
     private int hoveredIndex = -1;
     private int pressedIndex = -1;
     private int pressTargetIndex = -1;
+    private boolean actionHovered;
+    private boolean actionPressed;
     private long pressStart;
 
     private float tooltipAnchorX;
@@ -103,6 +125,7 @@ public class PhiNavBar {
 
     /** The sheen of the entry the pointer entered most recently. */
     private final PhiSheen sheen = new PhiSheen();
+    private final PhiSheen actionSheen = new PhiSheen();
 
     private int hoverIndexPrev = -1;
 
@@ -132,6 +155,13 @@ public class PhiNavBar {
      */
     public void setSelectionListener(SelectionListener listener) {
         this.listener = listener;
+    }
+
+    /**
+     * @param listener callback invoked when the HUD-editor action button is pressed.
+     */
+    public void setHudEditorListener(ActionListener listener) {
+        this.hudEditorListener = listener;
     }
 
     /**
@@ -186,6 +216,13 @@ public class PhiNavBar {
             // every entry starts a little further to the right the higher it is placed.
             this.itemLeftXs[i] = layout.getBandOuterEdgeXAt(top + this.itemHeight) + padding;
         }
+
+        this.actionHeight = this.itemHeight;
+        this.actionWidth = width;
+        this.actionTop = layout.getHubY() + layout.getHubHeight() - layout.getPadding()
+                - this.actionHeight;
+        this.actionLeftX = layout.getBandOuterEdgeXAt(this.actionTop + this.actionHeight)
+                + padding;
     }
 
     /**
@@ -202,6 +239,8 @@ public class PhiNavBar {
         }
 
         this.hoveredIndex = findEntry(mouseX, mouseY);
+        this.actionHovered = this.hoveredIndex < 0 && containsAction(mouseX, mouseY);
+        this.actionSheen.update(this.actionHovered);
 
         // Animate the hover reveal toward the active entry.
         if (this.hoveredIndex >= 0) {
@@ -226,10 +265,12 @@ public class PhiNavBar {
         this.hoverIndexPrev = this.hoveredIndex;
 
         String text = "";
+        boolean showTooltip = false;
 
         if (this.hoveredIndex >= 0) {
             PhiCategory category = this.categories.get(this.hoveredIndex);
             text = category.getDisplayName();
+            showTooltip = true;
 
             float top = this.itemTops[this.hoveredIndex];
             float width = this.itemWidths[this.hoveredIndex];
@@ -239,9 +280,15 @@ public class PhiNavBar {
             // tooltip keeps its position and fades out in place instead of following the mouse.
             this.tooltipAnchorX = this.itemLeftXs[this.hoveredIndex] + width * 0.5F + offset * 0.5F;
             this.tooltipAnchorY = top + this.itemHeight * 0.5F;
+        } else if (this.actionHovered && this.actionWidth > 0.0F) {
+            text = PhiI18n.get("hud.editor.button");
+            showTooltip = true;
+            this.tooltipAnchorX = this.actionLeftX + this.actionWidth * 0.5F
+                    + PhiSkew.offset(this.actionHeight) * 0.5F;
+            this.tooltipAnchorY = this.actionTop + this.actionHeight * 0.5F;
         }
 
-        this.tooltip.update(text, this.hoveredIndex >= 0, deltaMs);
+        this.tooltip.update(text, showTooltip, deltaMs);
     }
 
     /**
@@ -298,6 +345,29 @@ public class PhiNavBar {
 
             category.getIcon().draw(nvg, centerX, centerY, iconSize, iconColor);
         }
+
+        drawHudEditorButton(nvg, uiScale, iconSize, radius);
+    }
+
+    private void drawHudEditorButton(NanoVGManager nvg, float uiScale, float iconSize,
+            float radius) {
+        if (this.actionWidth <= 0.0F || this.actionHeight <= 0.0F) {
+            return;
+        }
+
+        float accentMix = this.actionPressed ? 0.42F : (this.actionHovered ? 0.28F : 0.14F);
+        int background = PhiTheme.mix(PhiTheme.level3(), PhiTheme.accent(), accentMix);
+        nvg.drawSkewRect(this.actionLeftX, this.actionTop, this.actionWidth, this.actionHeight,
+                radius, background);
+        this.actionSheen.drawSkew(nvg, this.actionLeftX, this.actionTop, this.actionWidth,
+                this.actionHeight, radius, this.actionHovered ? 1.0F : 0.0F, PhiTheme.sheen());
+
+        float centerX = this.actionLeftX + this.actionWidth * 0.5F
+                + PhiSkew.offset(this.actionHeight) * 0.5F;
+        float centerY = this.actionTop + this.actionHeight * 0.5F;
+        int iconColor = this.actionHovered || this.actionPressed
+                ? PhiTheme.accent() : PhiTheme.textPrimary();
+        PhiIcons.HUD.draw(nvg, centerX, centerY, iconSize, iconColor);
     }
 
     /**
@@ -329,6 +399,11 @@ public class PhiNavBar {
             return false;
         }
 
+        if (containsAction(mouseX, mouseY)) {
+            this.actionPressed = true;
+            return true;
+        }
+
         int index = findEntry(mouseX, mouseY);
         if (index < 0) {
             return false;
@@ -341,7 +416,8 @@ public class PhiNavBar {
     }
 
     /**
-     * Handles a mouse release on the navigation band and selects the released entry.
+     * Handles a mouse release on the navigation band, selecting a released category or invoking
+     * the bottom HUD-editor action button.
      *
      * @param mouseX      the release x.
      * @param mouseY      the release y.
@@ -349,7 +425,19 @@ public class PhiNavBar {
      * @return true if the release was consumed by the navigation band.
      */
     public boolean mouseReleased(int mouseX, int mouseY, int mouseButton) {
-        if (mouseButton != 0 || this.pressTargetIndex < 0) {
+        if (mouseButton != 0) {
+            return false;
+        }
+
+        if (this.actionPressed) {
+            this.actionPressed = false;
+            if (containsAction(mouseX, mouseY) && this.hudEditorListener != null) {
+                this.hudEditorListener.onAction();
+            }
+            return true;
+        }
+
+        if (this.pressTargetIndex < 0) {
             return false;
         }
 
@@ -384,5 +472,11 @@ public class PhiNavBar {
         }
 
         return -1;
+    }
+
+    private boolean containsAction(float mouseX, float mouseY) {
+        return this.actionWidth > 0.0F && this.actionHeight > 0.0F
+                && PhiSkew.contains(mouseX, mouseY, this.actionLeftX, this.actionTop,
+                        this.actionWidth, this.actionHeight);
     }
 }

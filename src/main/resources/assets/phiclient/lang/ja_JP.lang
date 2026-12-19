@@ -6,7 +6,6 @@ category.home.title=ホーム
 category.modules.title=モジュール
 category.music.title=ミュージック
 category.settings.title=設定
-category.hud.title=HUD
 
 # Home page - player card
 home.player.welcome=PhiClient へようこそ
@@ -141,12 +140,13 @@ settings.language.title=言語
 settings.language.desc=インターフェースの言語を切り替え
 
 # HUD page
+hud.editor.button=HUD エディター
 hud.editor.selected=選択中: %s
 hud.editor.no_selection=HUD 要素が選択されていません
 hud.editor.scale=サイズ %d%%
 hud.editor.snap=スナップ
 hud.editor.reset=位置とサイズをリセット
-hud.editor.hint=ドラッグで移動 · ホイールでサイズ変更 · Esc でキャンセル
+hud.editor.hint=ドラッグで移動 · ホイールでサイズ変更 · Esc でキャンセル/戻る
 hud.editor.empty.title=有効な HUD 要素がありません
 hud.editor.empty.description=Modules で FPS、CPS、キーストロークを有効にしてから配置を編集してください。
 hud.editor.empty.modules=Modules を開く

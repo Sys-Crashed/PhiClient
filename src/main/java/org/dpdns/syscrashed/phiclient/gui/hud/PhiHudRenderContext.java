@@ -5,7 +5,7 @@ package org.dpdns.syscrashed.phiclient.gui.hud;
  * {@code org.dpdns.syscrashed.phiclient.gui.hud}).
  *
  * <p>The context carries presentation flags shared by every HUD renderer: whether surface corners
- * are rounded and whether this is the real overlay or the future editor preview. This keeps global
+ * are rounded and whether this is the real overlay or the fullscreen editor. This keeps global
  * Settings page choices out of individual modules while still letting renderers share one drawing
  * pipeline.</p>
  */

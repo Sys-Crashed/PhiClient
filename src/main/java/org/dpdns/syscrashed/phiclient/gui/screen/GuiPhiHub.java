@@ -15,7 +15,6 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.navigation.PhiNavBar;
 import org.dpdns.syscrashed.phiclient.gui.render.HubFrameRenderer;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.HomeCategory;
-import org.dpdns.syscrashed.phiclient.gui.screen.category.HudCategory;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.ModulesCategory;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.MusicCategory;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.PhiCategory;
@@ -105,10 +104,22 @@ public class GuiPhiHub extends GuiScreen {
      */
     private boolean awaitingRightShiftRelease = true;
 
+    /** Set while the exit animation should hand off to the fullscreen HUD editor. */
+    private boolean openHudEditorAfterClose;
+
     /**
      * Creates the hub and registers the pages of the navigation band.
      */
     public GuiPhiHub() {
+        this("Home");
+    }
+
+    /**
+     * Creates the hub and opens the requested page when it exists.
+     *
+     * @param initialPageName the stable page name, or any value to fall back to Home.
+     */
+    public GuiPhiHub(String initialPageName) {
         HomeCategory home = new HomeCategory();
 
         // Quick-access controls and empty states can open another page of the hub.
@@ -125,16 +136,15 @@ public class GuiPhiHub extends GuiScreen {
         };
         home.setPageSwitcher(pageSwitcher);
 
-        HudCategory hud = new HudCategory();
-        hud.setPageSwitcher(pageSwitcher);
-
         this.categories.add(home);
         this.categories.add(new ModulesCategory());
         this.categories.add(new MusicCategory());
         this.categories.add(new SettingsCategory());
-        this.categories.add(hud);
 
-        this.currentCategory = this.categories.get(0);
+        this.currentCategory = findCategory(initialPageName);
+        if (this.currentCategory == null) {
+            this.currentCategory = this.categories.get(0);
+        }
 
         this.navBar.setCategories(this.categories);
         this.navBar.setSelected(this.currentCategory);
@@ -142,6 +152,13 @@ public class GuiPhiHub extends GuiScreen {
             @Override
             public void onCategorySelected(PhiCategory category) {
                 selectCategory(category);
+            }
+        });
+        this.navBar.setHudEditorListener(new PhiNavBar.ActionListener() {
+            @Override
+            public void onAction() {
+                GuiPhiHub.this.openHudEditorAfterClose = true;
+                GuiPhiHub.this.close();
             }
         });
 
@@ -182,7 +199,12 @@ public class GuiPhiHub extends GuiScreen {
 
         // Once the close animation finished, actually close the screen.
         if (this.introAnimation.isDone(Direction.BACKWARDS)) {
-            this.mc.displayGuiScreen(null);
+            if (this.openHudEditorAfterClose) {
+                this.openHudEditorAfterClose = false;
+                this.mc.displayGuiScreen(new GuiHudEditor());
+            } else {
+                this.mc.displayGuiScreen(null);
+            }
             return;
         }
 
@@ -476,6 +498,18 @@ public class GuiPhiHub extends GuiScreen {
         // Restart the slide-up entrance of the new page.
         this.categoryTransition.reset();
         this.categoryTransition.setDirection(Direction.FORWARDS);
+    }
+
+    private PhiCategory findCategory(String pageName) {
+        if (pageName == null) {
+            return null;
+        }
+        for (PhiCategory category : this.categories) {
+            if (category.getName().equalsIgnoreCase(pageName)) {
+                return category;
+            }
+        }
+        return null;
     }
 
     /**
