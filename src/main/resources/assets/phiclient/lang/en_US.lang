@@ -157,7 +157,7 @@ changelog.type.fixed=Fixed
 changelog.type.improved=Improved
 changelog.type.changed=Changed
 changelog.type.removed=Removed
-changelog.entry.1=v0.2.1: unified translucent black/white HUD surfaces, with parallelogram FPS/CPS panels, rectangular KeyStroke keys and a Settings toggle for rounded corners
+changelog.entry.1=v0.2.1: refined the translucent black/white HUD with soft shadows, unified sizing, parallelogram FPS/CPS panels, rectangular KeyStroke keys and a Settings toggle for rounded corners
 changelog.entry.2=Added FPS, CPS, Fullbright and KeyStroke with live game hooks and single-frame HUD rendering
 changelog.entry.3=Added a persistent Module core for switches, settings and HUD placement
 

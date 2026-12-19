@@ -156,7 +156,7 @@ changelog.type.fixed=修正
 changelog.type.improved=改善
 changelog.type.changed=変更
 changelog.type.removed=削除
-changelog.entry.1=v0.2.1：HUD の黒/白半透明表現を統一し、FPS/CPS を平行四辺形、KeyStroke を矩形キーに変更。設定画面に角丸スイッチを追加
+changelog.entry.1=v0.2.1：柔らかな影と統一サイズで HUD の黒/白半透明表現を磨き上げ、FPS/CPS を平行四辺形、KeyStroke を矩形キーに変更。設定画面に角丸スイッチを追加
 changelog.entry.2=FPS、CPS、フルブライト、キーストロークを追加し、ゲームフックと単一フレーム HUD 描画を接続
 changelog.entry.3=スイッチ、設定、HUD 配置を永続化する Module コアを追加
 

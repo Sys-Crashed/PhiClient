@@ -2,6 +2,7 @@ package org.dpdns.syscrashed.phiclient.gui.hud;
 
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
+import org.dpdns.syscrashed.phiclient.gui.nanovg.NvgScope;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudShape;
@@ -11,33 +12,37 @@ import org.lwjgl.nanovg.NanoVG;
  * Shared visual metrics and drawing helpers for built-in HUD elements (package
  * {@code org.dpdns.syscrashed.phiclient.gui.hud}).
  *
- * <p>Every HUD surface follows the same black/white language: a translucent black surface is used
- * in the dark theme and a translucent white surface in the light theme. FPS and CPS use the global
- * parallelogram shape; KeyStroke uses axis-aligned rectangles. The Settings page can disable
- * rounded corners globally, in which case every HUD corner radius becomes zero. All geometry is
- * expressed at scale {@code 1.0} and multiplied by the placement scale at draw time.</p>
+ * <p>Every HUD surface follows SoarClient's Vanilla treatment adapted to PhiClient's monochrome
+ * themes: a flat translucent fill, a soft black halo, and no outline, gradient or blur. The fill is
+ * black in the dark theme and white in the light theme. FPS and CPS use the global parallelogram
+ * shape; KeyStroke uses axis-aligned rectangles. The Settings page can disable rounded corners
+ * globally, in which case every HUD corner radius becomes zero. All geometry is expressed at scale
+ * {@code 1.0} and multiplied by the placement scale at draw time.</p>
  */
 final class PhiHudStyle {
 
-    private static final int DARK_SURFACE = 0xA6000000;
-    private static final int LIGHT_SURFACE = 0xB8FFFFFF;
+    private static final int DARK_SURFACE = 0x66000000;
+    private static final int LIGHT_SURFACE = 0xB3FFFFFF;
     private static final int DARK_INVERTED_SURFACE = 0xF2F5F7FA;
     private static final int LIGHT_INVERTED_SURFACE = 0xF2111318;
     private static final int DARK_INVERTED_TEXT = 0xFF111318;
     private static final int LIGHT_INVERTED_TEXT = 0xFFF5F7FA;
+    private static final int[] SHADOW_COLORS = {
+            0x04000000, 0x06000000, 0x0A000000, 0x14000000
+    };
 
     static final float FONT_SIZE = 12.0F;
-    static final float PANEL_HEIGHT = 24.0F;
-    static final float PANEL_PADDING_X = 10.0F;
-    static final float PANEL_CORNER_RADIUS = 8.0F;
+    static final float PANEL_HEIGHT = 28.0F;
+    static final float PANEL_PADDING_X = 8.0F;
+    static final float PANEL_CORNER_RADIUS = 6.0F;
 
     static final float KEY_GAP = 4.0F;
-    static final float KEY_HEIGHT = 26.0F;
-    static final float KEY_MIN_WIDTH = 26.0F;
-    static final float KEY_PADDING_X = 7.0F;
-    static final float KEY_CORNER_RADIUS = 7.0F;
-    static final float SPACE_HEIGHT = 18.0F;
-    static final float KEY_FONT_SIZE = 11.0F;
+    static final float KEY_HEIGHT = 28.0F;
+    static final float KEY_MIN_WIDTH = 28.0F;
+    static final float KEY_PADDING_X = 8.0F;
+    static final float KEY_CORNER_RADIUS = 6.0F;
+    static final float SPACE_HEIGHT = 22.0F;
+    static final float KEY_FONT_SIZE = 12.0F;
 
     private PhiHudStyle() {
     }
@@ -82,7 +87,7 @@ final class PhiHudStyle {
         float shapeWidth = Math.max(1.0F, width - PhiSkew.offset(height));
         float radius = cornerRadius(context, PANEL_CORNER_RADIUS * scale,
                 Math.min(shapeWidth, height) * 0.5F);
-        drawSurface(nvg, PhiHudShape.SKEWED, x, y, shapeWidth, height, radius);
+        drawSurface(nvg, PhiHudShape.SKEWED, x, y, shapeWidth, height, radius, scale);
 
         float contentLeft = PhiSkew.contentLeft(x, height, PANEL_PADDING_X * scale);
         float fontSize = FONT_SIZE * scale;
@@ -107,7 +112,7 @@ final class PhiHudStyle {
             float scale, PhiHudRenderContext context, String label, boolean pressed) {
         float radius = cornerRadius(context, KEY_CORNER_RADIUS * scale,
                 Math.min(width, height) * 0.5F);
-        drawSurface(nvg, PhiHudShape.RECTANGLE, x, y, width, height, radius);
+        drawSurface(nvg, PhiHudShape.RECTANGLE, x, y, width, height, radius, scale);
 
         if (pressed) {
             nvg.drawRoundedRect(x, y, width, height, radius, invertedSurfaceColor());
@@ -130,12 +135,39 @@ final class PhiHudStyle {
     }
 
     private static void drawSurface(NanoVGManager nvg, PhiHudShape shape, float x, float y,
-            float width, float height, float radius) {
+            float width, float height, float radius, float scale) {
+        drawShadow(nvg, shape, x, y, width, height, radius, scale);
         int tint = surfaceColor();
         if (shape == PhiHudShape.RECTANGLE) {
             nvg.drawRoundedRect(x, y, width, height, radius, tint);
         } else {
             nvg.drawSkewRect(x, y, width, height, radius, tint);
+        }
+    }
+
+    private static void drawShadow(NanoVGManager nvg, PhiHudShape shape, float x, float y,
+            float width, float height, float radius, float scale) {
+        if (shape == PhiHudShape.SKEWED) {
+            NvgScope.pushShape(nvg, x, y, height);
+            try {
+                drawShadowOutlines(nvg, 0.0F, 0.0F, width, height, radius, scale);
+            } finally {
+                NvgScope.pop(nvg);
+            }
+            return;
+        }
+        drawShadowOutlines(nvg, x, y, width, height, radius, scale);
+    }
+
+    private static void drawShadowOutlines(NanoVGManager nvg, float x, float y, float width,
+            float height, float radius, float scale) {
+        boolean rounded = radius > 0.0F;
+        for (int index = 0; index < SHADOW_COLORS.length; index++) {
+            float extension = (SHADOW_COLORS.length - index) * scale;
+            float inset = extension * 0.5F;
+            float outlineRadius = rounded ? radius + inset : 0.0F;
+            nvg.drawRoundedRectOutline(x - inset, y - inset, width + extension,
+                    height + extension, outlineRadius, extension, SHADOW_COLORS[index]);
         }
     }
 
