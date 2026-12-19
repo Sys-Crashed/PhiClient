@@ -1,6 +1,7 @@
 package org.dpdns.syscrashed.phiclient.gui.icon;
 
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
+import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Font;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.lwjgl.nanovg.NanoVG;
 
@@ -8,10 +9,10 @@ import org.lwjgl.nanovg.NanoVG;
  * The standard icons used by the PhiClient interface
  * (package {@code org.dpdns.syscrashed.phiclient.gui.icon}).
  *
- * <p>Standard interface icons are glyphs copied from the SoarClient reference icon font and rendered
- * through {@link Fonts#ICON}, so they share one visual language and inherit the color of the current
- * state. The GitHub and offline-account marks remain resource-backed because they are brand marks
- * that do not exist in that font.</p>
+ * <p>Standard interface icons come from the SoarClient v7 icon font and render through
+ * {@link Fonts#ICON}. Module artwork uses the dedicated Material Symbols Rounded glyphs introduced
+ * by SoarClient v8.0 and renders through {@link Fonts#MODULE_ICONS}. The GitHub and offline-account
+ * marks remain resource-backed because they are brand marks that do not exist in either font.</p>
  *
  * <p>Provided methods:</p>
  * <ul>
@@ -41,20 +42,20 @@ public enum PhiIcons implements PhiIcon {
     /** HUD - Soar {@code Icon.LAYOUT}, used for SoarClient's HUD editor entry. */
     HUD("?"),
 
-    /** Frame rate - Soar {@code Icon.MONITOR}, used by SoarClient's FPS display module. */
-    GAUGE("i"),
-
-    /** Clicks per second - Soar {@code Icon.MOUSE_POINTER}, used by SoarClient's CPS module. */
-    MOUSE(";"),
-
-    /** Fullbright - Soar {@code Icon.SUN}. */
-    SUN("q"),
+    /** FPS module - SoarClient v8.0 {@code Icon.MONITOR} in Material Symbols Rounded. */
+    GAUGE("\uef5b", Fonts.MODULE_ICONS),
 
     /**
-     * Keystrokes - the closest SoarClient reference glyph ({@code Icon.KEY}). The reference font has
-     * no dedicated keyboard glyph, so no new icon was designed for this pass.
+     * CPS module - SoarClient v8.0's Material Symbols Rounded {@code Icon.LEFT_CLICK}. Soar v8.0
+     * has no CPS module of its own, so this is the closest click-counting glyph from the same set.
      */
-    KEYBOARD("_"),
+    MOUSE("\uf718", Fonts.MODULE_ICONS),
+
+    /** Fullbright module - SoarClient v8.0 {@code Icon.LIGHTBULB} in Material Symbols Rounded. */
+    SUN("\ue90f", Fonts.MODULE_ICONS),
+
+    /** KeyStroke module - SoarClient v8.0 {@code Icon.KEYBOARD} in Material Symbols Rounded. */
+    KEYBOARD("\ue312", Fonts.MODULE_ICONS),
 
     /** Back - Soar {@code Icon.BACK}. */
     BACK("["),
@@ -194,14 +195,20 @@ public enum PhiIcons implements PhiIcon {
     float CLOUD_OFFLINE_OPTICAL_OFFSET = 1.0F / 14.0F;
 
     private final String glyph;
+    private final Font font;
 
     PhiIcons(String glyph) {
+        this(glyph, Fonts.ICON);
+    }
+
+    PhiIcons(String glyph, Font font) {
         this.glyph = glyph;
+        this.font = font;
     }
 
     /**
-     * Draws the icon centered on the requested point. Font-backed icons use the shared icon font;
-     * resource-backed brand marks override this method.
+     * Draws the icon centered on the requested point. Font-backed icons use their declared icon
+     * font; resource-backed brand marks override this method.
      *
      * @param nvg     the NanoVG drawing context.
      * @param centerX the horizontal center of the icon.
@@ -216,6 +223,6 @@ public enum PhiIcons implements PhiIcon {
         }
         nvg.drawTextAligned(this.glyph, centerX, centerY,
                 NanoVG.NVG_ALIGN_CENTER | NanoVG.NVG_ALIGN_MIDDLE,
-                color, size, Fonts.ICON);
+                color, size, this.font);
     }
 }
