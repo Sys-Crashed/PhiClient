@@ -5,10 +5,11 @@ import java.util.List;
 import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
+import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
-import org.dpdns.syscrashed.phiclient.gui.nanovg.NvgScope;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleBrowserView;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleSettingsView;
+import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModule;
 import org.dpdns.syscrashed.phiclient.utils.animation.Direction;
 import org.dpdns.syscrashed.phiclient.utils.animation.EaseOutCubic;
@@ -25,6 +26,9 @@ public class ModulesCategory extends PhiCategory {
 
     /** Duration of the horizontal browser/settings transition in milliseconds. */
     private static final int SETTINGS_TRANSITION_MS = 260;
+
+    /** Extra inset from the hub edge during the slide to absorb anti-aliased edges. */
+    private static final float TRANSITION_EDGE_GUARD = 2.0F;
 
     private final ModuleBrowserView browser;
     private final ModuleSettingsView settings;
@@ -175,32 +179,73 @@ public class ModulesCategory extends PhiCategory {
         float contentTop = layout.getHubY() + layout.getPadding();
         float contentBottom = layout.getHubY() + layout.getHubHeight() - layout.getPadding();
         float contentHeight = Math.max(0.0F, contentBottom - contentTop);
-        float contentLeft = layout.getBandInnerEdgeXAt(contentTop) + layout.getPadding();
-        float contentWidth = Math.max(0.0F,
-                layout.getRightEdgeXAt(contentTop) - layout.getPadding() - contentLeft);
-        if (contentWidth <= 0.0F || contentHeight <= 0.0F) {
+        if (contentHeight <= 0.0F) {
             return;
         }
 
-        NvgScope.skewTo(nvg, contentLeft, contentTop);
-        nvg.scissor(0.0F, 0.0F, contentWidth, contentHeight);
-        NvgScope.unskewFrom(nvg, contentLeft, contentTop);
-
         float progress = this.settingsTransition.getValueFloat();
-        float distance = contentWidth;
+        float guard = TRANSITION_EDGE_GUARD * layout.getUiScale();
+        float browserTravel = Math.max(0.0F,
+                layout.getBandWidth() + layout.getPadding() - guard);
+        float settingsTravel = Math.max(0.0F, layout.getPadding() - guard);
 
         // The pages are moving, so their static hit geometry no longer matches the pointer. Suppress
-        // hover feedback until the slide has completed.
-        nvg.save();
-        nvg.translate(-progress * distance, 0.0F);
-        this.browser.draw(nvg, -1, -1, partialTicks);
-        nvg.restore();
+        // hover feedback until the slide has completed. The travel stays inside the hub body:
+        // NanoVG scissors are axis-aligned, so a full-width slide would expose the outgoing page
+        // outside the slanted content band.
+        drawTransitionPage(nvg, false, -browserTravel * progress, 1.0F - progress,
+                partialTicks);
+        drawTransitionPage(nvg, true, settingsTravel * (1.0F - progress), progress,
+                partialTicks);
+
+        drawContentEdgeMasks(nvg, layout, contentTop, contentHeight);
+    }
+
+    private void drawTransitionPage(NanoVGManager nvg, boolean settingsPage, float offsetX,
+                                    float alpha, float partialTicks) {
+        if (alpha <= 0.001F) {
+            return;
+        }
 
         nvg.save();
-        nvg.translate((1.0F - progress) * distance, 0.0F);
-        this.settings.draw(nvg, -1, -1, partialTicks);
+        nvg.translate(offsetX, 0.0F);
+        nvg.setGlobalAlpha(alpha);
+        if (settingsPage) {
+            this.settings.draw(nvg, -1, -1, partialTicks);
+        } else {
+            this.browser.draw(nvg, -1, -1, partialTicks);
+        }
+        nvg.resetGlobalAlpha();
         nvg.restore();
+    }
 
-        nvg.resetScissor();
+    private static void drawContentEdgeMasks(NanoVGManager nvg, PhiHubLayout layout,
+                                             float contentTop, float contentHeight) {
+        float bandLeft = layout.getLeftEdgeXAt(contentTop);
+        float bandInnerLeft = layout.getBandInnerEdgeXAt(contentTop);
+        float rightGutterLeft = layout.getRightEdgeXAt(contentTop) - layout.getPadding();
+
+        fillSlantedStrip(nvg, bandLeft, layout.getBandWidth(), contentTop, contentHeight,
+                PhiTheme.level2());
+        fillSlantedStrip(nvg, bandInnerLeft, layout.getPadding(), contentTop, contentHeight,
+                PhiTheme.level1());
+        fillSlantedStrip(nvg, rightGutterLeft, layout.getPadding(), contentTop, contentHeight,
+                PhiTheme.level1());
+    }
+
+    private static void fillSlantedStrip(NanoVGManager nvg, float topLeftX, float width,
+                                         float top, float height, int color) {
+        if (width <= 0.0F || height <= 0.0F) {
+            return;
+        }
+
+        float offset = PhiSkew.offset(height);
+        nvg.beginPath();
+        nvg.moveTo(topLeftX, top);
+        nvg.lineTo(topLeftX + width, top);
+        nvg.lineTo(topLeftX + width - offset, top + height);
+        nvg.lineTo(topLeftX - offset, top + height);
+        nvg.closePath();
+        nvg.fillPath(color);
     }
 }
