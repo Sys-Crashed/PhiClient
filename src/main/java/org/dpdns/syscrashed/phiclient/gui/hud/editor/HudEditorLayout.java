@@ -9,14 +9,10 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
  *
  * <p>The editable canvas is the entire scaled Minecraft viewport, so the HUD elements use exactly
  * the same coordinates and viewport-width scale as the real overlay. The editor keeps no fixed
- * top or bottom information bars; selection information is drawn beside the selected HUD element.
- * Only the compact reset action and the empty-state panel need independent layout geometry.</p>
+ * top or bottom information bars or fixed action buttons; selection information is drawn beside
+ * the selected HUD element. Only the empty-state panel needs independent layout geometry.</p>
  */
 public final class HudEditorLayout {
-
-    private static final float RESET_WIDTH = 178.0F;
-    private static final float RESET_HEIGHT = 28.0F;
-    private static final float RESET_MARGIN = 16.0F;
 
     private static final float EMPTY_MAX_WIDTH = 620.0F;
     private static final float EMPTY_MAX_HEIGHT = 200.0F;
@@ -33,11 +29,6 @@ public final class HudEditorLayout {
     private float canvasY;
     private float canvasWidth;
     private float canvasHeight;
-
-    private float resetX;
-    private float resetY;
-    private float resetWidth;
-    private float resetHeight;
 
     private float emptyX;
     private float emptyY;
@@ -73,21 +64,7 @@ public final class HudEditorLayout {
         this.canvasWidth = viewportWidth;
         this.canvasHeight = viewportHeight;
 
-        updateResetButton();
         updateEmptyState();
-    }
-
-    private void updateResetButton() {
-        float scale = this.uiScale;
-        float margin = RESET_MARGIN * scale;
-        this.resetHeight = Math.min(RESET_HEIGHT * scale,
-                Math.max(0.0F, this.viewportHeight - margin * 2.0F));
-        float maxWidth = Math.max(0.0F, this.viewportWidth - margin * 2.0F
-                - PhiSkew.offset(this.resetHeight));
-        this.resetWidth = Math.min(RESET_WIDTH * scale, maxWidth);
-        this.resetX = this.viewportWidth - margin - this.resetWidth
-                - PhiSkew.offset(this.resetHeight);
-        this.resetY = margin;
     }
 
     private void updateEmptyState() {
@@ -130,8 +107,6 @@ public final class HudEditorLayout {
         this.canvasY = 0.0F;
         this.canvasWidth = 0.0F;
         this.canvasHeight = 0.0F;
-        this.resetWidth = 0.0F;
-        this.resetHeight = 0.0F;
         this.emptyWidth = 0.0F;
         this.emptyHeight = 0.0F;
         this.emptyActionWidth = 0.0F;
@@ -143,11 +118,6 @@ public final class HudEditorLayout {
         return this.canvasWidth > 0.0F && this.canvasHeight > 0.0F
                 && x >= this.canvasX && x <= this.canvasX + this.canvasWidth
                 && y >= this.canvasY && y <= this.canvasY + this.canvasHeight;
-    }
-
-    /** @param x pointer x. @param y pointer y. @return true when the reset control is hit. */
-    public boolean containsReset(float x, float y) {
-        return PhiSkew.contains(x, y, this.resetX, this.resetY, this.resetWidth, this.resetHeight);
     }
 
     /** @param x pointer x. @param y pointer y. @return true when the empty-state action is hit. */
@@ -186,18 +156,6 @@ public final class HudEditorLayout {
 
     /** @return the fullscreen canvas height. */
     public float canvasHeight() { return this.canvasHeight; }
-
-    /** @return the left x of the standalone reset button's bounding box. */
-    public float resetX() { return this.resetX; }
-
-    /** @return the top y of the standalone reset button. */
-    public float resetY() { return this.resetY; }
-
-    /** @return the unskewed width parameter of the reset button. */
-    public float resetWidth() { return this.resetWidth; }
-
-    /** @return the height of the reset button. */
-    public float resetHeight() { return this.resetHeight; }
 
     /** @return the left x of the empty-state panel shape. */
     public float emptyX() { return this.emptyX; }

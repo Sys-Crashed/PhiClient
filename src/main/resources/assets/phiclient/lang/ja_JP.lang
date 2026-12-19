@@ -142,7 +142,6 @@ settings.language.desc=インターフェースの言語を切り替え
 # HUD page
 hud.editor.button=HUD エディター
 hud.editor.scale=サイズ %d%%
-hud.editor.reset=位置とサイズをリセット
 hud.editor.empty.title=有効な HUD 要素がありません
 hud.editor.empty.description=Modules で FPS、CPS、キーストロークを有効にしてから配置を編集してください。
 hud.editor.empty.modules=Modules を開く

@@ -147,11 +147,6 @@ public final class HudEditorController {
             return;
         }
 
-        if (this.geometry.containsReset(mouseX, mouseY)) {
-            resetSelected();
-            return;
-        }
-
         if (!this.geometry.containsCanvas(mouseX, mouseY)) {
             return;
         }
@@ -497,20 +492,6 @@ public final class HudEditorController {
                 && Math.abs(authoritative.getCenterX() - desired.getCenterX()) < 0.0001F
                 && Math.abs(authoritative.getCenterY() - desired.getCenterY()) < 0.0001F
                 && Math.abs(authoritative.getScale() - desired.getScale()) < 0.0001F;
-    }
-
-    private void resetSelected() {
-        if (this.selectedId == null) {
-            return;
-        }
-        if (this.pressActive) {
-            clearGesture();
-        }
-        this.pendingScale = false;
-        this.pendingScaleDeadline = 0L;
-        this.gestureId = null;
-        this.workingPlacement = null;
-        this.modules.resetHudPlacement(this.selectedId);
     }
 
     private void clearGesture() {

@@ -142,7 +142,6 @@ settings.language.desc=切换界面语言
 # HUD page
 hud.editor.button=HUD 编辑器
 hud.editor.scale=缩放 %d%%
-hud.editor.reset=复位位置与缩放
 hud.editor.empty.title=没有已启用的 HUD 元素
 hud.editor.empty.description=请先在 Modules 中启用 FPS、CPS 或按键显示，再在这里调整位置。
 hud.editor.empty.modules=前往 Modules

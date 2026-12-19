@@ -34,7 +34,6 @@ public final class HudEditorRenderer {
     private static final float CONTROL_TEXT_SIZE = 11.5F;
     private static final float LABEL_SIZE = 10.5F;
 
-    private final PhiSheen resetSheen = new PhiSheen();
     private final PhiSheen emptyActionSheen = new PhiSheen();
 
     /**
@@ -64,49 +63,6 @@ public final class HudEditorRenderer {
         }
 
         drawEditingSurface(nvg, geometry, controller, items);
-        drawResetButton(nvg, geometry, controller.getSelectedItem(), mouseX, mouseY);
-    }
-
-    private void drawResetButton(NanoVGManager nvg, HudEditorLayout geometry,
-            HudEditorController.Item selected, int mouseX, int mouseY) {
-        if (geometry.resetWidth() <= 0.0F || geometry.resetHeight() <= 0.0F) {
-            return;
-        }
-
-        boolean hovered = selected != null && geometry.containsReset(mouseX, mouseY);
-        float hoverAmount = hovered ? 1.0F : 0.0F;
-        this.resetSheen.update(hovered);
-
-        int background = PhiTheme.mix(PhiTheme.level4(), PhiTheme.level5(), hoverAmount);
-        float radius = PhiMetrics.NAV_ITEM_RADIUS * geometry.uiScale();
-        nvg.drawSkewRect(geometry.resetX(), geometry.resetY(), geometry.resetWidth(),
-                geometry.resetHeight(), radius, background);
-        this.resetSheen.drawSkew(nvg, geometry.resetX(), geometry.resetY(),
-                geometry.resetWidth(), geometry.resetHeight(), radius, hoverAmount,
-                PhiTheme.sheen());
-
-        float scale = geometry.uiScale();
-        float padding = geometry.resetHeight() * 0.28F;
-        float contentLeft = PhiSkew.contentLeft(geometry.resetX(), geometry.resetHeight(),
-                padding);
-        float contentRight = PhiSkew.contentRight(geometry.resetX(), geometry.resetWidth(),
-                padding);
-        float iconSize = geometry.resetHeight() * 0.46F;
-        float iconCenterX = contentLeft + iconSize * 0.5F;
-        float centerY = geometry.resetY() + geometry.resetHeight() * 0.5F;
-        int iconColor = selected != null
-                ? PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.accent(), hoverAmount)
-                : PhiTheme.textSecondary();
-        PhiIcons.RESET.draw(nvg, iconCenterX, centerY, iconSize, iconColor);
-
-        float textSize = CONTROL_TEXT_SIZE * scale;
-        float textX = iconCenterX + iconSize * 0.5F + 6.0F * scale;
-        int textColor = selected != null
-                ? PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), hoverAmount)
-                : PhiTheme.textSecondary();
-        FittedText.draw(nvg, PhiI18n.get("hud.editor.reset"), textX,
-                geometry.resetY() + (geometry.resetHeight() - textSize) * 0.5F,
-                Math.max(0.0F, contentRight - textX), textColor, textSize, Fonts.REGULAR);
     }
 
     private void drawEditingSurface(NanoVGManager nvg, HudEditorLayout geometry,
