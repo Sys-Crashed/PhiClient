@@ -27,11 +27,12 @@ import org.lwjgl.nanovg.NanoVG;
  * preview shows the selected module's artwork in the centre of a 16:9 parallelogram; changing the
  * selection slides the old artwork out and brings the next one in along the scroll direction,
  * matching the vertical cover carousel of Phigros. The Soar-style checkbox switch sits at the
- * lower-right corner of the whole page; the settings page is added by C7.</p>
+ * lower-right corner of the whole page; the settings gear reports to the parent category, which
+ * coordinates the non-modal settings subpage.</p>
  */
 public final class ModuleBrowserView {
 
-    /** Receives a module whose settings page should open (wired by C7). */
+    /** Receives a module whose settings page should open. */
     public interface SettingsListener {
 
         /**
@@ -110,7 +111,7 @@ public final class ModuleBrowserView {
     }
 
     /**
-     * Installs the settings-page opener used by the next C7 block.
+     * Installs the settings-page opener used by the parent category.
      *
      * @param listener the settings callback, or {@code null} to detach it.
      */
@@ -202,6 +203,11 @@ public final class ModuleBrowserView {
      */
     public void keyTyped(char typedChar, int keyCode) {
         this.searchField.keyTyped(typedChar, keyCode);
+    }
+
+    /** Releases the search field's keyboard focus without discarding its text. */
+    public void blurSearch() {
+        this.searchField.blur();
     }
 
     /**

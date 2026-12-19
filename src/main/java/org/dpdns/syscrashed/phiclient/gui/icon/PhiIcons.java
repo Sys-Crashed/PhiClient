@@ -292,6 +292,19 @@ public enum PhiIcons implements PhiIcon {
         }
     },
 
+    /** Back - a compact left-pointing chevron used by in-page subviews. */
+    BACK {
+        @Override
+        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
+            float thickness = Math.max(1.2F, size * 0.10F);
+            nvg.beginPath();
+            nvg.moveTo(centerX + size * 0.28F, centerY - size * 0.38F);
+            nvg.lineTo(centerX - size * 0.18F, centerY);
+            nvg.lineTo(centerX + size * 0.28F, centerY + size * 0.38F);
+            nvg.strokePath(color, thickness);
+        }
+    },
+
     /** Previous track - a bar at the left and a triangle pointing left. */
     PREVIOUS {
         @Override

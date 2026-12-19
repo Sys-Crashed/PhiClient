@@ -153,6 +153,7 @@ public class PhiSearchField extends PhiComponent {
     public void blur() {
         this.focused = false;
         this.pendingCaretX = Float.NaN;
+        Win32ImeBridge.setCaretGuiPosition(-1, -1);
     }
 
     /**
@@ -195,13 +196,13 @@ public class PhiSearchField extends PhiComponent {
         this.pendingCaretX = Float.NaN;
 
         if (keyCode == Keyboard.KEY_RETURN) {
-            this.focused = false;
+            blur();
             notifySubmit();
             return;
         }
 
         if (keyCode == Keyboard.KEY_ESCAPE) {
-            this.focused = false;
+            blur();
             return;
         }
 

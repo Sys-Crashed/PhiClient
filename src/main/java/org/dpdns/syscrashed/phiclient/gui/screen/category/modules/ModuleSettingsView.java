@@ -1,0 +1,463 @@
+package org.dpdns.syscrashed.phiclient.gui.screen.category.modules;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.dpdns.syscrashed.phiclient.gui.component.PhiIconButton;
+import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
+import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
+import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
+import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
+import org.dpdns.syscrashed.phiclient.gui.nanovg.NvgScope;
+import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
+import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
+import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
+import org.dpdns.syscrashed.phiclient.gui.widget.PhiScrollState;
+import org.dpdns.syscrashed.phiclient.gui.widget.PhiToast;
+import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
+import org.dpdns.syscrashed.phiclient.management.module.PhiModule;
+import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
+import org.dpdns.syscrashed.phiclient.management.module.setting.PhiBooleanSetting;
+import org.dpdns.syscrashed.phiclient.management.module.setting.PhiSetting;
+
+/**
+ * The module settings subpage
+ * (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category.modules}).
+ *
+ * <p>The view owns the selected module's settings header and single-column Boolean rows. It is not a
+ * modal overlay: the parent category slides it horizontally inside the existing content band. All
+ * mutations are routed through {@link PhiModuleManager}, and the UI always mirrors the manager's
+ * authoritative state after each action.</p>
+ */
+public final class ModuleSettingsView {
+
+    /** Receives a request to return to the module browser. */
+    public interface BackListener {
+
+        /** Called when the back arrow or right mouse button requests navigation back. */
+        void onBackRequested();
+    }
+
+    private static final float TITLE_SIZE = 17.0F;
+    private static final float DESCRIPTION_SIZE = 11.5F;
+    private static final float TITLE_GAP = 3.0F;
+
+    private final ModuleSettingsLayout geometry = new ModuleSettingsLayout();
+    private final List<ModuleSettingsRow> rows = new ArrayList<ModuleSettingsRow>();
+    private final PhiScrollState scrollState = new PhiScrollState();
+    private final PhiModuleManager moduleManager;
+    private final PhiToast toast;
+    private final ModulePowerButton headerPower = new ModulePowerButton();
+
+    private PhiIconButton backButton;
+    private ModuleResetButton resetButton;
+    private PhiModule module;
+    private BackListener backListener;
+    private float uiScale = 1.0F;
+    private long lastFrame = System.currentTimeMillis();
+
+    /**
+     * Creates the settings subpage.
+     *
+     * @param moduleManager the authoritative module registry.
+     * @param toast         the shared toast used for rejected changes.
+     */
+    public ModuleSettingsView(PhiModuleManager moduleManager, PhiToast toast) {
+        if (moduleManager == null) {
+            throw new IllegalArgumentException("Module manager must not be null.");
+        }
+        this.moduleManager = moduleManager;
+        this.toast = toast;
+        this.headerPower.setActionListener(new ModulePowerButton.ActionListener() {
+            @Override
+            public void onToggleRequested() {
+                ModuleSettingsView.this.toggleModuleEnabled();
+            }
+        });
+    }
+
+    /**
+     * @param listener the callback invoked when the user leaves the settings subpage.
+     */
+    public void setBackListener(BackListener listener) {
+        this.backListener = listener;
+    }
+
+    /**
+     * Opens the settings for one module and starts with the top of its setting list visible.
+     *
+     * @param module the module to configure.
+     */
+    public void open(PhiModule module) {
+        if (module == null) {
+            return;
+        }
+        this.module = module;
+        this.scrollState.reset();
+        rebuildRows();
+        updateScrollRange();
+        syncStates();
+    }
+
+    /**
+     * Recomputes the settings geometry for the current hub layout and refreshes localized rows.
+     *
+     * @param layout  the current hub geometry.
+     * @param modules the current registry in stable order.
+     */
+    public void layout(PhiHubLayout layout, List<PhiModule> modules) {
+        this.geometry.update(layout);
+        this.uiScale = this.geometry.uiScale();
+
+        if (this.module != null) {
+            PhiModule refreshed = findModule(modules, this.module.getId());
+            this.module = refreshed;
+            if (refreshed == null) {
+                this.rows.clear();
+            } else {
+                rebuildRows();
+            }
+        }
+
+        rebuildControls();
+        updateScrollRange();
+        syncStates();
+    }
+
+    /**
+     * Draws the settings panel, header, reset action and scrollable Boolean rows.
+     *
+     * @param nvg          the NanoVG context.
+     * @param mouseX       the pointer x.
+     * @param mouseY       the pointer y.
+     * @param partialTicks the render interpolation value.
+     */
+    public void draw(NanoVGManager nvg, int mouseX, int mouseY, float partialTicks) {
+        if (this.module == null || this.geometry.panelWidth() <= 0.0F
+                || this.geometry.panelHeight() <= 0.0F) {
+            return;
+        }
+
+        updateScroll();
+
+        nvg.drawSkewRect(this.geometry.panelX(), this.geometry.panelY(),
+                this.geometry.panelWidth(), this.geometry.panelHeight(),
+                this.geometry.panelRadius(), PhiTheme.level2());
+
+        if (this.backButton != null) {
+            this.backButton.draw(nvg, mouseX, mouseY, partialTicks);
+        }
+
+        int moduleColor = this.module.isEnabled()
+                ? PhiTheme.accent() : PhiTheme.textSecondary();
+        ModuleBrowserIcons.iconFor(this.module).draw(nvg, this.geometry.iconCenterX(),
+                this.geometry.iconCenterY(), this.geometry.iconSize(), moduleColor);
+        drawHeaderText(nvg);
+
+        if (this.resetButton != null) {
+            this.resetButton.draw(nvg, mouseX, mouseY, partialTicks);
+        }
+
+        this.headerPower.setEnabled(this.module.isEnabled());
+        this.headerPower.draw(nvg, mouseX, mouseY, partialTicks);
+        drawRows(nvg, mouseX, mouseY, partialTicks);
+    }
+
+    /**
+     * Handles left clicks on the header and rows, and right clicks as a back action.
+     *
+     * @param mouseX      the pointer x.
+     * @param mouseY      the pointer y.
+     * @param mouseButton the mouse button.
+     */
+    public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+        if (this.module == null) {
+            return;
+        }
+        if (mouseButton == 1) {
+            requestBack();
+            return;
+        }
+        if (mouseButton != 0) {
+            return;
+        }
+
+        if (insideRect(mouseX, mouseY, this.geometry.backButtonX(),
+                this.geometry.backButtonY(), this.geometry.backButtonSize(),
+                this.geometry.backButtonSize())) {
+            if (this.backButton != null) {
+                this.backButton.mouseClicked(mouseX, mouseY, mouseButton);
+            }
+            return;
+        }
+
+        if (this.resetButton != null && PhiSkew.contains(mouseX, mouseY,
+                this.geometry.resetX(), this.geometry.resetY(),
+                this.geometry.resetWidth(), this.geometry.resetHeight())) {
+            this.resetButton.mouseClicked(mouseX, mouseY, mouseButton);
+            return;
+        }
+
+        if (this.headerPower.contains(mouseX, mouseY)) {
+            this.headerPower.mouseClicked(mouseX, mouseY, mouseButton);
+            return;
+        }
+
+        if (!insideList(mouseX, mouseY) || this.rows.isEmpty()) {
+            return;
+        }
+
+        float scroll = this.scrollState.getOffset();
+        float stride = this.geometry.rowHeight() + this.geometry.rowGap();
+        for (int index = 0; index < this.rows.size(); index++) {
+            float rowY = this.geometry.listY() + index * stride - scroll;
+            if (rowY + this.geometry.rowHeight() < this.geometry.listY()
+                    || rowY > this.geometry.listY() + this.geometry.listHeight()) {
+                continue;
+            }
+            ModuleSettingsRow row = this.rows.get(index);
+            positionRow(row, rowY);
+            if (PhiSkew.contains(mouseX, mouseY, row.getX(), row.getY(),
+                    row.getWidth(), row.getHeight())) {
+                row.mouseClicked(mouseX, mouseY, mouseButton);
+                return;
+            }
+        }
+    }
+
+    /**
+     * Handles wheel scrolling inside the settings row viewport.
+     *
+     * @param notches the wheel notches (positive scrolls towards later rows).
+     * @param mouseX  the pointer x.
+     * @param mouseY  the pointer y.
+     * @return true when the pointer was over the row viewport.
+     */
+    public boolean onWheel(float notches, int mouseX, int mouseY) {
+        if (this.module == null || this.rows.isEmpty() || !insideList(mouseX, mouseY)) {
+            return false;
+        }
+
+        float stride = this.geometry.rowHeight() + this.geometry.rowGap();
+        this.scrollState.wheelStep(notches * stride);
+        return true;
+    }
+
+    private void rebuildControls() {
+        this.backButton = new PhiIconButton(this.geometry.backButtonX(),
+                this.geometry.backButtonY(), this.geometry.backButtonSize(),
+                this.geometry.backButtonSize(), this.uiScale, PhiIcons.BACK);
+        this.backButton.setAction(new PhiIconButton.Action() {
+            @Override
+            public void onClicked() {
+                ModuleSettingsView.this.requestBack();
+            }
+        });
+
+        this.resetButton = new ModuleResetButton();
+        this.resetButton.configure(this.geometry.resetX(), this.geometry.resetY(),
+                this.geometry.resetWidth(), this.geometry.resetHeight(), this.uiScale,
+                this.geometry.rowRadius());
+        this.resetButton.setListener(new ModuleResetButton.Listener() {
+            @Override
+            public void onResetRequested() {
+                ModuleSettingsView.this.resetSettings();
+            }
+        });
+
+        this.headerPower.configure(this.geometry.powerX(), this.geometry.powerY(),
+                this.geometry.powerWidth(), this.geometry.powerHeight());
+    }
+
+    private void rebuildRows() {
+        this.rows.clear();
+        if (this.module == null) {
+            return;
+        }
+
+        for (PhiSetting<?> setting : this.module.getSettings()) {
+            if (!(setting instanceof PhiBooleanSetting)) {
+                continue;
+            }
+            ModuleSettingsRow row = new ModuleSettingsRow(this.module,
+                    (PhiBooleanSetting) setting, this.uiScale, this.geometry.rowRadius());
+            row.setListener(new ModuleSettingsRow.Listener() {
+                @Override
+                public void onToggleRequested(ModuleSettingsRow requestedRow) {
+                    ModuleSettingsView.this.toggleSetting(requestedRow);
+                }
+            });
+            this.rows.add(row);
+        }
+    }
+
+    private void drawHeaderText(NanoVGManager nvg) {
+        float titleSize = TITLE_SIZE * this.uiScale;
+        float descriptionSize = DESCRIPTION_SIZE * this.uiScale;
+        float totalHeight = titleSize + TITLE_GAP * this.uiScale + descriptionSize;
+        float titleY = this.geometry.headerY()
+                + (this.geometry.headerHeight() - totalHeight) * 0.5F;
+        float descriptionY = titleY + titleSize + TITLE_GAP * this.uiScale;
+
+        FittedText.draw(nvg, PhiI18n.get(this.module.getNameKey()), this.geometry.textX(),
+                titleY, this.geometry.textWidth(), PhiTheme.textPrimary(), titleSize, Fonts.REGULAR);
+        FittedText.draw(nvg, PhiI18n.get(this.module.getDescriptionKey()), this.geometry.textX(),
+                descriptionY, this.geometry.textWidth(), PhiTheme.textSecondary(),
+                descriptionSize, Fonts.REGULAR);
+    }
+
+    private void drawRows(NanoVGManager nvg, int mouseX, int mouseY, float partialTicks) {
+        if (this.rows.isEmpty() || this.geometry.listHeight() <= 0.0F) {
+            return;
+        }
+
+        NvgScope.pushSkewed(nvg, this.geometry.listX(), this.geometry.listY());
+        nvg.scissor(0.0F, 0.0F, this.geometry.listWidth(), this.geometry.listHeight());
+        NvgScope.popSkewed(nvg, this.geometry.listX(), this.geometry.listY());
+
+        float scroll = this.scrollState.getOffset();
+        float stride = this.geometry.rowHeight() + this.geometry.rowGap();
+        for (int index = 0; index < this.rows.size(); index++) {
+            float rowY = this.geometry.listY() + index * stride - scroll;
+            ModuleSettingsRow row = this.rows.get(index);
+            if (rowY + this.geometry.rowHeight() < this.geometry.listY()
+                    || rowY > this.geometry.listY() + this.geometry.listHeight()) {
+                row.clearHover();
+                continue;
+            }
+            positionRow(row, rowY);
+            row.draw(nvg, mouseX, mouseY, partialTicks);
+        }
+
+        NvgScope.pop(nvg);
+    }
+
+    private void positionRow(ModuleSettingsRow row, float rowY) {
+        row.setX(this.geometry.rowXAt(rowY));
+        row.setY(rowY);
+        row.setWidth(this.geometry.rowWidth());
+        row.setHeight(this.geometry.rowHeight());
+    }
+
+    private void updateScroll() {
+        long now = System.currentTimeMillis();
+        float deltaMs = Math.min(100.0F, now - this.lastFrame);
+        this.lastFrame = now;
+        this.scrollState.update(deltaMs);
+    }
+
+    private void updateScrollRange() {
+        float viewportHeight = this.geometry.listHeight();
+        float contentHeight = this.rows.isEmpty()
+                ? 0.0F
+                : this.rows.size() * this.geometry.rowHeight()
+                        + (this.rows.size() - 1) * this.geometry.rowGap();
+        this.scrollState.setContentSize(contentHeight, viewportHeight);
+        this.scrollState.setOffset(this.scrollState.getOffset());
+    }
+
+    private void syncStates() {
+        for (ModuleSettingsRow row : this.rows) {
+            row.syncState();
+        }
+        if (this.module != null) {
+            this.headerPower.setEnabled(this.module.isEnabled());
+        }
+    }
+
+    private void toggleSetting(ModuleSettingsRow row) {
+        if (this.module == null) {
+            return;
+        }
+
+        PhiBooleanSetting setting = row.getSetting();
+        boolean requested = !setting.getValue().booleanValue();
+        boolean applied = this.moduleManager.setSettingValue(this.module.getId(),
+                setting.getKey(), Boolean.toString(requested));
+        row.syncState();
+
+        if (!applied && setting.getValue().booleanValue() != requested) {
+            showFailure("modules.settings.failed.title", "modules.settings.failed.message",
+                    PhiI18n.get("setting." + this.module.getId() + "." + setting.getKey() + ".name"));
+        }
+    }
+
+    private void resetSettings() {
+        if (this.module == null) {
+            return;
+        }
+
+        boolean hadChanges = false;
+        for (ModuleSettingsRow row : this.rows) {
+            if (!row.getSetting().isDefault()) {
+                hadChanges = true;
+                break;
+            }
+        }
+
+        this.moduleManager.resetSettings(this.module.getId());
+        syncStates();
+
+        if (hadChanges) {
+            for (ModuleSettingsRow row : this.rows) {
+                if (!row.getSetting().isDefault()) {
+                    showFailure("modules.settings.reset_failed.title",
+                            "modules.settings.reset_failed.message",
+                            PhiI18n.get(this.module.getNameKey()));
+                    return;
+                }
+            }
+        }
+    }
+
+    private void toggleModuleEnabled() {
+        if (this.module == null) {
+            return;
+        }
+
+        boolean requested = !this.module.isEnabled();
+        boolean applied = this.moduleManager.setEnabled(this.module, requested);
+        this.headerPower.setEnabled(this.module.isEnabled());
+
+        if (!applied && this.module.isEnabled() != requested) {
+            showFailure("modules.toggle.failed.title", "modules.toggle.failed.message",
+                    PhiI18n.get(this.module.getNameKey()));
+        }
+    }
+
+    private void showFailure(String titleKey, String messageKey, String subject) {
+        if (this.toast != null) {
+            this.toast.show(PhiI18n.get(titleKey), PhiI18n.tr(messageKey, subject));
+        }
+    }
+
+    private void requestBack() {
+        if (this.backListener != null) {
+            this.backListener.onBackRequested();
+        }
+    }
+
+    private boolean insideList(float mouseX, float mouseY) {
+        return PhiSkew.contains(mouseX, mouseY,
+                this.geometry.listX() - PhiSkew.offset(this.geometry.listHeight()),
+                this.geometry.listY(), this.geometry.listWidth(), this.geometry.listHeight());
+    }
+
+    private static PhiModule findModule(List<PhiModule> modules, String moduleId) {
+        if (modules == null || moduleId == null) {
+            return null;
+        }
+        for (PhiModule candidate : modules) {
+            if (moduleId.equals(candidate.getId())) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    private static boolean insideRect(float pointX, float pointY, float x, float y,
+                                      float width, float height) {
+        return pointX >= x && pointX <= x + width
+                && pointY >= y && pointY <= y + height;
+    }
+}
