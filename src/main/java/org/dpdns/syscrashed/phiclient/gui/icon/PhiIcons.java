@@ -1,383 +1,84 @@
 package org.dpdns.syscrashed.phiclient.gui.icon;
 
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
+import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.lwjgl.nanovg.NanoVG;
 
 /**
- * The vector icons used by the PhiClient navigation bar
+ * The standard icons used by the PhiClient interface
  * (package {@code org.dpdns.syscrashed.phiclient.gui.icon}).
  *
- * <p>Every icon is a pure vector drawing - there is no image resource involved. The icons are built
- * from strokes and filled shapes so that they inherit the color of the current state (dim by default,
- * accent when the entry is selected).</p>
+ * <p>Standard interface icons are glyphs copied from the SoarClient reference icon font and rendered
+ * through {@link Fonts#ICON}, so they share one visual language and inherit the color of the current
+ * state. The GitHub and offline-account marks remain resource-backed because they are brand marks
+ * that do not exist in that font.</p>
  *
  * <p>Provided methods:</p>
  * <ul>
- *   <li>{@link #draw(NanoVGManager, float, float, float, int)} - renders the icon (implemented by every
- *       constant).</li>
+ *   <li>{@link #draw(NanoVGManager, float, float, float, int)} - renders the icon.</li>
  * </ul>
  */
 public enum PhiIcons implements PhiIcon {
 
-    /** Home - a simple house outline. */
-    HOME {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float w = size * 0.085F;
+    /** Home - Soar {@code Icon.HOME}. */
+    HOME("a"),
 
-            // Roof.
-            nvg.beginPath();
-            nvg.moveTo(centerX - size * 0.46F, centerY - size * 0.02F);
-            nvg.lineTo(centerX, centerY - size * 0.46F);
-            nvg.lineTo(centerX + size * 0.46F, centerY - size * 0.02F);
-            nvg.strokePath(color, w);
+    /** Modules - Soar {@code Icon.ARCHIVE}, the icon of SoarClient's module category. */
+    MODULES("C"),
 
-            // Body.
-            nvg.beginPath();
-            nvg.moveTo(centerX - size * 0.28F, centerY - size * 0.12F);
-            nvg.lineTo(centerX - size * 0.28F, centerY + size * 0.40F);
-            nvg.lineTo(centerX + size * 0.28F, centerY + size * 0.40F);
-            nvg.lineTo(centerX + size * 0.28F, centerY - size * 0.12F);
-            nvg.closePath();
-            nvg.strokePath(color, w);
+    /** Music - Soar {@code Icon.MUSIC}. */
+    MUSIC("9"),
 
-            // Door.
-            nvg.beginPath();
-            nvg.moveTo(centerX - size * 0.09F, centerY + size * 0.40F);
-            nvg.lineTo(centerX - size * 0.09F, centerY + size * 0.14F);
-            nvg.lineTo(centerX + size * 0.09F, centerY + size * 0.14F);
-            nvg.lineTo(centerX + size * 0.09F, centerY + size * 0.40F);
-            nvg.strokePath(color, w);
-        }
-    },
+    /** Settings - Soar {@code Icon.SETTINGS}. */
+    SETTINGS("3"),
 
-    /** Module - three stacked slanted bars (the shape family of the UI). */
-    MODULES {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float barHeight = size * 0.16F;
-            float gap = size * 0.10F;
+    /** Module settings - Soar {@code Icon.SETTINGS}, used by SoarClient's module settings action. */
+    MORE_SETTINGS("3"),
 
-            for (int i = 0; i < 3; i++) {
-                float top = centerY - size * 0.34F + i * (barHeight + gap);
-                float width = size * 0.72F - i * size * 0.14F;
-                nvg.drawSkewRect(centerX - width * 0.5F, top, width, barHeight, size * 0.10F, color);
-            }
-        }
-    },
+    /** Reset - Soar {@code Icon.REFRESH}, used by SoarClient's module reset action. */
+    RESET("y"),
 
-    /** Music - a single eighth note. */
-    MUSIC {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float w = size * 0.085F;
+    /** HUD - Soar {@code Icon.LAYOUT}, used for SoarClient's HUD editor entry. */
+    HUD("?"),
 
-            // Note head.
-            nvg.drawCircle(centerX - size * 0.18F, centerY + size * 0.28F, size * 0.16F, color);
+    /** Frame rate - Soar {@code Icon.MONITOR}, used by SoarClient's FPS display module. */
+    GAUGE("i"),
 
-            // Stem.
-            nvg.drawLine(centerX - size * 0.02F, centerY + size * 0.28F,
-                    centerX - size * 0.02F, centerY - size * 0.40F, color, w);
+    /** Clicks per second - Soar {@code Icon.MOUSE_POINTER}, used by SoarClient's CPS module. */
+    MOUSE(";"),
 
-            // Flag.
-            nvg.beginPath();
-            nvg.moveTo(centerX - size * 0.02F, centerY - size * 0.40F);
-            nvg.lineTo(centerX + size * 0.30F, centerY - size * 0.26F);
-            nvg.lineTo(centerX + size * 0.30F, centerY - size * 0.02F);
-            nvg.strokePath(color, w);
-        }
-    },
-
-    /** Settings - three sliders with knobs. */
-    SETTINGS {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float w = size * 0.085F;
-            float half = size * 0.40F;
-
-            for (int i = 0; i < 3; i++) {
-                float y = centerY - size * 0.28F + i * size * 0.28F;
-                float knob = centerX + (i == 1 ? size * 0.16F : (i == 0 ? -size * 0.12F : -size * 0.04F));
-
-                nvg.drawLine(centerX - half, y, centerX + half, y, color, w);
-                nvg.drawCircle(knob, y, size * 0.11F, color);
-            }
-        }
-    },
+    /** Fullbright - Soar {@code Icon.SUN}. */
+    SUN("q"),
 
     /**
-     * More settings - a gear wheel. It marks the modules whose parameters can be adjusted: the wheel
-     * is drawn as eight teeth around a ring with a hole in the middle.
+     * Keystrokes - the closest SoarClient reference glyph ({@code Icon.KEY}). The reference font has
+     * no dedicated keyboard glyph, so no new icon was designed for this pass.
      */
-    MORE_SETTINGS {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float ringRadius = size * 0.25F;
-            float ringWidth = Math.max(1.2F, size * 0.13F);
-            float toothStart = size * 0.29F;
-            float toothEnd = size * 0.40F;
-            float toothWidth = Math.max(1.1F, size * 0.11F);
+    KEYBOARD("_"),
 
-            // Thick ring and radial teeth form one compact cog instead of a thin sun-like outline.
-            nvg.beginPath();
-            nvg.arc(centerX, centerY, ringRadius, 0.0F, (float) (Math.PI * 2.0D), NanoVG.NVG_CW);
-            nvg.strokePath(color, ringWidth);
+    /** Back - Soar {@code Icon.BACK}. */
+    BACK("["),
 
-            for (int i = 0; i < 8; i++) {
-                float angle = (float) (i * Math.PI / 4.0D);
-                float cos = (float) Math.cos(angle);
-                float sin = (float) Math.sin(angle);
-                nvg.drawLine(centerX + cos * toothStart, centerY + sin * toothStart,
-                        centerX + cos * toothEnd, centerY + sin * toothEnd, color, toothWidth);
-            }
-        }
-    },
+    /** Previous track - Soar {@code Icon.BACK}, used as the previous transport control by SoarClient. */
+    PREVIOUS("["),
 
-    /** Reset - a circular arrow that restores the default values of a module. */
-    RESET {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float w = size * 0.085F;
-            float radius = size * 0.30F;
+    /** Play - Soar {@code Icon.PLAY}. */
+    PLAY(">"),
 
-            // The open ring (most of a circle).
-            nvg.beginPath();
-            nvg.arc(centerX, centerY, radius, (float) (Math.PI * 0.2D), (float) (Math.PI * 1.7D), NanoVG.NVG_CW);
-            nvg.strokePath(color, w);
+    /** Pause - Soar {@code Icon.PAUSE}. */
+    PAUSE("="),
 
-            // The arrow head at the end of the ring.
-            nvg.beginPath();
-            nvg.moveTo(centerX + radius * 0.98F, centerY - radius * 0.20F);
-            nvg.lineTo(centerX + radius * 0.62F, centerY - radius * 0.40F);
-            nvg.lineTo(centerX + radius * 0.84F, centerY + radius * 0.14F);
-            nvg.closePath();
-            nvg.fillPath(color);
-        }
-    },
+    /** Next track - Soar {@code Icon.FORWARD}, used as the next transport control by SoarClient. */
+    NEXT("]"),
 
-    /** HUD - a layout box with a widget inside. */
-    HUD {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float w = size * 0.085F;
-            float halfWidth = size * 0.42F;
-            float halfHeight = size * 0.32F;
-
-            // Frame.
-            nvg.beginPath();
-            nvg.moveTo(centerX - halfWidth, centerY - halfHeight);
-            nvg.lineTo(centerX + halfWidth, centerY - halfHeight);
-            nvg.lineTo(centerX + halfWidth, centerY + halfHeight);
-            nvg.lineTo(centerX - halfWidth, centerY + halfHeight);
-            nvg.closePath();
-            nvg.strokePath(color, w);
-
-            // Divider.
-            nvg.drawLine(centerX - halfWidth, centerY - size * 0.04F, centerX + halfWidth, centerY - size * 0.04F, color, w);
-
-            // Widget.
-            nvg.drawSkewRect(centerX - halfWidth + size * 0.08F, centerY + size * 0.04F,
-                    size * 0.30F, size * 0.20F, size * 0.08F, color);
-        }
-    },
-
-    /** Frame rate - a speedometer arc with a needle. */
-    GAUGE {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float centerYOffset = size * 0.12F;
-            float radius = size * 0.36F;
-            float lineWidth = Math.max(1.2F, size * 0.09F);
-
-            nvg.beginPath();
-            nvg.arc(centerX, centerY + centerYOffset, radius,
-                    (float) (Math.PI * 0.80D), (float) (Math.PI * 2.20D), NanoVG.NVG_CW);
-            nvg.strokePath(color, lineWidth);
-
-            if (size >= 26.0F) {
-                for (int i = 0; i < 5; i++) {
-                    double angle = Math.PI * (0.88D + i * 0.31D);
-                    float cos = (float) Math.cos(angle);
-                    float sin = (float) Math.sin(angle);
-                    float inner = radius * 0.78F;
-                    float outer = radius * 0.92F;
-                    nvg.drawLine(centerX + cos * inner, centerY + centerYOffset + sin * inner,
-                            centerX + cos * outer, centerY + centerYOffset + sin * outer,
-                            color, Math.max(1.0F, size * 0.04F));
-                }
-            }
-
-            float needleX = centerX + size * 0.22F;
-            float needleY = centerY - size * 0.17F;
-            nvg.drawLine(centerX, centerY + centerYOffset, needleX, needleY,
-                    color, Math.max(1.1F, size * 0.075F));
-            nvg.drawLine(needleX, needleY, needleX - size * 0.10F, needleY + size * 0.02F,
-                    color, Math.max(1.0F, size * 0.06F));
-        }
-    },
-
-    /** Clicks per second - a mouse with its two primary buttons. */
-    MOUSE {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float lineWidth = Math.max(1.0F, size * 0.08F);
-            float halfWidth = size * 0.28F;
-            float halfHeight = size * 0.40F;
-            float radius = size * 0.24F;
-
-            nvg.beginPath();
-            nvg.addRoundedRect(centerX - halfWidth, centerY - halfHeight,
-                    halfWidth * 2.0F, halfHeight * 2.0F, radius);
-            nvg.strokePath(color, lineWidth);
-
-            nvg.drawLine(centerX, centerY - halfHeight, centerX, centerY - size * 0.04F, color, lineWidth);
-            nvg.drawLine(centerX - halfWidth, centerY - size * 0.04F,
-                    centerX + halfWidth, centerY - size * 0.04F, color, lineWidth);
-            nvg.drawLine(centerX, centerY - size * 0.25F, centerX, centerY - size * 0.17F,
-                    color, Math.max(1.0F, size * 0.055F));
-        }
-    },
-
-    /** Fullbright - a sun with short rays. */
-    SUN {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float lineWidth = Math.max(1.2F, size * 0.075F);
-
-            nvg.beginPath();
-            nvg.arc(centerX, centerY, size * 0.18F, 0.0F, (float) (Math.PI * 2.0D), NanoVG.NVG_CW);
-            nvg.strokePath(color, lineWidth);
-
-            for (int i = 0; i < 8; i++) {
-                float angle = (float) (i * Math.PI / 4.0D);
-                float cos = (float) Math.cos(angle);
-                float sin = (float) Math.sin(angle);
-                float start = size * 0.31F;
-                float end = size * 0.42F;
-                nvg.drawLine(centerX + cos * start, centerY + sin * start,
-                        centerX + cos * end, centerY + sin * end,
-                        color, lineWidth);
-            }
-        }
-    },
-
-    /** Keystrokes - a compact keyboard with two key rows and a space bar. */
-    KEYBOARD {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float lineWidth = Math.max(1.0F, size * 0.075F);
-            float halfWidth = size * 0.44F;
-            float halfHeight = size * 0.31F;
-            float radius = size * 0.09F;
-
-            nvg.beginPath();
-            nvg.addRoundedRect(centerX - halfWidth, centerY - halfHeight,
-                    halfWidth * 2.0F, halfHeight * 2.0F, radius);
-            nvg.strokePath(color, lineWidth);
-
-            float keyLine = Math.max(1.0F, size * 0.06F);
-            float keyLength = size * 0.11F;
-            float keyGap = size * 0.09F;
-            float rowWidth = keyLength * 3.0F + keyGap * 2.0F;
-            float keyLeft = centerX - rowWidth * 0.5F;
-            for (int row = 0; row < 2; row++) {
-                float y = centerY - size * 0.13F + row * size * 0.12F;
-                for (int column = 0; column < 3; column++) {
-                    float x = keyLeft + column * (keyLength + keyGap);
-                    nvg.drawLine(x, y, x + keyLength, y, color, keyLine);
-                }
-            }
-            nvg.drawLine(centerX - size * 0.19F, centerY + size * 0.13F,
-                    centerX + size * 0.19F, centerY + size * 0.13F, color, keyLine);
-        }
-    },
-
-    /** Back - a compact left-pointing chevron used by in-page subviews. */
-    BACK {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float thickness = Math.max(1.2F, size * 0.10F);
-            nvg.beginPath();
-            nvg.moveTo(centerX + size * 0.28F, centerY - size * 0.38F);
-            nvg.lineTo(centerX - size * 0.18F, centerY);
-            nvg.lineTo(centerX + size * 0.28F, centerY + size * 0.38F);
-            nvg.strokePath(color, thickness);
-        }
-    },
-
-    /** Previous track - a bar at the left and a triangle pointing left. */
-    PREVIOUS {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            nvg.drawRect(centerX - size * 0.40F, centerY - size * 0.30F, size * 0.12F, size * 0.60F, color);
-
-            nvg.beginPath();
-            nvg.moveTo(centerX + size * 0.06F, centerY - size * 0.30F);
-            nvg.lineTo(centerX + size * 0.06F, centerY + size * 0.30F);
-            nvg.lineTo(centerX - size * 0.36F, centerY);
-            nvg.closePath();
-            nvg.fillPath(color);
-        }
-    },
-
-    /** Play - a triangle pointing right. */
-    PLAY {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            nvg.beginPath();
-            nvg.moveTo(centerX - size * 0.30F, centerY - size * 0.36F);
-            nvg.lineTo(centerX - size * 0.30F, centerY + size * 0.36F);
-            nvg.lineTo(centerX + size * 0.36F, centerY);
-            nvg.closePath();
-            nvg.fillPath(color);
-        }
-    },
-
-    /** Pause - two vertical bars. */
-    PAUSE {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            nvg.drawRect(centerX - size * 0.28F, centerY - size * 0.34F, size * 0.20F, size * 0.68F, color);
-            nvg.drawRect(centerX + size * 0.08F, centerY - size * 0.34F, size * 0.20F, size * 0.68F, color);
-        }
-    },
-
-    /** Next track - a triangle pointing right and a bar at the right. */
-    NEXT {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            nvg.beginPath();
-            nvg.moveTo(centerX - size * 0.06F, centerY - size * 0.30F);
-            nvg.lineTo(centerX - size * 0.06F, centerY + size * 0.30F);
-            nvg.lineTo(centerX + size * 0.36F, centerY);
-            nvg.closePath();
-            nvg.fillPath(color);
-
-            nvg.drawRect(centerX + size * 0.28F, centerY - size * 0.30F, size * 0.12F, size * 0.60F, color);
-        }
-    },
-
-    /** Contrast - a circle with a diagonal bar (the symbol of the theme switch). */
-    CONTRAST {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float radius = size * 0.38F;
-            float thickness = Math.max(1.0F, size * 0.09F);
-
-            nvg.beginPath();
-            nvg.arc(centerX, centerY, radius, 0.0F, (float) (Math.PI * 2.0D), NanoVG.NVG_CW);
-            nvg.strokePath(color, thickness);
-
-            nvg.drawLine(centerX - radius * 0.72F, centerY + radius * 0.72F,
-                    centerX + radius * 0.72F, centerY - radius * 0.72F, color, thickness);
-        }
-    },
+    /** Theme / contrast - Soar {@code Icon.MOON}. */
+    CONTRAST("1"),
 
     /**
-     * GitHub - the official mark of the repository (octicons, MIT license). In contrast to the other
-     * icons it is a resource: the SVG is rasterized once and tinted with the color of the state.
+     * GitHub - the official mark of the repository (octicons, MIT license). It is not part of the
+     * icon font, so the SVG is rasterized once and tinted with the color of the state.
      */
-    GITHUB {
+    GITHUB(null) {
         @Override
         public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
             int image = nvg.getSvgImage(GITHUB_MARK, size * 2.0F, color);
@@ -390,328 +91,59 @@ public enum PhiIcons implements PhiIcon {
         }
     },
 
-    /** Favorite - the outline of a five pointed star (the track is not favorited yet). */
-    FAVORITE {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float outer = size * 0.46F;
+    /** Favorite - Soar {@code Icon.STAR} (the track is not favorited yet). */
+    FAVORITE("|"),
 
-            nvg.beginPath();
-            starPoints(nvg, centerX, centerY, outer, outer * 0.40F);
-            nvg.closePath();
-            nvg.strokePath(color, Math.max(1.0F, size * 0.085F));
-        }
-    },
-
-    /** Favorite - a filled five pointed star (the track is favorited). */
-    FAVORITE_FILLED {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            // Fill the star as a fan of convex triangles. The trimmed renderer can reduce a concave
-            // polygon to its bounding box; ten triangles preserve the exact same five-point shape.
-            float outer = size * 0.46F;
-            float inner = outer * 0.40F;
-            for (int i = 0; i < 10; i++) {
-                double angleA = -Math.PI / 2.0D + i * Math.PI / 5.0D;
-                double angleB = -Math.PI / 2.0D + (i + 1) * Math.PI / 5.0D;
-                float radiusA = (i % 2 == 0) ? outer : inner;
-                float radiusB = (i % 2 == 0) ? inner : outer;
-                float ax = centerX + (float) Math.cos(angleA) * radiusA;
-                float ay = centerY + (float) Math.sin(angleA) * radiusA;
-                float bx = centerX + (float) Math.cos(angleB) * radiusB;
-                float by = centerY + (float) Math.sin(angleB) * radiusB;
-                nvg.beginPath();
-                nvg.moveTo(centerX, centerY);
-                nvg.lineTo(ax, ay);
-                nvg.lineTo(bx, by);
-                nvg.closePath();
-                nvg.fillPath(color);
-            }
-        }
-    },
-
-    /** Shuffle - two crossing paths with arrow heads (pseudo random order). */
-    SHUFFLE {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float w = size * 0.085F;
-
-            // Upper path: left low to right high, then bends down.
-            nvg.beginPath();
-            nvg.moveTo(centerX - size * 0.42F, centerY - size * 0.22F);
-            nvg.lineTo(centerX - size * 0.12F, centerY - size * 0.22F);
-            nvg.lineTo(centerX + size * 0.12F, centerY + size * 0.22F);
-            nvg.lineTo(centerX + size * 0.30F, centerY + size * 0.22F);
-            nvg.strokePath(color, w);
-
-            // Lower path: left high to right low, then bends up.
-            nvg.beginPath();
-            nvg.moveTo(centerX - size * 0.42F, centerY + size * 0.22F);
-            nvg.lineTo(centerX - size * 0.12F, centerY + size * 0.22F);
-            nvg.lineTo(centerX + size * 0.12F, centerY - size * 0.22F);
-            nvg.lineTo(centerX + size * 0.30F, centerY - size * 0.22F);
-            nvg.strokePath(color, w);
-
-            // Arrow heads at the two right ends.
-            nvg.beginPath();
-            nvg.moveTo(centerX + size * 0.16F, centerY - size * 0.36F);
-            nvg.lineTo(centerX + size * 0.42F, centerY - size * 0.22F);
-            nvg.lineTo(centerX + size * 0.16F, centerY - size * 0.08F);
-            nvg.strokePath(color, w);
-
-            nvg.beginPath();
-            nvg.moveTo(centerX + size * 0.16F, centerY + size * 0.08F);
-            nvg.lineTo(centerX + size * 0.42F, centerY + size * 0.22F);
-            nvg.lineTo(centerX + size * 0.16F, centerY + size * 0.36F);
-            nvg.strokePath(color, w);
-        }
-    },
-
-    /** Sequential loop - a rectangular cycle with an arrow head. */
-    REPEAT {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float w = size * 0.085F;
-            float halfW = size * 0.38F;
-            float halfH = size * 0.26F;
-
-            // The open rectangle (three sides).
-            nvg.beginPath();
-            nvg.moveTo(centerX + halfW, centerY - halfH);
-            nvg.lineTo(centerX - halfW, centerY - halfH);
-            nvg.lineTo(centerX - halfW, centerY + halfH);
-            nvg.lineTo(centerX + halfW, centerY + halfH);
-            nvg.strokePath(color, w);
-
-            // Right side up to the arrow.
-            nvg.drawLine(centerX + halfW, centerY + halfH, centerX + halfW, centerY - size * 0.06F, color, w);
-
-            // Arrow head pointing up.
-            nvg.beginPath();
-            nvg.moveTo(centerX + halfW - size * 0.14F, centerY - size * 0.06F);
-            nvg.lineTo(centerX + halfW, centerY - halfH - size * 0.06F);
-            nvg.lineTo(centerX + halfW + size * 0.14F, centerY - size * 0.06F);
-            nvg.strokePath(color, w);
-        }
-    },
-
-    /** Single loop - the cycle of {@link #REPEAT} with a "1" bar in the middle. */
-    REPEAT_ONE {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            PhiIcons.REPEAT.draw(nvg, centerX, centerY, size, color);
-
-            // The small "1": a stem with a foot and a flag.
-            nvg.drawLine(centerX, centerY - size * 0.10F, centerX, centerY + size * 0.16F, color, size * 0.075F);
-            nvg.drawLine(centerX - size * 0.08F, centerY - size * 0.02F, centerX, centerY - size * 0.10F,
-                    color, size * 0.075F);
-        }
-    },
-
-    /** Volume - a speaker with one sound wave. */
-    VOLUME {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float w = Math.max(1.0F, size * 0.09F);
-
-            // The speaker: an upright box plus two convex triangles for the cone. Splitting the
-            // concave outline keeps the small icon from collapsing into a solid rectangle.
-            nvg.drawRect(centerX - size * 0.42F, centerY - size * 0.13F,
-                    size * 0.18F, size * 0.26F, color);
-
-            nvg.beginPath();
-            nvg.moveTo(centerX - size * 0.24F, centerY - size * 0.13F);
-            nvg.lineTo(centerX - size * 0.02F, centerY - size * 0.34F);
-            nvg.lineTo(centerX - size * 0.02F, centerY + size * 0.34F);
-            nvg.closePath();
-            nvg.fillPath(color);
-
-            nvg.beginPath();
-            nvg.moveTo(centerX - size * 0.24F, centerY - size * 0.13F);
-            nvg.lineTo(centerX - size * 0.02F, centerY + size * 0.34F);
-            nvg.lineTo(centerX - size * 0.24F, centerY + size * 0.13F);
-            nvg.closePath();
-            nvg.fillPath(color);
-
-            // A single sound wave - more waves only blur into a block at the small icon size.
-            nvg.beginPath();
-            nvg.arc(centerX - size * 0.02F, centerY, size * 0.24F,
-                    (float) (-Math.PI * 0.36D), (float) (Math.PI * 0.36D), NanoVG.NVG_CW);
-            nvg.strokePath(color, w);
-        }
-    },
-
-    /** Plus - a cross (add a song / create a playlist). */
-    PLUS {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float w = size * 0.10F;
-            float half = size * 0.34F;
-
-            nvg.drawLine(centerX - half, centerY, centerX + half, centerY, color, w);
-            nvg.drawLine(centerX, centerY - half, centerX, centerY + half, color, w);
-        }
-    },
-
-    /** Search - a magnifying glass. */
-    SEARCH {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float w = size * 0.09F;
-
-            nvg.beginPath();
-            nvg.arc(centerX - size * 0.08F, centerY - size * 0.08F, size * 0.28F,
-                    0.0F, (float) (Math.PI * 2.0D), NanoVG.NVG_CW);
-            nvg.strokePath(color, w);
-
-            nvg.drawLine(centerX + size * 0.12F, centerY + size * 0.12F,
-                    centerX + size * 0.40F, centerY + size * 0.40F, color, w);
-        }
-    },
-
-    /** Folder - opens the music folder in the system file manager. */
-    FOLDER {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float w = size * 0.085F;
-
-            nvg.beginPath();
-            nvg.moveTo(centerX - size * 0.42F, centerY + size * 0.32F);
-            nvg.lineTo(centerX - size * 0.42F, centerY - size * 0.30F);
-            nvg.lineTo(centerX - size * 0.08F, centerY - size * 0.30F);
-            nvg.lineTo(centerX + size * 0.04F, centerY - size * 0.16F);
-            nvg.lineTo(centerX + size * 0.42F, centerY - size * 0.16F);
-            nvg.lineTo(centerX + size * 0.42F, centerY + size * 0.32F);
-            nvg.closePath();
-            nvg.strokePath(color, w);
-        }
-    },
-
-    /** Playlist - three lines with a small note on the last one. */
-    PLAYLIST {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float w = size * 0.085F;
-            float left = centerX - size * 0.40F;
-            float right = centerX + size * 0.40F;
-
-            nvg.drawLine(left, centerY - size * 0.26F, right, centerY - size * 0.26F, color, w);
-            nvg.drawLine(left, centerY, right, centerY, color, w);
-            nvg.drawLine(left, centerY + size * 0.26F, centerX + size * 0.10F, centerY + size * 0.26F, color, w);
-
-            // Small note head on the last line.
-            nvg.drawCircle(centerX + size * 0.28F, centerY + size * 0.26F, size * 0.10F, color);
-        }
-    },
-
-    /** Delete - a trash can. */
-    DELETE {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float w = Math.max(1.0F, size * 0.085F);
-
-            // The handle above the lid.
-            nvg.drawLine(centerX - size * 0.12F, centerY - size * 0.24F, centerX - size * 0.12F,
-                    centerY - size * 0.36F, color, w);
-            nvg.drawLine(centerX - size * 0.12F, centerY - size * 0.36F, centerX + size * 0.12F,
-                    centerY - size * 0.36F, color, w);
-            nvg.drawLine(centerX + size * 0.12F, centerY - size * 0.36F, centerX + size * 0.12F,
-                    centerY - size * 0.24F, color, w);
-
-            // The lid.
-            nvg.drawLine(centerX - size * 0.34F, centerY - size * 0.24F, centerX + size * 0.34F,
-                    centerY - size * 0.24F, color, w);
-
-            // The body.
-            nvg.beginPath();
-            nvg.moveTo(centerX - size * 0.24F, centerY - size * 0.14F);
-            nvg.lineTo(centerX - size * 0.17F, centerY + size * 0.34F);
-            nvg.lineTo(centerX + size * 0.17F, centerY + size * 0.34F);
-            nvg.lineTo(centerX + size * 0.24F, centerY - size * 0.14F);
-            nvg.closePath();
-            nvg.strokePath(color, w);
-        }
-    },
-
-    /** Play a playlist - three lines of a list with a play triangle. */
-    PLAY_LIST {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float w = Math.max(1.0F, size * 0.085F);
-
-            nvg.drawLine(centerX - size * 0.42F, centerY - size * 0.28F, centerX + size * 0.18F,
-                    centerY - size * 0.28F, color, w);
-            nvg.drawLine(centerX - size * 0.42F, centerY, centerX + size * 0.18F, centerY, color, w);
-            nvg.drawLine(centerX - size * 0.42F, centerY + size * 0.28F, centerX + size * 0.02F,
-                    centerY + size * 0.28F, color, w);
-
-            // The play triangle in front of the lines.
-            nvg.beginPath();
-            nvg.moveTo(centerX + size * 0.18F, centerY - size * 0.16F);
-            nvg.lineTo(centerX + size * 0.18F, centerY + size * 0.16F);
-            nvg.lineTo(centerX + size * 0.44F, centerY);
-            nvg.closePath();
-            nvg.fillPath(color);
-        }
-    },
-
-    /** Edit - a pencil. */
-    EDIT {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float w = Math.max(1.0F, size * 0.085F);
-
-            nvg.beginPath();
-            nvg.moveTo(centerX - size * 0.36F, centerY + size * 0.34F);
-            nvg.lineTo(centerX - size * 0.27F, centerY + size * 0.14F);
-            nvg.lineTo(centerX + size * 0.18F, centerY - size * 0.31F);
-            nvg.lineTo(centerX + size * 0.38F, centerY - size * 0.11F);
-            nvg.lineTo(centerX - size * 0.07F, centerY + size * 0.34F);
-            nvg.closePath();
-            nvg.strokePath(color, w);
-        }
-    },
-
-    /** Picture - a framed landscape; it marks the background picker of the title screen. */
-    PICTURE {
-        @Override
-        public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            float w = Math.max(1.0F, size * 0.085F);
-            float halfWidth = size * 0.44F;
-            float halfHeight = size * 0.34F;
-
-            // Frame.
-            nvg.beginPath();
-            nvg.addRoundedRect(centerX - halfWidth, centerY - halfHeight,
-                    halfWidth * 2.0F, halfHeight * 2.0F, size * 0.10F);
-            nvg.strokePath(color, w);
-
-            // Sun.
-            nvg.drawCircle(centerX + size * 0.20F, centerY - size * 0.14F, size * 0.085F, color);
-
-            // Two peaks.
-            nvg.beginPath();
-            nvg.moveTo(centerX - size * 0.34F, centerY + size * 0.20F);
-            nvg.lineTo(centerX - size * 0.08F, centerY - size * 0.12F);
-            nvg.lineTo(centerX + size * 0.10F, centerY + size * 0.20F);
-            nvg.strokePath(color, w);
-
-            nvg.beginPath();
-            nvg.moveTo(centerX - size * 0.02F, centerY + size * 0.20F);
-            nvg.lineTo(centerX + size * 0.14F, centerY + size * 0.02F);
-            nvg.lineTo(centerX + size * 0.30F, centerY + size * 0.20F);
-            nvg.strokePath(color, w);
-        }
-    },
+    /** Favorite - Soar {@code Icon.STAR_FILL} (the track is favorited). */
+    FAVORITE_FILLED("}"),
 
     /**
-     * Offline account - a cloud with a diagonal bar through it. It marks an identity that is not
-     * backed by a premium session, the way the offline mode of the game does.
-     *
-     * <p>In contrast to the other icons it is a resource: the Fluent mark is rasterized once per
-     * size and color and tinted with the color of the state it is drawn in.</p>
+     * Shuffle - the closest SoarClient reference glyph ({@code Icon.MORE_HORIZONTAL}). The reference
+     * font has no dedicated shuffle glyph, so no new icon was designed for this pass.
      */
-    OFFLINE {
+    SHUFFLE("j"),
+
+    /** Sequential loop - Soar {@code Icon.REFRESH}. */
+    REPEAT("y"),
+
+    /**
+     * Single loop - shares Soar {@code Icon.REFRESH} with {@link #REPEAT} until a dedicated glyph is
+     * available; the highlighted state still distinguishes the non-default mode.
+     */
+    REPEAT_ONE("y"),
+
+    /** Volume - Soar {@code Icon.VOLUME}. */
+    VOLUME("("),
+
+    /** Plus - Soar {@code Icon.PLUS}. */
+    PLUS("n"),
+
+    /** Search - Soar {@code Icon.SEARCH}. */
+    SEARCH("p"),
+
+    /** Folder - Soar {@code Icon.FOLDER}. */
+    FOLDER("Z"),
+
+    /** Playlist - Soar {@code Icon.LIST}. */
+    PLAYLIST(":"),
+
+    /** Delete - Soar {@code Icon.TRASH}. */
+    DELETE("6"),
+
+    /** Play a playlist - Soar {@code Icon.PLAY}. */
+    PLAY_LIST(">"),
+
+    /** Edit - Soar {@code Icon.PENCIL}. */
+    EDIT("&"),
+
+    /** Picture - Soar {@code Icon.IMAGE}. */
+    PICTURE("x"),
+
+    /**
+     * Offline account - a cloud with a diagonal bar through it. It is not part of the icon font, so
+     * the Fluent SVG mark is rasterized once per size and color and tinted with the state color.
+     */
+    OFFLINE(null) {
         @Override
         public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
             int image = nvg.getSvgImage(CLOUD_OFFLINE, size * 2.0F, color);
@@ -761,28 +193,29 @@ public enum PhiIcons implements PhiIcon {
      */
     float CLOUD_OFFLINE_OPTICAL_OFFSET = 1.0F / 14.0F;
 
-    /**
-     * Appends the ten points of a five pointed star to the current path.
-     *
-     * @param nvg      the NanoVG drawing context.
-     * @param centerX  the horizontal center of the star.
-     * @param centerY  the vertical center of the star.
-     * @param outer    the radius of the five outer points.
-     * @param inner    the radius of the five inner points.
-     */
-    private static void starPoints(NanoVGManager nvg, float centerX, float centerY,
-                                   float outer, float inner) {
-        for (int i = 0; i < 10; i++) {
-            double angle = -Math.PI / 2.0D + i * Math.PI / 5.0D;
-            float radius = (i % 2 == 0) ? outer : inner;
-            float px = centerX + (float) Math.cos(angle) * radius;
-            float py = centerY + (float) Math.sin(angle) * radius;
+    private final String glyph;
 
-            if (i == 0) {
-                nvg.moveTo(px, py);
-            } else {
-                nvg.lineTo(px, py);
-            }
+    PhiIcons(String glyph) {
+        this.glyph = glyph;
+    }
+
+    /**
+     * Draws the icon centered on the requested point. Font-backed icons use the shared icon font;
+     * resource-backed brand marks override this method.
+     *
+     * @param nvg     the NanoVG drawing context.
+     * @param centerX the horizontal center of the icon.
+     * @param centerY the vertical center of the icon.
+     * @param size    the edge length of the square icon box.
+     * @param color   the ARGB color to draw the icon with.
+     */
+    @Override
+    public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
+        if (this.glyph == null || nvg == null || size <= 0.0F) {
+            return;
         }
+        nvg.drawTextAligned(this.glyph, centerX, centerY,
+                NanoVG.NVG_ALIGN_CENTER | NanoVG.NVG_ALIGN_MIDDLE,
+                color, size, Fonts.ICON);
     }
 }

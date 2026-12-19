@@ -7,7 +7,7 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 
 /**
- * A button that shows a single vector icon (package
+ * A button that shows a single icon (package
  * {@code org.dpdns.syscrashed.phiclient.gui.component}).
  *
  * <p>The button is the only component with the {@link PhiRoundedSquareShape} shape family: an upright

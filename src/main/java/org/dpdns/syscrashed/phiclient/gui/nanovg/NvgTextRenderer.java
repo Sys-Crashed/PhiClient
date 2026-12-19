@@ -4,8 +4,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
@@ -46,14 +49,14 @@ public final class NvgTextRenderer {
     private final java.nio.FloatBuffer boundsBuffer = BufferUtils.createFloatBuffer(4);
 
     /**
-     * The glyphs that are already in the font atlas, keyed by the size and the character.
+     * The glyphs that are already in the font atlas, keyed by font name and size/character.
      *
      * <p>A glyph that is new to the atlas is only uploaded to the texture atlas at the end of the
      * text pass, so the very first frame of a text can sample stale pixels and show the shapes of
      * other characters. A text that contains a new glyph is therefore drawn twice: the first pass
      * creates the glyph, the second one draws it correctly.</p>
      */
-    private final java.util.Set<Integer> warmGlyphs = new java.util.HashSet<Integer>();
+    private final Map<String, Set<Long>> warmGlyphs = new HashMap<String, Set<Long>>();
 
     private static final int TEXT_CACHE_LIMIT = 4096;
 
@@ -134,7 +137,7 @@ public final class NvgTextRenderer {
             return;
         }
 
-        if (this.hasNewGlyph(text, size)) {
+        if (this.hasNewGlyph(text, size, font)) {
             // The first pass creates the glyph in the atlas, the second one draws it correctly.
             this.render(text, x, y, align, argb, size, font);
         }
@@ -166,14 +169,21 @@ public final class NvgTextRenderer {
      *
      * @param text the text.
      * @param size the font size.
+     * @param font the font whose atlas entry is being checked.
      * @return true when the text contains a glyph that was not in the atlas yet.
      */
-    private boolean hasNewGlyph(String text, float size) {
+    private boolean hasNewGlyph(String text, float size, Font font) {
         boolean fresh = false;
         int sizeKey = (int) (size * 16.0F);
+        Set<Long> fontGlyphs = this.warmGlyphs.get(font.getName());
+        if (fontGlyphs == null) {
+            fontGlyphs = new HashSet<Long>();
+            this.warmGlyphs.put(font.getName(), fontGlyphs);
+        }
 
         for (int i = 0; i < text.length(); i++) {
-            if (this.warmGlyphs.add(sizeKey * 65536 + text.charAt(i))) {
+            long glyphKey = ((long) sizeKey << 16) | (text.charAt(i) & 0xFFFFL);
+            if (fontGlyphs.add(Long.valueOf(glyphKey))) {
                 fresh = true;
             }
         }

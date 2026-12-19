@@ -3,10 +3,11 @@ package org.dpdns.syscrashed.phiclient.gui.icon;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 
 /**
- * A vector icon of the PhiClient interface (package {@code org.dpdns.syscrashed.phiclient.gui.icon}).
+ * A drawable icon of the PhiClient interface (package {@code org.dpdns.syscrashed.phiclient.gui.icon}).
  *
- * <p>Icons are drawn as vector paths (no texture, no image resource), so they stay crisp at every GUI
- * scale and follow the accent color of the current state.</p>
+ * <p>Standard icons are glyphs from the bundled icon font, so they stay crisp at every GUI scale and
+ * follow the accent color of the current state. Resource-backed marks may override the drawing when
+ * a brand image is not part of that font.</p>
  *
  * <p>Provided methods:</p>
  * <ul>

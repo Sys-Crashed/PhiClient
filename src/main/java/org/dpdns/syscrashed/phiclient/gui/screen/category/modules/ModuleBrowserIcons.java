@@ -9,7 +9,7 @@ import org.dpdns.syscrashed.phiclient.management.module.PhiModule;
  *
  * <p>The mapping lives in the UI layer so the module definitions stay independent from NanoVG. The
  * stable module id is the key; a future module gets a generic fallback until it receives its own
- * vector icon.</p>
+ * icon.</p>
  */
 public final class ModuleBrowserIcons {
 
@@ -18,7 +18,7 @@ public final class ModuleBrowserIcons {
 
     /**
      * @param module the module to draw.
-     * @return the vector icon that represents the module.
+     * @return the icon that represents the module.
      */
     public static PhiIcons iconFor(PhiModule module) {
         if (module == null) {
