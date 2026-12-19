@@ -99,7 +99,7 @@ public class PhiIconButton extends PhiComponent {
         }
 
         int color = this.highlighted ? PhiTheme.accent() : PhiTheme.textPrimary();
-        this.icon.draw(nvg, centerX, centerY, this.height * 0.55F * pressScale, color);
+        this.icon.drawScaled(nvg, centerX, centerY, this.height * 0.55F, color, pressScale);
     }
 
     @Override

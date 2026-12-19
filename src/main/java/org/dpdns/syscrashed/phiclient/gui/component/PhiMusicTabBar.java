@@ -156,9 +156,11 @@ public class PhiMusicTabBar extends PhiComponent {
                     tab.hoverAmount, PhiTheme.sheen());
 
             if (tab.createButton) {
-                PhiIcons.PLUS.draw(nvg, cursor + tab.width * 0.5F + PhiSkew.offset(this.height) * 0.5F,
-                        this.y + this.height * 0.5F, this.height * (0.5F + 0.05F * tab.hoverAmount),
-                        PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.accent(), tab.hoverAmount));
+                PhiIcons.PLUS.drawScaled(nvg,
+                        cursor + tab.width * 0.5F + PhiSkew.offset(this.height) * 0.5F,
+                        this.y + this.height * 0.5F, this.height * 0.5F,
+                        PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.accent(), tab.hoverAmount),
+                        1.0F + 0.05F * tab.hoverAmount);
             } else {
                 float textSize = PhiMetrics.FONT_BODY * this.uiScale;
                 float textX = PhiSkew.contentLeft(cursor, this.height, this.height * 0.35F);

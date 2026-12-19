@@ -128,9 +128,9 @@ public final class PlaylistRowRenderer {
                     removeCenterX - removeSize * 0.5F, centerY - removeSize * 0.5F, removeSize);
             row.removeHover = approach(row.removeHover, removeHovered, deltaMs);
             // A trash can instead of a cross: it is the same icon the song rows of the library use.
-            PhiIcons.DELETE.draw(nvg, removeCenterX, centerY,
-                    removeSize * (1.0F + 0.10F * row.removeHover),
-                    PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.danger(), row.removeHover));
+            PhiIcons.DELETE.drawScaled(nvg, removeCenterX, centerY, removeSize,
+                    PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.danger(), row.removeHover),
+                    1.0F + 0.10F * row.removeHover);
             float textRight = removeCenterX - removeSize * 0.5F - padding * 0.6F;
             FittedText.draw(nvg, row.title, textLeft, textY,
                     Math.max(0.0F, textRight - textLeft),

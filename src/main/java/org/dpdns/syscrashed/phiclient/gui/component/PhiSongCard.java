@@ -201,9 +201,10 @@ public class PhiSongCard extends PhiComponent {
         float coverSize = this.height - padding * 1.6F;
         float coverY = this.y + (this.height - coverSize) * 0.5F;
         nvg.drawRoundedRect(contentLeft, coverY, coverSize, coverSize, radius * 0.6F, PhiTheme.level2());
-        PhiIcons.MUSIC.draw(nvg, contentLeft + coverSize * 0.5F, coverY + coverSize * 0.5F,
-                coverSize * 0.5F * (this.pressedControl == 1 ? pressScale : 1.0F),
-                this.playing ? PhiTheme.accent() : PhiTheme.textSecondary());
+        PhiIcons.MUSIC.drawScaled(nvg, contentLeft + coverSize * 0.5F, coverY + coverSize * 0.5F,
+                coverSize * 0.5F,
+                this.playing ? PhiTheme.accent() : PhiTheme.textSecondary(),
+                this.pressedControl == 1 ? pressScale : 1.0F);
 
         // The upright controls at the right end: delete, add-to-playlist and the favorite star.
         this.controlSize = this.height * 0.42F;
@@ -244,25 +245,29 @@ public class PhiSongCard extends PhiComponent {
         // Upright controls: each one eases its own color and size independently of the row.
         float centerY = controlY + this.controlSize * 0.5F;
         float addPress = this.pressedControl == 3 ? pressScale : 1.0F;
-        PhiIcons.PLUS.draw(nvg, this.addX + this.controlSize * 0.5F, centerY,
-                this.controlSize * 0.72F * (1.0F + 0.10F * this.addHover) * addPress,
-                PhiTheme.mix(PhiTheme.textPrimary(), PhiTheme.accent(), this.addHover));
+        PhiIcons.PLUS.drawScaled(nvg, this.addX + this.controlSize * 0.5F, centerY,
+                this.controlSize * 0.72F,
+                PhiTheme.mix(PhiTheme.textPrimary(), PhiTheme.accent(), this.addHover),
+                (1.0F + 0.10F * this.addHover) * addPress);
 
         float favoriteCenterX = this.favoriteX + this.controlSize * 0.5F;
         float favoritePress = this.pressedControl == 2 ? pressScale : 1.0F;
-        float favoriteSize = this.controlSize * 0.86F * (1.0F + 0.10F * this.favoriteHover) * favoritePress;
+        float favoriteSize = this.controlSize * 0.86F;
+        float favoriteScale = (1.0F + 0.10F * this.favoriteHover) * favoritePress;
         int favoriteOutline = PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.accent(),
                 Math.max(this.favoriteHover, this.favoriteAmount));
-        PhiIcons.FAVORITE.draw(nvg, favoriteCenterX, centerY, favoriteSize, favoriteOutline);
+        PhiIcons.FAVORITE.drawScaled(nvg, favoriteCenterX, centerY, favoriteSize,
+                favoriteOutline, favoriteScale);
         if (this.favoriteAmount > 0.001F) {
-            PhiIcons.FAVORITE_FILLED.draw(nvg, favoriteCenterX, centerY, favoriteSize,
-                    PhiTheme.withAlpha(PhiTheme.accent(), this.favoriteAmount));
+            PhiIcons.FAVORITE_FILLED.drawScaled(nvg, favoriteCenterX, centerY, favoriteSize,
+                    PhiTheme.withAlpha(PhiTheme.accent(), this.favoriteAmount), favoriteScale);
         }
 
         float deletePress = this.pressedControl == 4 ? pressScale : 1.0F;
-        PhiIcons.DELETE.draw(nvg, this.deleteX + this.controlSize * 0.5F, centerY,
-                this.controlSize * 0.72F * (1.0F + 0.10F * this.deleteHover) * deletePress,
-                PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.danger(), this.deleteHover));
+        PhiIcons.DELETE.drawScaled(nvg, this.deleteX + this.controlSize * 0.5F, centerY,
+                this.controlSize * 0.72F,
+                PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.danger(), this.deleteHover),
+                (1.0F + 0.10F * this.deleteHover) * deletePress);
     }
 
     @Override
