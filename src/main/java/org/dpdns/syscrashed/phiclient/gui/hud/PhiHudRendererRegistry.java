@@ -3,6 +3,7 @@ package org.dpdns.syscrashed.phiclient.gui.hud;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudCatalog;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModule;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
 import org.dpdns.syscrashed.phiclient.management.module.impl.CpsModule;
@@ -36,19 +37,22 @@ public final class PhiHudRendererRegistry {
 
         PhiModule fps = modules.getModule(FpsModule.ID);
         if (fps instanceof FpsModule && !this.renderers.containsKey(FpsModule.ID)) {
-            registerIfMissing(FpsModule.ID, new FpsHudRenderer((FpsModule) fps));
+            registerIfMissing(FpsModule.ID,
+                    new FpsHudRenderer((FpsModule) fps, baseScale(FpsModule.ID)));
         }
 
         PhiModule cps = modules.getModule(CpsModule.ID);
         if (cps instanceof CpsModule && !this.renderers.containsKey(CpsModule.ID)) {
-            registerIfMissing(CpsModule.ID, new CpsHudRenderer((CpsModule) cps));
+            registerIfMissing(CpsModule.ID,
+                    new CpsHudRenderer((CpsModule) cps, baseScale(CpsModule.ID)));
         }
 
         PhiModule keyStroke = modules.getModule(KeyStrokeModule.ID);
         if (keyStroke instanceof KeyStrokeModule
                 && !this.renderers.containsKey(KeyStrokeModule.ID)) {
             registerIfMissing(KeyStrokeModule.ID,
-                    new KeyStrokeHudRenderer((KeyStrokeModule) keyStroke));
+                    new KeyStrokeHudRenderer((KeyStrokeModule) keyStroke,
+                            baseScale(KeyStrokeModule.ID)));
         }
     }
 
@@ -64,5 +68,10 @@ public final class PhiHudRendererRegistry {
         if (!this.renderers.containsKey(hudId)) {
             this.renderers.put(hudId, renderer);
         }
+    }
+
+    private static float baseScale(String hudId) {
+        PhiHudCatalog.Entry entry = PhiHudCatalog.findById(hudId);
+        return entry != null ? entry.getBaseScale() : 1.0F;
     }
 }

@@ -35,7 +35,7 @@ import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 public final class PhiModuleConfig {
 
     /** Current configuration schema version. */
-    public static final int CURRENT_SCHEMA_VERSION = 1;
+    public static final int CURRENT_SCHEMA_VERSION = 2;
 
     /** Property key storing the schema version. */
     public static final String KEY_SCHEMA_VERSION = "schemaVersion";
@@ -162,7 +162,7 @@ public final class PhiModuleConfig {
 
     /**
      * Reads the configuration file into a snapshot. Missing, unreadable or syntactically corrupt
-     * files yield a schema-version-1 snapshot with defaults supplied by the manager.
+     * files yield a current-schema snapshot with defaults supplied by the manager.
      *
      * @return a snapshot, never {@code null}.
      */

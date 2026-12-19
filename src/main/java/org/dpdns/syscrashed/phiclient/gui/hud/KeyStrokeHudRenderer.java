@@ -22,6 +22,7 @@ import net.minecraft.client.settings.KeyBinding;
 public final class KeyStrokeHudRenderer implements PhiHudRenderer {
 
     private final KeyStrokeModule module;
+    private final float baseScale;
 
     private boolean geometryValid;
     private int cachedForwardCode = Integer.MIN_VALUE;
@@ -43,12 +44,17 @@ public final class KeyStrokeHudRenderer implements PhiHudRenderer {
 
     /**
      * @param module the KeyStroke module supplying the space-bar setting.
+     * @param baseScale the baseline visual multiplier applied at user scale {@code 1.0}.
      */
-    public KeyStrokeHudRenderer(KeyStrokeModule module) {
+    public KeyStrokeHudRenderer(KeyStrokeModule module, float baseScale) {
         if (module == null) {
             throw new IllegalArgumentException("KeyStroke module must not be null.");
         }
+        if (!isPositiveFinite(baseScale)) {
+            throw new IllegalArgumentException("KeyStroke base scale must be positive and finite.");
+        }
         this.module = module;
+        this.baseScale = baseScale;
     }
 
     @Override
@@ -59,13 +65,15 @@ public final class KeyStrokeHudRenderer implements PhiHudRenderer {
     @Override
     public Size measure(NanoVGManager nvg, boolean preview) {
         this.refreshGeometry(nvg);
-        return new Size(this.geometryWidth, this.geometryHeight);
+        return new Size(this.geometryWidth * this.baseScale,
+                this.geometryHeight * this.baseScale);
     }
 
     @Override
     public void draw(NanoVGManager nvg, float x, float y, float width, float height,
             float scale, PhiHudRenderContext context) {
         this.refreshGeometry(nvg);
+        float drawScale = scale * this.baseScale;
 
         boolean readPressedState = context != null
                 && !context.isPreview()
@@ -77,28 +85,28 @@ public final class KeyStrokeHudRenderer implements PhiHudRenderer {
         boolean rightDown = readPressedState && isDown(settings != null ? settings.keyBindRight : null);
         boolean jumpDown = readPressedState && isDown(settings != null ? settings.keyBindJump : null);
 
-        float gap = PhiHudStyle.KEY_GAP * scale;
-        float keyHeight = PhiHudStyle.KEY_HEIGHT * scale;
+        float gap = PhiHudStyle.KEY_GAP * drawScale;
+        float keyHeight = PhiHudStyle.KEY_HEIGHT * drawScale;
         float scaledCellWidth = Math.max(1.0F, (width - gap * 2.0F) / 3.0F);
         float totalWidth = width;
 
         float topX = x + (totalWidth - scaledCellWidth) * 0.5F;
-        PhiHudStyle.drawKey(nvg, topX, y, scaledCellWidth, keyHeight, scale, context,
+        PhiHudStyle.drawKey(nvg, topX, y, scaledCellWidth, keyHeight, drawScale, context,
                 this.forwardLabel, forwardDown);
 
         float bottomY = y + keyHeight + gap;
-        PhiHudStyle.drawKey(nvg, x, bottomY, scaledCellWidth, keyHeight, scale, context,
+        PhiHudStyle.drawKey(nvg, x, bottomY, scaledCellWidth, keyHeight, drawScale, context,
                 this.leftLabel, leftDown);
         PhiHudStyle.drawKey(nvg, x + scaledCellWidth + gap, bottomY, scaledCellWidth, keyHeight,
-                scale, context, this.backLabel, backDown);
+                drawScale, context, this.backLabel, backDown);
         PhiHudStyle.drawKey(nvg, x + (scaledCellWidth + gap) * 2.0F, bottomY, scaledCellWidth,
-                keyHeight, scale, context, this.rightLabel, rightDown);
+                keyHeight, drawScale, context, this.rightLabel, rightDown);
 
         if (this.module.isShowSpace()) {
             float spaceY = bottomY + keyHeight + gap;
             float spaceHeight = Math.max(1.0F, y + height - spaceY);
             PhiHudStyle.drawKey(nvg, x, spaceY, totalWidth, spaceHeight,
-                    scale, context, this.jumpLabel, jumpDown);
+                    drawScale, context, this.jumpLabel, jumpDown);
         }
     }
 
@@ -199,6 +207,10 @@ public final class KeyStrokeHudRenderer implements PhiHudRenderer {
 
     private static boolean isDown(KeyBinding binding) {
         return binding != null && binding.isKeyDown();
+    }
+
+    private static boolean isPositiveFinite(float value) {
+        return !Float.isNaN(value) && !Float.isInfinite(value) && value > 0.0F;
     }
 
     /**

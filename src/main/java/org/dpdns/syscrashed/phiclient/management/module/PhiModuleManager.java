@@ -36,6 +36,7 @@ public final class PhiModuleManager implements PhiLifecycle {
     private static final String KEY_HUD_CENTER_Y_SUFFIX = ".centerY";
     private static final String KEY_HUD_SCALE_SUFFIX = ".scale";
     private static final String KEY_HUD_ROUNDED_CORNERS = "hud.roundedCorners";
+    private static final int LEGACY_HUD_SCALE_SCHEMA_VERSION = 1;
 
     private final EventManager eventManager;
     private final PhiModuleConfig config;
@@ -85,6 +86,7 @@ public final class PhiModuleManager implements PhiLifecycle {
         this.initialized = true;
 
         this.snapshot = this.config.load();
+        migrateHudScaleBaseline();
         registerBuiltInModules();
         registerHudPlacements();
         applyHudRoundedCorners();
@@ -413,6 +415,30 @@ public final class PhiModuleManager implements PhiLifecycle {
         register(new KeyStrokeModule());
     }
 
+    /**
+     * Converts schema-v1 user scales to the new baked-in HUD baselines without changing their
+     * physical on-screen size.
+     */
+    private void migrateHudScaleBaseline() {
+        if (this.snapshot.getSchemaVersion() != LEGACY_HUD_SCALE_SCHEMA_VERSION) {
+            return;
+        }
+
+        for (PhiHudCatalog.Entry entry : PhiHudCatalog.getEntries()) {
+            String scaleKey = hudConfigKey(entry, KEY_HUD_SCALE_SUFFIX);
+            float legacyScale = decodeHudValue(this.snapshot.get(scaleKey),
+                    PhiHudPlacement.DEFAULT_SCALE, PhiHudPlacement.MIN_SCALE,
+                    PhiHudPlacement.MAX_SCALE, scaleKey);
+            float migrated = clamp(legacyScale / entry.getBaseScale(),
+                    PhiHudPlacement.MIN_SCALE, PhiHudPlacement.MAX_SCALE);
+            this.snapshot.put(scaleKey, Float.toString(migrated));
+        }
+        this.snapshot.setSchemaVersion(PhiModuleConfig.CURRENT_SCHEMA_VERSION);
+        this.config.save(this.snapshot);
+        PhiLogger.info(LOG_PREFIX + "migrated HUD scales to schema "
+                + PhiModuleConfig.CURRENT_SCHEMA_VERSION + ".");
+    }
+
     private void registerHudPlacements() {
         this.hudPlacements.clear();
         for (PhiHudCatalog.Entry entry : PhiHudCatalog.getEntries()) {
@@ -595,6 +621,10 @@ public final class PhiModuleManager implements PhiLifecycle {
             return Boolean.FALSE;
         }
         return null;
+    }
+
+    private static float clamp(float value, float minimum, float maximum) {
+        return value < minimum ? minimum : (value > maximum ? maximum : value);
     }
 
     private static String moduleEnabledKey(PhiModule module) {
