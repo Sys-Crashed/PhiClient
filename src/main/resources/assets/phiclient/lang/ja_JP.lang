@@ -166,6 +166,9 @@ changelog.type.fixed=修正
 changelog.type.improved=改善
 changelog.type.changed=変更
 changelog.type.removed=削除
+changelog.entry.1=設定ページを刷新し、外観・言語グループ、全幅トランジション、戻る・右クリック・Esc の階層移動を追加
+changelog.entry.2=実際のパレットから生成したプレビュー付きの永続的なダーク・ライトテーマ選択を追加
+changelog.entry.3=言語と HUD 角丸の操作を更新し、権威ある設定値を反映して固定サイズの選択マーカーを使用
 
 # Tips (exactly 8 entries)
 tips.1=開発をサポートしてください - 寄付リンクは近日公開です。

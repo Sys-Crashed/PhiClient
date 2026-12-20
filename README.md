@@ -21,7 +21,7 @@ PhiClient 是一个基于 **Minecraft 1.8.9** 的自定义客户端：替换原�
   - **Home**：玩家卡片、可切换的 Tip、ChangeLog、复制服务器 IP / 坐标、明暗主题切换、GitHub 入口。
   - **Modules**：浏览、搜索与分类筛选 FPS、CPS、Fullbright、KeyStroke，查看预览并持久化模块开关与独立设置。
   - **Music**：本地音乐播放器，支持搜索、收藏、播放列表、音量与循环模式；关闭 Hub 后音乐继续播放。
-  - **Setting**：主题、语言与 HUD 圆角设置。
+  - **Settings**：分组式外观与语言页面；主题切换使用实际调色板预览并持久化，HUD 圆角由统一开关控制。
 - **HUD 与 HUD Editor**：FPS、CPS、Fullbright 与 KeyStroke 均为实时模块；全屏 HUD Editor 支持点击选中、空白取消、拖拽与吸附、滚轮缩放，以及方向键 / WASD 单像素微调。
 - **多语言**：English / 简体中文 / 日本語，设置中即时切换。
 - **中文输入**：内置 Windows IME 支持，解决原版 1.8.9 无法输入中文的问题。

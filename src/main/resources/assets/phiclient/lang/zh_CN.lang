@@ -166,6 +166,9 @@ changelog.type.fixed=修复
 changelog.type.improved=改进
 changelog.type.changed=变更
 changelog.type.removed=移除
+changelog.entry.1=重制设置页面，新增外观与语言分组、整宽转场以及返回、右键和 Escape 层级路由
+changelog.entry.2=新增持久化的深色与浅色主题选择，并使用实际调色板生成预览
+changelog.entry.3=更新语言与 HUD 圆角控件，始终反映权威设置并使用固定尺寸的选中标记
 
 # Tips (exactly 8 entries)
 tips.1=支持开发 - 赞助链接即将上线。

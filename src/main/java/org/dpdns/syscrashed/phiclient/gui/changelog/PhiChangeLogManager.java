@@ -26,8 +26,10 @@ public final class PhiChangeLogManager {
         // Only i18n keys are stored here (resolved lazily in the current language); the manager
         // must not touch the i18n tables at construction time, since the singleton may be created
         // before PhiI18n.init().
-        // Show only the current version's concise changes. Version 0.3.0 starts with no
-        // user-facing entries; future changes are added here as work lands.
+        // Show only the current version's concise changes.
+        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.IMPROVED, "changelog.entry.3"));
+        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.ADDED, "changelog.entry.2"));
+        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.CHANGED, "changelog.entry.1"));
 
 //        // Placeholder entries: they make the list long enough to check the scrolling of the panel.
 //        for (int i = 1; i <= 100; i++) {
