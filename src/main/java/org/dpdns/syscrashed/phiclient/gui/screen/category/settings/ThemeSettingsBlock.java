@@ -37,8 +37,7 @@ public final class ThemeSettingsBlock {
     private static final float TITLE_GAP = 3.0F;
     private static final float SECTION_GAP = 8.0F;
     private static final float TILE_GAP = 10.0F;
-    private static final float TILE_PADDING = 6.0F;
-    private static final float TILE_RADIUS_STEP = 2.0F;
+    private static final float TILE_INSET = 6.0F;
     private static final float PREVIEW_HEIGHT = 30.0F;
     private static final float LABEL_HEIGHT = 16.0F;
     private static final float MARKER_SLOT = 18.0F;
@@ -135,10 +134,12 @@ public final class ThemeSettingsBlock {
 
         float tileTop = descriptionY + descriptionSize + SECTION_GAP * scale;
         float tileGap = TILE_GAP * scale;
-        float tileRowLeft = PhiSkew.leftEdgeAt(this.x, this.y, this.height, tileTop) + padding;
-        float tileRowWidth = Math.max(0.0F, this.width - padding * 2.0F);
+        float tileInset = TILE_INSET * scale;
+        float tileRowLeft = PhiSkew.leftEdgeAt(this.x, this.y, this.height, tileTop)
+                + tileInset;
+        float tileRowWidth = Math.max(0.0F, this.width - tileInset * 2.0F);
         float tileWidth = Math.max(0.0F, (tileRowWidth - tileGap) / MODES.length);
-        float tileHeight = Math.max(0.0F, this.y + this.height - padding - tileTop);
+        float tileHeight = Math.max(0.0F, this.y + this.height - tileInset - tileTop);
         if (tileWidth <= 0.0F || tileHeight <= 0.0F) {
             return;
         }
@@ -181,14 +182,14 @@ public final class ThemeSettingsBlock {
         int index = mode == MODES[0] ? 0 : 1;
         boolean selected = mode == activeMode;
         float scale = this.uiScale;
-        float tileRadius = Math.max(0.0F, this.cornerRadius - TILE_RADIUS_STEP * scale);
+        float padding = TILE_INSET * scale;
+        float tileRadius = Math.max(0.0F, this.cornerRadius - padding);
         int base = selected ? PhiTheme.level5()
                 : PhiTheme.mix(PhiTheme.level2(), PhiTheme.level4(), hover);
         nvg.drawSkewRect(tileX, tileY, tileWidth, tileHeight, tileRadius, base);
         this.sheens[index].drawSkew(nvg, tileX, tileY, tileWidth, tileHeight,
                 tileRadius, hover, PhiTheme.sheen());
 
-        float padding = TILE_PADDING * scale;
         float tileAnchorX = tileX + PhiSkew.offset(tileHeight);
         float previewY = tileY + padding;
         float previewAnchorX = tileAnchorX + padding - PhiSkew.SLOPE * padding;
@@ -293,10 +294,12 @@ public final class ThemeSettingsBlock {
         float descriptionY = titleY + titleSize + TITLE_GAP * scale;
         float tileTop = descriptionY + descriptionSize + SECTION_GAP * scale;
         float tileGap = TILE_GAP * scale;
-        float tileRowLeft = PhiSkew.leftEdgeAt(this.x, this.y, this.height, tileTop) + padding;
-        float tileRowWidth = Math.max(0.0F, this.width - padding * 2.0F);
+        float tileInset = TILE_INSET * scale;
+        float tileRowLeft = PhiSkew.leftEdgeAt(this.x, this.y, this.height, tileTop)
+                + tileInset;
+        float tileRowWidth = Math.max(0.0F, this.width - tileInset * 2.0F);
         float tileWidth = Math.max(0.0F, (tileRowWidth - tileGap) / MODES.length);
-        float tileHeight = Math.max(0.0F, this.y + this.height - padding - tileTop);
+        float tileHeight = Math.max(0.0F, this.y + this.height - tileInset - tileTop);
         if (tileWidth <= 0.0F || tileHeight <= 0.0F) {
             return -1;
         }

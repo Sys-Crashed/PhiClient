@@ -1,5 +1,6 @@
 package org.dpdns.syscrashed.phiclient.gui.screen.category.settings;
 
+import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NvgScope;
@@ -42,7 +43,7 @@ public final class AppearanceSettingsView extends SettingsSubpageView {
         float themeHeight = THEME_BLOCK_HEIGHT * scale;
         float themeX = layout.contentLeftAt(layout.listY()) - PhiSkew.offset(themeHeight);
         this.themeBlock.configure(themeX, layout.listY(), layout.rowWidth(), themeHeight,
-                scale, layout.rowRadius());
+                scale, PhiMetrics.CORNER_RADIUS * scale);
 
         float rowY = layout.listY() + themeHeight + layout.rowGap();
         this.hudRoundedRow = new SettingsToggleRow("settings.hud_rounded.title",
