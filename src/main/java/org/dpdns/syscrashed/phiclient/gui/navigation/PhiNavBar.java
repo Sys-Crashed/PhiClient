@@ -217,12 +217,16 @@ public class PhiNavBar {
             this.itemLeftXs[i] = layout.getBandOuterEdgeXAt(top + this.itemHeight) + padding;
         }
 
+        // The bottom action uses the same uniform frame as the logo: its gaps to the left and right
+        // band edges equal its gap to the bottom of the hub, so the button shares the logo's column.
+        float actionMargin = layout.getPadding();
         this.actionHeight = this.itemHeight;
-        this.actionWidth = width;
-        this.actionTop = layout.getHubY() + layout.getHubHeight() - layout.getPadding()
+        this.actionWidth = Math.max(1.0F,
+                layout.getBandWidth() - actionMargin * 2.0F);
+        this.actionTop = layout.getHubY() + layout.getHubHeight() - actionMargin
                 - this.actionHeight;
         this.actionLeftX = layout.getBandOuterEdgeXAt(this.actionTop + this.actionHeight)
-                + padding;
+                + actionMargin;
     }
 
     /**
