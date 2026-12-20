@@ -406,10 +406,15 @@ public final class PhiModuleManager implements PhiLifecycle {
             return true;
         }
 
+        boolean previous = this.hudRoundedCorners;
         this.hudRoundedCorners = roundedCorners;
         refreshSnapshot();
-        this.config.save(this.snapshot);
-        return true;
+        if (!this.config.save(this.snapshot)) {
+            this.hudRoundedCorners = previous;
+            refreshSnapshot();
+            return false;
+        }
+        return this.hudRoundedCorners == roundedCorners;
     }
 
     private void registerBuiltInModules() {

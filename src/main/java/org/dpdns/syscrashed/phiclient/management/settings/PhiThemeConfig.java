@@ -13,6 +13,7 @@ import java.util.Properties;
 
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+import org.dpdns.syscrashed.phiclient.utils.IoUtils;
 import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
 /**
@@ -93,7 +94,7 @@ public final class PhiThemeConfig {
                     + "; falling back to light: " + exception.getMessage());
             return PhiTheme.Mode.LIGHT;
         } finally {
-            closeQuietly(reader);
+            IoUtils.closeQuietly(reader);
         }
 
         if (!isSupportedSchema(properties)) {
@@ -195,7 +196,7 @@ public final class PhiThemeConfig {
                     + " before saving: " + exception.getMessage());
             return new Properties();
         } finally {
-            closeQuietly(reader);
+            IoUtils.closeQuietly(reader);
         }
         return properties;
     }
@@ -218,13 +219,4 @@ public final class PhiThemeConfig {
         return false;
     }
 
-    private static void closeQuietly(BufferedReader reader) {
-        if (reader != null) {
-            try {
-                reader.close();
-            } catch (IOException ignored) {
-                // Best effort.
-            }
-        }
-    }
 }

@@ -105,7 +105,7 @@ public final class AppearanceSettingsView extends SettingsSubpageView {
 
     private void showSaveFailure() {
         if (this.toast != null) {
-            this.toast.show(PhiI18n.get("toast.theme.title"),
+            this.toast.show(PhiI18n.get("category.settings.title"),
                     PhiI18n.get("settings.save_failed"));
         }
     }
