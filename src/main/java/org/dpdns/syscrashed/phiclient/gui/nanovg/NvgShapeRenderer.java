@@ -254,6 +254,27 @@ public final class NvgShapeRenderer implements NvgScope.State {
         NanoVG.nvgLineTo(this.lifecycle.getContext(), x, y);
     }
 
+    /** Appends a quadratic Bezier curve to the current path. */
+    public void quadTo(float controlX, float controlY, float x, float y) {
+        NanoVG.nvgQuadTo(this.lifecycle.getContext(), controlX, controlY, x, y);
+    }
+
+    /** Appends a cubic Bezier curve to the current path. */
+    public void bezierTo(float control1X, float control1Y, float control2X, float control2Y,
+                         float x, float y) {
+        NanoVG.nvgBezierTo(this.lifecycle.getContext(), control1X, control1Y,
+                control2X, control2Y, x, y);
+    }
+
+    /**
+     * Sets the winding of the most recently closed sub-path so filled glyph contours can form holes.
+     *
+     * @param winding {@code NVG_SOLID} or {@code NVG_HOLE}.
+     */
+    public void pathWinding(int winding) {
+        NanoVG.nvgPathWinding(this.lifecycle.getContext(), winding);
+    }
+
     /** Closes the current path. */
     public void closePath() {
         NanoVG.nvgClosePath(this.lifecycle.getContext());

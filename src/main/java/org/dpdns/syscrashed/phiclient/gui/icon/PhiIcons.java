@@ -1,18 +1,16 @@
 package org.dpdns.syscrashed.phiclient.gui.icon;
 
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
-import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Font;
-import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
-import org.lwjgl.nanovg.NanoVG;
 
 /**
  * The standard icons used by the PhiClient interface
  * (package {@code org.dpdns.syscrashed.phiclient.gui.icon}).
  *
- * <p>Standard interface icons come from the SoarClient v7 icon font and render through
- * {@link Fonts#ICON}. Module artwork uses the dedicated Material Symbols Rounded glyphs introduced
- * by SoarClient v8.0 and renders through {@link Fonts#MODULE_ICONS}. The GitHub and offline-account
- * marks remain resource-backed because they are brand marks that do not exist in either font.</p>
+ * <p>Standard interface icons are exported from SoarClient v7's icon font and SoarClient v8's
+ * Material Symbols Rounded font into individual SVG assets under
+ * {@code /assets/phiclient/images/icon-*.svg}. {@link PhiSvgPathIcon} parses their path data directly
+ * into NanoVG vector shapes, so color and scale animations stay smooth without text-atlas
+ * re-rasterization. The GitHub and offline-account marks keep their dedicated SVG drawing.</p>
  *
  * <p>Provided methods:</p>
  * <ul>
@@ -22,58 +20,58 @@ import org.lwjgl.nanovg.NanoVG;
 public enum PhiIcons implements PhiIcon {
 
     /** Home - Soar {@code Icon.HOME}. */
-    HOME("a"),
+    HOME("icon-home.svg"),
 
     /** Modules - Soar {@code Icon.ARCHIVE}, the icon of SoarClient's module category. */
-    MODULES("C"),
+    MODULES("icon-modules.svg"),
 
     /** Music - Soar {@code Icon.MUSIC}. */
-    MUSIC("9"),
+    MUSIC("icon-music.svg"),
 
     /** Settings - Soar {@code Icon.SETTINGS}. */
-    SETTINGS("3"),
+    SETTINGS("icon-settings.svg"),
 
     /** Module settings - Soar {@code Icon.SETTINGS}, used by SoarClient's module settings action. */
-    MORE_SETTINGS("3"),
+    MORE_SETTINGS("icon-settings.svg"),
 
     /** Reset - Soar {@code Icon.REFRESH}, used by SoarClient's module reset action. */
-    RESET("y"),
+    RESET("icon-refresh.svg"),
 
     /** HUD - Soar {@code Icon.LAYOUT}, used for SoarClient's HUD editor entry. */
-    HUD("?"),
+    HUD("icon-hud.svg"),
 
     /** FPS module - SoarClient v8.0 {@code Icon.MONITOR} in Material Symbols Rounded. */
-    GAUGE("\uef5b", Fonts.MODULE_ICONS),
+    GAUGE("icon-fps.svg"),
 
     /**
      * CPS module - SoarClient v8.0's Material Symbols Rounded {@code Icon.LEFT_CLICK}. Soar v8.0
      * has no CPS module of its own, so this is the closest click-counting glyph from the same set.
      */
-    MOUSE("\uf718", Fonts.MODULE_ICONS),
+    MOUSE("icon-cps.svg"),
 
     /** Fullbright module - SoarClient v8.0 {@code Icon.LIGHTBULB} in Material Symbols Rounded. */
-    SUN("\ue90f", Fonts.MODULE_ICONS),
+    SUN("icon-fullbright.svg"),
 
     /** KeyStroke module - SoarClient v8.0 {@code Icon.KEYBOARD} in Material Symbols Rounded. */
-    KEYBOARD("\ue312", Fonts.MODULE_ICONS),
+    KEYBOARD("icon-keystroke.svg"),
 
     /** Back - Soar {@code Icon.BACK}. */
-    BACK("["),
+    BACK("icon-back.svg"),
 
     /** Previous track - Soar {@code Icon.BACK}, used as the previous transport control by SoarClient. */
-    PREVIOUS("["),
+    PREVIOUS("icon-back.svg"),
 
     /** Play - Soar {@code Icon.PLAY}. */
-    PLAY(">"),
+    PLAY("icon-play.svg"),
 
     /** Pause - Soar {@code Icon.PAUSE}. */
-    PAUSE("="),
+    PAUSE("icon-pause.svg"),
 
     /** Next track - Soar {@code Icon.FORWARD}, used as the next transport control by SoarClient. */
-    NEXT("]"),
+    NEXT("icon-next.svg"),
 
     /** Theme / contrast - Soar {@code Icon.MOON}. */
-    CONTRAST("1"),
+    CONTRAST("icon-contrast.svg"),
 
     /**
      * GitHub - the official mark of the repository (octicons, MIT license). It is not part of the
@@ -93,52 +91,52 @@ public enum PhiIcons implements PhiIcon {
     },
 
     /** Favorite - Soar {@code Icon.STAR} (the track is not favorited yet). */
-    FAVORITE("|"),
+    FAVORITE("icon-favorite.svg"),
 
     /** Favorite - Soar {@code Icon.STAR_FILL} (the track is favorited). */
-    FAVORITE_FILLED("}"),
+    FAVORITE_FILLED("icon-favorite-filled.svg"),
 
     /**
      * Shuffle - the closest SoarClient reference glyph ({@code Icon.MORE_HORIZONTAL}). The reference
      * font has no dedicated shuffle glyph, so no new icon was designed for this pass.
      */
-    SHUFFLE("j"),
+    SHUFFLE("icon-shuffle.svg"),
 
     /** Sequential loop - Soar {@code Icon.REFRESH}. */
-    REPEAT("y"),
+    REPEAT("icon-refresh.svg"),
 
     /**
      * Single loop - shares Soar {@code Icon.REFRESH} with {@link #REPEAT} until a dedicated glyph is
      * available; the highlighted state still distinguishes the non-default mode.
      */
-    REPEAT_ONE("y"),
+    REPEAT_ONE("icon-refresh.svg"),
 
     /** Volume - Soar {@code Icon.VOLUME}. */
-    VOLUME("("),
+    VOLUME("icon-volume.svg"),
 
     /** Plus - Soar {@code Icon.PLUS}. */
-    PLUS("n"),
+    PLUS("icon-plus.svg"),
 
     /** Search - Soar {@code Icon.SEARCH}. */
-    SEARCH("p"),
+    SEARCH("icon-search.svg"),
 
     /** Folder - Soar {@code Icon.FOLDER}. */
-    FOLDER("Z"),
+    FOLDER("icon-folder.svg"),
 
     /** Playlist - Soar {@code Icon.LIST}. */
-    PLAYLIST(":"),
+    PLAYLIST("icon-playlist.svg"),
 
     /** Delete - Soar {@code Icon.TRASH}. */
-    DELETE("6"),
+    DELETE("icon-delete.svg"),
 
     /** Play a playlist - Soar {@code Icon.PLAY}. */
-    PLAY_LIST(">"),
+    PLAY_LIST("icon-play.svg"),
 
     /** Edit - Soar {@code Icon.PENCIL}. */
-    EDIT("&"),
+    EDIT("icon-edit.svg"),
 
     /** Picture - Soar {@code Icon.IMAGE}. */
-    PICTURE("x"),
+    PICTURE("icon-picture.svg"),
 
     /**
      * Offline account - a cloud with a diagonal bar through it. It is not part of the icon font, so
@@ -194,21 +192,16 @@ public enum PhiIcons implements PhiIcon {
      */
     float CLOUD_OFFLINE_OPTICAL_OFFSET = 1.0F / 14.0F;
 
-    private final String glyph;
-    private final Font font;
+    private final PhiSvgPathIcon glyph;
 
-    PhiIcons(String glyph) {
-        this(glyph, Fonts.ICON);
-    }
-
-    PhiIcons(String glyph, Font font) {
-        this.glyph = glyph;
-        this.font = font;
+    PhiIcons(String resourceName) {
+        this.glyph = resourceName != null
+                ? new PhiSvgPathIcon("/assets/phiclient/images/" + resourceName) : null;
     }
 
     /**
-     * Draws the icon centered on the requested point. Font-backed icons use their declared icon
-     * font; resource-backed brand marks override this method.
+     * Draws the icon centered on the requested point. SVG-backed icons fill their parsed vector
+     * path; resource-backed brand marks override this method.
      *
      * @param nvg     the NanoVG drawing context.
      * @param centerX the horizontal center of the icon.
@@ -218,11 +211,8 @@ public enum PhiIcons implements PhiIcon {
      */
     @Override
     public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-        if (this.glyph == null || nvg == null || size <= 0.0F) {
-            return;
+        if (this.glyph != null) {
+            this.glyph.draw(nvg, centerX, centerY, size, color);
         }
-        nvg.drawTextAligned(this.glyph, centerX, centerY,
-                NanoVG.NVG_ALIGN_CENTER | NanoVG.NVG_ALIGN_MIDDLE,
-                color, size, this.font);
     }
 }
