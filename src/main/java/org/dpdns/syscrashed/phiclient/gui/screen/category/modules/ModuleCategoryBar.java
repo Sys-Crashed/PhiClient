@@ -8,6 +8,7 @@ import org.dpdns.syscrashed.phiclient.gui.component.PhiComponent;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
+import org.dpdns.syscrashed.phiclient.gui.nanovg.NvgScope;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.HoverTint;
@@ -138,8 +139,10 @@ public final class ModuleCategoryBar extends PhiComponent {
         float textSize = PhiMetrics.FONT_BODY * this.uiScale;
 
         nvg.save();
-        nvg.scissor(this.x, this.y - 1.0F, this.width + PhiSkew.offset(this.height) + 2.0F,
-                this.height + 2.0F);
+        // Keep the row in the same shear space as the caller's clip before intersecting it.
+        NvgScope.skewTo(nvg, this.x + PhiSkew.offset(this.height), this.y);
+        nvg.intersectScissor(-1.0F, -1.0F, this.width + 2.0F, this.height + 2.0F);
+        NvgScope.unskewFrom(nvg, this.x + PhiSkew.offset(this.height), this.y);
 
         float cursor = this.x;
         for (Tab tab : this.tabs) {

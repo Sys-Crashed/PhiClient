@@ -188,10 +188,11 @@ public class ModulesCategory extends PhiCategory {
 
         // The pages are moving, so their static hit geometry no longer matches the pointer.
         // Suppress hover feedback until the slide has completed. The full-width travel matches
-        // Soar's settings transition; the slanted clip keeps both pages inside the content band.
+        // Soar's settings transition. Intersect with the hub scissor so the slanted content band
+        // remains clipped to both the window and the moving page's own viewport clips.
         nvg.save();
         NvgScope.skewTo(nvg, contentLeft, contentTop);
-        nvg.scissor(0.0F, 0.0F, contentWidth, contentHeight);
+        nvg.intersectScissor(0.0F, 0.0F, contentWidth, contentHeight);
         NvgScope.unskewFrom(nvg, contentLeft, contentTop);
 
         drawTransitionPage(nvg, false, -contentWidth * progress, partialTicks);

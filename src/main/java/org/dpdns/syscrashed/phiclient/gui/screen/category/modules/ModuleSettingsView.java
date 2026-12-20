@@ -315,7 +315,8 @@ public final class ModuleSettingsView {
         }
 
         NvgScope.pushSkewed(nvg, this.geometry.listX(), this.geometry.listY());
-        nvg.scissor(0.0F, 0.0F, this.geometry.listWidth(), this.geometry.listHeight());
+        // Intersect instead of replacing, so the category's slide clip stays active.
+        nvg.intersectScissor(0.0F, 0.0F, this.geometry.listWidth(), this.geometry.listHeight());
         NvgScope.popSkewed(nvg, this.geometry.listX(), this.geometry.listY());
 
         float scroll = this.scrollState.getOffset();

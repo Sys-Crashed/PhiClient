@@ -172,7 +172,8 @@ public final class ModuleBrowserList extends PhiComponent implements PhiScrollab
         NvgScope.pushSkewed(nvg, this.x, this.y);
         float clipPadding = PhiSkew.offset(this.rowHeight) + this.rowInset
                 + FRAME_MARGIN_DESIGN * this.uiScale + 1.0F;
-        nvg.scissor(-clipPadding, 0.0F, this.width + clipPadding * 2.0F, this.height);
+        // Intersect instead of replacing, so the category's slide clip stays active.
+        nvg.intersectScissor(-clipPadding, 0.0F, this.width + clipPadding * 2.0F, this.height);
         NvgScope.popSkewed(nvg, this.x, this.y);
 
         float scroll = this.scrollState.getOffset();
