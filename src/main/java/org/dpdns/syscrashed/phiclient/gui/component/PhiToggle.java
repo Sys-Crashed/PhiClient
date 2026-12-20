@@ -6,18 +6,17 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.EntranceAnimation;
-import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
 
 /**
  * The boolean toggle switch of the PhiClient interface
  * (package {@code org.dpdns.syscrashed.phiclient.gui.component}).
  *
- * <p>The switch consists of two 75 / 105-degree parallelogram tiles separated by a small parallel
- * gap. The left tile carries a check mark and the right tile carries a cross. The larger
- * accent-colored knob slides over one of them: in the off state it covers the left check and
- * exposes the right cross; in the on state it covers the right cross and exposes the left check.
- * The symbols stay fixed, so the 180 ms transition consists only of the knob sliding above them.
- * There is no outline, gradient, or blur.</p>
+ * <p>The switch is one long, rounded 75 / 105-degree parallelogram track with a shorter rounded
+ * accent-colored knob layered above it. The left half of the track carries a check mark and the
+ * right half carries a cross. In the off state the knob covers the left check and exposes the right
+ * cross; in the on state it covers the right cross and exposes the left check. The symbols stay
+ * fixed, so the 180 ms transition consists only of the knob sliding across the track. There is no
+ * outline, gradient, sheen, or blur.</p>
  *
  * <p>Provided methods:</p>
  * <ul>
@@ -40,22 +39,22 @@ public class PhiToggle extends PhiComponent {
         void onToggled(boolean value);
     }
 
-    /** Width-to-height ratio of the two-tile composition. */
+    /** Width-to-height ratio of the track and knob composition. */
     private static final float WIDTH_TO_HEIGHT = 8.0F / 3.0F;
 
     /** Duration of the knob slide in milliseconds. */
     private static final float TRANSITION_MS = 180.0F;
 
-    /** Parallel gap between the two tile positions relative to the switch height. */
-    private static final float GAP_RATIO = 0.09F;
+    /** Track height relative to the full knob height. */
+    private static final float TRACK_HEIGHT_RATIO = 0.88F;
 
-    /** Indicator tile height relative to the knob height. */
-    private static final float SLOT_HEIGHT_RATIO = 0.88F;
+    /** Corner radius relative to each shape's own height. */
+    private static final float CORNER_RADIUS_RATIO = 0.28F;
 
-    /** Check-mark icon box relative to the indicator tile height. */
+    /** Check-mark icon box relative to the track height. */
     private static final float CHECK_SIZE_RATIO = 0.60F;
 
-    /** Cross icon box relative to the indicator tile height. */
+    /** Cross icon box relative to the track height. */
     private static final float CROSS_SIZE_RATIO = 0.40F;
 
     private static final PhiCheckIcon CHECK_ICON = new PhiCheckIcon();
@@ -71,8 +70,6 @@ public class PhiToggle extends PhiComponent {
     private long animationStart;
 
     private Listener listener;
-
-    private final PhiSheen sheen = new PhiSheen();
 
     /**
      * @param x      the left x of the switch's bounding box.
@@ -91,7 +88,7 @@ public class PhiToggle extends PhiComponent {
     }
 
     /**
-     * Returns the width that preserves the intended two-tile proportions.
+     * Returns the width that preserves the intended track and knob proportions.
      *
      * @param height the switch height.
      * @return the recommended bounding width.
@@ -131,7 +128,7 @@ public class PhiToggle extends PhiComponent {
     }
 
     /**
-     * Tests the whole two-tile parallelogram against a point.
+     * Tests the complete track region against a point.
      *
      * @param pointX the point x.
      * @param pointY the point y.
@@ -148,42 +145,36 @@ public class PhiToggle extends PhiComponent {
         }
 
         updateHover(mouseX, mouseY);
-        this.sheen.update(isHovered());
         updatePosition(System.currentTimeMillis());
 
         float shear = PhiSkew.offset(this.height);
-        float gap = this.height * GAP_RATIO;
-        float knobWidth = (this.width - shear - gap) * 0.5F;
-        float slotWidth = knobWidth;
-        float slotHeight = this.height * SLOT_HEIGHT_RATIO;
-        if (knobWidth <= 0.01F || slotHeight <= 0.01F) {
+        float trackHeight = this.height * TRACK_HEIGHT_RATIO;
+        float trackShear = PhiSkew.offset(trackHeight);
+        float trackWidth = this.width - trackShear;
+        float knobWidth = trackWidth * 0.5F;
+        float travel = this.width - knobWidth - shear;
+        if (trackWidth <= 0.01F || trackHeight <= 0.01F || knobWidth <= 0.01F
+                || travel <= 0.01F) {
             return;
         }
 
-        float slotY = this.y + (this.height - slotHeight) * 0.5F;
-        float slotOffset = (knobWidth + shear) * 0.5F
-                - (slotWidth + PhiSkew.offset(slotHeight)) * 0.5F;
-        float travel = knobWidth + gap;
-        float leftSlotX = this.x + slotOffset;
-        float rightSlotX = this.x + travel + slotOffset;
-        int slotColor = PhiTheme.mix(PhiTheme.level4(), PhiTheme.level5(),
+        float trackY = this.y + (this.height - trackHeight) * 0.5F;
+        float trackRadius = trackHeight * CORNER_RADIUS_RATIO;
+        int trackColor = PhiTheme.mix(PhiTheme.level4(), PhiTheme.level5(),
                 getHoverProgress());
-
-        drawSlot(nvg, leftSlotX, slotY, slotWidth, slotHeight, slotColor);
-        drawSlot(nvg, rightSlotX, slotY, slotWidth, slotHeight, slotColor);
+        nvg.drawSkewRect(this.x, trackY, trackWidth, trackHeight, trackRadius, trackColor);
 
         float centerY = this.y + this.height * 0.5F;
-        float leftCenterX = leftSlotX + slotWidth * 0.5F
-                + PhiSkew.offset(slotHeight) * 0.5F;
-        float rightCenterX = rightSlotX + slotWidth * 0.5F
-                + PhiSkew.offset(slotHeight) * 0.5F;
+        float leftCenterX = this.x + trackWidth * 0.25F + trackShear * 0.5F;
+        float rightCenterX = leftCenterX + knobWidth;
         int symbolColor = PhiTheme.accent();
 
-        CHECK_ICON.draw(nvg, leftCenterX, centerY, slotHeight * CHECK_SIZE_RATIO, symbolColor);
-        CROSS_ICON.draw(nvg, rightCenterX, centerY, slotHeight * CROSS_SIZE_RATIO, symbolColor);
+        CHECK_ICON.draw(nvg, leftCenterX, centerY, trackHeight * CHECK_SIZE_RATIO, symbolColor);
+        CROSS_ICON.draw(nvg, rightCenterX, centerY, trackHeight * CROSS_SIZE_RATIO, symbolColor);
 
         float knobX = this.x + travel * this.position;
-        nvg.drawSkewRect(knobX, this.y, knobWidth, this.height, 0.0F, symbolColor);
+        float knobRadius = this.height * CORNER_RADIUS_RATIO;
+        nvg.drawSkewRect(knobX, this.y, knobWidth, this.height, knobRadius, symbolColor);
     }
 
     @Override
@@ -192,7 +183,6 @@ public class PhiToggle extends PhiComponent {
             return;
         }
 
-        this.sheen.restart();
         this.value = !this.value;
         beginTransition();
 
@@ -211,13 +201,6 @@ public class PhiToggle extends PhiComponent {
         return edgeWidth > 0.0F
                 && PhiSkew.contains(pointX, pointY, this.x, this.y,
                 edgeWidth, this.height);
-    }
-
-    private void drawSlot(NanoVGManager nvg, float x, float y, float width, float height,
-                          int color) {
-        nvg.drawSkewRect(x, y, width, height, 0.0F, color);
-        this.sheen.drawSkew(nvg, x, y, width, height, 0.0F,
-                getHoverProgress(), PhiTheme.sheen());
     }
 
     private void beginTransition() {

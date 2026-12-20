@@ -27,7 +27,7 @@ import org.lwjgl.nanovg.NanoVG;
  * <p>The view owns the searchable and filterable left dial and the right preview shape. The
  * preview shows the selected module's artwork in the centre of a 16:9 parallelogram; changing the
  * selection slides the old artwork out and brings the next one in along the scroll direction,
- * matching the vertical cover carousel of Phigros. The shared two-tile switch sits at the
+ * matching the vertical cover carousel of Phigros. The shared track-and-knob switch sits at the
  * lower-right corner of the whole page; the settings gear reports to the parent category, which
  * coordinates the non-modal settings subpage.</p>
  */

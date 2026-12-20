@@ -17,7 +17,7 @@ import org.dpdns.syscrashed.phiclient.management.module.setting.PhiBooleanSettin
  * (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category.modules}).
  *
  * <p>The row presents the localized setting name and description on the left and the shared
- * two-tile switch on the right. The row never mutates the setting itself: its listener
+ * track-and-knob switch on the right. The row never mutates the setting itself: its listener
  * routes every toggle through {@code PhiModuleManager}, and {@link #syncState()} reflects the
  * authoritative value back into the control.</p>
  */
