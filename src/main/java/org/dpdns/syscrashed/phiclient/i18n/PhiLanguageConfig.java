@@ -35,6 +35,13 @@ public final class PhiLanguageConfig {
     }
 
     /**
+     * @return the configured language properties file.
+     */
+    public static File getConfigFile() {
+        return resolveFile();
+    }
+
+    /**
      * Reads the persisted language from the config file.
      *
      * @return the stored language, or {@link PhiLanguage#EN_US} when the file is missing, unreadable

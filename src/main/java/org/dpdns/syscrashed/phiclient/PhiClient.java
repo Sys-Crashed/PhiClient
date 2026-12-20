@@ -16,6 +16,7 @@ import org.dpdns.syscrashed.phiclient.management.event.EventBusHolder;
 import org.dpdns.syscrashed.phiclient.management.event.EventManager;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
 import org.dpdns.syscrashed.phiclient.management.perf.PhiPerfProbe;
+import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileManager;
 import org.dpdns.syscrashed.phiclient.management.render.PhiEntityCulling;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiPerformanceConfig;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
@@ -184,6 +185,14 @@ public final class PhiClient {
         // frame. Language and HUD corners remain owned by i18n and the module manager.
         registerService(PhiUserSettings.class, this.userSettings);
         this.userSettings.init();
+
+        // Profiles: the semantic owners are initialized, so Profile capture/apply can delegate to
+        // them without creating a second source of truth. No library file is scanned until the
+        // Profile page asks for it.
+        PhiProfileManager profileManager =
+                new PhiProfileManager(this.userSettings, this.moduleManager);
+        registerService(PhiProfileManager.class, profileManager);
+        profileManager.init();
 
         // GUI subsystem: NanoVG context + central screen (toggled with Right-Shift).
         registerService(PhiGuiManager.class, guiManager);

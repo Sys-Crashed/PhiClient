@@ -1,0 +1,196 @@
+package org.dpdns.syscrashed.phiclient.management.profile;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.TreeSet;
+
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudPlacement;
+
+/**
+ * Semantic before/after difference between two complete Profile snapshots (package
+ * {@code org.dpdns.syscrashed.phiclient.management.profile}).
+ *
+ * <p>Entries carry stable translation keys and raw semantic values. They never contain translated
+ * text, which keeps a prepared apply preview correct even when the same transaction switches the
+ * interface language.</p>
+ */
+public final class PhiProfileDiff {
+
+    /** Display value kind of a diff entry. */
+    public enum ValueKind {
+        TEXT,
+        BOOLEAN,
+        THEME,
+        LANGUAGE
+    }
+
+    /**
+     * One changed semantic value.
+     */
+    public static final class Entry {
+
+        private final String labelKey;
+        private final String changeKey;
+        private final String before;
+        private final String after;
+        private final ValueKind kind;
+
+        /**
+         * @param labelKey  i18n key of the item name.
+         * @param changeKey optional i18n key that wraps the label, or null.
+         * @param before    canonical before value.
+         * @param after     canonical after value.
+         * @param kind      display value kind.
+         */
+        public Entry(String labelKey, String changeKey, String before, String after,
+                     ValueKind kind) {
+            this.labelKey = labelKey;
+            this.changeKey = changeKey;
+            this.before = before;
+            this.after = after;
+            this.kind = kind;
+        }
+
+        /** @return i18n key of the item name. */
+        public String getLabelKey() {
+            return this.labelKey;
+        }
+
+        /** @return optional wrapper key, or {@code null}. */
+        public String getChangeKey() {
+            return this.changeKey;
+        }
+
+        /** @return canonical before value. */
+        public String getBefore() {
+            return this.before;
+        }
+
+        /** @return canonical after value. */
+        public String getAfter() {
+            return this.after;
+        }
+
+        /** @return value display kind. */
+        public ValueKind getKind() {
+            return this.kind;
+        }
+    }
+
+    private final List<Entry> entries;
+
+    private PhiProfileDiff(List<Entry> entries) {
+        this.entries = Collections.unmodifiableList(new ArrayList<Entry>(entries));
+    }
+
+    /**
+     * Computes the difference from the current complete snapshot to a candidate snapshot.
+     *
+     * @param before the current snapshot.
+     * @param after  the candidate snapshot.
+     * @return an immutable ordered diff.
+     */
+    public static PhiProfileDiff between(PhiProfileSnapshot before, PhiProfileSnapshot after) {
+        List<Entry> entries = new ArrayList<Entry>();
+        if (before == null || after == null) {
+            return new PhiProfileDiff(entries);
+        }
+
+        if (before.getSettings().getTheme() != after.getSettings().getTheme()) {
+            entries.add(new Entry("settings.theme.title", null,
+                    before.getSettings().getTheme().getId(),
+                    after.getSettings().getTheme().getId(), ValueKind.THEME));
+        }
+        if (before.getSettings().getLanguage() != after.getSettings().getLanguage()) {
+            entries.add(new Entry("settings.language.title", null,
+                    before.getSettings().getLanguage().getId(),
+                    after.getSettings().getLanguage().getId(), ValueKind.LANGUAGE));
+        }
+        if (before.getSettings().isHudRoundedCorners()
+                != after.getSettings().isHudRoundedCorners()) {
+            entries.add(new Entry("settings.hud_rounded.title", null,
+                    Boolean.toString(before.getSettings().isHudRoundedCorners()),
+                    Boolean.toString(after.getSettings().isHudRoundedCorners()),
+                    ValueKind.BOOLEAN));
+        }
+
+        TreeSet<String> moduleIds = new TreeSet<String>();
+        moduleIds.addAll(before.getModules().keySet());
+        moduleIds.addAll(after.getModules().keySet());
+        for (String moduleId : moduleIds) {
+            PhiProfileSnapshot.ModuleState left = before.getModule(moduleId);
+            PhiProfileSnapshot.ModuleState right = after.getModule(moduleId);
+            if (left == null || right == null) {
+                continue;
+            }
+            String moduleLabel = "module." + moduleId + ".name";
+            if (left.isEnabled() != right.isEnabled()) {
+                entries.add(new Entry(moduleLabel, "profile.diff.module_enabled",
+                        Boolean.toString(left.isEnabled()), Boolean.toString(right.isEnabled()),
+                        ValueKind.BOOLEAN));
+            }
+
+            TreeSet<String> settingKeys = new TreeSet<String>();
+            settingKeys.addAll(left.getSettings().keySet());
+            settingKeys.addAll(right.getSettings().keySet());
+            for (String settingKey : settingKeys) {
+                String oldValue = left.getSettings().get(settingKey);
+                String newValue = right.getSettings().get(settingKey);
+                if (oldValue != null && newValue != null && !oldValue.equals(newValue)) {
+                    entries.add(new Entry("setting." + moduleId + "." + settingKey + ".name",
+                            null, oldValue, newValue, valueKind(oldValue, newValue)));
+                }
+            }
+
+            addPlacementDiff(entries, moduleId, moduleLabel, left.getPlacement(),
+                    right.getPlacement());
+        }
+
+        return new PhiProfileDiff(entries);
+    }
+
+    private static void addPlacementDiff(List<Entry> entries, String moduleId, String moduleLabel,
+                                         PhiProfileSnapshot.Placement left,
+                                         PhiProfileSnapshot.Placement right) {
+        if (left == null || right == null) {
+            return;
+        }
+        if (Float.compare(left.getCenterX(), right.getCenterX()) != 0) {
+            entries.add(new Entry(moduleLabel, "profile.diff.hud_center_x",
+                    formatFloat(left.getCenterX()), formatFloat(right.getCenterX()),
+                    ValueKind.TEXT));
+        }
+        if (Float.compare(left.getCenterY(), right.getCenterY()) != 0) {
+            entries.add(new Entry(moduleLabel, "profile.diff.hud_center_y",
+                    formatFloat(left.getCenterY()), formatFloat(right.getCenterY()),
+                    ValueKind.TEXT));
+        }
+        if (Float.compare(left.getScale(), right.getScale()) != 0) {
+            entries.add(new Entry(moduleLabel, "profile.diff.hud_scale",
+                    formatFloat(left.getScale()), formatFloat(right.getScale()),
+                    ValueKind.TEXT));
+        }
+    }
+
+    private static ValueKind valueKind(String before, String after) {
+        return ("true".equals(before) || "false".equals(before))
+                && ("true".equals(after) || "false".equals(after))
+                ? ValueKind.BOOLEAN : ValueKind.TEXT;
+    }
+
+    private static String formatFloat(float value) {
+        return String.format(Locale.ROOT, "%.3f", Float.valueOf(value));
+    }
+
+    /** @return immutable ordered entries. */
+    public List<Entry> getEntries() {
+        return this.entries;
+    }
+
+    /** @return true when no semantic value differs. */
+    public boolean isEmpty() {
+        return this.entries.isEmpty();
+    }
+}

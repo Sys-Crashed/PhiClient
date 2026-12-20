@@ -1,5 +1,6 @@
 package org.dpdns.syscrashed.phiclient.management.settings;
 
+import java.io.File;
 import java.util.Objects;
 
 import org.dpdns.syscrashed.phiclient.PhiLifecycle;
@@ -226,6 +227,13 @@ public final class PhiUserSettings implements PhiLifecycle {
      */
     public boolean persistTheme() {
         return this.themeConfig.save(theme());
+    }
+
+    /**
+     * @return the authoritative settings file used by isolated Profile rollback checks.
+     */
+    public File getThemeConfigFile() {
+        return this.themeConfig.getConfigFile();
     }
 
     /**

@@ -1,5 +1,6 @@
 package org.dpdns.syscrashed.phiclient.management.module;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -425,6 +426,13 @@ public final class PhiModuleManager implements PhiLifecycle {
         }
         refreshSnapshot();
         return this.config.save(this.snapshot);
+    }
+
+    /**
+     * @return the module configuration file, used by isolated Profile transaction checks.
+     */
+    public File getConfigFile() {
+        return this.config.getConfigFile();
     }
 
     /**
