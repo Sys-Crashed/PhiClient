@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.dpdns.syscrashed.phiclient.gui.component.PhiIconButton;
+import org.dpdns.syscrashed.phiclient.gui.component.PhiToggle;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
@@ -47,7 +48,7 @@ public final class ModuleSettingsView {
     private final PhiScrollState scrollState = new PhiScrollState();
     private final PhiModuleManager moduleManager;
     private final PhiToast toast;
-    private final ModulePowerButton headerPower = new ModulePowerButton();
+    private final PhiToggle headerPower = new PhiToggle(0.0F, 0.0F, 0.0F, 0.0F, false);
 
     private PhiIconButton backButton;
     private ModuleResetButton resetButton;
@@ -68,9 +69,9 @@ public final class ModuleSettingsView {
         }
         this.moduleManager = moduleManager;
         this.toast = toast;
-        this.headerPower.setActionListener(new ModulePowerButton.ActionListener() {
+        this.headerPower.setOnToggled(new PhiToggle.Listener() {
             @Override
-            public void onToggleRequested() {
+            public void onToggled(boolean value) {
                 ModuleSettingsView.this.toggleModuleEnabled();
             }
         });
@@ -158,7 +159,7 @@ public final class ModuleSettingsView {
             this.resetButton.draw(nvg, mouseX, mouseY, partialTicks);
         }
 
-        this.headerPower.setEnabled(this.module.isEnabled());
+        this.headerPower.setValue(this.module.isEnabled());
         this.headerPower.draw(nvg, mouseX, mouseY, partialTicks);
         drawRows(nvg, mouseX, mouseY, partialTicks);
     }
@@ -265,8 +266,10 @@ public final class ModuleSettingsView {
             }
         });
 
-        this.headerPower.configure(this.geometry.powerX(), this.geometry.powerY(),
-                this.geometry.powerWidth(), this.geometry.powerHeight());
+        this.headerPower.setX(this.geometry.powerX());
+        this.headerPower.setY(this.geometry.powerY());
+        this.headerPower.setWidth(this.geometry.powerWidth());
+        this.headerPower.setHeight(this.geometry.powerHeight());
     }
 
     private void rebuildRows() {
@@ -361,7 +364,7 @@ public final class ModuleSettingsView {
             row.syncState();
         }
         if (this.module != null) {
-            this.headerPower.setEnabled(this.module.isEnabled());
+            this.headerPower.setValue(this.module.isEnabled());
         }
     }
 
@@ -417,7 +420,7 @@ public final class ModuleSettingsView {
 
         boolean requested = !this.module.isEnabled();
         boolean applied = this.moduleManager.setEnabled(this.module, requested);
-        this.headerPower.setEnabled(this.module.isEnabled());
+        this.headerPower.setValue(this.module.isEnabled());
 
         if (!applied && this.module.isEnabled() != requested) {
             showFailure("modules.toggle.failed.title", "modules.toggle.failed.message",

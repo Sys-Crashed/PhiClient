@@ -27,9 +27,6 @@ import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
  */
 public class SettingsCategory extends PhiCategory {
 
-    /** Width of the theme switch. */
-    private static final float TOGGLE_WIDTH = 38.0F;
-
     /** Height of the theme switch. */
     private static final float TOGGLE_HEIGHT = 20.0F;
 
@@ -80,7 +77,7 @@ public class SettingsCategory extends PhiCategory {
         float uiScale = layout.getUiScale();
         float spacing = PhiMetrics.CARD_SPACING * uiScale;
         float top = layout.getHubY() + layout.getPadding();
-        float toggleWidth = TOGGLE_WIDTH * uiScale;
+        float toggleWidth = PhiToggle.recommendedWidth(TOGGLE_HEIGHT) * uiScale;
         float toggleHeight = TOGGLE_HEIGHT * uiScale;
 
         this.themeToggle.setValue(PhiTheme.isLight());

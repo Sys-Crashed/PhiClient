@@ -1,5 +1,6 @@
 package org.dpdns.syscrashed.phiclient.gui.screen.category.modules;
 
+import org.dpdns.syscrashed.phiclient.gui.component.PhiToggle;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
@@ -34,9 +35,6 @@ public final class ModuleSettingsLayout {
 
     /** Gap between the module icon and the title column in design pixels. */
     private static final float ICON_TEXT_GAP = 10.0F;
-
-    /** Width of the header module switch in design pixels. */
-    private static final float POWER_WIDTH = 46.0F;
 
     /** Height of the header module switch in design pixels. */
     private static final float POWER_HEIGHT = 22.0F;
@@ -144,8 +142,8 @@ public final class ModuleSettingsLayout {
 
         this.textX = this.iconCenterX + this.iconSize * 0.5F + ICON_TEXT_GAP * scale;
 
-        this.powerWidth = POWER_WIDTH * scale;
         this.powerHeight = POWER_HEIGHT * scale;
+        this.powerWidth = PhiToggle.recommendedWidth(POWER_HEIGHT) * scale;
         this.powerX = headerContentRight - this.powerWidth;
         this.powerY = this.headerY + (this.headerHeight - this.powerHeight) * 0.5F;
 

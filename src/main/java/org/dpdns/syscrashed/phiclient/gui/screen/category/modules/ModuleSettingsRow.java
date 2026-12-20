@@ -1,6 +1,7 @@
 package org.dpdns.syscrashed.phiclient.gui.screen.category.modules;
 
 import org.dpdns.syscrashed.phiclient.gui.component.PhiComponent;
+import org.dpdns.syscrashed.phiclient.gui.component.PhiToggle;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
@@ -16,7 +17,7 @@ import org.dpdns.syscrashed.phiclient.management.module.setting.PhiBooleanSettin
  * (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category.modules}).
  *
  * <p>The row presents the localized setting name and description on the left and the shared
- * Soar-style checkbox switch on the right. The row never mutates the setting itself: its listener
+ * two-tile switch on the right. The row never mutates the setting itself: its listener
  * routes every toggle through {@code PhiModuleManager}, and {@link #syncState()} reflects the
  * authoritative value back into the control.</p>
  */
@@ -33,7 +34,6 @@ public final class ModuleSettingsRow extends PhiComponent {
 
     private static final float PADDING = 14.0F;
     private static final float TEXT_GAP = 12.0F;
-    private static final float SWITCH_WIDTH = 46.0F;
     private static final float SWITCH_HEIGHT = 22.0F;
 
     private final PhiBooleanSetting setting;
@@ -42,7 +42,7 @@ public final class ModuleSettingsRow extends PhiComponent {
     private final float uiScale;
     private final float cornerRadius;
     private final PhiSheen sheen = new PhiSheen();
-    private final ModulePowerButton toggle = new ModulePowerButton();
+    private final PhiToggle toggle = new PhiToggle(0.0F, 0.0F, 0.0F, 0.0F, false);
 
     private Listener listener;
 
@@ -66,9 +66,9 @@ public final class ModuleSettingsRow extends PhiComponent {
                 + ".description";
         this.uiScale = uiScale;
         this.cornerRadius = cornerRadius;
-        this.toggle.setActionListener(new ModulePowerButton.ActionListener() {
+        this.toggle.setOnToggled(new PhiToggle.Listener() {
             @Override
-            public void onToggleRequested() {
+            public void onToggled(boolean value) {
                 if (ModuleSettingsRow.this.listener != null) {
                     ModuleSettingsRow.this.listener.onToggleRequested(ModuleSettingsRow.this);
                 }
@@ -94,7 +94,7 @@ public final class ModuleSettingsRow extends PhiComponent {
      * Copies the authoritative setting value into the switch without notifying the listener.
      */
     public void syncState() {
-        this.toggle.setEnabled(this.setting.getValue().booleanValue());
+        this.toggle.setValue(this.setting.getValue().booleanValue());
     }
 
     /** Clears hover feedback when the row leaves the visible scroll viewport. */
@@ -146,10 +146,13 @@ public final class ModuleSettingsRow extends PhiComponent {
 
     private void positionToggle() {
         float padding = PADDING * this.uiScale;
-        float toggleWidth = SWITCH_WIDTH * this.uiScale;
+        float toggleWidth = PhiToggle.recommendedWidth(SWITCH_HEIGHT) * this.uiScale;
         float toggleHeight = SWITCH_HEIGHT * this.uiScale;
         float toggleX = PhiSkew.contentRight(this.x, this.width, padding) - toggleWidth;
         float toggleY = this.y + (this.height - toggleHeight) * 0.5F;
-        this.toggle.configure(toggleX, toggleY, toggleWidth, toggleHeight);
+        this.toggle.setX(toggleX);
+        this.toggle.setY(toggleY);
+        this.toggle.setWidth(toggleWidth);
+        this.toggle.setHeight(toggleHeight);
     }
 }

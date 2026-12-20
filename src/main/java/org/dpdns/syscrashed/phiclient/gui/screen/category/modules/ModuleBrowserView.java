@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.List;
 
 import org.dpdns.syscrashed.phiclient.gui.component.PhiSearchField;
+import org.dpdns.syscrashed.phiclient.gui.component.PhiToggle;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
@@ -26,7 +27,7 @@ import org.lwjgl.nanovg.NanoVG;
  * <p>The view owns the searchable and filterable left dial and the right preview shape. The
  * preview shows the selected module's artwork in the centre of a 16:9 parallelogram; changing the
  * selection slides the old artwork out and brings the next one in along the scroll direction,
- * matching the vertical cover carousel of Phigros. The Soar-style checkbox switch sits at the
+ * matching the vertical cover carousel of Phigros. The shared two-tile switch sits at the
  * lower-right corner of the whole page; the settings gear reports to the parent category, which
  * coordinates the non-modal settings subpage.</p>
  */
@@ -47,7 +48,7 @@ public final class ModuleBrowserView {
     private final ModuleBrowserLayout geometry = new ModuleBrowserLayout();
     private final ModuleBrowserList list = new ModuleBrowserList();
     private final ModuleCategoryBar filterBar = new ModuleCategoryBar();
-    private final ModulePowerButton powerButton = new ModulePowerButton();
+    private final PhiToggle powerButton = new PhiToggle(0.0F, 0.0F, 0.0F, 0.0F, false);
     private final PhiSearchField searchField = new PhiSearchField(0.0F, 0.0F, 0.0F, 0.0F, 1.0F);
     private final PhiModuleManager moduleManager;
     private final PhiToast toast;
@@ -80,9 +81,9 @@ public final class ModuleBrowserView {
         }
         this.moduleManager = moduleManager;
         this.toast = toast;
-        this.powerButton.setActionListener(new ModulePowerButton.ActionListener() {
+        this.powerButton.setOnToggled(new PhiToggle.Listener() {
             @Override
-            public void onToggleRequested() {
+            public void onToggled(boolean value) {
                 ModuleBrowserView.this.toggleSelectedModule();
             }
         });
@@ -141,8 +142,10 @@ public final class ModuleBrowserView {
         this.filterBar.configure(this.geometry.filterX(), this.geometry.filterY(),
                 this.geometry.filterWidth(), this.geometry.filterHeight(), this.geometry.uiScale());
         this.filterBar.setOptions(categories, this.selectedCategory);
-        this.powerButton.configure(this.geometry.powerButtonX(), this.geometry.powerButtonY(),
-                this.geometry.powerButtonWidth(), this.geometry.powerButtonHeight());
+        this.powerButton.setX(this.geometry.powerButtonX());
+        this.powerButton.setY(this.geometry.powerButtonY());
+        this.powerButton.setWidth(this.geometry.powerButtonWidth());
+        this.powerButton.setHeight(this.geometry.powerButtonHeight());
 
         this.applyFilters();
     }
@@ -165,7 +168,7 @@ public final class ModuleBrowserView {
 
         PhiModule selected = this.list.getSelectedModule();
         if (selected != null) {
-            this.powerButton.setEnabled(selected.isEnabled());
+            this.powerButton.setValue(selected.isEnabled());
             this.powerButton.draw(nvg, mouseX, mouseY, partialTicks);
         }
     }
@@ -326,7 +329,7 @@ public final class ModuleBrowserView {
 
         boolean requested = !selected.isEnabled();
         boolean applied = this.moduleManager.setEnabled(selected, requested);
-        this.powerButton.setEnabled(selected.isEnabled());
+        this.powerButton.setValue(selected.isEnabled());
 
         if (!applied && selected.isEnabled() != requested && this.toast != null) {
             this.toast.show(PhiI18n.get("modules.toggle.failed.title"),

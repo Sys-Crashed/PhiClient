@@ -1,5 +1,6 @@
 package org.dpdns.syscrashed.phiclient.gui.screen.category.modules;
 
+import org.dpdns.syscrashed.phiclient.gui.component.PhiToggle;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
@@ -47,9 +48,6 @@ public final class ModuleBrowserLayout {
 
     /** Inset between the page content corner and the power button in design pixels. */
     private static final float PAGE_BUTTON_INSET = 18.0F;
-
-    /** Width of the power button in design pixels. */
-    private static final float POWER_BUTTON_WIDTH = 88.0F;
 
     /** Height of the power button in design pixels. */
     private static final float POWER_BUTTON_HEIGHT = 42.0F;
@@ -123,8 +121,8 @@ public final class ModuleBrowserLayout {
 
         float pageRight = layout.getRightEdgeXAt(contentBottom) - padding;
         float pageButtonInset = PAGE_BUTTON_INSET * scale;
-        this.powerButtonWidth = POWER_BUTTON_WIDTH * scale;
         this.powerButtonHeight = POWER_BUTTON_HEIGHT * scale;
+        this.powerButtonWidth = PhiToggle.recommendedWidth(POWER_BUTTON_HEIGHT) * scale;
         this.powerButtonX = pageRight - pageButtonInset
                 - this.powerButtonWidth;
         this.powerButtonY = contentBottom - pageButtonInset
