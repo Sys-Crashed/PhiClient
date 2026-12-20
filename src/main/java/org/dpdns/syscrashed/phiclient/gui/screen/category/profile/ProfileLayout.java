@@ -14,19 +14,19 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 public final class ProfileLayout {
 
     private static final float PADDING = 18.0F;
-    private static final float HEADER_HEIGHT = 58.0F;
+    private static final float HEADER_HEIGHT = 54.0F;
     private static final float HEADER_PADDING = 12.0F;
     private static final float BACK_BUTTON_SIZE = 34.0F;
     private static final float HEADER_ICON_SIZE = 28.0F;
     private static final float BACK_ICON_GAP = 16.0F;
     private static final float ICON_TEXT_GAP = 10.0F;
-    private static final float SECTION_GAP = 10.0F;
-    private static final float ACTION_HEIGHT = 30.0F;
-    private static final float ROW_HEIGHT = 74.0F;
-    private static final float ROW_GAP = 10.0F;
-    private static final float ISSUE_HEIGHT = 46.0F;
-    private static final float DIFF_ROW_HEIGHT = 42.0F;
-    private static final float DIFF_ROW_GAP = 6.0F;
+    private static final float SECTION_GAP = 8.0F;
+    private static final float ACTION_HEIGHT = 28.0F;
+    private static final float ROW_HEIGHT = 64.0F;
+    private static final float ROW_GAP = 8.0F;
+    private static final float ISSUE_HEIGHT = 42.0F;
+    private static final float DIFF_ROW_HEIGHT = 38.0F;
+    private static final float DIFF_ROW_GAP = 5.0F;
     private static final float FORM_LABEL_HEIGHT = 17.0F;
     private static final float FORM_FIELD_HEIGHT = 34.0F;
     private static final float ROW_ACTION_HEIGHT = 24.0F;
@@ -196,6 +196,11 @@ public final class ProfileLayout {
     /** @return top y of the list-page action row. */
     public float actionY() {
         return this.actionY;
+    }
+
+    /** @return top y of a subpage body below the header. */
+    public float bodyTop() {
+        return this.headerY + this.headerHeight + SECTION_GAP * this.uiScale;
     }
 
     /** @return height of the list-page action row. */

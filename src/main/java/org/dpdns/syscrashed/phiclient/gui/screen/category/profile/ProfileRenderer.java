@@ -29,6 +29,21 @@ public final class ProfileRenderer {
     }
 
     /**
+     * Centers one content block vertically inside a container and clamps an overflowing block to
+     * the top edge.
+     *
+     * @param containerTop    top of the container.
+     * @param containerHeight height of the container.
+     * @param contentHeight   height of the centered block.
+     * @return the top of the centered block.
+     */
+    public static float centeredTop(float containerTop, float containerHeight,
+                                    float contentHeight) {
+        return containerTop + Math.max(0.0F,
+                (containerHeight - contentHeight) * 0.5F);
+    }
+
+    /**
      * Draws the category header and optional back button.
      *
      * @param nvg           NanoVG manager.
@@ -97,8 +112,10 @@ public final class ProfileRenderer {
         float contentLeft = PhiSkew.contentLeft(rowX, height, padding);
         float fontSize = ROW_TITLE_SIZE * scale;
         float bodySize = ROW_BODY_SIZE * scale;
-        float titleY = rowY + padding * 0.72F;
-        float bodyY = titleY + fontSize * 1.42F;
+        float textGap = 4.0F * scale;
+        float blockHeight = fontSize + textGap + bodySize;
+        float titleY = centeredTop(rowY, height, blockHeight);
+        float bodyY = titleY + fontSize + textGap;
 
         String statusKey = status == PhiProfileManager.ProfileStatus.ACTIVE
                 ? "profile.status.active"
@@ -116,7 +133,8 @@ public final class ProfileRenderer {
         if (statusKey != null) {
             int statusColor = status == PhiProfileManager.ProfileStatus.ACTIVE
                     ? PhiTheme.accent() : PhiTheme.textSecondary();
-            nvg.drawTextAligned(PhiI18n.get(statusKey), textRight, titleY,
+            float statusY = titleY + (fontSize - bodySize) * 0.5F;
+            nvg.drawTextAligned(PhiI18n.get(statusKey), textRight, statusY,
                     org.lwjgl.nanovg.NanoVG.NVG_ALIGN_RIGHT
                             | org.lwjgl.nanovg.NanoVG.NVG_ALIGN_TOP,
                     statusColor, bodySize, Fonts.REGULAR);
@@ -177,11 +195,13 @@ public final class ProfileRenderer {
         float width = Math.max(0.0F, contentRight - contentLeft);
         float titleSize = 12.0F * scale;
         float bodySize = 10.5F * scale;
-        float titleY = rowY + 7.0F * scale;
+        float gap = 2.0F * scale;
+        float blockHeight = titleSize + gap + bodySize;
+        float titleY = centeredTop(rowY, height, blockHeight);
         FittedText.draw(nvg, fileName, contentLeft, titleY, width,
                 PhiTheme.textPrimary(), titleSize, Fonts.REGULAR);
         FittedText.draw(nvg, PhiI18n.get(errorKey), contentLeft,
-                titleY + titleSize + 3.0F * scale, width,
+                titleY + titleSize + gap, width,
                 PhiTheme.danger(), bodySize, Fonts.REGULAR);
     }
 
@@ -210,12 +230,45 @@ public final class ProfileRenderer {
         float widthText = Math.max(0.0F, contentRight - contentLeft);
         float titleSize = 15.0F * scale;
         float bodySize = 12.0F * scale;
-        float titleY = top + 12.0F * scale;
+        float gap = 4.0F * scale;
+        boolean hasMessage = message != null && !message.isEmpty();
+        float blockHeight = titleSize + (hasMessage ? gap + bodySize : 0.0F);
+        float titleY = centeredTop(top, height, blockHeight);
         FittedText.draw(nvg, title, contentLeft, titleY, widthText,
                 PhiTheme.textPrimary(), titleSize, Fonts.REGULAR);
-        FittedText.draw(nvg, message, contentLeft, titleY + titleSize * 1.55F, widthText,
-                danger ? PhiTheme.danger() : PhiTheme.textSecondary(),
-                bodySize, Fonts.REGULAR);
+        if (hasMessage) {
+            FittedText.draw(nvg, message, contentLeft, titleY + titleSize + gap,
+                    widthText, danger ? PhiTheme.danger() : PhiTheme.textSecondary(),
+                    bodySize, Fonts.REGULAR);
+        }
+    }
+
+    /**
+     * Draws a static text field used only while an outgoing form page slides away.
+     *
+     * @param nvg         NanoVG manager.
+     * @param layout      Profile geometry.
+     * @param x           bounding left.
+     * @param y           bounding top.
+     * @param width       bounding width.
+     * @param height      bounding height.
+     * @param text        current text.
+     * @param placeholder placeholder text.
+     */
+    public static void drawStaticField(NanoVGManager nvg, ProfileLayout layout,
+                                       float x, float y, float width, float height,
+                                       String text, String placeholder) {
+        nvg.drawSkewRect(x, y, width, height, height * 0.34F, PhiTheme.level3());
+        float padding = height * 0.28F;
+        float contentLeft = PhiSkew.contentLeft(x, height, padding);
+        float contentRight = PhiSkew.contentRight(x, width, padding);
+        float fontSize = Math.min(13.0F * layout.uiScale(), height * 0.46F);
+        boolean empty = text == null || text.isEmpty();
+        String display = empty ? placeholder : text;
+        FittedText.draw(nvg, display, contentLeft, y + (height - fontSize) * 0.5F,
+                Math.max(0.0F, contentRight - contentLeft),
+                empty ? PhiTheme.textSecondary() : PhiTheme.textPrimary(),
+                fontSize, Fonts.REGULAR);
     }
 
     /**

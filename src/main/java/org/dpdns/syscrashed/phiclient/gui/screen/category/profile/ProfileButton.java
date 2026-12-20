@@ -5,9 +5,9 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
-import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
+import org.lwjgl.nanovg.NanoVG;
 
 /**
  * Skewed text button used by the Profile category (package
@@ -89,8 +89,13 @@ public final class ProfileButton extends PhiComponent {
 
         int base = this.style == Style.PRIMARY ? PhiTheme.level4() : PhiTheme.level3();
         int hover = this.style == Style.PRIMARY ? PhiTheme.level5() : PhiTheme.level4();
-        nvg.drawSkewRect(this.x, this.y, this.width, this.height,
-                this.height * 0.34F, PhiTheme.mix(base, hover, progress));
+        float pressScale = this.enabled ? getPressScale() : 1.0F;
+        float drawWidth = this.width * pressScale;
+        float drawHeight = this.height * pressScale;
+        float drawX = this.x + (this.width - drawWidth) * 0.5F;
+        float drawY = this.y + (this.height - drawHeight) * 0.5F;
+        nvg.drawSkewRect(drawX, drawY, drawWidth, drawHeight,
+                drawHeight * 0.34F, PhiTheme.mix(base, hover, progress));
         if (this.enabled) {
             this.sheen.drawSkew(nvg, this.x, this.y, this.width, this.height,
                     this.height * 0.34F, progress, PhiTheme.sheen());
@@ -111,8 +116,12 @@ public final class ProfileButton extends PhiComponent {
         } else {
             color = PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), progress);
         }
-        FittedText.draw(nvg, PhiI18n.get(this.labelKey), contentLeft, textY,
-                Math.max(0.0F, contentRight - contentLeft), color, fontSize, Fonts.REGULAR);
+        float contentWidth = Math.max(0.0F, contentRight - contentLeft);
+        String fitted = nvg.limitText(PhiI18n.get(this.labelKey), fontSize,
+                Fonts.REGULAR, contentWidth);
+        nvg.drawTextAligned(fitted, (contentLeft + contentRight) * 0.5F, textY,
+                NanoVG.NVG_ALIGN_CENTER | NanoVG.NVG_ALIGN_TOP,
+                color, fontSize, Fonts.REGULAR);
     }
 
     @Override
@@ -121,6 +130,7 @@ public final class ProfileButton extends PhiComponent {
                 || !isInside(mouseX, mouseY)) {
             return;
         }
+        beginPress();
         this.sheen.restart();
         this.listener.onClicked();
     }
