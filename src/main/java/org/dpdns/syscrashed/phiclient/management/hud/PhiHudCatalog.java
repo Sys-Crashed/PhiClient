@@ -13,28 +13,15 @@ import org.dpdns.syscrashed.phiclient.management.module.impl.KeyStrokeModule;
  * {@code org.dpdns.syscrashed.phiclient.management.hud}).
  *
  * <p>The catalog is the single explicit association between stable HUD identifiers and built-in
- * modules, shapes and baseline visual scales. Its order is also the stable draw order shared by
- * the real overlay and the HUD editor. The baseline scale is baked into the element's 100 percent
- * presentation so user scale {@code 1.0} always means the element's agreed default size.</p>
+ * modules and shapes. Its order is also the stable draw order shared by the real overlay and the
+ * HUD editor.</p>
  */
 public final class PhiHudCatalog {
 
-    /** Baseline visual multiplier of the FPS HUD at user scale {@code 1.0}. */
-    public static final float FPS_BASE_SCALE = 1.2F;
-
-    /** Baseline visual multiplier of the CPS HUD at user scale {@code 1.0}. */
-    public static final float CPS_BASE_SCALE = 1.2F;
-
-    /** Baseline visual multiplier of the KeyStroke HUD at user scale {@code 1.0}. */
-    public static final float KEYSTROKE_BASE_SCALE = 1.5F;
-
     private static final List<Entry> ENTRIES = Collections.unmodifiableList(Arrays.asList(
-            new Entry(FpsModule.ID, FpsModule.ID, PhiHudShape.SKEWED,
-                    FPS_BASE_SCALE, 0.08F, 0.08F),
-            new Entry(CpsModule.ID, CpsModule.ID, PhiHudShape.SKEWED,
-                    CPS_BASE_SCALE, 0.92F, 0.08F),
+            new Entry(FpsModule.ID, FpsModule.ID, PhiHudShape.SKEWED, 0.08F, 0.08F),
+            new Entry(CpsModule.ID, CpsModule.ID, PhiHudShape.SKEWED, 0.92F, 0.08F),
             new Entry(KeyStrokeModule.ID, KeyStrokeModule.ID, PhiHudShape.RECTANGLE,
-                    KEYSTROKE_BASE_SCALE,
                     0.10F, 0.86F)
     ));
 
@@ -92,16 +79,14 @@ public final class PhiHudCatalog {
         private final String id;
         private final String moduleId;
         private final PhiHudShape shape;
-        private final float baseScale;
         private final float defaultCenterX;
         private final float defaultCenterY;
 
-        private Entry(String id, String moduleId, PhiHudShape shape, float baseScale,
-                float defaultCenterX, float defaultCenterY) {
+        private Entry(String id, String moduleId, PhiHudShape shape, float defaultCenterX,
+                float defaultCenterY) {
             this.id = id;
             this.moduleId = moduleId;
             this.shape = shape;
-            this.baseScale = baseScale;
             this.defaultCenterX = defaultCenterX;
             this.defaultCenterY = defaultCenterY;
         }
@@ -125,14 +110,6 @@ public final class PhiHudCatalog {
          */
         public PhiHudShape getShape() {
             return this.shape;
-        }
-
-        /**
-         * @return the baseline visual multiplier baked into this element's {@code 100 percent}
-         *         size.
-         */
-        public float getBaseScale() {
-            return this.baseScale;
         }
 
         /**

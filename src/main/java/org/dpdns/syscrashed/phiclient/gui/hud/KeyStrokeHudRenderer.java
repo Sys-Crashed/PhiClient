@@ -26,7 +26,6 @@ public final class KeyStrokeHudRenderer implements PhiHudRenderer {
     private static final float PRESS_ANIMATION_SPEED = 16.0F;
 
     private final KeyStrokeModule module;
-    private final float baseScale;
     private final PhiMotionValue forwardPress = new PhiMotionValue();
     private final PhiMotionValue leftPress = new PhiMotionValue();
     private final PhiMotionValue backPress = new PhiMotionValue();
@@ -53,17 +52,12 @@ public final class KeyStrokeHudRenderer implements PhiHudRenderer {
 
     /**
      * @param module the KeyStroke module supplying the space-bar setting.
-     * @param baseScale the baseline visual multiplier applied at user scale {@code 1.0}.
      */
-    public KeyStrokeHudRenderer(KeyStrokeModule module, float baseScale) {
+    public KeyStrokeHudRenderer(KeyStrokeModule module) {
         if (module == null) {
             throw new IllegalArgumentException("KeyStroke module must not be null.");
         }
-        if (!isPositiveFinite(baseScale)) {
-            throw new IllegalArgumentException("KeyStroke base scale must be positive and finite.");
-        }
         this.module = module;
-        this.baseScale = baseScale;
     }
 
     @Override
@@ -74,15 +68,14 @@ public final class KeyStrokeHudRenderer implements PhiHudRenderer {
     @Override
     public Size measure(NanoVGManager nvg, boolean preview) {
         this.refreshGeometry(nvg);
-        return new Size(this.geometryWidth * this.baseScale,
-                this.geometryHeight * this.baseScale);
+        return new Size(this.geometryWidth, this.geometryHeight);
     }
 
     @Override
     public void draw(NanoVGManager nvg, float x, float y, float width, float height,
             float scale, PhiHudRenderContext context) {
         this.refreshGeometry(nvg);
-        float drawScale = scale * this.baseScale;
+        float drawScale = scale;
 
         boolean readPressedState = context != null
                 && !context.isPreview()
@@ -228,11 +221,6 @@ public final class KeyStrokeHudRenderer implements PhiHudRenderer {
     private static boolean isDown(KeyBinding binding) {
         return binding != null && binding.isKeyDown();
     }
-
-    private static boolean isPositiveFinite(float value) {
-        return !Float.isNaN(value) && !Float.isInfinite(value) && value > 0.0F;
-    }
-
     /**
      * Intrinsic two-row KeyStroke grid metrics.
      */

@@ -17,7 +17,6 @@ import net.minecraft.client.Minecraft;
 public final class FpsHudRenderer implements PhiHudRenderer {
 
     private final FpsModule module;
-    private final float baseScale;
 
     private String cachedText;
     private int cachedFps = Integer.MIN_VALUE;
@@ -26,17 +25,12 @@ public final class FpsHudRenderer implements PhiHudRenderer {
 
     /**
      * @param module the FPS module supplying the label setting.
-     * @param baseScale the baseline visual multiplier applied at user scale {@code 1.0}.
      */
-    public FpsHudRenderer(FpsModule module, float baseScale) {
+    public FpsHudRenderer(FpsModule module) {
         if (module == null) {
             throw new IllegalArgumentException("FPS module must not be null.");
         }
-        if (!isPositiveFinite(baseScale)) {
-            throw new IllegalArgumentException("FPS base scale must be positive and finite.");
-        }
         this.module = module;
-        this.baseScale = baseScale;
     }
 
     @Override
@@ -47,15 +41,14 @@ public final class FpsHudRenderer implements PhiHudRenderer {
     @Override
     public Size measure(NanoVGManager nvg, boolean preview) {
         this.refreshText();
-        return new Size(PhiHudStyle.panelWidth(nvg, this.cachedText) * this.baseScale,
-                PhiHudStyle.PANEL_HEIGHT * this.baseScale);
+        return new Size(PhiHudStyle.panelWidth(nvg, this.cachedText), PhiHudStyle.PANEL_HEIGHT);
     }
 
     @Override
     public void draw(NanoVGManager nvg, float x, float y, float width, float height,
             float scale, PhiHudRenderContext context) {
         this.refreshText();
-        PhiHudStyle.drawTextPanel(nvg, x, y, width, height, scale * this.baseScale, context,
+        PhiHudStyle.drawTextPanel(nvg, x, y, width, height, scale, context,
                 this.cachedText);
     }
 
@@ -76,9 +69,5 @@ public final class FpsHudRenderer implements PhiHudRenderer {
         this.cachedFps = fps;
         this.cachedShowLabel = showLabel;
         this.cachedLanguage = language;
-    }
-
-    private static boolean isPositiveFinite(float value) {
-        return !Float.isNaN(value) && !Float.isInfinite(value) && value > 0.0F;
     }
 }

@@ -37,6 +37,10 @@ public final class PhiModuleManager implements PhiLifecycle {
     private static final String KEY_HUD_SCALE_SUFFIX = ".scale";
     private static final String KEY_HUD_ROUNDED_CORNERS = "hud.roundedCorners";
     private static final int LEGACY_HUD_SCALE_SCHEMA_VERSION = 1;
+    /** Schema-v1 persisted scale conversion only; never used by HUD rendering. */
+    private static final float LEGACY_PANEL_SCALE_DIVISOR = 1.2F;
+    /** Schema-v1 persisted scale conversion only; never used by HUD rendering. */
+    private static final float LEGACY_KEYSTROKE_SCALE_DIVISOR = 1.5F;
 
     private final EventManager eventManager;
     private final PhiModuleConfig config;
@@ -429,7 +433,7 @@ public final class PhiModuleManager implements PhiLifecycle {
             float legacyScale = decodeHudValue(this.snapshot.get(scaleKey),
                     PhiHudPlacement.DEFAULT_SCALE, PhiHudPlacement.MIN_SCALE,
                     PhiHudPlacement.MAX_SCALE, scaleKey);
-            float migrated = clamp(legacyScale / entry.getBaseScale(),
+            float migrated = clamp(legacyScale / legacyScaleDivisor(entry.getId()),
                     PhiHudPlacement.MIN_SCALE, PhiHudPlacement.MAX_SCALE);
             this.snapshot.put(scaleKey, Float.toString(migrated));
         }
@@ -437,6 +441,16 @@ public final class PhiModuleManager implements PhiLifecycle {
         this.config.save(this.snapshot);
         PhiLogger.info(LOG_PREFIX + "migrated HUD scales to schema "
                 + PhiModuleConfig.CURRENT_SCHEMA_VERSION + ".");
+    }
+
+    private static float legacyScaleDivisor(String hudId) {
+        if (FpsModule.ID.equals(hudId) || CpsModule.ID.equals(hudId)) {
+            return LEGACY_PANEL_SCALE_DIVISOR;
+        }
+        if (KeyStrokeModule.ID.equals(hudId)) {
+            return LEGACY_KEYSTROKE_SCALE_DIVISOR;
+        }
+        return 1.0F;
     }
 
     private void registerHudPlacements() {

@@ -5,7 +5,6 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NvgScope;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
-import org.dpdns.syscrashed.phiclient.management.hud.PhiHudCatalog;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudShape;
 import org.lwjgl.nanovg.NanoVG;
 
@@ -13,12 +12,12 @@ import org.lwjgl.nanovg.NanoVG;
  * Shared visual metrics and drawing helpers for built-in HUD elements (package
  * {@code org.dpdns.syscrashed.phiclient.gui.hud}).
  *
- * <p>Every HUD surface follows SoarClient's Vanilla treatment adapted to PhiClient's monochrome
- * themes: a flat translucent fill, a soft black halo, and no outline, gradient or blur. The fill is
- * black in the dark theme and white in the light theme. FPS and CPS use the global parallelogram
- * shape; KeyStroke uses axis-aligned rectangles. The Settings page can disable rounded corners
- * globally, in which case every HUD corner radius becomes zero. All geometry is expressed at scale
- * {@code 1.0} and multiplied by the placement scale at draw time.</p>
+ * <p>Every HUD surface uses a flat translucent fill, a soft black halo, and no outline, gradient
+ * or blur. The fill is black in the dark theme and white in the light theme. FPS and CPS use the
+ * global parallelogram shape; KeyStroke uses axis-aligned rectangles. The Settings page can
+ * disable rounded corners globally, in which case every HUD corner radius becomes zero. All
+ * geometry is expressed at user scale {@code 1.0} and multiplied by the placement scale at draw
+ * time.</p>
  */
 final class PhiHudStyle {
 
@@ -28,25 +27,25 @@ final class PhiHudStyle {
     private static final int[] SHADOW_COLORS = {
             0x04000000, 0x06000000, 0x0A000000, 0x14000000
     };
+    private static final float[] PANEL_SHADOW_WIDTHS = {
+            4.8F, 3.6F, 2.4F, 1.2F
+    };
+    private static final float[] KEY_SHADOW_WIDTHS = {
+            6.0F, 4.5F, 3.0F, 1.5F
+    };
 
-    static final float FONT_SIZE = 12.0F;
-    static final float PANEL_PADDING_X = 8.0F;
-    static final float PANEL_CORNER_RADIUS = 6.0F;
+    static final float PANEL_HEIGHT = 33.0F;
+    static final float FONT_SIZE = 14.4F;
+    static final float PANEL_PADDING_X = 9.6F;
+    static final float PANEL_CORNER_RADIUS = 7.2F;
 
-    static final float KEY_GAP = 4.0F;
-    static final float KEY_HEIGHT = 28.0F;
-    static final float KEY_MIN_WIDTH = 28.0F;
-    static final float KEY_PADDING_X = 8.0F;
-    static final float KEY_CORNER_RADIUS = 6.0F;
-    static final float SPACE_HEIGHT = 22.0F;
-    static final float KEY_FONT_SIZE = 12.0F;
-
-    /**
-     * Intrinsic text-panel height chosen so FPS/CPS render at the same height as the KeyStroke
-     * space bar when each HUD is at user scale {@code 1.0}.
-     */
-    static final float PANEL_HEIGHT = SPACE_HEIGHT * PhiHudCatalog.KEYSTROKE_BASE_SCALE
-            / PhiHudCatalog.FPS_BASE_SCALE;
+    static final float KEY_GAP = 6.0F;
+    static final float KEY_HEIGHT = 42.0F;
+    static final float KEY_MIN_WIDTH = 42.0F;
+    static final float KEY_PADDING_X = 12.0F;
+    static final float KEY_CORNER_RADIUS = 9.0F;
+    static final float SPACE_HEIGHT = 33.0F;
+    static final float KEY_FONT_SIZE = 18.0F;
 
     private PhiHudStyle() {
     }
@@ -91,7 +90,8 @@ final class PhiHudStyle {
         float shapeWidth = Math.max(1.0F, width - PhiSkew.offset(height));
         float radius = cornerRadius(context, PANEL_CORNER_RADIUS * scale,
                 Math.min(shapeWidth, height) * 0.5F);
-        drawSurface(nvg, PhiHudShape.SKEWED, x, y, shapeWidth, height, radius, scale);
+        drawSurface(nvg, PhiHudShape.SKEWED, x, y, shapeWidth, height, radius, scale,
+                PANEL_SHADOW_WIDTHS);
 
         float contentLeft = PhiSkew.contentLeft(x, height, PANEL_PADDING_X * scale);
         float fontSize = FONT_SIZE * scale;
@@ -118,7 +118,8 @@ final class PhiHudStyle {
             float scale, PhiHudRenderContext context, String label, float pressProgress) {
         float radius = cornerRadius(context, KEY_CORNER_RADIUS * scale,
                 Math.min(width, height) * 0.5F);
-        drawSurface(nvg, PhiHudShape.RECTANGLE, x, y, width, height, radius, scale);
+        drawSurface(nvg, PhiHudShape.RECTANGLE, x, y, width, height, radius, scale,
+                KEY_SHADOW_WIDTHS);
 
         float progress = Math.max(0.0F, Math.min(1.0F, pressProgress));
         if (progress > 0.001F) {
@@ -150,8 +151,8 @@ final class PhiHudStyle {
     }
 
     private static void drawSurface(NanoVGManager nvg, PhiHudShape shape, float x, float y,
-            float width, float height, float radius, float scale) {
-        drawShadow(nvg, shape, x, y, width, height, radius, scale);
+            float width, float height, float radius, float scale, float[] shadowWidths) {
+        drawShadow(nvg, shape, x, y, width, height, radius, scale, shadowWidths);
         int tint = surfaceColor();
         if (shape == PhiHudShape.RECTANGLE) {
             nvg.drawRoundedRect(x, y, width, height, radius, tint);
@@ -161,24 +162,25 @@ final class PhiHudStyle {
     }
 
     private static void drawShadow(NanoVGManager nvg, PhiHudShape shape, float x, float y,
-            float width, float height, float radius, float scale) {
+            float width, float height, float radius, float scale, float[] shadowWidths) {
         if (shape == PhiHudShape.SKEWED) {
             NvgScope.pushShape(nvg, x, y, height);
             try {
-                drawShadowOutlines(nvg, 0.0F, 0.0F, width, height, radius, scale);
+                drawShadowOutlines(nvg, 0.0F, 0.0F, width, height, radius, scale,
+                        shadowWidths);
             } finally {
                 NvgScope.pop(nvg);
             }
             return;
         }
-        drawShadowOutlines(nvg, x, y, width, height, radius, scale);
+        drawShadowOutlines(nvg, x, y, width, height, radius, scale, shadowWidths);
     }
 
     private static void drawShadowOutlines(NanoVGManager nvg, float x, float y, float width,
-            float height, float radius, float scale) {
+            float height, float radius, float scale, float[] shadowWidths) {
         boolean rounded = radius > 0.0F;
         for (int index = 0; index < SHADOW_COLORS.length; index++) {
-            float extension = (SHADOW_COLORS.length - index) * scale;
+            float extension = shadowWidths[index] * scale;
             float inset = extension * 0.5F;
             float outlineRadius = rounded ? radius + inset : 0.0F;
             nvg.drawRoundedRectOutline(x - inset, y - inset, width + extension,
