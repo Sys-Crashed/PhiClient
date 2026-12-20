@@ -18,8 +18,9 @@ import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
  *
  * <p>The block shows two side-by-side theme previews. Every preview shape uses the global
  * 75/105-degree rounded parallelogram language, every preview color is derived from the real
- * {@link PhiTheme.DARK} and {@link PhiTheme.LIGHT} palettes, and the selected tile reads the active
- * theme from {@link PhiUserSettings} every frame.</p>
+ * {@link PhiTheme.DARK} and {@link PhiTheme.LIGHT} palettes, and nested shapes reduce their corner
+ * radius by the inset so their arcs stay concentric. The selected tile reads the active theme from
+ * {@link PhiUserSettings} every frame.</p>
  */
 public final class ThemeSettingsBlock {
 
@@ -37,6 +38,7 @@ public final class ThemeSettingsBlock {
     private static final float SECTION_GAP = 8.0F;
     private static final float TILE_GAP = 10.0F;
     private static final float TILE_PADDING = 6.0F;
+    private static final float TILE_RADIUS_STEP = 2.0F;
     private static final float PREVIEW_HEIGHT = 30.0F;
     private static final float LABEL_HEIGHT = 16.0F;
     private static final float MARKER_SLOT = 18.0F;
@@ -133,7 +135,9 @@ public final class ThemeSettingsBlock {
 
         float tileTop = descriptionY + descriptionSize + SECTION_GAP * scale;
         float tileGap = TILE_GAP * scale;
-        float tileWidth = Math.max(0.0F, (contentWidth - tileGap) / MODES.length);
+        float tileRowLeft = PhiSkew.leftEdgeAt(this.x, this.y, this.height, tileTop) + padding;
+        float tileRowWidth = Math.max(0.0F, this.width - padding * 2.0F);
+        float tileWidth = Math.max(0.0F, (tileRowWidth - tileGap) / MODES.length);
         float tileHeight = Math.max(0.0F, this.y + this.height - padding - tileTop);
         if (tileWidth <= 0.0F || tileHeight <= 0.0F) {
             return;
@@ -141,7 +145,7 @@ public final class ThemeSettingsBlock {
 
         PhiTheme.Mode activeMode = this.settings.theme();
         for (int i = 0; i < MODES.length; i++) {
-            float anchorX = contentLeft + i * (tileWidth + tileGap);
+            float anchorX = tileRowLeft + i * (tileWidth + tileGap);
             float tileX = anchorX - PhiSkew.offset(tileHeight);
             drawTile(nvg, MODES[i], activeMode, tileX, tileTop, tileWidth, tileHeight,
                     this.hoverAmounts[i]);
@@ -176,50 +180,58 @@ public final class ThemeSettingsBlock {
                           float hover) {
         int index = mode == MODES[0] ? 0 : 1;
         boolean selected = mode == activeMode;
+        float scale = this.uiScale;
+        float tileRadius = Math.max(0.0F, this.cornerRadius - TILE_RADIUS_STEP * scale);
         int base = selected ? PhiTheme.level5()
                 : PhiTheme.mix(PhiTheme.level2(), PhiTheme.level4(), hover);
-        nvg.drawSkewRect(tileX, tileY, tileWidth, tileHeight, this.cornerRadius, base);
+        nvg.drawSkewRect(tileX, tileY, tileWidth, tileHeight, tileRadius, base);
         this.sheens[index].drawSkew(nvg, tileX, tileY, tileWidth, tileHeight,
-                this.cornerRadius, hover, PhiTheme.sheen());
+                tileRadius, hover, PhiTheme.sheen());
 
-        float scale = this.uiScale;
         float padding = TILE_PADDING * scale;
-        float contentLeft = PhiSkew.contentLeft(tileX, tileHeight, padding);
-        float contentRight = PhiSkew.contentRight(tileX, tileWidth, padding);
-        float contentWidth = Math.max(0.0F, contentRight - contentLeft);
+        float tileAnchorX = tileX + PhiSkew.offset(tileHeight);
+        float previewY = tileY + padding;
+        float previewAnchorX = tileAnchorX + padding - PhiSkew.SLOPE * padding;
+        float previewWidth = Math.max(0.0F, tileWidth - padding * 2.0F);
         float previewHeight = Math.min(PREVIEW_HEIGHT * scale,
                 Math.max(0.0F, tileHeight - padding * 2.0F - LABEL_HEIGHT * scale));
-        float previewY = tileY + padding;
+        float previewRadius = Math.max(0.0F, tileRadius - padding);
 
-        drawPreview(nvg, mode.palette(), contentLeft, previewY, contentWidth, previewHeight, scale);
+        drawPreview(nvg, mode.palette(), previewAnchorX, previewY, previewWidth, previewHeight,
+                previewRadius, scale);
 
         float labelSize = 12.0F * scale;
         float previewBottom = previewY + previewHeight;
         float tileBottom = tileY + tileHeight - padding;
         float labelY = previewBottom + (tileBottom - previewBottom - labelSize) * 0.5F;
+        float labelCenterY = labelY + labelSize * 0.5F;
+        float labelLeft = PhiSkew.leftEdgeAt(tileX, tileY, tileHeight, labelCenterY) + padding;
+        float labelRight = PhiSkew.rightEdgeAt(tileX, tileWidth, tileY, tileHeight, labelCenterY)
+                - padding;
         float markerSize = MARKER_SIZE * scale;
-        float markerCenterX = contentRight - MARKER_SLOT * scale * 0.5F;
-        float labelRight = contentRight - MARKER_SLOT * scale;
+        float markerSlot = MARKER_SLOT * scale;
+        float markerCenterX = labelRight - markerSlot * 0.5F;
+        float textRight = labelRight - markerSlot;
         int labelColor = selected ? PhiTheme.accent()
                 : PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), hover);
         String labelKey = mode == PhiTheme.Mode.DARK ? "theme.dark" : "theme.light";
 
-        FittedText.draw(nvg, PhiI18n.get(labelKey), contentLeft, labelY,
-                Math.max(0.0F, labelRight - contentLeft), labelColor, labelSize, Fonts.REGULAR);
+        FittedText.draw(nvg, PhiI18n.get(labelKey), labelLeft, labelY,
+                Math.max(0.0F, textRight - labelLeft), labelColor, labelSize, Fonts.REGULAR);
         if (selected) {
-            CHECK_ICON.draw(nvg, markerCenterX, labelY + labelSize * 0.5F,
+            CHECK_ICON.draw(nvg, markerCenterX, labelCenterY,
                     markerSize, PhiTheme.accent());
         }
     }
 
     private static void drawPreview(NanoVGManager nvg, PhiTheme.Palette palette,
-                                    float x, float y, float width, float height, float scale) {
+                                    float x, float y, float width, float height,
+                                    float previewRadius, float scale) {
         if (width <= 0.0F || height <= 0.0F) {
             return;
         }
 
-        float radius = 4.0F * scale;
-        drawSkewAnchored(nvg, x, y, width, height, radius, palette.level1);
+        drawSkewAnchored(nvg, x, y, width, height, previewRadius, palette.level1);
 
         float inset = Math.max(1.0F, 2.0F * scale);
         float innerWidth = Math.max(0.0F, width - inset * 2.0F);
@@ -228,27 +240,32 @@ public final class ThemeSettingsBlock {
             return;
         }
 
+        float innerAnchorX = x + inset - PhiSkew.SLOPE * inset;
+        float innerY = y + inset;
+        float innerRadius = Math.max(0.0F, previewRadius - inset);
         float bandWidth = innerWidth * 0.26F;
-        drawSkewAnchored(nvg, x + inset, y + inset, bandWidth, innerHeight,
-                Math.max(1.0F, radius * 0.6F), palette.level2);
+        drawSkewAnchored(nvg, innerAnchorX, innerY, bandWidth, innerHeight,
+                innerRadius, palette.level2);
 
-        float cardX = x + inset + innerWidth * 0.34F;
+        float cardX = innerAnchorX + innerWidth * 0.34F;
         float cardWidth = innerWidth * 0.58F;
         float cardHeight = innerHeight * 0.40F;
-        drawSkewAnchored(nvg, cardX, y + inset, cardWidth, cardHeight,
-                Math.max(1.0F, radius * 0.5F), palette.level3);
+        drawSkewAnchored(nvg, cardX, innerY, cardWidth, cardHeight,
+                innerRadius, palette.level3);
 
         float barHeight = Math.max(1.5F, innerHeight * 0.12F);
-        float barY = y + inset + innerHeight * 0.60F;
-        float barRadius = Math.max(1.0F, barHeight * 0.45F);
+        float barY = innerY + innerHeight * 0.60F;
+        float barRadius = Math.max(0.0F, Math.min(innerRadius, barHeight * 0.45F));
         drawSkewAnchored(nvg, cardX, barY, innerWidth * 0.20F, barHeight,
                 barRadius, palette.accent);
         drawSkewAnchored(nvg, cardX + innerWidth * 0.26F, barY, innerWidth * 0.22F,
                 barHeight, barRadius, palette.textPrimary);
 
         float secondaryHeight = Math.max(1.0F, barHeight * 0.65F);
+        float secondaryRadius = Math.max(0.0F,
+                Math.min(innerRadius, secondaryHeight * 0.45F));
         drawSkewAnchored(nvg, cardX, barY + innerHeight * 0.22F, innerWidth * 0.32F,
-                secondaryHeight, Math.max(1.0F, barHeight * 0.33F), palette.textSecondary);
+                secondaryHeight, secondaryRadius, palette.textSecondary);
     }
 
     /**
@@ -270,23 +287,22 @@ public final class ThemeSettingsBlock {
 
         float scale = this.uiScale;
         float padding = PADDING * scale;
-        float contentLeft = PhiSkew.contentLeft(this.x, this.height, padding);
-        float contentRight = PhiSkew.contentRight(this.x, this.width, padding);
-        float contentWidth = Math.max(0.0F, contentRight - contentLeft);
         float titleSize = TITLE_SIZE * scale;
         float descriptionSize = DESCRIPTION_SIZE * scale;
         float titleY = this.y + padding * 0.85F;
         float descriptionY = titleY + titleSize + TITLE_GAP * scale;
         float tileTop = descriptionY + descriptionSize + SECTION_GAP * scale;
         float tileGap = TILE_GAP * scale;
-        float tileWidth = Math.max(0.0F, (contentWidth - tileGap) / MODES.length);
+        float tileRowLeft = PhiSkew.leftEdgeAt(this.x, this.y, this.height, tileTop) + padding;
+        float tileRowWidth = Math.max(0.0F, this.width - padding * 2.0F);
+        float tileWidth = Math.max(0.0F, (tileRowWidth - tileGap) / MODES.length);
         float tileHeight = Math.max(0.0F, this.y + this.height - padding - tileTop);
         if (tileWidth <= 0.0F || tileHeight <= 0.0F) {
             return -1;
         }
 
         for (int i = 0; i < MODES.length; i++) {
-            float anchorX = contentLeft + i * (tileWidth + tileGap);
+            float anchorX = tileRowLeft + i * (tileWidth + tileGap);
             float tileX = anchorX - PhiSkew.offset(tileHeight);
             if (PhiSkew.contains(mouseX, mouseY, tileX, tileTop, tileWidth, tileHeight)) {
                 return i;
