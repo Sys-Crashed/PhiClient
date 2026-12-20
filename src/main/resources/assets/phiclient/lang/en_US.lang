@@ -163,9 +163,12 @@ changelog.type.fixed=Fixed
 changelog.type.improved=Improved
 changelog.type.changed=Changed
 changelog.type.removed=Removed
-changelog.entry.1=v0.2.1: refined HUD shadows, default sizes and animations; FPS/CPS use parallelograms, KeyStroke uses rectangles and Settings controls rounded corners
-changelog.entry.2=Added FPS, CPS, Fullbright and KeyStroke with live game hooks and single-frame HUD rendering
-changelog.entry.3=Added a persistent Module core for switches, settings and HUD placement
+changelog.entry.1=v0.2.1: completed Modules with search, registry categories, details and persistent per-module settings
+changelog.entry.2=Added live FPS, CPS, Fullbright and KeyStroke modules with shared single-frame HUD rendering
+changelog.entry.3=Added the fullscreen HUD Editor with dragging, snapping, wheel scaling and arrow/WASD one-pixel nudging
+changelog.entry.4=Balanced HUD visuals and defaults: theme-aware rounded surfaces, FPS/CPS aligned to the KeyStroke space bar, square WASD keys, optional icons and unmarked mode
+changelog.entry.5=Polished the interface with redesigned switches, naturally sized labels and tooltips, SVG icons, smoother settings transitions and stable music hover feedback
+changelog.entry.6=Fixed HUD Editor selection and keyboard control, custom-sky rendering below the horizon, and removed experimental launcher JVM flags for better stability
 
 # Tips (exactly 8 entries)
 tips.1=Support the development - the donation link is coming soon.

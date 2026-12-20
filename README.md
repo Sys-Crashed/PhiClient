@@ -11,26 +11,26 @@
 PhiClient 是一个基于 **Minecraft 1.8.9** 的自定义客户端：替换原版启动画面与主菜单，并提供游戏内中心 Hub（主题、音乐、ChangeLog、快捷操作等）。它不是 Forge mod，无需安装 Forge 或 OptiFine——发布包已自带 Java 8 运行时与 OptiFine，**解压双击 `start.bat` 即可游玩**。
 
 - 项目仓库：<https://github.com/Sys-Crashed/PhiClient>
-- 当前版本：`PhiClient v0.2.0 for Minecraft 1.8.9`
+- 当前版本：`PhiClient v0.2.1 for Minecraft 1.8.9`
 
 ## 主要功能
 
 - **自定义标题界面**：启动画面与主菜单完全替换，支持单人 / 多人 / 选项，背景图可切换、可导入，文件夹内图片实时生效。
 - **离线账号**：标题界面可添加、切换离线账号（仅离线，不进行正版验证）。
-- **游戏内 Hub**：游戏中按 `Right-Shift` 打开，包含 Home / Modules / Music / Setting / HUD 五个分页。
+- **游戏内 Hub**：游戏中按 `Right-Shift` 打开，包含 Home / Modules / Music / Setting 四个分页；导航栏底部另有独立 HUD Editor 入口。
   - **Home**：玩家卡片、可切换的 Tip、ChangeLog、复制服务器 IP / 坐标、明暗主题切换、GitHub 入口。
+  - **Modules**：浏览、搜索与分类筛选 FPS、CPS、Fullbright、KeyStroke，查看预览并持久化模块开关与独立设置。
   - **Music**：本地音乐播放器，支持搜索、收藏、播放列表、音量与循环模式；关闭 Hub 后音乐继续播放。
-  - **Setting**：主题与语言设置。
+  - **Setting**：主题、语言与 HUD 圆角设置。
+- **HUD 与 HUD Editor**：FPS、CPS、Fullbright 与 KeyStroke 均为实时模块；全屏 HUD Editor 支持点击选中、空白取消、拖拽与吸附、滚轮缩放，以及方向键 / WASD 单像素微调。
 - **多语言**：English / 简体中文 / 日本語，设置中即时切换。
 - **中文输入**：内置 Windows IME 支持，解决原版 1.8.9 无法输入中文的问题。
 - **Toast 提示**：复制、切换等操作有屏幕反馈。
 - **性能优化（v0.2.0）**：默认启用实体遮挡剔除，降低世界渲染开销；缓存 GUI 文本、排版与事件分发；强制开启 VBO，世界帧率不设上限、GUI 上限 60 FPS；启动器可请求 Windows 高性能 GPU（独显）。
 
-> Modules 与 HUD 编辑器目前为 Coming Soon，尚未开放。
-
 ## 快速开始（玩家）
 
-1. 从仓库的 [Releases](https://github.com/Sys-Crashed/PhiClient/releases) 下载 `PhiClient-v0.2.0-windows-64x.zip`。
+1. 从仓库的 [Releases](https://github.com/Sys-Crashed/PhiClient/releases) 下载 `PhiClient-v0.2.1-windows-64x.zip`。
 2. 解压到任意目录（`start.bat` 与 `java/`、`minecraft/`、`libraries/` 等需保持同级）。
 3. 双击 `start.bat`。
 
@@ -45,6 +45,8 @@ PhiClient 是一个基于 **Minecraft 1.8.9** 的自定义客户端：替换原�
 | 标题界面右上角图片按钮 | 切换 / 导入主屏背景 |
 | 标题界面左上角 | 管理离线账号 |
 | Hub 内鼠标点击 / 滚轮 | 切换分页、滚动列表、操作控件 |
+| Hub 导航栏底部按钮 | 打开全屏 HUD Editor |
+| HUD Editor 内方向键 / WASD | 将选中的 HUD 微调一个像素 |
 | `F11` / `F2` | 保留原版全屏 / 截图快捷键 |
 
 ### 常见问题
@@ -79,7 +81,7 @@ PhiClient 是一个基于 **Minecraft 1.8.9** 的自定义客户端：替换原�
 | --- | --- |
 | `.\gradlew.bat build --offline` | 编译并生成重混淆后的 `build/libs/PhiClient-Release.jar` |
 | `.\gradlew.bat makeRelease` | 组装自启动发布包到 `build/release/PhiClient/` |
-| `.\gradlew.bat packageRelease` | 打包为 `build/release/PhiClient-v0.2.0-windows-64x.zip` |
+| `.\gradlew.bat packageRelease` | 打包为 `build/release/PhiClient-v0.2.1-windows-64x.zip` |
 | `.\gradlew.bat runClient` | 开发环境启动（SRG 名，仅调试用） |
 | `.\gradlew.bat runRelease` | 用真实混淆客户端 + OptiFine 启动，验证发布效果 |
 
