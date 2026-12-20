@@ -10,7 +10,6 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
-import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 import org.dpdns.syscrashed.phiclient.gui.util.HoverTint;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
@@ -21,8 +20,10 @@ import org.dpdns.syscrashed.phiclient.management.module.PhiModuleCategory;
  * (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category.modules}).
  *
  * <p>The row contains the localized "All" chip followed only by categories that actually exist in
- * the current module registry. Selected and hovered states use the same slanted-chip language as the
- * rest of PhiHub; tabs that do not fit are clipped instead of wrapping.</p>
+ * the current module registry. Every tab derives its width from the measured label plus horizontal
+ * padding and the skew offset, so short and long labels keep their natural width. Selected and
+ * hovered states use the same slanted-chip language as the rest of PhiHub; tabs that do not fit the
+ * row are clipped instead of wrapping.</p>
  */
 public final class ModuleCategoryBar extends PhiComponent {
 
@@ -167,8 +168,7 @@ public final class ModuleCategoryBar extends PhiComponent {
             int color = PhiTheme.mix(
                     PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), tab.hoverAmount),
                     PhiTheme.accent(), tab.selectedAmount);
-            FittedText.draw(nvg, tab.label, textX, this.y + (this.height - textSize) * 0.5F,
-                    Math.max(0.0F, tab.width - PhiSkew.offset(this.height) - horizontal * 2.0F),
+            nvg.drawText(tab.label, textX, this.y + (this.height - textSize) * 0.5F,
                     color, textSize, Fonts.REGULAR);
 
             tab.x = cursor;

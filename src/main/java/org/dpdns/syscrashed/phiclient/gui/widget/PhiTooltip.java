@@ -106,33 +106,44 @@ public class PhiTooltip {
 
         float margin = SCREEN_MARGIN * uiScale;
 
-        // The tooltip never grows beyond the game window: the text is cut off instead of the
-        // box leaving the screen. The slanted shape needs its own offset on the right side.
-        float maxWidth = Math.max(60.0F * uiScale,
-                screenWidth - margin * 2.0F - PhiSkew.offset(height) - padding * 2.0F);
-        float width = Math.min(nvg.textWidth(this.text, fontSize, Fonts.REGULAR) + padding * 2.0F,
-                maxWidth);
+        // The tooltip grows with the full label. The skew offset is part of its bounding width, so
+        // it has to be budgeted separately from the text padding. Only a label wider than the whole
+        // available screen span is shortened.
+        float skewOffset = PhiSkew.offset(height);
+        float desiredShapeWidth = nvg.textWidth(this.text, fontSize, Fonts.REGULAR)
+                + padding * 2.0F + skewOffset;
+        float maxShapeWidth = Math.max(0.0F,
+                screenWidth - margin * 2.0F - skewOffset);
+        boolean shortened = desiredShapeWidth > maxShapeWidth;
+        float shapeWidth = Math.min(desiredShapeWidth, maxShapeWidth);
+        float boundingWidth = shapeWidth + skewOffset;
 
         // The tooltip is placed to the right of the icon and vertically centered on it.
         float left = anchorX + gap;
         float top = anchorY - height * 0.5F + travel;
 
-        if (left + width > screenWidth - margin) {
+        if (left + boundingWidth > screenWidth - margin) {
             // Not enough room on the right: show the tooltip on the left of the icon instead.
-            left = anchorX - gap - width;
+            left = anchorX - gap - boundingWidth;
         }
 
-        left = clamp(left, margin, screenWidth - width - margin);
+        float maxLeft = Math.max(margin, screenWidth - boundingWidth - margin);
+        left = clamp(left, margin, maxLeft);
         top = clamp(top, margin, screenHeight - height - margin);
 
-        nvg.drawSkewRect(left, top, width, height, PhiMetrics.CORNER_RADIUS * uiScale,
+        nvg.drawSkewRect(left, top, shapeWidth, height, PhiMetrics.CORNER_RADIUS * uiScale,
                 PhiTheme.withAlpha(PhiTheme.level5(), this.progress));
 
         float textY = top + (height - fontSize) * 0.5F - fontSize * 0.08F;
         float textX = PhiSkew.contentLeft(left, height, padding);
-        float textWidth = PhiSkew.contentRight(left, width, padding) - textX;
-        FittedText.draw(nvg, this.text, textX, textY, textWidth,
-                PhiTheme.withAlpha(PhiTheme.textPrimary(), this.progress), fontSize, Fonts.REGULAR);
+        float textWidth = PhiSkew.contentRight(left, shapeWidth, padding) - textX;
+        int textColor = PhiTheme.withAlpha(PhiTheme.textPrimary(), this.progress);
+        if (shortened) {
+            FittedText.draw(nvg, this.text, textX, textY, Math.max(0.0F, textWidth),
+                    textColor, fontSize, Fonts.REGULAR);
+        } else {
+            nvg.drawText(this.text, textX, textY, textColor, fontSize, Fonts.REGULAR);
+        }
     }
 
     /**
