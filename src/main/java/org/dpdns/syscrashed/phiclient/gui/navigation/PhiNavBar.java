@@ -217,13 +217,12 @@ public class PhiNavBar {
             this.itemLeftXs[i] = layout.getBandOuterEdgeXAt(top + this.itemHeight) + padding;
         }
 
-        // Keep the regular navigation width, then extend the bottom action downward so the same
-        // navigation padding frames its left, right and bottom edges. Its top edge stays where the
-        // action originally sat, so the entries above keep the same vertical rhythm.
+        // Keep the regular navigation width and height, then translate the bottom action downward
+        // so the same navigation padding frames its left, right and bottom edges.
         float hubBottom = layout.getHubY() + layout.getHubHeight();
         this.actionWidth = width;
-        this.actionTop = hubBottom - layout.getPadding() - this.itemHeight;
-        this.actionHeight = hubBottom - padding - this.actionTop;
+        this.actionHeight = this.itemHeight;
+        this.actionTop = hubBottom - padding - this.actionHeight;
         this.actionLeftX = layout.getBandOuterEdgeXAt(this.actionTop + this.actionHeight)
                 + padding;
     }
