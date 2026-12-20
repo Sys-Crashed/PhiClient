@@ -11,17 +11,18 @@
 PhiClient 是一个基于 **Minecraft 1.8.9** 的自定义客户端：替换原版启动画面与主菜单，并提供游戏内中心 Hub（主题、音乐、ChangeLog、快捷操作等）。它不是 Forge mod，无需安装 Forge 或 OptiFine——发布包已自带 Java 8 运行时与 OptiFine，**解压双击 `start.bat` 即可游玩**。
 
 - 项目仓库：<https://github.com/Sys-Crashed/PhiClient>
-- 当前开发版本：`PhiClient v0.3.0 for Minecraft 1.8.9`
+- 当前开发版本：`PhiClient v0.3.2 for Minecraft 1.8.9`
 
 ## 主要功能
 
 - **自定义标题界面**：启动画面与主菜单完全替换，支持单人 / 多人 / 选项，背景图可切换、可导入，文件夹内图片实时生效。
 - **离线账号**：标题界面可添加、切换离线账号（仅离线，不进行正版验证）。
-- **游戏内 Hub**：游戏中按 `Right-Shift` 打开，包含 Home / Modules / Music / Setting 四个分页；导航栏底部另有独立 HUD Editor 入口。
+- **游戏内 Hub**：游戏中按 `Right-Shift` 打开，包含 Home / Modules / Music / Settings / Profile 五个分页；导航栏底部另有独立 HUD Editor 入口。
   - **Home**：玩家卡片、可切换的 Tip、ChangeLog、复制服务器 IP / 坐标、明暗主题切换、GitHub 入口。
   - **Modules**：浏览、搜索与分类筛选 FPS、CPS、Fullbright、KeyStroke，查看预览并持久化模块开关与独立设置。
   - **Music**：本地音乐播放器，支持搜索、收藏、播放列表、音量与循环模式；关闭 Hub 后音乐继续播放。
   - **Settings**：分组式外观与语言页面；主题切换使用实际调色板预览并持久化，HUD 圆角由统一开关控制。
+  - **Profile**：保存、重命名、删除、应用、导出和导入命名配置快照；导入先做严格 JSON、版本、checksum 和语义校验，应用前显示逐项 diff，失败时回滚运行时与配置文件。
 - **HUD 与 HUD Editor**：FPS、CPS、Fullbright 与 KeyStroke 均为实时模块；全屏 HUD Editor 支持点击选中、空白取消、拖拽与吸附、滚轮缩放，以及方向键 / WASD 单像素微调。
 - **多语言**：English / 简体中文 / 日本語，设置中即时切换。
 - **中文输入**：内置 Windows IME 支持，解决原版 1.8.9 无法输入中文的问题。
@@ -81,7 +82,7 @@ PhiClient 是一个基于 **Minecraft 1.8.9** 的自定义客户端：替换原�
 | --- | --- |
 | `.\gradlew.bat build --offline` | 编译并生成重混淆后的 `build/libs/PhiClient-Release.jar` |
 | `.\gradlew.bat makeRelease` | 组装自启动发布包到 `build/release/PhiClient/` |
-| `.\gradlew.bat packageRelease` | 打包为 `build/release/PhiClient-v0.3.0-windows-64x.zip` |
+| `.\gradlew.bat packageRelease` | 打包为 `build/release/PhiClient-v0.3.2-windows-64x.zip` |
 | `.\gradlew.bat runClient` | 开发环境启动（SRG 名，仅调试用） |
 | `.\gradlew.bat runRelease` | 用真实混淆客户端 + OptiFine 启动，验证发布效果 |
 

@@ -2,7 +2,6 @@ package org.dpdns.syscrashed.phiclient.gui.screen.category;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,7 +33,6 @@ import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileOperationResu
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfilePlan;
 import org.dpdns.syscrashed.phiclient.platform.PhiProfileFileDialog;
 import org.lwjgl.input.Keyboard;
-import org.lwjgl.nanovg.NanoVG;
 
 /**
  * The Profile category of the PhiHub (package
@@ -798,6 +796,10 @@ public class ProfileCategory extends PhiCategory {
                 PhiProfileFileDialog.suggestedFileName(document.getManifest().getName()));
         if (target == null) {
             return;
+        }
+        if (!target.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".phiprofile")) {
+            target = new File(target.getParentFile(),
+                    target.getName() + ".phiprofile");
         }
         PhiProfileOperationResult result = this.manager.exportProfile(profileId, target);
         if (result.isSuccess()) {

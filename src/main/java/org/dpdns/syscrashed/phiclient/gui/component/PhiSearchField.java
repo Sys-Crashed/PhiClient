@@ -314,8 +314,6 @@ public class PhiSearchField extends PhiComponent {
                             PhiTheme.withAlpha(PhiTheme.accent(), this.focusAmount * (0.35F + 0.65F * pulse)));
                 }
                 Win32ImeBridge.setCaretGuiPosition((int) caretX, (int) (textY + bodySize));
-            } else {
-                Win32ImeBridge.setCaretGuiPosition(-1, -1);
             }
         } else {
             int color = PhiTheme.mix(PhiTheme.textPrimary(), PhiTheme.accent(), this.focusAmount);
