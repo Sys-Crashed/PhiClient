@@ -1,5 +1,6 @@
 package org.dpdns.syscrashed.phiclient.gui.screen.category;
 
+import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
@@ -30,7 +31,7 @@ public class SettingsCategory extends PhiCategory {
 
     private final SettingsLayout geometry = new SettingsLayout();
     private final SettingsHomeView homeView = new SettingsHomeView();
-    private final AppearanceSettingsView appearanceView = new AppearanceSettingsView();
+    private final AppearanceSettingsView appearanceView;
     private final LanguageSettingsView languageView = new LanguageSettingsView();
     private final EaseInOutCubic transition = new EaseInOutCubic(TRANSITION_MS, 1.0D);
 
@@ -43,6 +44,10 @@ public class SettingsCategory extends PhiCategory {
      */
     public SettingsCategory() {
         super("Setting", PhiIcons.SETTINGS);
+
+        PhiClient client = PhiClient.getInstance();
+        this.appearanceView = new AppearanceSettingsView(client.getUserSettings(),
+                client.getGuiManager().getToast());
 
         this.homeView.setGroupListener(new SettingsHomeView.GroupListener() {
             @Override
