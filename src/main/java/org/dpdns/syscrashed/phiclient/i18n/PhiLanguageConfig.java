@@ -2,13 +2,15 @@ package org.dpdns.syscrashed.phiclient.i18n;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
 import java.io.Reader;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Properties;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
@@ -65,26 +67,56 @@ public final class PhiLanguageConfig {
      *
      * @param language the language to persist.
      */
-    public static void save(PhiLanguage language) {
+    public static boolean save(PhiLanguage language) {
         File file = resolveFile();
         if (file == null) {
-            return;
+            return false;
         }
-        Writer writer = null;
+        if (language == null) {
+            return false;
+        }
+
+        Path target = file.toPath();
+        Path parent = target.getParent();
+        Path temporary = null;
         try {
-            File parent = file.getParentFile();
-            if (parent != null && !parent.exists() && !parent.mkdirs()) {
-                PhiLogger.warn("PhiI18n - could not create config directory: " + parent);
-                return;
+            if (parent != null) {
+                Files.createDirectories(parent);
+                temporary = Files.createTempFile(parent, file.getName() + ".", ".tmp");
+            } else {
+                temporary = Files.createTempFile(file.getName() + ".", ".tmp");
             }
+
             Properties properties = new Properties();
             properties.setProperty(LANGUAGE_KEY, language.getId());
-            writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8);
-            properties.store(writer, "PhiClient language selection");
+            Writer writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8);
+            try {
+                properties.store(writer, "PhiClient language selection");
+            } finally {
+                IoUtils.closeQuietly(writer);
+            }
+
+            try {
+                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException exception) {
+                PhiLogger.warn("PhiI18n - atomic replace is not supported for "
+                        + file.getName() + "; falling back to a standard move");
+                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+            temporary = null;
+            return true;
         } catch (IOException e) {
             PhiLogger.warn("PhiI18n - failed to save language config");
+            return false;
         } finally {
-            IoUtils.closeQuietly(writer);
+            if (temporary != null) {
+                try {
+                    Files.deleteIfExists(temporary);
+                } catch (IOException ignored) {
+                    // Best effort cleanup; the previous language file remains intact.
+                }
+            }
         }
     }
 

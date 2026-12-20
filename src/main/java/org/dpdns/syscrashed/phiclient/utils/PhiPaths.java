@@ -70,4 +70,11 @@ public final class PhiPaths {
     public static File backgroundsDir() {
         return new File(clientDir(), "backgrounds");
     }
+
+    /**
+     * @return the folder that holds exported and locally managed client profiles.
+     */
+    public static File profilesDir() {
+        return new File(clientDir(), "profiles");
+    }
 }

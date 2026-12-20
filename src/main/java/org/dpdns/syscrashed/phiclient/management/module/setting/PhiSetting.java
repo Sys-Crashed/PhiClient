@@ -89,6 +89,32 @@ public abstract class PhiSetting<T> {
     }
 
     /**
+     * Encodes the declared default value without mutating the current setting.
+     *
+     * @return the canonical encoded default value.
+     */
+    public final String getDefaultEncoded() {
+        return encodeValue(this.defaultValue);
+    }
+
+    /**
+     * Validates and canonicalizes an encoded candidate without mutating the setting. Profile
+     * import uses this pure check before it starts a transactional apply.
+     *
+     * @param encodedValue the encoded candidate value.
+     * @return the canonical encoded value, or {@code null} when the input is invalid.
+     */
+    public final String normalizeEncoded(String encodedValue) {
+        T decoded = decodeValue(encodedValue);
+
+        if (decoded == null || !isValidValue(decoded)) {
+            return null;
+        }
+
+        return encodeValue(decoded);
+    }
+
+    /**
      * Decodes and applies an encoded value without triggering module callbacks or persistence.
      * Callers outside the configuration and manager layers should use
      * {@code PhiModuleManager#setSettingValue(String, String, String)}.

@@ -38,6 +38,22 @@ public final class PhiUserSettings implements PhiLifecycle {
         }
 
         /**
+         * Creates an immutable semantic settings snapshot.
+         *
+         * @param theme             the theme mode.
+         * @param language          the interface language.
+         * @param hudRoundedCorners whether HUD surfaces use rounded corners.
+         * @return the snapshot.
+         */
+        public static Snapshot of(PhiTheme.Mode theme, PhiLanguage language,
+                                  boolean hudRoundedCorners) {
+            if (theme == null || language == null) {
+                throw new IllegalArgumentException("Theme and language must not be null.");
+            }
+            return new Snapshot(theme, language, hudRoundedCorners);
+        }
+
+        /**
          * @return the active theme mode.
          */
         public PhiTheme.Mode getTheme() {
@@ -192,6 +208,36 @@ public final class PhiUserSettings implements PhiLifecycle {
     }
 
     /**
+     * Applies a language without persisting it. Profile apply uses this together with the explicit
+     * persist step so a failed batch can be rolled back without half-writing the config.
+     *
+     * @param language        the requested language.
+     * @param notifyListeners whether language listeners should rebuild the interface now.
+     * @return true when the requested language is active.
+     */
+    public boolean applyLanguage(PhiLanguage language, boolean notifyListeners) {
+        return PhiI18n.applyWithoutSaving(language, notifyListeners);
+    }
+
+    /**
+     * Persists the active theme through its authoritative config store.
+     *
+     * @return true when the settings file was replaced.
+     */
+    public boolean persistTheme() {
+        return this.themeConfig.save(theme());
+    }
+
+    /**
+     * Persists the active language through its authoritative config store.
+     *
+     * @return true when the language file was replaced.
+     */
+    public boolean persistLanguage() {
+        return PhiI18n.persistCurrent();
+    }
+
+    /**
      * @return whether HUD surfaces use rounded corners.
      */
     public boolean hudRoundedCorners() {
@@ -206,6 +252,17 @@ public final class PhiUserSettings implements PhiLifecycle {
      */
     public boolean setHudRoundedCorners(boolean roundedCorners) {
         return this.moduleManager.setHudRoundedCorners(roundedCorners);
+    }
+
+    /**
+     * Applies the HUD rounded-corner preference without persisting it. The owning module manager
+     * persists the value when a Profile transaction commits.
+     *
+     * @param roundedCorners the requested state.
+     * @return true when the requested state is in effect.
+     */
+    public boolean applyHudRoundedCorners(boolean roundedCorners) {
+        return this.moduleManager.applyHudRoundedCornersWithoutSaving(roundedCorners);
     }
 
     /**

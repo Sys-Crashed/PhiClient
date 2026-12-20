@@ -56,6 +56,145 @@ public final class PhiModuleManager implements PhiLifecycle {
     private boolean hudRoundedCorners = true;
 
     /**
+     * Immutable enabled/settings state of one module for batched Profile apply.
+     */
+    public static final class BatchModuleState {
+
+        private final boolean enabled;
+        private final Map<String, String> settings;
+
+        /**
+         * @param enabled  whether the module is enabled.
+         * @param settings canonical encoded setting values keyed by stable setting id.
+         */
+        public BatchModuleState(boolean enabled, Map<String, String> settings) {
+            if (settings == null) {
+                throw new IllegalArgumentException("Settings map must not be null.");
+            }
+            this.enabled = enabled;
+            this.settings = Collections.unmodifiableMap(
+                    new LinkedHashMap<String, String>(settings));
+        }
+
+        /** @return whether the module is enabled. */
+        public boolean isEnabled() {
+            return this.enabled;
+        }
+
+        /** @return canonical encoded setting values keyed by stable setting id. */
+        public Map<String, String> getSettings() {
+            return this.settings;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) {
+                return true;
+            }
+            if (!(other instanceof BatchModuleState)) {
+                return false;
+            }
+            BatchModuleState state = (BatchModuleState) other;
+            return this.enabled == state.enabled && this.settings.equals(state.settings);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Boolean.valueOf(this.enabled).hashCode() + this.settings.hashCode();
+        }
+    }
+
+    /**
+     * Immutable semantic snapshot of every module, setting and HUD placement. It is used by Profile
+     * capture, diff and transactional apply; it never contains a raw properties file.
+     */
+    public static final class BatchState {
+
+        private final Map<String, BatchModuleState> modules;
+        private final Map<String, PhiHudPlacement> hudPlacements;
+
+        /**
+         * @param modules       module states keyed by stable module id.
+         * @param hudPlacements normalized placements keyed by stable HUD id.
+         */
+        public BatchState(Map<String, BatchModuleState> modules,
+                          Map<String, PhiHudPlacement> hudPlacements) {
+            if (modules == null || hudPlacements == null) {
+                throw new IllegalArgumentException("Batch state maps must not be null.");
+            }
+            this.modules = Collections.unmodifiableMap(
+                    new LinkedHashMap<String, BatchModuleState>(modules));
+            this.hudPlacements = Collections.unmodifiableMap(
+                    new LinkedHashMap<String, PhiHudPlacement>(hudPlacements));
+        }
+
+        /** @return module states keyed by stable module id. */
+        public Map<String, BatchModuleState> getModules() {
+            return this.modules;
+        }
+
+        /** @return normalized HUD placements keyed by stable HUD id. */
+        public Map<String, PhiHudPlacement> getHudPlacements() {
+            return this.hudPlacements;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) {
+                return true;
+            }
+            if (!(other instanceof BatchState)) {
+                return false;
+            }
+            BatchState state = (BatchState) other;
+            return this.modules.equals(state.modules)
+                    && this.hudPlacements.equals(state.hudPlacements);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * this.modules.hashCode() + this.hudPlacements.hashCode();
+        }
+    }
+
+    /**
+     * Result of applying a module batch without persistence.
+     */
+    public static final class BatchApplyResult {
+
+        private final boolean success;
+        private final String failedModuleId;
+
+        private BatchApplyResult(boolean success, String failedModuleId) {
+            this.success = success;
+            this.failedModuleId = failedModuleId;
+        }
+
+        /** @return a successful result. */
+        public static BatchApplyResult success() {
+            return new BatchApplyResult(true, null);
+        }
+
+        /**
+         * @param moduleId the module that failed to enable.
+         * @return a failed result.
+         */
+        public static BatchApplyResult failure(String moduleId) {
+            return new BatchApplyResult(false, moduleId);
+        }
+
+        /** @return true when the whole batch was applied. */
+        public boolean isSuccess() {
+            return this.success;
+        }
+
+        /** @return the module id that failed, or {@code null}. */
+        public String getFailedModuleId() {
+            return this.failedModuleId;
+        }
+    }
+
+    /**
      * Creates a manager using {@code PhiClient/modules.properties}.
      *
      * @param eventManager the client event bus.
@@ -197,6 +336,109 @@ public final class PhiModuleManager implements PhiLifecycle {
      */
     public PhiHudPlacement getHudPlacement(String hudId) {
         return hudId != null ? this.hudPlacements.get(hudId) : null;
+    }
+
+    /**
+     * Captures the complete module and HUD semantic state without reading any file.
+     *
+     * @return an immutable batch snapshot.
+     */
+    public BatchState captureBatchState() {
+        Map<String, BatchModuleState> modules = new LinkedHashMap<String, BatchModuleState>();
+
+        for (PhiModule module : this.orderedModules) {
+            Map<String, String> settings = new LinkedHashMap<String, String>();
+            for (PhiSetting<?> setting : module.getSettings()) {
+                settings.put(setting.getKey(), setting.encode());
+            }
+            modules.put(module.getId(),
+                    new BatchModuleState(module.isEnabled(), settings));
+        }
+
+        return new BatchState(modules,
+                new LinkedHashMap<String, PhiHudPlacement>(this.hudPlacements));
+    }
+
+    /**
+     * Applies a complete module/HUD batch without persisting it. The method validates the whole
+     * target first, applies settings and transitions, and invokes setting callbacks only after the
+     * state is internally consistent. Callers are responsible for restoring a prior snapshot when
+     * the result is a failure, so ProfileManager can wrap the batch in a transaction.
+     *
+     * @param target the complete target state.
+     * @return success or the module id whose activation failed.
+     */
+    public BatchApplyResult applyBatchState(BatchState target) {
+        if (!this.acceptingChanges || !isCompleteBatchState(target)) {
+            return BatchApplyResult.failure(null);
+        }
+
+        List<PendingSettingChange> changedSettings = new ArrayList<PendingSettingChange>();
+
+        for (Map.Entry<String, BatchModuleState> entry : target.getModules().entrySet()) {
+            PhiModule module = this.modulesById.get(entry.getKey());
+            BatchModuleState moduleState = entry.getValue();
+
+            for (Map.Entry<String, String> settingEntry : moduleState.getSettings().entrySet()) {
+                PhiSetting<?> setting = module.getSetting(settingEntry.getKey());
+                PhiSetting.UpdateResult result = setting.applyEncoded(settingEntry.getValue());
+                if (result == PhiSetting.UpdateResult.CHANGED) {
+                    changedSettings.add(new PendingSettingChange(module, setting));
+                }
+            }
+        }
+
+        for (PhiModule module : this.orderedModules) {
+            BatchModuleState targetState = target.getModules().get(module.getId());
+            if (module.isEnabled() && !targetState.isEnabled()) {
+                deactivate(module);
+            }
+        }
+
+        for (PhiModule module : this.orderedModules) {
+            BatchModuleState targetState = target.getModules().get(module.getId());
+            if (!module.isEnabled() && targetState.isEnabled() && !activate(module)) {
+                return BatchApplyResult.failure(module.getId());
+            }
+        }
+
+        for (Map.Entry<String, PhiHudPlacement> entry : target.getHudPlacements().entrySet()) {
+            this.hudPlacements.put(entry.getKey(), entry.getValue());
+        }
+
+        for (PendingSettingChange change : changedSettings) {
+            notifySettingChanged(change.module, change.setting);
+        }
+
+        return BatchApplyResult.success();
+    }
+
+    /**
+     * Saves the current module, HUD placement and rounded-corner state in one atomic module config
+     * replacement.
+     *
+     * @return true when the target file was replaced.
+     */
+    public boolean persistBatchState() {
+        if (!this.acceptingChanges) {
+            return false;
+        }
+        refreshSnapshot();
+        return this.config.save(this.snapshot);
+    }
+
+    /**
+     * Applies the rounded-corner value without persisting it for Profile transactions.
+     *
+     * @param roundedCorners the requested state.
+     * @return true when the requested state is in effect.
+     */
+    public boolean applyHudRoundedCornersWithoutSaving(boolean roundedCorners) {
+        if (!this.acceptingChanges) {
+            return false;
+        }
+        this.hudRoundedCorners = roundedCorners;
+        return true;
     }
 
     /**
@@ -626,6 +868,59 @@ public final class PhiModuleManager implements PhiLifecycle {
 
     private boolean isRegistered(PhiModule module) {
         return module != null && this.modulesById.get(module.getId()) == module;
+    }
+
+    private boolean isCompleteBatchState(BatchState target) {
+        if (target == null
+                || !target.getModules().keySet().equals(this.modulesById.keySet())
+                || !target.getHudPlacements().keySet().equals(this.hudPlacements.keySet())) {
+            return false;
+        }
+
+        for (Map.Entry<String, BatchModuleState> entry : target.getModules().entrySet()) {
+            PhiModule module = this.modulesById.get(entry.getKey());
+            if (module == null || entry.getValue() == null
+                    || !entry.getValue().getSettings().keySet().equals(settingKeys(module))) {
+                return false;
+            }
+            for (Map.Entry<String, String> settingEntry
+                    : entry.getValue().getSettings().entrySet()) {
+                PhiSetting<?> setting = module.getSetting(settingEntry.getKey());
+                if (setting == null
+                        || setting.normalizeEncoded(settingEntry.getValue()) == null) {
+                    return false;
+                }
+            }
+        }
+
+        for (PhiHudPlacement placement : target.getHudPlacements().values()) {
+            if (placement == null
+                    || !PhiHudPlacement.isValidCenter(placement.getCenterX())
+                    || !PhiHudPlacement.isValidCenter(placement.getCenterY())
+                    || !PhiHudPlacement.isValidScale(placement.getScale())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static java.util.Set<String> settingKeys(PhiModule module) {
+        java.util.Set<String> keys = new java.util.LinkedHashSet<String>();
+        for (PhiSetting<?> setting : module.getSettings()) {
+            keys.add(setting.getKey());
+        }
+        return keys;
+    }
+
+    private static final class PendingSettingChange {
+
+        private final PhiModule module;
+        private final PhiSetting<?> setting;
+
+        private PendingSettingChange(PhiModule module, PhiSetting<?> setting) {
+            this.module = module;
+            this.setting = setting;
+        }
     }
 
     private static Boolean decodeBoolean(String rawValue) {

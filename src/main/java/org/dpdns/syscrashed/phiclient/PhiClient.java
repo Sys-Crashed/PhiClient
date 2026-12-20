@@ -42,7 +42,7 @@ import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
 public final class PhiClient {
 
     public static final String NAME = "PhiClient";
-    public static final String VERSION = "0.3.0";
+    public static final String VERSION = "0.3.2";
     public static final String MC_VERSION = "1.8.9";
 
     /** Game window title, written to the LWJGL Display after the window is created by {@code MixinMinecraft#createDisplay}. */

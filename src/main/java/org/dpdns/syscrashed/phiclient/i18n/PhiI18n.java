@@ -145,14 +145,43 @@ public final class PhiI18n {
      * @param language the new language; {@code null} falls back to {@link PhiLanguage#EN_US}.
      */
     public static void setLanguage(PhiLanguage language) {
-        PhiLanguage next = language != null ? language : PhiLanguage.EN_US;
-        if (next == current) {
+        PhiLanguage previous = current;
+        if (!applyWithoutSaving(language, true)) {
             return;
         }
-        current = next;
         PhiLanguageConfig.save(current);
-        notifyListeners(current);
-        PhiLogger.info("PhiI18n language switched to " + current.getId());
+        if (previous != current) {
+            PhiLogger.info("PhiI18n language switched to " + current.getId());
+        }
+    }
+
+    /**
+     * Applies a language without writing the language file. Profile transactions use this entry to
+     * keep theme, language and module changes in one controlled batch.
+     *
+     * @param language        the requested language; {@code null} falls back to English.
+     * @param notifyListeners whether registered layout listeners receive the change now.
+     * @return true when the requested language is active.
+     */
+    public static boolean applyWithoutSaving(PhiLanguage language, boolean notifyListeners) {
+        PhiLanguage next = language != null ? language : PhiLanguage.EN_US;
+        if (next == current) {
+            return true;
+        }
+        current = next;
+        if (notifyListeners) {
+            notifyListeners(current);
+        }
+        return true;
+    }
+
+    /**
+     * Persists the currently active language through its atomic config writer.
+     *
+     * @return true when the language file was replaced.
+     */
+    public static boolean persistCurrent() {
+        return PhiLanguageConfig.save(current);
     }
 
     /**

@@ -167,9 +167,9 @@ changelog.type.fixed=Fixed
 changelog.type.improved=Improved
 changelog.type.changed=Changed
 changelog.type.removed=Removed
-changelog.entry.1=Redesigned Settings with grouped Appearance and Language pages, full-width transitions and back, right-click and Escape routing
-changelog.entry.2=Added persistent Dark and Light theme selection with previews derived from the real palettes
-changelog.entry.3=Updated language and HUD rounded-corner controls to reflect authoritative settings with fixed-size selection markers
+changelog.entry.1=Added named Profiles that capture appearance, language, module settings and HUD placement
+changelog.entry.2=Added validated .phiprofile export and import with semantic diff previews
+changelog.entry.3=Added transactional Profile apply with Active/Modified status and rollback on failure
 
 # Tips (exactly 8 entries)
 tips.1=Support the development - the donation link is coming soon.
