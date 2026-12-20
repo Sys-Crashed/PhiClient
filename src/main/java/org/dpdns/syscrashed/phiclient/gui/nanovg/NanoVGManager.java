@@ -153,42 +153,6 @@ public final class NanoVGManager implements NvgScope.State {
         this.shapes.lineTo(x, y);
     }
 
-    /**
-     * Appends a quadratic Bezier segment to the current path.
-     *
-     * @param controlX the control point x.
-     * @param controlY the control point y.
-     * @param x        the end point x.
-     * @param y        the end point y.
-     */
-    public void quadTo(float controlX, float controlY, float x, float y) {
-        this.shapes.quadTo(controlX, controlY, x, y);
-    }
-
-    /**
-     * Appends a cubic Bezier segment to the current path.
-     *
-     * @param control1X the first control point x.
-     * @param control1Y the first control point y.
-     * @param control2X the second control point x.
-     * @param control2Y the second control point y.
-     * @param x         the end point x.
-     * @param y         the end point y.
-     */
-    public void bezierTo(float control1X, float control1Y, float control2X, float control2Y,
-                         float x, float y) {
-        this.shapes.bezierTo(control1X, control1Y, control2X, control2Y, x, y);
-    }
-
-    /**
-     * Sets the winding of the most recently closed sub-path.
-     *
-     * @param winding {@code NanoVG.NVG_SOLID} or {@code NanoVG.NVG_HOLE}.
-     */
-    public void pathWinding(int winding) {
-        this.shapes.pathWinding(winding);
-    }
-
     public void closePath() {
         this.shapes.closePath();
     }

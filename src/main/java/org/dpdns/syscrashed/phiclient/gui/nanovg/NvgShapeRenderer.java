@@ -61,8 +61,19 @@ public final class NvgShapeRenderer implements NvgScope.State {
     /** The NanoVG images that were created from OpenGL textures, keyed by their texture id. */
     private final java.util.Map<Integer, Integer> imageCache = new java.util.HashMap<Integer, Integer>();
 
-    /** The NanoVG images that were rasterized from SVG resources. */
-    private final java.util.Map<String, Integer> svgCache = new java.util.HashMap<String, Integer>();
+    /** Bounded LRU of NanoVG images rasterized from SVG resources. */
+    private static final int SVG_CACHE_LIMIT = 512;
+    private final java.util.Map<String, Integer> svgCache =
+            new java.util.LinkedHashMap<String, Integer>(128, 0.75F, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<String, Integer> eldest) {
+                    if (size() > SVG_CACHE_LIMIT) {
+                        NvgShapeRenderer.this.deleteImage(eldest.getValue().intValue());
+                        return true;
+                    }
+                    return false;
+                }
+            };
 
     /** The NanoVG images that were decoded from bitmap resources of the class path. */
     private final java.util.Map<String, Integer> rasterCache = new java.util.HashMap<String, Integer>();
@@ -252,27 +263,6 @@ public final class NvgShapeRenderer implements NvgScope.State {
     /** Appends a line-to command to the current path. */
     public void lineTo(float x, float y) {
         NanoVG.nvgLineTo(this.lifecycle.getContext(), x, y);
-    }
-
-    /** Appends a quadratic Bezier curve to the current path. */
-    public void quadTo(float controlX, float controlY, float x, float y) {
-        NanoVG.nvgQuadTo(this.lifecycle.getContext(), controlX, controlY, x, y);
-    }
-
-    /** Appends a cubic Bezier curve to the current path. */
-    public void bezierTo(float control1X, float control1Y, float control2X, float control2Y,
-                         float x, float y) {
-        NanoVG.nvgBezierTo(this.lifecycle.getContext(), control1X, control1Y,
-                control2X, control2Y, x, y);
-    }
-
-    /**
-     * Sets the winding of the most recently closed sub-path so filled glyph contours can form holes.
-     *
-     * @param winding {@code NVG_SOLID} or {@code NVG_HOLE}.
-     */
-    public void pathWinding(int winding) {
-        NanoVG.nvgPathWinding(this.lifecycle.getContext(), winding);
     }
 
     /** Closes the current path. */

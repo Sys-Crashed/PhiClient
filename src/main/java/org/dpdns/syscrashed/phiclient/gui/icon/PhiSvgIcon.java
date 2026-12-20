@@ -8,7 +8,8 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
  *
  * <p>The SVG files live in {@code /assets/phiclient/images} and are parsed by NanoSVG the first time
  * the icon is drawn. The rasterized image is tinted with the color of the state, so the same file can
- * be used in every theme and in every state (default, hover, accent).</p>
+ * be used in every theme and in every state (default, hover, accent), while the alpha channel of
+ * the requested color is applied when the image is drawn.</p>
  *
  * <p>Provided methods:</p>
  * <ul>
@@ -42,6 +43,7 @@ public class PhiSvgIcon implements PhiIcon {
             return;
         }
 
-        nvg.drawImage(image, centerX - size * 0.5F, centerY - size * 0.5F, size, size, 1.0F);
+        float opacity = ((color >>> 24) & 0xFF) / 255.0F;
+        nvg.drawImage(image, centerX - size * 0.5F, centerY - size * 0.5F, size, size, opacity);
     }
 }

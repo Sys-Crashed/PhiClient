@@ -8,9 +8,9 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
  *
  * <p>Standard interface icons are exported from SoarClient v7's icon font and SoarClient v8's
  * Material Symbols Rounded font into individual SVG assets under
- * {@code /assets/phiclient/images/icon-*.svg}. {@link PhiSvgPathIcon} parses their path data directly
- * into NanoVG vector shapes, so color and scale animations stay smooth without text-atlas
- * re-rasterization. The GitHub and offline-account marks keep their dedicated SVG drawing.</p>
+ * {@code /assets/phiclient/images/icon-*.svg}. They render through the existing {@link PhiSvgIcon}
+ * rasterizer together with the other SVG assets, so the whole interface uses one proven SVG
+ * pipeline. The GitHub and offline-account marks keep their dedicated SVG drawing.</p>
  *
  * <p>Provided methods:</p>
  * <ul>
@@ -192,11 +192,11 @@ public enum PhiIcons implements PhiIcon {
      */
     float CLOUD_OFFLINE_OPTICAL_OFFSET = 1.0F / 14.0F;
 
-    private final PhiSvgPathIcon glyph;
+    private final PhiSvgIcon glyph;
 
     PhiIcons(String resourceName) {
         this.glyph = resourceName != null
-                ? new PhiSvgPathIcon("/assets/phiclient/images/" + resourceName) : null;
+                ? new PhiSvgIcon("/assets/phiclient/images/" + resourceName) : null;
     }
 
     /**
