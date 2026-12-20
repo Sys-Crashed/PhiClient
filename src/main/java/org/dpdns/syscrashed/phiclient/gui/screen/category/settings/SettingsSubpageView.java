@@ -69,7 +69,6 @@ public abstract class SettingsSubpageView implements SettingsPageView {
             return;
         }
 
-        SettingsPageRenderer.drawPanel(nvg, this.geometry);
         SettingsPageRenderer.drawHeader(nvg, this.geometry, this.group.getIcon(),
                 this.group.getTitleKey(), this.group.getSummaryKey(), true, this.backButton,
                 mouseX, mouseY, partialTicks);

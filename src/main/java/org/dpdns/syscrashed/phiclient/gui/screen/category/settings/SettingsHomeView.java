@@ -58,7 +58,6 @@ public final class SettingsHomeView implements SettingsPageView {
             return;
         }
 
-        SettingsPageRenderer.drawPanel(nvg, this.geometry);
         SettingsPageRenderer.drawHeader(nvg, this.geometry, PhiIcons.SETTINGS,
                 "category.settings.title", "settings.home.summary", false, null,
                 mouseX, mouseY, partialTicks);

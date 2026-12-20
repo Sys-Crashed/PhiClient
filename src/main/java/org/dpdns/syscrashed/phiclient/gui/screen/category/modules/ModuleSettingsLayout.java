@@ -9,8 +9,8 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
  * Geometry of the module settings subpage
  * (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category.modules}).
  *
- * <p>The settings page occupies the same slanted content band as the module browser. Its panel,
- * header and rows share the hub slope so that scrolling rows stay aligned with the content edge.
+ * <p>The settings page occupies the same slanted content band as the module browser. Its header
+ * and rows share the hub slope so that scrolling rows stay aligned with the content edge.
  * All measurements are derived from the current hub layout and scale with the interface.</p>
  */
 public final class ModuleSettingsLayout {
@@ -187,11 +187,6 @@ public final class ModuleSettingsLayout {
     /** @return the height of the settings panel. */
     public float panelHeight() {
         return this.panelHeight;
-    }
-
-    /** @return the corner radius of the settings panel. */
-    public float panelRadius() {
-        return PhiMetrics.CORNER_RADIUS * this.uiScale;
     }
 
     /** @return the left x of the header's bounding box. */

@@ -148,10 +148,6 @@ public final class ModuleSettingsView {
 
         updateScroll();
 
-        nvg.drawSkewRect(this.geometry.panelX(), this.geometry.panelY(),
-                this.geometry.panelWidth(), this.geometry.panelHeight(),
-                this.geometry.panelRadius(), PhiTheme.level2());
-
         if (this.backButton != null) {
             this.backButton.draw(nvg, mouseX, mouseY, partialTicks);
         }

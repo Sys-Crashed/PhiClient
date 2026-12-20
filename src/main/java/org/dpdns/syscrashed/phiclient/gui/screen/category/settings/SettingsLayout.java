@@ -8,7 +8,7 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
  * Shared geometry of the Settings home and subpages
  * (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category.settings}).
  *
- * <p>The Settings panel occupies the same slanted content band as the other PhiHub pages. Its
+ * <p>The Settings content occupies the same slanted content band as the other PhiHub pages. Its
  * header, rows and nested viewport share one slope, so scrolling and horizontal page transitions
  * stay inside the band at every window size and GUI scale.</p>
  */
@@ -146,11 +146,6 @@ public final class SettingsLayout {
     /** @return the height of the panel. */
     public float panelHeight() {
         return this.panelHeight;
-    }
-
-    /** @return the corner radius of the panel. */
-    public float panelRadius() {
-        return PhiMetrics.CORNER_RADIUS * this.uiScale;
     }
 
     /** @return the top y of the header content. */

@@ -10,7 +10,7 @@ import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 
 /**
- * Draws the shared panel, header and hit-testing helpers used by every Settings page
+ * Draws the shared header and hit-testing helpers used by every Settings page
  * (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category.settings}).
  */
 public final class SettingsPageRenderer {
@@ -20,21 +20,6 @@ public final class SettingsPageRenderer {
     private static final float TITLE_GAP = 3.0F;
 
     private SettingsPageRenderer() {
-    }
-
-    /**
-     * Draws the shared content panel behind a Settings page.
-     *
-     * @param nvg      the NanoVG context.
-     * @param geometry the current Settings geometry.
-     */
-    public static void drawPanel(NanoVGManager nvg, SettingsLayout geometry) {
-        if (geometry == null || geometry.panelWidth() <= 0.0F
-                || geometry.panelHeight() <= 0.0F) {
-            return;
-        }
-        nvg.drawSkewRect(geometry.panelX(), geometry.panelY(), geometry.panelWidth(),
-                geometry.panelHeight(), geometry.panelRadius(), PhiTheme.level2());
     }
 
     /**
