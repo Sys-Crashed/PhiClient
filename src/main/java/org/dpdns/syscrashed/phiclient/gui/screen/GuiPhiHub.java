@@ -18,6 +18,7 @@ import org.dpdns.syscrashed.phiclient.gui.screen.category.HomeCategory;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.ModulesCategory;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.MusicCategory;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.PhiCategory;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.ProfileCategory;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.SettingsCategory;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiToast;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
@@ -154,6 +155,7 @@ public class GuiPhiHub extends GuiScreen {
         this.categories.add(modules);
         this.categories.add(new MusicCategory());
         this.categories.add(new SettingsCategory());
+        this.categories.add(new ProfileCategory());
 
         this.currentCategory = findCategory(initialPageName);
         if (this.currentCategory == null) {

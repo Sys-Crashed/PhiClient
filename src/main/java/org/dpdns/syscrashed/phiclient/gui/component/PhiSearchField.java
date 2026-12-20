@@ -157,6 +157,15 @@ public class PhiSearchField extends PhiComponent {
     }
 
     /**
+     * Gives this field keyboard focus and places the caret after the current text.
+     */
+    public void focus() {
+        this.focused = true;
+        this.pendingCaretX = Float.NaN;
+        this.input.moveEnd();
+    }
+
+    /**
      * @return true when this field currently owns keyboard input.
      */
     public boolean isFocused() {
