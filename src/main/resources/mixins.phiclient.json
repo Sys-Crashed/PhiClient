@@ -11,7 +11,6 @@
         "MixinEntityRendererGamma",
         "MixinOptiFineCustomColors",
         "MixinGuiIngame",
-        "MixinGuiLockIconButton",
         "MixinGuiPhiHub",
         "MixinVisGraph",
         "MixinRenderGlobal",
