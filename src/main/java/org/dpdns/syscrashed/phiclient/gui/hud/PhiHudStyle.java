@@ -30,24 +30,23 @@ final class PhiHudStyle {
     };
 
     static final float FONT_SIZE = 12.0F;
-    static final float PANEL_HEIGHT = 28.0F;
     static final float PANEL_PADDING_X = 8.0F;
     static final float PANEL_CORNER_RADIUS = 6.0F;
 
     static final float KEY_GAP = 4.0F;
-    /**
-     * Intrinsic key height chosen so a KeyStroke key and the FPS panel render at the same height
-     * when each HUD is at user scale {@code 1.0}.
-     */
-    static final float KEY_HEIGHT = PANEL_HEIGHT * PhiHudCatalog.FPS_BASE_SCALE
-            / PhiHudCatalog.KEYSTROKE_BASE_SCALE;
-    /** Minimum key width: equal to the height so single-character keys stay square. */
-    static final float KEY_MIN_WIDTH = KEY_HEIGHT;
-    /** Horizontal text-fit padding retained inside a square key. */
-    static final float KEY_PADDING_X = 4.0F;
+    static final float KEY_HEIGHT = 28.0F;
+    static final float KEY_MIN_WIDTH = 28.0F;
+    static final float KEY_PADDING_X = 8.0F;
     static final float KEY_CORNER_RADIUS = 6.0F;
-    static final float SPACE_HEIGHT = KEY_HEIGHT;
+    static final float SPACE_HEIGHT = 22.0F;
     static final float KEY_FONT_SIZE = 12.0F;
+
+    /**
+     * Intrinsic text-panel height chosen so FPS/CPS render at the same height as the KeyStroke
+     * space bar when each HUD is at user scale {@code 1.0}.
+     */
+    static final float PANEL_HEIGHT = SPACE_HEIGHT * PhiHudCatalog.KEYSTROKE_BASE_SCALE
+            / PhiHudCatalog.FPS_BASE_SCALE;
 
     private PhiHudStyle() {
     }
