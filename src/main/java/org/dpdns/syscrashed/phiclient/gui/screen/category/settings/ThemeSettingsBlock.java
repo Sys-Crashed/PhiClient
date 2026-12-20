@@ -16,7 +16,8 @@ import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
  * The Theme selection block of the Appearance Settings subpage
  * (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category.settings}).
  *
- * <p>The block shows two side-by-side theme previews. Every preview color is derived from the real
+ * <p>The block shows two side-by-side theme previews. Every preview shape uses the global
+ * 75/105-degree rounded parallelogram language, every preview color is derived from the real
  * {@link PhiTheme.DARK} and {@link PhiTheme.LIGHT} palettes, and the selected tile reads the active
  * theme from {@link PhiUserSettings} every frame.</p>
  */
@@ -218,30 +219,48 @@ public final class ThemeSettingsBlock {
         }
 
         float radius = 4.0F * scale;
-        nvg.drawRoundedRect(x, y, width, height, radius, palette.level1);
+        drawSkewAnchored(nvg, x, y, width, height, radius, palette.level1);
 
         float inset = Math.max(1.0F, 2.0F * scale);
         float innerWidth = Math.max(0.0F, width - inset * 2.0F);
         float innerHeight = Math.max(0.0F, height - inset * 2.0F);
+        if (innerWidth <= 0.0F || innerHeight <= 0.0F) {
+            return;
+        }
+
         float bandWidth = innerWidth * 0.26F;
-        nvg.drawRoundedRect(x + inset, y + inset, bandWidth, innerHeight,
+        drawSkewAnchored(nvg, x + inset, y + inset, bandWidth, innerHeight,
                 Math.max(1.0F, radius * 0.6F), palette.level2);
 
         float cardX = x + inset + innerWidth * 0.34F;
         float cardWidth = innerWidth * 0.58F;
         float cardHeight = innerHeight * 0.40F;
-        nvg.drawRoundedRect(cardX, y + inset * 1.4F, cardWidth, cardHeight,
+        drawSkewAnchored(nvg, cardX, y + inset, cardWidth, cardHeight,
                 Math.max(1.0F, radius * 0.5F), palette.level3);
 
         float barHeight = Math.max(1.5F, innerHeight * 0.12F);
-        float barY = y + inset + innerHeight * 0.62F;
-        nvg.drawRoundedRect(cardX, barY, innerWidth * 0.20F, barHeight,
-                Math.max(1.0F, barHeight * 0.5F), palette.accent);
-        nvg.drawRoundedRect(cardX + innerWidth * 0.26F, barY, innerWidth * 0.22F, barHeight,
-                Math.max(1.0F, barHeight * 0.5F), palette.textPrimary);
-        nvg.drawRoundedRect(cardX, barY + barHeight * 1.7F, innerWidth * 0.32F,
-                Math.max(1.0F, barHeight * 0.65F),
-                Math.max(1.0F, barHeight * 0.33F), palette.textSecondary);
+        float barY = y + inset + innerHeight * 0.60F;
+        float barRadius = Math.max(1.0F, barHeight * 0.45F);
+        drawSkewAnchored(nvg, cardX, barY, innerWidth * 0.20F, barHeight,
+                barRadius, palette.accent);
+        drawSkewAnchored(nvg, cardX + innerWidth * 0.26F, barY, innerWidth * 0.22F,
+                barHeight, barRadius, palette.textPrimary);
+
+        float secondaryHeight = Math.max(1.0F, barHeight * 0.65F);
+        drawSkewAnchored(nvg, cardX, barY + innerHeight * 0.22F, innerWidth * 0.32F,
+                secondaryHeight, Math.max(1.0F, barHeight * 0.33F), palette.textSecondary);
+    }
+
+    /**
+     * Draws a rounded parallelogram from its top-left anchor. The shared skew helper expects the
+     * bounding left x at the bottom edge, so the anchor is shifted by the shape's own shear offset.
+     */
+    private static void drawSkewAnchored(NanoVGManager nvg, float anchorX, float y,
+                                         float width, float height, float radius, int color) {
+        if (width <= 0.0F || height <= 0.0F) {
+            return;
+        }
+        nvg.drawSkewRect(anchorX - PhiSkew.offset(height), y, width, height, radius, color);
     }
 
     private int tileAt(float mouseX, float mouseY) {
