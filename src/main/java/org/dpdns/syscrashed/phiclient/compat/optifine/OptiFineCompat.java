@@ -1,6 +1,7 @@
 package org.dpdns.syscrashed.phiclient.compat.optifine;
 
 import net.minecraft.launchwrapper.LaunchClassLoader;
+import net.minecraft.world.World;
 
 /**
  * Runtime compatibility facade for OptiFine (1.8.9 HD U M5)
@@ -19,6 +20,7 @@ import net.minecraft.launchwrapper.LaunchClassLoader;
  *   <li>{@link #isOptiFineOnClasspath()} - live re-check of OptiFine presence (needed under Forge).</li>
  *   <li>{@link #isLoaded()} / {@link #getVersion()} - runtime availability and version string.</li>
  *   <li>{@link #isFastRenderEnabled()} / {@link #isShadersEnabled()} - feature flags.</li>
+ *   <li>{@link #hasCustomSky(World)} - whether OptiFine has custom sky layers for the current world.</li>
  *   <li>{@link #setFastRenderEnabled(boolean)} - toggles OptiFine fast render (custom 2D rendering usually needs it off).</li>
  * </ul>
  */
@@ -81,6 +83,14 @@ public final class OptiFineCompat {
      */
     public static boolean isShadersEnabled() {
         return OptiFineHook.isShadersEnabled();
+    }
+
+    /**
+     * @param world the world being rendered.
+     * @return true when OptiFine has custom sky layers available for the world.
+     */
+    public static boolean hasCustomSky(World world) {
+        return OptiFineHook.hasCustomSky(world);
     }
 
     /**

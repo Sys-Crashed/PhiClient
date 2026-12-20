@@ -2,9 +2,11 @@ package org.dpdns.syscrashed.phiclient.compat.optifine;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.launchwrapper.LaunchClassLoader;
+import net.minecraft.world.World;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 
@@ -21,6 +23,10 @@ public final class OptiFineHook {
     private static final String CLASS_TRANSFORMER = "optifine.OptiFineClassTransformer";
     /** OptiFine's main config class, in the default package (e.g. {@code Config.getVersion()} / {@code isFastRender()}). */
     private static final String CLASS_CONFIG = "Config";
+    /** OptiFine's custom-sky registry. */
+    private static final String CLASS_CUSTOM_SKY = "net.optifine.CustomSky";
+    /** OptiFine's query for whether the current world has custom sky layers available. */
+    private static final String METHOD_HAS_SKY_LAYERS = "hasSkyLayers";
     /** The "fast render" switch field injected into GameSettings (this name survives obfuscation). */
     private static final String FIELD_FAST_RENDER = "ofFastRender";
     /**
@@ -35,6 +41,8 @@ public final class OptiFineHook {
 
     private static boolean hookChecked;
     private static boolean hooked;
+    private static boolean customSkyLookupChecked;
+    private static Method customSkyHasLayers;
 
     private OptiFineHook() {
     }
@@ -132,6 +140,32 @@ public final class OptiFineHook {
     }
 
     /**
+     * Queries OptiFine's custom-sky registry for the current world.
+     *
+     * <p>The lookup stays reflection-based so the vanilla development environment does not need
+     * OptiFine classes at compile time or runtime.</p>
+     *
+     * @param world the world being rendered.
+     * @return true when OptiFine has custom sky layers available for the world.
+     */
+    public static boolean hasCustomSky(World world) {
+        if (world == null) {
+            return false;
+        }
+
+        Method method = findCustomSkyHasLayers();
+        if (method == null) {
+            return false;
+        }
+
+        try {
+            return Boolean.TRUE.equals(method.invoke(null, world));
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /**
      * Enables / disables OptiFine's "fast render".
      *
      * <p>Custom rendering (e.g. NanoVG / self-drawn HUD) generally needs this off, otherwise the render
@@ -187,6 +221,28 @@ public final class OptiFineHook {
         } catch (Throwable ignored) {
             return null;
         }
+    }
+
+    /**
+     * Resolves OptiFine's custom-sky query method, or {@code null} when OptiFine is absent.
+     */
+    private static Method findCustomSkyHasLayers() {
+        if (customSkyLookupChecked) {
+            return customSkyHasLayers;
+        }
+        customSkyLookupChecked = true;
+
+        try {
+            Class<?> customSkyClass = Class.forName(CLASS_CUSTOM_SKY, false,
+                    OptiFineHook.class.getClassLoader());
+            Method method = customSkyClass.getMethod(METHOD_HAS_SKY_LAYERS, World.class);
+            if (Modifier.isStatic(method.getModifiers()) && method.getReturnType() == boolean.class) {
+                customSkyHasLayers = method;
+            }
+        } catch (Throwable ignored) {
+            customSkyHasLayers = null;
+        }
+        return customSkyHasLayers;
     }
 
     /**
