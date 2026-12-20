@@ -1,0 +1,202 @@
+package org.dpdns.syscrashed.phiclient.management.profile;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+
+import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
+
+/**
+ * Immutable semantic Profile payload (package
+ * {@code org.dpdns.syscrashed.phiclient.management.profile}).
+ *
+ * <p>The snapshot stores only allowlisted client preferences: theme, language, HUD corners and
+ * known module/HUD states. It never stores an account, token, performance switch, music item,
+ * background image or raw properties file.</p>
+ */
+public final class PhiProfileSnapshot {
+
+    /**
+     * Immutable normalized HUD placement stored in a Profile.
+     */
+    public static final class Placement {
+
+        private final float centerX;
+        private final float centerY;
+        private final float scale;
+
+        /**
+         * @param centerX normalized horizontal center in [0, 1].
+         * @param centerY normalized vertical center in [0, 1].
+         * @param scale user scale in [0.5, 2.0].
+         */
+        public Placement(float centerX, float centerY, float scale) {
+            if (!isCenter(centerX) || !isCenter(centerY) || !isScale(scale)) {
+                throw new IllegalArgumentException("Invalid HUD placement.");
+            }
+            this.centerX = centerX;
+            this.centerY = centerY;
+            this.scale = scale;
+        }
+
+        /** @return normalized horizontal center. */
+        public float getCenterX() {
+            return this.centerX;
+        }
+
+        /** @return normalized vertical center. */
+        public float getCenterY() {
+            return this.centerY;
+        }
+
+        /** @return user scale. */
+        public float getScale() {
+            return this.scale;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) {
+                return true;
+            }
+            if (!(other instanceof Placement)) {
+                return false;
+            }
+            Placement placement = (Placement) other;
+            return Float.compare(this.centerX, placement.centerX) == 0
+                    && Float.compare(this.centerY, placement.centerY) == 0
+                    && Float.compare(this.scale, placement.scale) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(Float.valueOf(this.centerX), Float.valueOf(this.centerY),
+                    Float.valueOf(this.scale));
+        }
+
+        private static boolean isCenter(float value) {
+            return isFinite(value) && value >= 0.0F && value <= 1.0F;
+        }
+
+        private static boolean isScale(float value) {
+            return isFinite(value) && value >= 0.5F && value <= 2.0F;
+        }
+
+        private static boolean isFinite(float value) {
+            return !Float.isNaN(value) && !Float.isInfinite(value);
+        }
+    }
+
+    /**
+     * Immutable semantic state of one known module.
+     */
+    public static final class ModuleState {
+
+        private final boolean enabled;
+        private final Map<String, String> settings;
+        private final Placement placement;
+
+        /**
+         * @param enabled   whether the module is enabled.
+         * @param settings  canonical encoded setting values keyed by stable setting id.
+         * @param placement normalized HUD placement, or {@code null} for a module without a HUD.
+         */
+        public ModuleState(boolean enabled, Map<String, String> settings, Placement placement) {
+            if (settings == null) {
+                throw new IllegalArgumentException("Module settings must not be null.");
+            }
+            this.enabled = enabled;
+            this.settings = Collections.unmodifiableMap(
+                    new LinkedHashMap<String, String>(settings));
+            this.placement = placement;
+        }
+
+        /** @return whether the module is enabled. */
+        public boolean isEnabled() {
+            return this.enabled;
+        }
+
+        /** @return canonical encoded setting values. */
+        public Map<String, String> getSettings() {
+            return this.settings;
+        }
+
+        /** @return normalized HUD placement, or {@code null}. */
+        public Placement getPlacement() {
+            return this.placement;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) {
+                return true;
+            }
+            if (!(other instanceof ModuleState)) {
+                return false;
+            }
+            ModuleState state = (ModuleState) other;
+            return this.enabled == state.enabled
+                    && this.settings.equals(state.settings)
+                    && Objects.equals(this.placement, state.placement);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(Boolean.valueOf(this.enabled), this.settings, this.placement);
+        }
+    }
+
+    private final PhiUserSettings.Snapshot settings;
+    private final Map<String, ModuleState> modules;
+
+    /**
+     * @param settings complete semantic theme/language/HUD-corner state.
+     * @param modules  known module states keyed by stable module id.
+     */
+    public PhiProfileSnapshot(PhiUserSettings.Snapshot settings,
+                              Map<String, ModuleState> modules) {
+        if (settings == null || modules == null) {
+            throw new IllegalArgumentException("Profile snapshot parts must not be null.");
+        }
+        this.settings = settings;
+        this.modules = Collections.unmodifiableMap(
+                new LinkedHashMap<String, ModuleState>(modules));
+    }
+
+    /** @return complete settings section. */
+    public PhiUserSettings.Snapshot getSettings() {
+        return this.settings;
+    }
+
+    /** @return module states keyed by stable module id. */
+    public Map<String, ModuleState> getModules() {
+        return this.modules;
+    }
+
+    /**
+     * @param moduleId stable module id.
+     * @return the module state, or {@code null}.
+     */
+    public ModuleState getModule(String moduleId) {
+        return moduleId != null ? this.modules.get(moduleId) : null;
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) {
+            return true;
+        }
+        if (!(other instanceof PhiProfileSnapshot)) {
+            return false;
+        }
+        PhiProfileSnapshot snapshot = (PhiProfileSnapshot) other;
+        return this.settings.equals(snapshot.settings)
+                && this.modules.equals(snapshot.modules);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(this.settings, this.modules);
+    }
+}
