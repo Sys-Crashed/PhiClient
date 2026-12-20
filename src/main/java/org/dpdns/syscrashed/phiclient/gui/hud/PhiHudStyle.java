@@ -165,7 +165,7 @@ final class PhiHudStyle {
      * @param height  the scaled height.
      * @param scale   the placement scale.
      * @param context the shared presentation context.
-     * @param label         the bound key label.
+     * @param label         the bound key label; an empty string hides the label.
      * @param pressProgress the animated press progress in {@code [0, 1]}.
      */
     static void drawKey(NanoVGManager nvg, float x, float y, float width, float height,
@@ -189,11 +189,13 @@ final class PhiHudStyle {
                     highlightRadius, highlightColor);
         }
 
-        float fontSize = KEY_FONT_SIZE * scale;
-        float textY = y + (height - fontSize) * 0.5F;
-        nvg.drawTextAligned(label, x + width * 0.5F, textY,
-                NanoVG.NVG_ALIGN_CENTER | NanoVG.NVG_ALIGN_TOP,
-                textColor(), fontSize, Fonts.REGULAR);
+        if (label != null && !label.isEmpty()) {
+            float fontSize = KEY_FONT_SIZE * scale;
+            float textY = y + (height - fontSize) * 0.5F;
+            nvg.drawTextAligned(label, x + width * 0.5F, textY,
+                    NanoVG.NVG_ALIGN_CENTER | NanoVG.NVG_ALIGN_TOP,
+                    textColor(), fontSize, Fonts.REGULAR);
+        }
     }
 
     private static float cornerRadius(PhiHudRenderContext context, float scaledRadius,

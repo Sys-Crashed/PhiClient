@@ -17,9 +17,10 @@ import net.minecraft.client.settings.KeyBinding;
  *
  * <p>Draws W above A/S/D and an optional full-width jump key. Labels come from the live
  * {@link KeyBinding} codes rather than hard-coded WASD names, and the geometry is remeasured only
- * when a binding, {@code showSpace} or the active language changes. Pressed highlights are read
- * only for the real HUD while no screen is open and are smoothed independently at Soar speed 16;
- * preview mode always targets the unpressed state.</p>
+ * when a binding, {@code showSpace} or the active language changes. {@code unmarked} only hides
+ * the labels; the boxes, dimensions and press highlights stay unchanged. Pressed highlights are
+ * read only for the real HUD while no screen is open and are smoothed independently; preview mode
+ * always targets the unpressed state.</p>
  */
 public final class KeyStrokeHudRenderer implements PhiHudRenderer {
 
@@ -102,24 +103,30 @@ public final class KeyStrokeHudRenderer implements PhiHudRenderer {
         float keyHeight = PhiHudStyle.KEY_HEIGHT * drawScale;
         float scaledCellWidth = Math.max(1.0F, (width - gap * 2.0F) / 3.0F);
         float totalWidth = width;
+        boolean unmarked = this.module.isUnmarked();
+        String forwardText = unmarked ? "" : this.forwardLabel;
+        String leftText = unmarked ? "" : this.leftLabel;
+        String backText = unmarked ? "" : this.backLabel;
+        String rightText = unmarked ? "" : this.rightLabel;
+        String jumpText = unmarked ? "" : this.jumpLabel;
 
         float topX = x + (totalWidth - scaledCellWidth) * 0.5F;
         PhiHudStyle.drawKey(nvg, topX, y, scaledCellWidth, keyHeight, drawScale, context,
-                this.forwardLabel, forwardProgress);
+                forwardText, forwardProgress);
 
         float bottomY = y + keyHeight + gap;
         PhiHudStyle.drawKey(nvg, x, bottomY, scaledCellWidth, keyHeight, drawScale, context,
-                this.leftLabel, leftProgress);
+                leftText, leftProgress);
         PhiHudStyle.drawKey(nvg, x + scaledCellWidth + gap, bottomY, scaledCellWidth, keyHeight,
-                drawScale, context, this.backLabel, backProgress);
+                drawScale, context, backText, backProgress);
         PhiHudStyle.drawKey(nvg, x + (scaledCellWidth + gap) * 2.0F, bottomY, scaledCellWidth,
-                keyHeight, drawScale, context, this.rightLabel, rightProgress);
+                keyHeight, drawScale, context, rightText, rightProgress);
 
         if (this.module.isShowSpace()) {
             float spaceY = bottomY + keyHeight + gap;
             float spaceHeight = Math.max(1.0F, y + height - spaceY);
             PhiHudStyle.drawKey(nvg, x, spaceY, totalWidth, spaceHeight,
-                    drawScale, context, this.jumpLabel, jumpProgress);
+                    drawScale, context, jumpText, jumpProgress);
         }
     }
 
