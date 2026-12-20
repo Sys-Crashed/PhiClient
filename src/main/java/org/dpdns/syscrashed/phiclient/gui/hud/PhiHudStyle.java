@@ -5,6 +5,7 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NvgScope;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudCatalog;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudShape;
 import org.lwjgl.nanovg.NanoVG;
 
@@ -34,11 +35,16 @@ final class PhiHudStyle {
     static final float PANEL_CORNER_RADIUS = 6.0F;
 
     static final float KEY_GAP = 4.0F;
-    static final float KEY_HEIGHT = 28.0F;
+    /**
+     * Intrinsic key height chosen so a KeyStroke key and the FPS panel render at the same height
+     * when each HUD is at user scale {@code 1.0}.
+     */
+    static final float KEY_HEIGHT = PANEL_HEIGHT * PhiHudCatalog.FPS_BASE_SCALE
+            / PhiHudCatalog.KEYSTROKE_BASE_SCALE;
     static final float KEY_MIN_WIDTH = 28.0F;
     static final float KEY_PADDING_X = 8.0F;
     static final float KEY_CORNER_RADIUS = 6.0F;
-    static final float SPACE_HEIGHT = 22.0F;
+    static final float SPACE_HEIGHT = KEY_HEIGHT;
     static final float KEY_FONT_SIZE = 12.0F;
 
     private PhiHudStyle() {

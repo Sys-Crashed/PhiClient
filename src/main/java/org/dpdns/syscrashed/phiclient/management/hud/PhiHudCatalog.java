@@ -19,10 +19,22 @@ import org.dpdns.syscrashed.phiclient.management.module.impl.KeyStrokeModule;
  */
 public final class PhiHudCatalog {
 
+    /** Baseline visual multiplier of the FPS HUD at user scale {@code 1.0}. */
+    public static final float FPS_BASE_SCALE = 1.2F;
+
+    /** Baseline visual multiplier of the CPS HUD at user scale {@code 1.0}. */
+    public static final float CPS_BASE_SCALE = 1.2F;
+
+    /** Baseline visual multiplier of the KeyStroke HUD at user scale {@code 1.0}. */
+    public static final float KEYSTROKE_BASE_SCALE = 1.5F;
+
     private static final List<Entry> ENTRIES = Collections.unmodifiableList(Arrays.asList(
-            new Entry(FpsModule.ID, FpsModule.ID, PhiHudShape.SKEWED, 1.2F, 0.08F, 0.08F),
-            new Entry(CpsModule.ID, CpsModule.ID, PhiHudShape.SKEWED, 1.2F, 0.92F, 0.08F),
-            new Entry(KeyStrokeModule.ID, KeyStrokeModule.ID, PhiHudShape.RECTANGLE, 1.5F,
+            new Entry(FpsModule.ID, FpsModule.ID, PhiHudShape.SKEWED,
+                    FPS_BASE_SCALE, 0.08F, 0.08F),
+            new Entry(CpsModule.ID, CpsModule.ID, PhiHudShape.SKEWED,
+                    CPS_BASE_SCALE, 0.92F, 0.08F),
+            new Entry(KeyStrokeModule.ID, KeyStrokeModule.ID, PhiHudShape.RECTANGLE,
+                    KEYSTROKE_BASE_SCALE,
                     0.10F, 0.86F)
     ));
 
