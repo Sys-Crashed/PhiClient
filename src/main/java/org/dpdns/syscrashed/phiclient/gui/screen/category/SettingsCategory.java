@@ -32,7 +32,7 @@ public class SettingsCategory extends PhiCategory {
     private final SettingsLayout geometry = new SettingsLayout();
     private final SettingsHomeView homeView = new SettingsHomeView();
     private final AppearanceSettingsView appearanceView;
-    private final LanguageSettingsView languageView = new LanguageSettingsView();
+    private final LanguageSettingsView languageView;
     private final EaseInOutCubic transition = new EaseInOutCubic(TRANSITION_MS, 1.0D);
 
     private SettingsGroup currentGroup;
@@ -48,6 +48,7 @@ public class SettingsCategory extends PhiCategory {
         PhiClient client = PhiClient.getInstance();
         this.appearanceView = new AppearanceSettingsView(client.getUserSettings(),
                 client.getGuiManager().getToast());
+        this.languageView = new LanguageSettingsView(client.getUserSettings());
 
         this.homeView.setGroupListener(new SettingsHomeView.GroupListener() {
             @Override
