@@ -11,26 +11,26 @@ import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleBrowserV
 import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleSettingsView;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModule;
 import org.dpdns.syscrashed.phiclient.utils.animation.Direction;
-import org.dpdns.syscrashed.phiclient.utils.animation.SmoothStepAnimation;
+import org.dpdns.syscrashed.phiclient.utils.animation.EaseInOutCubic;
 
 /**
  * The modules page of the PhiHub (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category}).
  *
  * <p>The page hosts the Phigros-inspired module browser and its non-modal settings subpage. The
  * browser keeps the selected module centred in a dial while the settings page slides in from the
- * right inside the same content band. Like SoarClient, the 260 ms smoothstep transition moves both
- * pages across the full content width without an alpha crossfade, clipped to the slanted content
- * band. Drawing stays in the hub's existing NanoVG frame and blur pass.</p>
+ * right inside the same content band. The 360 ms cubic ease-in-out transition moves both pages
+ * across the full content width without an alpha crossfade, clipped to the slanted content band.
+ * Drawing stays in the hub's existing NanoVG frame and blur pass.</p>
  */
 public class ModulesCategory extends PhiCategory {
 
     /** Duration of the horizontal browser/settings transition in milliseconds. */
-    private static final int SETTINGS_TRANSITION_MS = 260;
+    private static final int SETTINGS_TRANSITION_MS = 360;
 
     private final ModuleBrowserView browser;
     private final ModuleSettingsView settings;
-    private final SmoothStepAnimation settingsTransition =
-            new SmoothStepAnimation(SETTINGS_TRANSITION_MS, 1.0D);
+    private final EaseInOutCubic settingsTransition =
+            new EaseInOutCubic(SETTINGS_TRANSITION_MS, 1.0D);
 
     private boolean settingsVisible;
     private boolean settingsTransitionRunning;
@@ -187,9 +187,9 @@ public class ModulesCategory extends PhiCategory {
         float progress = this.settingsTransition.getValueFloat();
 
         // The pages are moving, so their static hit geometry no longer matches the pointer.
-        // Suppress hover feedback until the slide has completed. The full-width travel matches
-        // Soar's settings transition. Intersect with the hub scissor so the slanted content band
-        // remains clipped to both the window and the moving page's own viewport clips.
+        // Suppress hover feedback until the slide has completed. Intersect with the hub scissor
+        // so the slanted content band remains clipped to both the window and the moving page's
+        // own viewport clips.
         nvg.save();
         NvgScope.skewTo(nvg, contentLeft, contentTop);
         nvg.intersectScissor(0.0F, 0.0F, contentWidth, contentHeight);
