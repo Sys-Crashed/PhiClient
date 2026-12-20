@@ -41,8 +41,10 @@ final class PhiHudStyle {
      */
     static final float KEY_HEIGHT = PANEL_HEIGHT * PhiHudCatalog.FPS_BASE_SCALE
             / PhiHudCatalog.KEYSTROKE_BASE_SCALE;
-    static final float KEY_MIN_WIDTH = 28.0F;
-    static final float KEY_PADDING_X = 8.0F;
+    /** Minimum key width: equal to the height so single-character keys stay square. */
+    static final float KEY_MIN_WIDTH = KEY_HEIGHT;
+    /** Horizontal text-fit padding retained inside a square key. */
+    static final float KEY_PADDING_X = 4.0F;
     static final float KEY_CORNER_RADIUS = 6.0F;
     static final float SPACE_HEIGHT = KEY_HEIGHT;
     static final float KEY_FONT_SIZE = 12.0F;
