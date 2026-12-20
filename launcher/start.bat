@@ -44,7 +44,8 @@ if not defined JAVA_PATH (
 :: made when the process creates its OpenGL context, so this must happen before the launch below.
 call :configureGpuPreference
 
-:: Java launch parameters
+:: Java launch parameters. Keep experimental JIT/accessor flags disabled: the legacy
+:: LWJGL/OpenGL stack runs inside the same JVM and those flags are not validated with it.
 set LAUNCH_ARGS=
 set LAUNCH_ARGS=%LAUNCH_ARGS% -Xmx%MEMORY%G
 set LAUNCH_ARGS=%LAUNCH_ARGS% -Xms%MEMORY%G
@@ -60,10 +61,7 @@ set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:-UseGCOverheadLimit
 set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:+UseBiasedLocking
 set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:SurvivorRatio=8
 set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:TargetSurvivorRatio=90
-set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:+UseFastAccessorMethods
 set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:+UseCompressedOops
-set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:+OptimizeStringConcat
-set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:+AggressiveOpts
 set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:ReservedCodeCacheSize=2048m
 set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:+UseCodeCacheFlushing
 set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:SoftRefLRUPolicyMSPerMB=10000
