@@ -34,6 +34,7 @@ public class ModulesCategory extends PhiCategory {
 
     private boolean settingsVisible;
     private boolean settingsTransitionRunning;
+    private String restoredBrowserModuleId;
 
     /**
      * Creates the modules page.
@@ -65,7 +66,40 @@ public class ModulesCategory extends PhiCategory {
     public void layout(PhiHubLayout layout) {
         List<PhiModule> modules = PhiClient.getInstance().getModuleManager().getModules();
         this.browser.layout(layout, modules);
+        if (this.restoredBrowserModuleId != null) {
+            this.browser.selectModule(this.restoredBrowserModuleId);
+            this.restoredBrowserModuleId = null;
+        }
         this.settings.layout(layout, modules);
+    }
+
+    /**
+     * Restores the settings subpage for one module without playing the slide transition.
+     *
+     * @param moduleId the stable module identifier.
+     * @return true when the module exists and its settings page was restored.
+     */
+    public boolean restoreSettings(String moduleId) {
+        PhiModule module = PhiClient.getInstance().getModuleManager().getModule(moduleId);
+        if (module == null) {
+            return false;
+        }
+
+        this.browser.blurSearch();
+        this.settings.open(module);
+        this.settingsVisible = true;
+        this.settingsTransitionRunning = false;
+        this.settingsTransition.setDirection(Direction.FORWARDS);
+        this.restoredBrowserModuleId = moduleId;
+        return true;
+    }
+
+    /**
+     * @return the module whose settings page is currently open, or {@code null} when the browser is
+     *         showing.
+     */
+    public String getOpenSettingsModuleId() {
+        return this.settingsVisible ? this.settings.getModuleId() : null;
     }
 
     @Override

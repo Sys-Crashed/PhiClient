@@ -121,6 +121,22 @@ public final class ModuleBrowserView {
     }
 
     /**
+     * Selects a module without playing the carousel animation. This is used when a restored
+     * settings page later returns to the browser.
+     *
+     * @param moduleId the stable module identifier.
+     * @return true when the module is present in the visible list.
+     */
+    public boolean selectModule(String moduleId) {
+        if (moduleId == null || this.indexOf(moduleId) < 0) {
+            return false;
+        }
+        this.list.selectModule(moduleId);
+        this.carouselResetPending = true;
+        return true;
+    }
+
+    /**
      * Recomputes both columns and the left-column controls for the current hub layout.
      *
      * @param layout  the current hub geometry.

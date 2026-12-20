@@ -101,6 +101,13 @@ public final class ModuleSettingsView {
     }
 
     /**
+     * @return the stable identifier of the module currently open in settings, or {@code null}.
+     */
+    public String getModuleId() {
+        return this.module != null ? this.module.getId() : null;
+    }
+
+    /**
      * Recomputes the settings geometry for the current hub layout and refreshes localized rows.
      *
      * @param layout  the current hub geometry.

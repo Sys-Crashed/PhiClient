@@ -127,6 +127,21 @@ public final class ModuleBrowserList extends PhiComponent implements PhiScrollab
         return index >= 0 ? this.rows.get(index).getModule() : null;
     }
 
+    /**
+     * Selects a module immediately so a restored browser matches a previously open settings page.
+     *
+     * @param moduleId the stable module identifier.
+     * @return true when the module exists in the current row set.
+     */
+    public boolean selectModule(String moduleId) {
+        int target = indexOf(moduleId);
+        if (target < 0) {
+            return false;
+        }
+        applySelection(target, false);
+        return true;
+    }
+
     @Override
     public boolean onWheel(float notches, int mouseX, int mouseY) {
         if (!isInside(mouseX, mouseY) || this.rows.isEmpty()) {

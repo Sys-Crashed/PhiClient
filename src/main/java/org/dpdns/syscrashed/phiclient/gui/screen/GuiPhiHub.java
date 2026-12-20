@@ -90,6 +90,9 @@ public class GuiPhiHub extends GuiScreen {
     /** Animation of the current page sliding up after a navigation switch (0 = just switched). */
     private final EaseOutCubic categoryTransition = new EaseOutCubic(320, 1.0D);
 
+    /** Whether the current page is playing the switch animation. */
+    private boolean categoryTransitionActive;
+
     /** The width the pages were laid out for (a change triggers a re-layout). */
     private float laidOutWidth = -1.0F;
 
@@ -111,7 +114,7 @@ public class GuiPhiHub extends GuiScreen {
      * Creates the hub and registers the pages of the navigation band.
      */
     public GuiPhiHub() {
-        this("Home");
+        this(null, null);
     }
 
     /**
@@ -120,6 +123,16 @@ public class GuiPhiHub extends GuiScreen {
      * @param initialPageName the stable page name, or any value to fall back to Home.
      */
     public GuiPhiHub(String initialPageName) {
+        this(initialPageName, null);
+    }
+
+    /**
+     * Creates the hub with an optional module settings page to restore.
+     *
+     * @param initialPageName         the stable page name, or any value to fall back to Home.
+     * @param initialModuleSettingsId the module whose settings page should open, or {@code null}.
+     */
+    public GuiPhiHub(String initialPageName, String initialModuleSettingsId) {
         HomeCategory home = new HomeCategory();
 
         // Quick-access controls and empty states can open another page of the hub.
@@ -136,14 +149,18 @@ public class GuiPhiHub extends GuiScreen {
         };
         home.setPageSwitcher(pageSwitcher);
 
+        ModulesCategory modules = new ModulesCategory();
         this.categories.add(home);
-        this.categories.add(new ModulesCategory());
+        this.categories.add(modules);
         this.categories.add(new MusicCategory());
         this.categories.add(new SettingsCategory());
 
         this.currentCategory = findCategory(initialPageName);
         if (this.currentCategory == null) {
             this.currentCategory = this.categories.get(0);
+        }
+        if (this.currentCategory == modules && initialModuleSettingsId != null) {
+            modules.restoreSettings(initialModuleSettingsId);
         }
 
         this.navBar.setCategories(this.categories);
@@ -175,6 +192,7 @@ public class GuiPhiHub extends GuiScreen {
 
                 GuiPhiHub.this.categoryTransition.reset();
                 GuiPhiHub.this.categoryTransition.setDirection(Direction.FORWARDS);
+                GuiPhiHub.this.categoryTransitionActive = true;
             }
         });
     }
@@ -185,6 +203,7 @@ public class GuiPhiHub extends GuiScreen {
 
         this.introAnimation.reset();
         this.introAnimation.setDirection(Direction.FORWARDS);
+        this.categoryTransitionActive = false;
         this.lastFrameTime = System.currentTimeMillis();
 
         // Drag-and-drop music import: installed once on the LWJGL canvas, active only while the
@@ -226,8 +245,8 @@ public class GuiPhiHub extends GuiScreen {
         this.navBar.update(contentMouseX, contentMouseY, deltaMs);
 
         float intro = (float) Math.min(1.0D, this.introAnimation.getValue());
-        // The progress of the page transition (the new page slides up and fades in).
-        float pageProgress = (float) this.categoryTransition.getValueFloat();
+        // Opening the hub is not a page switch; only selectCategory starts the slide-up.
+        float pageProgress = this.pageProgress();
 
         // 1) Background blur (written back to MC's main framebuffer, covering the sharp scene).
         gui.getBlurRenderer().render(partialTicks, 1.0F + intro * 19.0F);
@@ -348,7 +367,7 @@ public class GuiPhiHub extends GuiScreen {
 
         // The page slides up after a switch - until the slide is over, the elements are not at the
         // place the pointer is at.
-        if (this.categoryTransition.getValueFloat() < 1.0F) {
+        if (this.isCategoryTransitionBlockingInput()) {
             return;
         }
 
@@ -367,7 +386,7 @@ public class GuiPhiHub extends GuiScreen {
             return;
         }
 
-        if (!pointerCaptured && this.categoryTransition.getValueFloat() < 1.0F) {
+        if (!pointerCaptured && this.isCategoryTransitionBlockingInput()) {
             return;
         }
 
@@ -467,6 +486,12 @@ public class GuiPhiHub extends GuiScreen {
 
     @Override
     public void onGuiClosed() {
+        if (this.currentCategory != null) {
+            String settingsModuleId = this.currentCategory instanceof ModulesCategory
+                    ? ((ModulesCategory) this.currentCategory).getOpenSettingsModuleId() : null;
+            PhiClient.getInstance().getGuiManager().rememberHubPage(
+                    this.currentCategory.getName(), settingsModuleId);
+        }
         this.currentCategory.onPageHidden();
 
         // Keys like W / Shift may be held when the screen opened; clear them so the player does not
@@ -498,6 +523,7 @@ public class GuiPhiHub extends GuiScreen {
         // Restart the slide-up entrance of the new page.
         this.categoryTransition.reset();
         this.categoryTransition.setDirection(Direction.FORWARDS);
+        this.categoryTransitionActive = true;
     }
 
     private PhiCategory findCategory(String pageName) {
@@ -510,6 +536,22 @@ public class GuiPhiHub extends GuiScreen {
             }
         }
         return null;
+    }
+
+    private float pageProgress() {
+        if (!this.categoryTransitionActive) {
+            return 1.0F;
+        }
+        if (this.categoryTransition.isDone(Direction.FORWARDS)) {
+            this.categoryTransitionActive = false;
+            return 1.0F;
+        }
+        return this.categoryTransition.getValueFloat();
+    }
+
+    private boolean isCategoryTransitionBlockingInput() {
+        return this.categoryTransitionActive
+                && this.categoryTransition.getValueFloat() < 1.0F;
     }
 
     /**

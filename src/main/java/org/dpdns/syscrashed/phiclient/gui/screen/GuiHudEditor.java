@@ -155,7 +155,7 @@ public final class GuiHudEditor extends GuiScreen {
 
     private void returnToHub() {
         this.controller.onPageHidden();
-        this.mc.displayGuiScreen(new GuiPhiHub());
+        this.mc.displayGuiScreen(PhiClient.getInstance().getGuiManager().createHub());
     }
 
     private void nudgeSelectedFor(int key) {

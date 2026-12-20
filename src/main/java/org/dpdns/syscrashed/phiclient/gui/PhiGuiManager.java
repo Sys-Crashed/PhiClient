@@ -43,6 +43,8 @@ public final class PhiGuiManager implements PhiLifecycle {
     private final PhiToast toast = new PhiToast();
 
     private boolean rightShiftDown;
+    private String lastHubPageName;
+    private String lastModuleSettingsId;
 
     /**
      * @return the NanoVG drawing manager.
@@ -89,6 +91,8 @@ public final class PhiGuiManager implements PhiLifecycle {
      */
     @Override
     public void shutdown() {
+        this.lastHubPageName = null;
+        this.lastModuleSettingsId = null;
         blurRenderer.delete();
         nanoVGManager.shutdown();
     }
@@ -132,7 +136,34 @@ public final class PhiGuiManager implements PhiLifecycle {
         }
         // Drop key state immediately, otherwise "hold W to open the GUI" would keep the player moving forward.
         KeyBinding.unPressAllKeys();
-        mc.displayGuiScreen(new GuiPhiHub());
+        mc.displayGuiScreen(createHub());
+    }
+
+    /**
+     * Creates the hub screen for the current launch session. The first hub opened after startup
+     * starts at Home; later opens restore the last page and, when applicable, its module settings
+     * page.
+     *
+     * @return a freshly created hub screen initialized from the session state.
+     */
+    public GuiPhiHub createHub() {
+        return new GuiPhiHub(this.lastHubPageName, this.lastModuleSettingsId);
+    }
+
+    /**
+     * Remembers the page that was active when the hub closed. The module settings identifier is
+     * retained only while the saved page is Modules.
+     *
+     * @param pageName          the stable page name.
+     * @param moduleSettingsId  the open module identifier, or {@code null} for the module browser.
+     */
+    public void rememberHubPage(String pageName, String moduleSettingsId) {
+        if (pageName == null || pageName.isEmpty()) {
+            return;
+        }
+        this.lastHubPageName = pageName;
+        this.lastModuleSettingsId = "Modules".equalsIgnoreCase(pageName)
+                ? moduleSettingsId : null;
     }
 
     /**
