@@ -24,12 +24,14 @@ import net.minecraft.client.settings.KeyBinding;
  * <p>The screen mirrors SoarClient's HUD editing mode: PhiHub is gone, the game frame behind the
  * editor is blurred once, and the enabled HUD elements are drawn directly at their real viewport
  * coordinates. The same shared HUD renderers used by the in-game overlay are reused here. Escape
- * cancels an active drag first and otherwise returns to PhiHub.</p>
+ * cancels an active drag first and otherwise returns to PhiHub. Arrow keys and WASD nudge the
+ * selected HUD by one viewport pixel per key event.</p>
  */
 public final class GuiHudEditor extends GuiScreen {
 
     private static final float WHEEL_DELTA_PER_NOTCH = 120.0F;
     private static final float BLUR_RADIUS = 20.0F;
+    private static final float NUDGE_STEP = 1.0F;
 
     private final Minecraft mc = Minecraft.getMinecraft();
     private final HudEditorController controller;
@@ -125,13 +127,17 @@ public final class GuiHudEditor extends GuiScreen {
             while (Keyboard.next()) {
                 int key = Keyboard.getEventKey();
                 boolean pressed = Keyboard.getEventKeyState();
-                if (key == Keyboard.KEY_ESCAPE && pressed) {
+                if (!pressed) {
+                    continue;
+                }
+                if (key == Keyboard.KEY_ESCAPE) {
                     if (this.controller.cancelActiveGesture()) {
                         return;
                     }
                     returnToHub();
                     return;
                 }
+                this.nudgeSelectedFor(key);
             }
         }
     }
@@ -150,6 +156,29 @@ public final class GuiHudEditor extends GuiScreen {
     private void returnToHub() {
         this.controller.onPageHidden();
         this.mc.displayGuiScreen(new GuiPhiHub());
+    }
+
+    private void nudgeSelectedFor(int key) {
+        switch (key) {
+            case Keyboard.KEY_UP:
+            case Keyboard.KEY_W:
+                this.controller.nudgeSelected(0.0F, -NUDGE_STEP);
+                break;
+            case Keyboard.KEY_DOWN:
+            case Keyboard.KEY_S:
+                this.controller.nudgeSelected(0.0F, NUDGE_STEP);
+                break;
+            case Keyboard.KEY_LEFT:
+            case Keyboard.KEY_A:
+                this.controller.nudgeSelected(-NUDGE_STEP, 0.0F);
+                break;
+            case Keyboard.KEY_RIGHT:
+            case Keyboard.KEY_D:
+                this.controller.nudgeSelected(NUDGE_STEP, 0.0F);
+                break;
+            default:
+                break;
+        }
     }
 
     private void updateViewport() {

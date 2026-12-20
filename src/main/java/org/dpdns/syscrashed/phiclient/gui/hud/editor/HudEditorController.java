@@ -24,10 +24,11 @@ import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
  * (package {@code org.dpdns.syscrashed.phiclient.gui.hud.editor}).
  *
  * <p>The controller owns the measured fullscreen HUD scene, selection, press/drag state, always-on
- * snapping, wheel scaling and persistence. Drags and wheel bursts are kept as an uncommitted working
- * placement and are written through {@link PhiModuleManager} only once the gesture finishes. A
- * drag cancelled by Escape, leaving the editor or a viewport-size change is discarded without
- * modifying the persisted placement.</p>
+ * snapping, wheel scaling, keyboard nudging and persistence. Entering or hovering never selects an
+ * element: only a primary click on a HUD selects it, and a primary click on empty canvas clears the
+ * selection. Drags commit on release, while wheel bursts and keyboard nudges share a short
+ * debounced save. A drag cancelled by Escape, leaving the editor or a viewport-size change is
+ * discarded without modifying the persisted placement.</p>
  */
 public final class HudEditorController {
 
@@ -35,7 +36,7 @@ public final class HudEditorController {
     private static final float DRAG_THRESHOLD = 3.0F;
     private static final float SNAP_THRESHOLD = 6.0F;
     private static final float SCALE_STEP = 0.1F;
-    private static final long SCALE_SAVE_DELAY_MS = 250L;
+    private static final long PLACEMENT_SAVE_DELAY_MS = 250L;
 
     private final PhiModuleManager modules;
     private final PhiHudRendererRegistry renderers;
@@ -57,8 +58,8 @@ public final class HudEditorController {
     private float pressCanvasY;
     private float dragGrabX;
     private float dragGrabY;
-    private boolean pendingScale;
-    private long pendingScaleDeadline;
+    private boolean pendingPlacementSave;
+    private long pendingSaveDeadline;
     private boolean hasGuideX;
     private float guideX;
     private boolean hasGuideY;
@@ -123,7 +124,7 @@ public final class HudEditorController {
      */
     public void beforeFrame(NanoVGManager nvg, int mouseX, int mouseY) {
         updatePointer(mouseX, mouseY);
-        flushPendingScaleIfDue();
+        flushPendingPlacementSaveIfDue();
         syncScene(nvg);
     }
 
@@ -136,11 +137,12 @@ public final class HudEditorController {
         if (mouseButton != 0) {
             return;
         }
-        if (this.pendingScale) {
-            commitPendingScale(true);
+        if (this.pendingPlacementSave) {
+            commitPendingPlacement(true);
         }
 
         if (this.visibleItems.isEmpty()) {
+            this.selectedId = null;
             if (this.geometry.containsEmptyAction(mouseX, mouseY)
                     && this.openModulesListener != null) {
                 this.openModulesListener.run();
@@ -149,6 +151,8 @@ public final class HudEditorController {
         }
 
         if (!this.geometry.containsCanvas(mouseX, mouseY)) {
+            this.selectedId = null;
+            clearGuides();
             return;
         }
 
@@ -157,6 +161,9 @@ public final class HudEditorController {
         Item hit = findTopmost(localX, localY);
         if (hit != null) {
             startPress(hit, localX, localY);
+        } else {
+            this.selectedId = null;
+            clearGuides();
         }
     }
 
@@ -207,10 +214,9 @@ public final class HudEditorController {
         }
 
         if (!target.id.equals(this.gestureId) || this.workingPlacement == null) {
-            if (this.pendingScale) {
-                commitPendingScale(true);
+            if (this.pendingPlacementSave) {
+                commitPendingPlacement(true);
             }
-            this.selectedId = target.id;
             this.gestureId = target.id;
             this.workingPlacement = this.modules.getHudPlacement(target.id);
             if (this.workingPlacement == null) {
@@ -226,8 +232,69 @@ public final class HudEditorController {
         }
 
         this.workingPlacement = this.workingPlacement.withScale(next);
-        this.pendingScale = true;
-        this.pendingScaleDeadline = System.currentTimeMillis() + SCALE_SAVE_DELAY_MS;
+        this.pendingPlacementSave = true;
+        this.pendingSaveDeadline = System.currentTimeMillis() + PLACEMENT_SAVE_DELAY_MS;
+        return true;
+    }
+
+    /**
+     * Moves the selected HUD by an exact number of viewport pixels without applying drag snapping.
+     * The resulting center stays inside the viewport and valid normalized bounds. Repeated calls
+     * accumulate through the same debounced placement save used by wheel scaling.
+     *
+     * @param deltaX the horizontal movement in viewport pixels.
+     * @param deltaY the vertical movement in viewport pixels.
+     * @return true when a selected HUD was available to receive the nudge.
+     */
+    public boolean nudgeSelected(float deltaX, float deltaY) {
+        Item target = getSelectedItem();
+        if (target == null || this.pressActive
+                || Float.isNaN(deltaX) || Float.isInfinite(deltaX)
+                || Float.isNaN(deltaY) || Float.isInfinite(deltaY)
+                || this.geometry.canvasWidth() <= 0.0F
+                || this.geometry.canvasHeight() <= 0.0F) {
+            return false;
+        }
+
+        PhiHudPlacement current;
+        if (target.id.equals(this.gestureId) && this.workingPlacement != null) {
+            current = this.workingPlacement;
+        } else {
+            if (this.pendingPlacementSave) {
+                commitPendingPlacement(true);
+            }
+            current = this.modules.getHudPlacement(target.id);
+            if (current == null) {
+                return true;
+            }
+            this.gestureId = target.id;
+            this.workingPlacement = current;
+        }
+
+        PhiHudPlacement.Layout layout = current.layout(this.geometry.canvasWidth(),
+                this.geometry.canvasHeight(), target.intrinsicWidth, target.intrinsicHeight,
+                this.geometry.viewportScale());
+        float maxX = Math.max(0.0F,
+                this.geometry.canvasWidth() - layout.getWidth());
+        float maxY = Math.max(0.0F,
+                this.geometry.canvasHeight() - layout.getHeight());
+        float nextX = clamp(layout.getX() + deltaX, 0.0F, maxX);
+        float nextY = clamp(layout.getY() + deltaY, 0.0F, maxY);
+        float centerX = clamp((nextX + layout.getWidth() * 0.5F)
+                / this.geometry.canvasWidth(), PhiHudPlacement.MIN_CENTER,
+                PhiHudPlacement.MAX_CENTER);
+        float centerY = clamp((nextY + layout.getHeight() * 0.5F)
+                / this.geometry.canvasHeight(), PhiHudPlacement.MIN_CENTER,
+                PhiHudPlacement.MAX_CENTER);
+        PhiHudPlacement updated = current.withCenter(centerX, centerY);
+        if (updated.equals(current)) {
+            return true;
+        }
+
+        this.workingPlacement = updated;
+        this.pendingPlacementSave = true;
+        this.pendingSaveDeadline = System.currentTimeMillis() + PLACEMENT_SAVE_DELAY_MS;
+        clearGuides();
         return true;
     }
 
@@ -245,15 +312,15 @@ public final class HudEditorController {
     }
 
     /**
-     * Discards an in-progress drag and commits any finished wheel burst before the page leaves the
-     * screen.
+     * Discards an in-progress drag and commits any pending wheel or keyboard placement change
+     * before the page leaves the screen.
      */
     public void onPageHidden() {
         if (this.pressActive) {
             cancelActiveGesture();
         }
-        if (this.pendingScale) {
-            commitPendingScale(true);
+        if (this.pendingPlacementSave) {
+            commitPendingPlacement(true);
         }
         clearGuides();
     }
@@ -347,8 +414,8 @@ public final class HudEditorController {
     private void clearMissingSelection() {
         if (this.visibleItems.isEmpty()) {
             this.selectedId = null;
-            this.pendingScale = false;
-            this.pendingScaleDeadline = 0L;
+            this.pendingPlacementSave = false;
+            this.pendingSaveDeadline = 0L;
             if (this.pressActive) {
                 clearGesture();
             } else {
@@ -358,12 +425,12 @@ public final class HudEditorController {
             return;
         }
 
-        if (this.selectedId == null || findVisible(this.selectedId) == null) {
-            this.selectedId = this.visibleItems.get(0).id;
+        if (this.selectedId != null && findVisible(this.selectedId) == null) {
+            this.selectedId = null;
         }
         if (this.gestureId != null && findVisible(this.gestureId) == null) {
-            this.pendingScale = false;
-            this.pendingScaleDeadline = 0L;
+            this.pendingPlacementSave = false;
+            this.pendingSaveDeadline = 0L;
             if (this.pressActive) {
                 clearGesture();
             } else {
@@ -453,26 +520,27 @@ public final class HudEditorController {
         clearGuides();
     }
 
-    private void flushPendingScaleIfDue() {
-        if (!this.pendingScale || this.pressActive) {
+    private void flushPendingPlacementSaveIfDue() {
+        if (!this.pendingPlacementSave || this.pressActive) {
             return;
         }
-        if (System.currentTimeMillis() >= this.pendingScaleDeadline) {
-            commitPendingScale(true);
+        if (System.currentTimeMillis() >= this.pendingSaveDeadline) {
+            commitPendingPlacement(true);
         }
     }
 
-    private void commitPendingScale(boolean showFailure) {
-        if (!this.pendingScale || this.gestureId == null || this.workingPlacement == null) {
-            this.pendingScale = false;
-            this.pendingScaleDeadline = 0L;
+    private void commitPendingPlacement(boolean showFailure) {
+        if (!this.pendingPlacementSave || this.gestureId == null
+                || this.workingPlacement == null) {
+            this.pendingPlacementSave = false;
+            this.pendingSaveDeadline = 0L;
             return;
         }
 
         String hudId = this.gestureId;
         boolean saved = persistPlacement(hudId, this.workingPlacement);
-        this.pendingScale = false;
-        this.pendingScaleDeadline = 0L;
+        this.pendingPlacementSave = false;
+        this.pendingSaveDeadline = 0L;
         if (!this.pressActive) {
             this.gestureId = null;
             this.workingPlacement = null;
