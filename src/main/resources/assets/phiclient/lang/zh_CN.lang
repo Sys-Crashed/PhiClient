@@ -138,6 +138,9 @@ music.confirm.yes=确认
 music.confirm.no=取消
 
 # Settings page
+settings.home.summary=管理界面主题、语言与 HUD 样式
+settings.appearance.title=外观
+settings.appearance.summary=主题与 HUD 样式
 settings.theme.title=主题
 settings.theme.desc=在深色与浅色调色板之间切换
 settings.hud_rounded.title=HUD 圆角

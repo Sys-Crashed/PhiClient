@@ -138,6 +138,9 @@ music.confirm.yes=確認
 music.confirm.no=キャンセル
 
 # Settings page
+settings.home.summary=テーマ、言語、HUD の外観を管理
+settings.appearance.title=外観
+settings.appearance.summary=テーマと HUD の外観
 settings.theme.title=テーマ
 settings.theme.desc=ダークとライトのパレットを切り替え
 settings.hud_rounded.title=HUD の角丸

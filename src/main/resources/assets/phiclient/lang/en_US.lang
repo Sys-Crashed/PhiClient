@@ -6,7 +6,7 @@
 category.home.title=Home
 category.modules.title=Modules
 category.music.title=Music
-category.settings.title=Setting
+category.settings.title=Settings
 
 # Home page - player card
 home.player.welcome=Welcome to PhiClient
@@ -139,6 +139,9 @@ music.confirm.yes=Confirm
 music.confirm.no=Cancel
 
 # Settings page
+settings.home.summary=Choose the interface theme, language and HUD style
+settings.appearance.title=Appearance
+settings.appearance.summary=Theme and HUD styling
 settings.theme.title=Theme
 settings.theme.desc=Switch between the dark and the light palette
 settings.hud_rounded.title=HUD rounded corners

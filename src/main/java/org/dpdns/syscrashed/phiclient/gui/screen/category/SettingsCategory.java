@@ -1,146 +1,183 @@
 package org.dpdns.syscrashed.phiclient.gui.screen.category;
 
-import org.dpdns.syscrashed.phiclient.PhiClient;
-import org.dpdns.syscrashed.phiclient.gui.component.PhiCard;
-import org.dpdns.syscrashed.phiclient.gui.component.PhiComponent;
-import org.dpdns.syscrashed.phiclient.gui.component.PhiLanguageSelector;
-import org.dpdns.syscrashed.phiclient.gui.component.PhiToggle;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
-import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
-import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
-import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
-import org.dpdns.syscrashed.phiclient.gui.widget.PhiToast;
-import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
-import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
-import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
+import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
+import org.dpdns.syscrashed.phiclient.gui.nanovg.NvgScope;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.settings.AppearanceSettingsView;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.settings.LanguageSettingsView;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.settings.SettingsGroup;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.settings.SettingsHomeView;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.settings.SettingsLayout;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.settings.SettingsPageView;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.settings.SettingsSubpageView;
+import org.dpdns.syscrashed.phiclient.utils.animation.Direction;
+import org.dpdns.syscrashed.phiclient.utils.animation.EaseInOutCubic;
 
 /**
- * The settings page of the PhiHub (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category}).
+ * The Settings page of the PhiHub
+ * (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category}).
  *
- * <p>The page hosts the theme toggle, the HUD rounded-corner toggle and the three-segment language
- * selector. The performance policy of the client (forced VBO, 60 fps GUI cap) is fixed and
- * deliberately not exposed as a setting.</p>
- *
- * <p>Provided methods:</p>
- * <ul>
- *   <li>{@link #layout(PhiHubLayout)} - builds the cards of the page.</li>
- * </ul>
+ * <p>The page presents a group home (Appearance and Language) and non-modal subpages. Opening a
+ * group slides the home out and the target subpage in across the full slanted content band; the
+ * reverse transition runs when the back button, right click or Escape returns to the home page.
+ * Input is locked while either page is moving, and the transition adds no Hub frame or blur.</p>
  */
 public class SettingsCategory extends PhiCategory {
 
-    /** Height of the theme switch. */
-    private static final float TOGGLE_HEIGHT = 20.0F;
+    /** Duration of the horizontal home/subpage transition in milliseconds. */
+    private static final int TRANSITION_MS = 360;
 
-    /** Width of the language selector (three segments plus the gaps). */
-    private static final float LANGUAGE_WIDTH = 216.0F;
+    private final SettingsLayout geometry = new SettingsLayout();
+    private final SettingsHomeView homeView = new SettingsHomeView();
+    private final AppearanceSettingsView appearanceView = new AppearanceSettingsView();
+    private final LanguageSettingsView languageView = new LanguageSettingsView();
+    private final EaseInOutCubic transition = new EaseInOutCubic(TRANSITION_MS, 1.0D);
 
-    private final PhiToggle themeToggle;
-
-    private final PhiModuleManager modules;
-
-    private final PhiUserSettings userSettings;
-
-    private final PhiToast toast;
-
-    private final PhiToggle hudRoundedToggle;
-
-    private final PhiLanguageSelector languageSelector = new PhiLanguageSelector(0.0F, 0.0F, 0.0F, 0.0F);
+    private SettingsGroup currentGroup;
+    private boolean transitionRunning;
+    private SettingsPageView transitionTarget;
 
     /**
-     * Creates the settings page.
+     * Creates the settings page and its routed subpages.
      */
     public SettingsCategory() {
         super("Setting", PhiIcons.SETTINGS);
 
-        this.modules = PhiClient.getInstance().getModuleManager();
-        this.userSettings = PhiClient.getInstance().getUserSettings();
-        this.toast = PhiClient.getInstance().getGuiManager().getToast();
-
-        this.themeToggle = new PhiToggle(0.0F, 0.0F, 0.0F, 0.0F, PhiTheme.isLight());
-        this.themeToggle.setOnToggled(new PhiToggle.Listener() {
+        this.homeView.setGroupListener(new SettingsHomeView.GroupListener() {
             @Override
-            public void onToggled(boolean value) {
-                PhiTheme.Mode requested = value ? PhiTheme.Mode.LIGHT : PhiTheme.Mode.DARK;
-                if (!SettingsCategory.this.userSettings.setTheme(requested)) {
-                    SettingsCategory.this.themeToggle.setValue(PhiTheme.isLight());
-                    showSaveFailure();
-                }
+            public void onGroupRequested(SettingsGroup group) {
+                SettingsCategory.this.openGroup(group);
             }
         });
 
-        this.hudRoundedToggle = new PhiToggle(0.0F, 0.0F, 0.0F, 0.0F,
-                this.modules.isHudRoundedCorners());
-        this.hudRoundedToggle.setOnToggled(new PhiToggle.Listener() {
+        SettingsSubpageView.BackListener backListener = new SettingsSubpageView.BackListener() {
             @Override
-            public void onToggled(boolean value) {
-                if (!SettingsCategory.this.modules.setHudRoundedCorners(value)) {
-                    SettingsCategory.this.hudRoundedToggle.setValue(
-                            SettingsCategory.this.modules.isHudRoundedCorners());
-                }
+            public void onBackRequested() {
+                SettingsCategory.this.closeGroup();
             }
-        });
+        };
+        this.appearanceView.setBackListener(backListener);
+        this.languageView.setBackListener(backListener);
     }
 
     @Override
     public void layout(PhiHubLayout layout) {
-        clearComponents();
+        this.geometry.update(layout);
+        this.homeView.layout(this.geometry);
+        this.appearanceView.layout(this.geometry);
+        this.languageView.layout(this.geometry);
+    }
 
-        float uiScale = layout.getUiScale();
-        float spacing = PhiMetrics.CARD_SPACING * uiScale;
-        float top = layout.getHubY() + layout.getPadding();
-        float toggleWidth = PhiToggle.recommendedWidth(TOGGLE_HEIGHT) * uiScale;
-        float toggleHeight = TOGGLE_HEIGHT * uiScale;
-
-        this.themeToggle.setValue(PhiTheme.isLight());
-        top = addSettingCard(layout, top, "settings.theme.title", "settings.theme.desc",
-                this.themeToggle, toggleWidth, toggleHeight) + spacing;
-
-        this.hudRoundedToggle.setValue(this.modules.isHudRoundedCorners());
-        top = addSettingCard(layout, top, "settings.hud_rounded.title", "settings.hud_rounded.desc",
-                this.hudRoundedToggle, toggleWidth, toggleHeight) + spacing;
-
-        addSettingCard(layout, top, "settings.language.title", "settings.language.desc",
-                this.languageSelector, LANGUAGE_WIDTH * uiScale, toggleHeight);
+    @Override
+    public void draw(NanoVGManager nvg, PhiHubLayout layout, int mouseX, int mouseY,
+                     float partialTicks) {
+        updateTransition();
+        if (!this.transitionRunning) {
+            currentView().draw(nvg, mouseX, mouseY, partialTicks);
+            return;
+        }
+        drawTransition(nvg, layout, partialTicks);
     }
 
     @Override
     public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
-        // Trailing controls are drawn by their cards, so they receive clicks separately.
-        this.themeToggle.mouseClicked(mouseX, mouseY, mouseButton);
-        this.hudRoundedToggle.mouseClicked(mouseX, mouseY, mouseButton);
-        this.languageSelector.mouseClicked(mouseX, mouseY, mouseButton);
-
-        super.mouseClicked(mouseX, mouseY, mouseButton);
-    }
-
-    /**
-     * Lays out one settings row and returns its bottom coordinate.
-     */
-    private float addSettingCard(PhiHubLayout layout, float top, String titleKey,
-            String descriptionKey, PhiComponent trailing, float trailingWidth, float trailingHeight) {
-        float uiScale = layout.getUiScale();
-        float cardHeight = PhiMetrics.CARD_HEIGHT * uiScale;
-        float cardBottom = top + cardHeight;
-        float cardX = contentLeft(layout, cardBottom);
-        float cardWidth = contentRight(layout, cardBottom) - cardX;
-        float cardPadding = PhiMetrics.CARD_PADDING * uiScale;
-
-        trailing.setX(PhiSkew.contentRight(cardX, cardWidth, cardPadding) - trailingWidth);
-        trailing.setY(top + (cardHeight - trailingHeight) * 0.5F);
-        trailing.setWidth(trailingWidth);
-        trailing.setHeight(trailingHeight);
-
-        PhiCard card = new PhiCard(cardX, top, cardWidth, cardHeight, uiScale,
-                PhiI18n.get(titleKey), PhiI18n.get(descriptionKey), null);
-        card.setTrailing(trailing);
-        this.components.add(card);
-        return cardBottom;
-    }
-
-    private void showSaveFailure() {
-        if (this.toast != null) {
-            this.toast.show(PhiI18n.get("toast.theme.title"), PhiI18n.get("settings.save_failed"));
+        if (this.transitionRunning) {
+            return;
         }
+        if (mouseButton == 1 && this.currentGroup != null) {
+            closeGroup();
+            return;
+        }
+        currentView().mouseClicked(mouseX, mouseY, mouseButton);
+    }
+
+    @Override
+    public boolean handleBack() {
+        if (this.transitionRunning) {
+            return true;
+        }
+        if (this.currentGroup != null) {
+            closeGroup();
+            return true;
+        }
+        return false;
+    }
+
+    private void openGroup(SettingsGroup group) {
+        if (group == null || this.currentGroup == group || this.transitionRunning) {
+            return;
+        }
+
+        this.transitionTarget = subpageFor(group);
+        this.currentGroup = group;
+        this.transition.setDirection(Direction.FORWARDS);
+        this.transition.reset();
+        this.transitionRunning = true;
+    }
+
+    private void closeGroup() {
+        if (this.currentGroup == null || this.transitionRunning) {
+            return;
+        }
+
+        this.transitionTarget = subpageFor(this.currentGroup);
+        this.currentGroup = null;
+        this.transition.setDirection(Direction.BACKWARDS);
+        this.transition.reset();
+        this.transitionRunning = true;
+    }
+
+    private void updateTransition() {
+        if (this.transitionRunning
+                && this.transition.isDone(this.transition.getDirection())) {
+            this.transitionRunning = false;
+            this.transitionTarget = null;
+        }
+    }
+
+    private SettingsPageView currentView() {
+        return this.currentGroup == null ? this.homeView : subpageFor(this.currentGroup);
+    }
+
+    private SettingsPageView subpageFor(SettingsGroup group) {
+        return group == SettingsGroup.APPEARANCE ? this.appearanceView : this.languageView;
+    }
+
+    private void drawTransition(NanoVGManager nvg, PhiHubLayout layout, float partialTicks) {
+        if (this.transitionTarget == null) {
+            return;
+        }
+
+        float padding = layout.getPadding();
+        float contentTop = layout.getHubY() + padding;
+        float contentBottom = layout.getHubY() + layout.getHubHeight() - padding;
+        float contentHeight = Math.max(0.0F, contentBottom - contentTop);
+        float contentLeft = layout.getBandInnerEdgeXAt(contentTop) + padding;
+        float contentRight = layout.getRightEdgeXAt(contentTop) - padding;
+        float contentWidth = Math.max(0.0F, contentRight - contentLeft);
+        if (contentHeight <= 0.0F || contentWidth <= 0.0F) {
+            return;
+        }
+
+        float progress = this.transition.getValueFloat();
+
+        nvg.save();
+        NvgScope.skewTo(nvg, contentLeft, contentTop);
+        nvg.intersectScissor(0.0F, 0.0F, contentWidth, contentHeight);
+        NvgScope.unskewFrom(nvg, contentLeft, contentTop);
+
+        drawTransitionPage(nvg, this.homeView, -contentWidth * progress, partialTicks);
+        drawTransitionPage(nvg, this.transitionTarget,
+                contentWidth * (1.0F - progress), partialTicks);
+        nvg.restore();
+    }
+
+    private static void drawTransitionPage(NanoVGManager nvg, SettingsPageView page,
+                                           float offsetX, float partialTicks) {
+        nvg.save();
+        nvg.translate(offsetX, 0.0F);
+        page.draw(nvg, -1, -1, partialTicks);
+        nvg.restore();
     }
 }
