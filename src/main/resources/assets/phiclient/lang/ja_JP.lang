@@ -162,12 +162,6 @@ changelog.type.fixed=修正
 changelog.type.improved=改善
 changelog.type.changed=変更
 changelog.type.removed=削除
-changelog.entry.1=v0.2.1：検索、カテゴリ、詳細プレビュー、モジュール別の永続設定に対応した Modules ページを完成
-changelog.entry.2=FPS、CPS、フルブライト、キーストロークを追加し、単一フレーム HUD 描画を共有
-changelog.entry.3=ドラッグ、スナップ、ホイール拡縮、矢印キー/WASD の 1 ピクセル微調整に対応した全画面 HUD Editor を追加
-changelog.entry.4=HUD の見た目と既定サイズを調整：テーマ対応の角丸、FPS/CPS とスペースバーの高さ統一、正方形の WASD キー、アイコン切替と無表示モード
-changelog.entry.5=スイッチ再設計、文字数に応じたラベルとツールチップ、SVG アイコン、設定画面の滑らかな遷移、音楽ホバー表示の安定化
-changelog.entry.6=HUD Editor の選択とキーボード操作、地平線下のカスタムスカイ描画を修正し、起動の安定性向上のため実験的 JVM オプションを削除
 
 # Tips (exactly 8 entries)
 tips.1=開発をサポートしてください - 寄付リンクは近日公開です。

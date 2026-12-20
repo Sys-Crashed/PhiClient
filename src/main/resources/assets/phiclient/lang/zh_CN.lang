@@ -162,12 +162,6 @@ changelog.type.fixed=修复
 changelog.type.improved=改进
 changelog.type.changed=变更
 changelog.type.removed=移除
-changelog.entry.1=v0.2.1：完成 Modules 页面，支持搜索、注册表分类、详情预览与逐模块持久化设置
-changelog.entry.2=新增 FPS、CPS、全亮与按键显示模块，共用单帧 HUD 渲染
-changelog.entry.3=新增全屏 HUD Editor，支持直接拖拽、吸附、滚轮缩放与方向键/WASD 单像素微调
-changelog.entry.4=平衡 HUD 视觉与默认尺寸：主题化圆角表面、FPS/CPS 与按键空格等高、WASD 正方形按键、可选图标与无标记模式
-changelog.entry.5=界面打磨：重做拨动开关、标签与提示自然伸缩、SVG 图标、设置页平滑转场与稳定的音乐悬停反馈
-changelog.entry.6=修复 HUD Editor 选中与键盘控制、地平线下自定义天空渲染，并移除实验性启动器 JVM 参数以提升稳定性
 
 # Tips (exactly 8 entries)
 tips.1=支持开发 - 赞助链接即将上线。
