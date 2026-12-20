@@ -41,6 +41,8 @@ final class PhiHudStyle {
     static final float PANEL_CORNER_RADIUS = 7.2F;
     static final float PANEL_ICON_SIZE = 16.6F;
     static final float PANEL_ICON_GAP = 6.4F;
+    /** Optical correction so the icon aligns with the visual centre of the text line. */
+    private static final float PANEL_ICON_OFFSET_Y = 1.0F;
 
     static final float KEY_GAP = 6.0F;
     static final float KEY_HEIGHT = 42.0F;
@@ -144,8 +146,8 @@ final class PhiHudStyle {
         float textX = contentLeft;
         if (icon != null) {
             float iconSize = PANEL_ICON_SIZE * scale;
-            icon.draw(nvg, contentLeft + iconSize * 0.5F, y + height * 0.5F, iconSize,
-                    textColor());
+            float iconCenterY = y + height * 0.5F + PANEL_ICON_OFFSET_Y * scale;
+            icon.draw(nvg, contentLeft + iconSize * 0.5F, iconCenterY, iconSize, textColor());
             textX += (PANEL_ICON_SIZE + PANEL_ICON_GAP) * scale;
         }
         float fontSize = FONT_SIZE * scale;
