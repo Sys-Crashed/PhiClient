@@ -10,8 +10,10 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
+import org.dpdns.syscrashed.phiclient.gui.widget.PhiToast;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
+import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
 
 /**
  * The settings page of the PhiHub (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category}).
@@ -37,6 +39,10 @@ public class SettingsCategory extends PhiCategory {
 
     private final PhiModuleManager modules;
 
+    private final PhiUserSettings userSettings;
+
+    private final PhiToast toast;
+
     private final PhiToggle hudRoundedToggle;
 
     private final PhiLanguageSelector languageSelector = new PhiLanguageSelector(0.0F, 0.0F, 0.0F, 0.0F);
@@ -48,12 +54,18 @@ public class SettingsCategory extends PhiCategory {
         super("Setting", PhiIcons.SETTINGS);
 
         this.modules = PhiClient.getInstance().getModuleManager();
+        this.userSettings = PhiClient.getInstance().getUserSettings();
+        this.toast = PhiClient.getInstance().getGuiManager().getToast();
 
         this.themeToggle = new PhiToggle(0.0F, 0.0F, 0.0F, 0.0F, PhiTheme.isLight());
         this.themeToggle.setOnToggled(new PhiToggle.Listener() {
             @Override
             public void onToggled(boolean value) {
-                PhiTheme.setActive(value ? PhiTheme.LIGHT : PhiTheme.DARK);
+                PhiTheme.Mode requested = value ? PhiTheme.Mode.LIGHT : PhiTheme.Mode.DARK;
+                if (!SettingsCategory.this.userSettings.setTheme(requested)) {
+                    SettingsCategory.this.themeToggle.setValue(PhiTheme.isLight());
+                    showSaveFailure();
+                }
             }
         });
 
@@ -124,5 +136,11 @@ public class SettingsCategory extends PhiCategory {
         card.setTrailing(trailing);
         this.components.add(card);
         return cardBottom;
+    }
+
+    private void showSaveFailure() {
+        if (this.toast != null) {
+            this.toast.show(PhiI18n.get("toast.theme.title"), PhiI18n.get("settings.save_failed"));
+        }
     }
 }

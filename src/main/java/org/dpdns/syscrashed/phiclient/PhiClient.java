@@ -18,6 +18,7 @@ import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
 import org.dpdns.syscrashed.phiclient.management.perf.PhiPerfProbe;
 import org.dpdns.syscrashed.phiclient.management.render.PhiEntityCulling;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiPerformanceConfig;
+import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
 
 /**
  * PhiClient singleton - the orchestration center for business-logic initialization
@@ -52,6 +53,7 @@ public final class PhiClient {
     private final EventManager eventManager = new EventManager();
     private final PhiGuiManager guiManager = new PhiGuiManager();
     private final PhiModuleManager moduleManager = new PhiModuleManager(this.eventManager);
+    private final PhiUserSettings userSettings = new PhiUserSettings(this.moduleManager);
 
     /** Managers registered for lifecycle management, in registration order. */
     private final Map<Class<?>, PhiLifecycle> services = new LinkedHashMap<Class<?>, PhiLifecycle>();
@@ -90,6 +92,13 @@ public final class PhiClient {
      */
     public PhiModuleManager getModuleManager() {
         return this.moduleManager;
+    }
+
+    /**
+     * @return the semantic user settings facade.
+     */
+    public PhiUserSettings getUserSettings() {
+        return this.userSettings;
     }
 
     /**
@@ -170,6 +179,11 @@ public final class PhiClient {
         registerService(PhiHudRuntime.class, hudRuntime);
         registerService(PhiModuleManager.class, this.moduleManager);
         getService(PhiModuleManager.class).init();
+
+        // User settings: restore the persisted theme before the GUI subsystem can draw its first
+        // frame. Language and HUD corners remain owned by i18n and the module manager.
+        registerService(PhiUserSettings.class, this.userSettings);
+        this.userSettings.init();
 
         // GUI subsystem: NanoVG context + central screen (toggled with Right-Shift).
         registerService(PhiGuiManager.class, guiManager);

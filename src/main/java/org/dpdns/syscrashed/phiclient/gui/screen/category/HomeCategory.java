@@ -17,6 +17,7 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiToast;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
+import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
 import org.dpdns.syscrashed.phiclient.platform.GameState;
 
 import net.minecraft.client.Minecraft;
@@ -292,7 +293,13 @@ public class HomeCategory extends PhiCategory {
 
         @Override
         public void onClicked() {
-            PhiTheme.setActive(PhiTheme.isLight() ? PhiTheme.DARK : PhiTheme.LIGHT);
+            PhiUserSettings userSettings = PhiClient.getInstance().getUserSettings();
+            PhiTheme.Mode requested = PhiTheme.activeMode() == PhiTheme.Mode.LIGHT
+                    ? PhiTheme.Mode.DARK : PhiTheme.Mode.LIGHT;
+            if (!userSettings.setTheme(requested)) {
+                showToast(PhiI18n.get("toast.theme.title"), PhiI18n.get("settings.save_failed"));
+                return;
+            }
 
             showToast(PhiI18n.get("toast.theme.title"),
                     PhiTheme.isLight() ? PhiI18n.get("theme.light") : PhiI18n.get("theme.dark"));

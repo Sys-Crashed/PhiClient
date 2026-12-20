@@ -144,6 +144,7 @@ settings.hud_rounded.title=HUD 圆角
 settings.hud_rounded.desc=为 HUD 面板启用圆角
 settings.language.title=语言
 settings.language.desc=切换界面语言
+settings.save_failed=无法保存该设置
 
 # HUD page
 hud.editor.button=HUD 编辑器

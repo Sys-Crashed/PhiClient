@@ -145,6 +145,7 @@ settings.hud_rounded.title=HUD rounded corners
 settings.hud_rounded.desc=Use rounded corners for HUD surfaces
 settings.language.title=Language
 settings.language.desc=Switch the interface language
+settings.save_failed=Could not save the setting
 
 # HUD page
 hud.editor.button=HUD Editor

@@ -144,6 +144,7 @@ settings.hud_rounded.title=HUD の角丸
 settings.hud_rounded.desc=HUD パネルに角丸を使用
 settings.language.title=言語
 settings.language.desc=インターフェースの言語を切り替え
+settings.save_failed=設定を保存できませんでした
 
 # HUD page
 hud.editor.button=HUD エディター

@@ -103,6 +103,29 @@ public final class PhiTheme {
     }
 
     /**
+     * Switches the interface to another palette without starting a transition. This is used when a
+     * persisted setting or a future transactional restore has to take effect immediately.
+     *
+     * @param palette the palette to use (null is ignored).
+     */
+    public static void setActiveImmediate(Palette palette) {
+        if (palette == null) {
+            return;
+        }
+
+        previous = palette;
+        active = palette;
+        transitionStart = 0L;
+    }
+
+    /**
+     * @return the semantic mode of the active palette.
+     */
+    public static Mode activeMode() {
+        return active == DARK ? Mode.DARK : Mode.LIGHT;
+    }
+
+    /**
      * @return true if the light palette is active.
      */
     public static boolean isLight() {
@@ -326,6 +349,59 @@ public final class PhiTheme {
             this.textSecondary = textSecondary;
             this.sheen = sheen;
             this.danger = danger;
+        }
+    }
+
+    /**
+     * The two stable theme identifiers used by user settings and future profiles.
+     */
+    public enum Mode {
+
+        /** The light palette. */
+        LIGHT("light", PhiTheme.LIGHT),
+
+        /** The dark palette. */
+        DARK("dark", PhiTheme.DARK);
+
+        private final String id;
+        private final Palette palette;
+
+        Mode(String id, Palette palette) {
+            this.id = id;
+            this.palette = palette;
+        }
+
+        /**
+         * @return the stable lowercase identifier stored in configuration files.
+         */
+        public String getId() {
+            return this.id;
+        }
+
+        /**
+         * @return the palette represented by this mode.
+         */
+        public Palette palette() {
+            return this.palette;
+        }
+
+        /**
+         * Resolves a persisted theme identifier.
+         *
+         * @param id the stored identifier.
+         * @return the matching mode, or {@code null} when the id is missing or unknown.
+         */
+        public static Mode fromId(String id) {
+            if (id == null) {
+                return null;
+            }
+            String normalized = id.trim();
+            for (Mode mode : values()) {
+                if (mode.id.equalsIgnoreCase(normalized)) {
+                    return mode;
+                }
+            }
+            return null;
         }
     }
 }
