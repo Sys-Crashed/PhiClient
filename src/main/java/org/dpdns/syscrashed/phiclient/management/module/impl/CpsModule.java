@@ -29,12 +29,16 @@ public final class CpsModule extends PhiModule {
     /** Setting key controlling right-click inclusion. */
     public static final String SETTING_SHOW_RIGHT_CLICK = "showRightClick";
 
+    /** Setting key controlling the module icon on the left side of the HUD panel. */
+    public static final String SETTING_SHOW_ICON = "showIcon";
+
     private static final long WINDOW_NANOS = 1000000000L;
 
     /** Upper bound of distinct press events retained per button inside one second. */
     static final int MAX_TRACKED_CLICKS = 1024;
 
     private final PhiBooleanSetting showRightClick;
+    private final PhiBooleanSetting showIcon;
     private final ClickWindow leftClicks = new ClickWindow(MAX_TRACKED_CLICKS);
     private final ClickWindow rightClicks = new ClickWindow(MAX_TRACKED_CLICKS);
 
@@ -44,6 +48,7 @@ public final class CpsModule extends PhiModule {
     public CpsModule() {
         super(ID, PhiModuleCategory.HUD);
         this.showRightClick = addSetting(new PhiBooleanSetting(SETTING_SHOW_RIGHT_CLICK, true));
+        this.showIcon = addSetting(new PhiBooleanSetting(SETTING_SHOW_ICON, true));
     }
 
     /**
@@ -51,6 +56,13 @@ public final class CpsModule extends PhiModule {
      */
     public boolean isShowRightClick() {
         return this.showRightClick.getValue().booleanValue();
+    }
+
+    /**
+     * @return whether the module icon should appear on the left side of the HUD panel.
+     */
+    public boolean isShowIcon() {
+        return this.showIcon.getValue().booleanValue();
     }
 
     /**

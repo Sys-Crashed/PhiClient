@@ -19,7 +19,11 @@ public final class FpsModule extends PhiModule {
     /** Setting key controlling the FPS label. */
     public static final String SETTING_SHOW_LABEL = "showLabel";
 
+    /** Setting key controlling the module icon on the left side of the HUD panel. */
+    public static final String SETTING_SHOW_ICON = "showIcon";
+
     private final PhiBooleanSetting showLabel;
+    private final PhiBooleanSetting showIcon;
 
     /**
      * Creates the FPS module with its default settings.
@@ -27,6 +31,7 @@ public final class FpsModule extends PhiModule {
     public FpsModule() {
         super(ID, PhiModuleCategory.HUD);
         this.showLabel = addSetting(new PhiBooleanSetting(SETTING_SHOW_LABEL, true));
+        this.showIcon = addSetting(new PhiBooleanSetting(SETTING_SHOW_ICON, true));
     }
 
     /**
@@ -34,5 +39,12 @@ public final class FpsModule extends PhiModule {
      */
     public boolean isShowLabel() {
         return this.showLabel.getValue().booleanValue();
+    }
+
+    /**
+     * @return whether the module icon should appear on the left side of the HUD panel.
+     */
+    public boolean isShowIcon() {
+        return this.showIcon.getValue().booleanValue();
     }
 }

@@ -1,6 +1,8 @@
 package org.dpdns.syscrashed.phiclient.gui.hud;
 
+import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleBrowserIcons;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.i18n.PhiLanguage;
 import org.dpdns.syscrashed.phiclient.management.module.impl.CpsModule;
@@ -39,15 +41,17 @@ public final class CpsHudRenderer implements PhiHudRenderer {
     @Override
     public Size measure(NanoVGManager nvg, boolean preview) {
         this.refreshText();
-        return new Size(PhiHudStyle.panelWidth(nvg, this.cachedText), PhiHudStyle.PANEL_HEIGHT);
+        return new Size(PhiHudStyle.panelWidth(nvg, this.cachedText, this.module.isShowIcon()),
+                PhiHudStyle.PANEL_HEIGHT);
     }
 
     @Override
     public void draw(NanoVGManager nvg, float x, float y, float width, float height,
             float scale, PhiHudRenderContext context) {
         this.refreshText();
+        PhiIcons icon = this.module.isShowIcon() ? ModuleBrowserIcons.iconFor(this.module) : null;
         PhiHudStyle.drawTextPanel(nvg, x, y, width, height, scale, context,
-                this.cachedText);
+                this.cachedText, icon);
     }
 
     private void refreshText() {
