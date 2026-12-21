@@ -3,6 +3,7 @@ package org.dpdns.syscrashed.phiclient.gui.screen.category.settings;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.PhiCategoryHeader;
 
 /**
  * Shared geometry of the Settings home and subpages
@@ -14,16 +15,12 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
  */
 public final class SettingsLayout {
 
-    private static final float PANEL_PADDING = 18.0F;
-    private static final float HEADER_HEIGHT = 58.0F;
-    private static final float HEADER_PADDING = 12.0F;
-    private static final float BACK_BUTTON_SIZE = 34.0F;
-    private static final float HEADER_ICON_SIZE = 28.0F;
-    private static final float BACK_ICON_GAP = 16.0F;
-    private static final float ICON_TEXT_GAP = 10.0F;
+    private static final float PANEL_PADDING = PhiCategoryHeader.PANEL_PADDING;
     private static final float LIST_GAP = 10.0F;
     private static final float ROW_HEIGHT = 58.0F;
     private static final float ROW_GAP = 10.0F;
+
+    private final PhiCategoryHeader header = new PhiCategoryHeader();
 
     private float uiScale = 1.0F;
 
@@ -34,26 +31,6 @@ public final class SettingsLayout {
     private float panelTopLeft;
     private float contentPadding;
     private float usableWidth;
-
-    private float headerX;
-    private float headerY;
-    private float headerWidth;
-    private float headerHeight;
-    private float headerContentLeft;
-    private float headerContentRight;
-
-    private float backButtonX;
-    private float backButtonY;
-    private float backButtonSize;
-
-    private float headerIconCenterXHome;
-    private float headerIconCenterXSubpage;
-    private float headerIconCenterY;
-    private float headerIconSize;
-    private float headerTextXHome;
-    private float headerTextXSubpage;
-    private float headerTextWidthHome;
-    private float headerTextWidthSubpage;
 
     private float listX;
     private float listY;
@@ -85,36 +62,8 @@ public final class SettingsLayout {
         this.contentPadding = PANEL_PADDING * scale;
         this.usableWidth = Math.max(0.0F, this.panelWidth - this.contentPadding * 2.0F);
 
-        this.headerY = this.panelY + this.contentPadding;
-        this.headerHeight = HEADER_HEIGHT * scale;
-        float headerAnchorX = leftBoundaryAt(this.headerY) + this.contentPadding;
-        this.headerWidth = this.usableWidth;
-        this.headerX = headerAnchorX - PhiSkew.offset(this.headerHeight);
-
-        float headerPadding = HEADER_PADDING * scale;
-        this.headerContentLeft = PhiSkew.contentLeft(this.headerX, this.headerHeight, headerPadding);
-        this.headerContentRight = PhiSkew.contentRight(this.headerX, this.headerWidth, headerPadding);
-
-        this.backButtonSize = BACK_BUTTON_SIZE * scale;
-        this.backButtonX = this.headerContentLeft;
-        this.backButtonY = this.headerY + (this.headerHeight - this.backButtonSize) * 0.5F;
-
-        this.headerIconSize = HEADER_ICON_SIZE * scale;
-        this.headerIconCenterY = this.headerY + this.headerHeight * 0.5F;
-
-        this.headerIconCenterXHome = this.headerContentLeft + this.headerIconSize * 0.5F;
-        this.headerTextXHome = this.headerIconCenterXHome + this.headerIconSize * 0.5F
-                + ICON_TEXT_GAP * scale;
-        this.headerTextWidthHome = Math.max(0.0F, this.headerContentRight - this.headerTextXHome);
-
-        this.headerIconCenterXSubpage = this.backButtonX + this.backButtonSize
-                + BACK_ICON_GAP * scale + this.headerIconSize * 0.5F;
-        this.headerTextXSubpage = this.headerIconCenterXSubpage + this.headerIconSize * 0.5F
-                + ICON_TEXT_GAP * scale;
-        this.headerTextWidthSubpage = Math.max(0.0F,
-                this.headerContentRight - this.headerTextXSubpage);
-
-        this.listY = this.headerY + this.headerHeight + LIST_GAP * scale;
+        this.header.update(layout);
+        this.listY = this.header.y() + this.header.height() + LIST_GAP * scale;
         this.listHeight = Math.max(0.0F, panelBottom - this.contentPadding - this.listY);
         this.listX = leftBoundaryAt(this.listY) + this.contentPadding;
         this.listWidth = this.usableWidth;
@@ -148,69 +97,74 @@ public final class SettingsLayout {
         return this.panelHeight;
     }
 
+    /** @return the shared category header geometry. */
+    public PhiCategoryHeader header() {
+        return this.header;
+    }
+
     /** @return the top y of the header content. */
     public float headerY() {
-        return this.headerY;
+        return this.header.y();
     }
 
     /** @return the height of the header content. */
     public float headerHeight() {
-        return this.headerHeight;
+        return this.header.height();
     }
 
     /** @return the left x of the back button. */
     public float backButtonX() {
-        return this.backButtonX;
+        return this.header.backButtonX();
     }
 
     /** @return the top y of the back button. */
     public float backButtonY() {
-        return this.backButtonY;
+        return this.header.backButtonY();
     }
 
     /** @return the edge length of the square back button. */
     public float backButtonSize() {
-        return this.backButtonSize;
+        return this.header.backButtonSize();
     }
 
     /** @return the x of the header icon centre when no back button is shown. */
     public float headerIconCenterXHome() {
-        return this.headerIconCenterXHome;
+        return this.header.iconCenterXHome();
     }
 
     /** @return the x of the header icon centre on a subpage. */
     public float headerIconCenterXSubpage() {
-        return this.headerIconCenterXSubpage;
+        return this.header.iconCenterXSubpage();
     }
 
     /** @return the y of the header icon centre. */
     public float headerIconCenterY() {
-        return this.headerIconCenterY;
+        return this.header.iconCenterY();
     }
 
     /** @return the edge length of the header icon. */
     public float headerIconSize() {
-        return this.headerIconSize;
+        return this.header.iconSize();
     }
 
     /** @return the left x of the home page header text. */
     public float headerTextXHome() {
-        return this.headerTextXHome;
+        return this.header.textXHome();
     }
 
     /** @return the left x of the subpage header text. */
     public float headerTextXSubpage() {
-        return this.headerTextXSubpage;
+        return this.header.textXSubpage();
     }
 
     /** @return the available width of the home page header text. */
     public float headerTextWidthHome() {
-        return this.headerTextWidthHome;
+        return this.header.textWidthHome();
     }
 
     /** @return the available width of the subpage header text. */
     public float headerTextWidthSubpage() {
-        return this.headerTextWidthSubpage;
+        return this.header.textWidthSubpage();
     }
 
     /** @return the top-left anchor x of the nested list viewport. */

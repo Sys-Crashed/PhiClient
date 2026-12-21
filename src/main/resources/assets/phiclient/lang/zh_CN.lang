@@ -56,6 +56,7 @@ theme.light=浅色
 theme.dark=深色
 
 # Modules page
+modules.home.summary=启用模块并调整各项设置
 modules.search=搜索模块
 modules.filter.all=全部
 modules.category.hud=HUD
@@ -103,6 +104,7 @@ status.active=运行中
 # Music page
 music.not_found=未找到音乐
 music.local=本地音乐
+music.home.summary=管理本地音乐库与播放列表
 music.tracks=%d 首曲目
 music.search=搜索
 music.tab.all=全部

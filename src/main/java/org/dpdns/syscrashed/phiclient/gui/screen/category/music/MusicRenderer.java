@@ -66,19 +66,19 @@ public final class MusicRenderer {
     }
 
     /**
-     * Draws the panel of the control bar and the headline. Both are drawn BEFORE the components, so
+     * Draws the panel of the control bar and the shared header. Both are drawn BEFORE the components, so
      * the transport buttons and the sliders land on top of the panel instead of being covered by it.
      *
-     * @param nvg   the NanoVG drawing context.
-     * @param title the headline of the page.
+     * @param nvg          the NanoVG drawing context.
+     * @param partialTicks render interpolation factor.
      */
-    public void drawFrame(NanoVGManager nvg, String title) {
+    public void drawFrame(NanoVGManager nvg, float partialTicks) {
         nvg.drawSkewRect(this.geometry.barX(), this.geometry.barY(), this.geometry.barWidth(),
                 this.geometry.barHeight(), PhiMetrics.CORNER_RADIUS * this.uiScale, PhiTheme.level2());
 
-        // Headline, measured at the bottom of its own row (never at the bottom of the page).
-        nvg.drawText(title, this.geometry.titleX(), this.geometry.titleY(),
-                PhiTheme.textPrimary(), this.geometry.titleSize(), Fonts.REGULAR);
+        this.geometry.header().draw(nvg, PhiIcons.MUSIC, PhiTheme.accent(),
+                "category.music.title", "music.home.summary", false, null,
+                this.geometry.headerTextWidth(), -1, -1, partialTicks);
     }
 
     /**

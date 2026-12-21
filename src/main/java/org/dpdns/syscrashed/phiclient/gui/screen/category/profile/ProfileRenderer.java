@@ -18,9 +18,6 @@ import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileManager;
  */
 public final class ProfileRenderer {
 
-    private static final float TITLE_SIZE = 17.0F;
-    private static final float DESCRIPTION_SIZE = 11.5F;
-    private static final float TITLE_GAP = 3.0F;
     private static final float ROW_PADDING = 14.0F;
     private static final float ROW_TITLE_SIZE = 15.0F;
     private static final float ROW_BODY_SIZE = 11.5F;
@@ -60,29 +57,8 @@ public final class ProfileRenderer {
                                   String descriptionKey, boolean subpage,
                                   PhiIconButton backButton, int mouseX, int mouseY,
                                   float partialTicks) {
-        float scale = layout.uiScale();
-        float titleSize = TITLE_SIZE * scale;
-        float descriptionSize = DESCRIPTION_SIZE * scale;
-        float totalHeight = titleSize + TITLE_GAP * scale + descriptionSize;
-        float titleY = layout.headerY() + (layout.headerHeight() - totalHeight) * 0.5F;
-        float descriptionY = titleY + titleSize + TITLE_GAP * scale;
-
-        if (subpage && backButton != null) {
-            backButton.draw(nvg, mouseX, mouseY, partialTicks);
-        }
-
-        float iconCenterX = subpage ? layout.headerIconCenterXSubpage()
-                : layout.headerIconCenterXHome();
-        PhiIcons.FOLDER.draw(nvg, iconCenterX, layout.headerIconCenterY(),
-                layout.headerIconSize(), PhiTheme.accent());
-
-        float textX = subpage ? layout.headerTextXSubpage() : layout.headerTextXHome();
-        float textWidth = subpage ? layout.headerTextWidthSubpage()
-                : layout.headerTextWidthHome();
-        FittedText.draw(nvg, PhiI18n.get(titleKey), textX, titleY, textWidth,
-                PhiTheme.textPrimary(), titleSize, Fonts.REGULAR);
-        FittedText.draw(nvg, PhiI18n.get(descriptionKey), textX, descriptionY, textWidth,
-                PhiTheme.textSecondary(), descriptionSize, Fonts.REGULAR);
+        layout.header().draw(nvg, PhiIcons.FOLDER, PhiTheme.accent(), titleKey,
+                descriptionKey, subpage, backButton, mouseX, mouseY, partialTicks);
     }
 
     /**

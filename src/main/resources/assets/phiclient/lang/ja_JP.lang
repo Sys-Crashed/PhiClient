@@ -56,6 +56,7 @@ theme.light=ライト
 theme.dark=ダーク
 
 # Modules page
+modules.home.summary=モジュールを有効化して設定を調整
 modules.search=モジュールを検索
 modules.filter.all=すべて
 modules.category.hud=HUD
@@ -103,6 +104,7 @@ status.active=動作中
 # Music page
 music.not_found=音楽が見つかりません
 music.local=ローカルミュージック
+music.home.summary=ローカル音楽ライブラリとプレイリストを管理
 music.tracks=%d 曲
 music.search=検索
 music.tab.all=すべて

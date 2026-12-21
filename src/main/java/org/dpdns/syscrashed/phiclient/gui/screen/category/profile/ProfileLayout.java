@@ -3,6 +3,7 @@ package org.dpdns.syscrashed.phiclient.gui.screen.category.profile;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.PhiCategoryHeader;
 
 /**
  * Shared geometry of the Profile category (package
@@ -13,13 +14,7 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
  */
 public final class ProfileLayout {
 
-    private static final float PADDING = 18.0F;
-    private static final float HEADER_HEIGHT = 54.0F;
-    private static final float HEADER_PADDING = 12.0F;
-    private static final float BACK_BUTTON_SIZE = 34.0F;
-    private static final float HEADER_ICON_SIZE = 28.0F;
-    private static final float BACK_ICON_GAP = 16.0F;
-    private static final float ICON_TEXT_GAP = 10.0F;
+    private static final float PADDING = PhiCategoryHeader.PANEL_PADDING;
     private static final float SECTION_GAP = 8.0F;
     private static final float ACTION_HEIGHT = 28.0F;
     private static final float ROW_HEIGHT = 64.0F;
@@ -34,6 +29,8 @@ public final class ProfileLayout {
     private static final float ROW_CONTENT_PADDING = 14.0F;
     private static final float[] ROW_ACTION_WIDTHS = {58.0F, 66.0F, 60.0F, 58.0F};
 
+    private final PhiCategoryHeader header = new PhiCategoryHeader();
+
     private float uiScale = 1.0F;
     private float panelY;
     private float panelWidth;
@@ -42,24 +39,6 @@ public final class ProfileLayout {
     private float contentPadding;
     private float usableWidth;
     private float panelBottom;
-
-    private float headerY;
-    private float headerHeight;
-    private float headerX;
-    private float headerWidth;
-    private float headerContentLeft;
-    private float headerContentRight;
-    private float backButtonX;
-    private float backButtonY;
-    private float backButtonSize;
-    private float headerIconCenterXHome;
-    private float headerIconCenterXSubpage;
-    private float headerIconCenterY;
-    private float headerIconSize;
-    private float headerTextXHome;
-    private float headerTextXSubpage;
-    private float headerTextWidthHome;
-    private float headerTextWidthSubpage;
 
     private float actionY;
     private float actionHeight;
@@ -86,36 +65,8 @@ public final class ProfileLayout {
         this.contentPadding = PADDING * scale;
         this.usableWidth = Math.max(0.0F, this.panelWidth - this.contentPadding * 2.0F);
 
-        this.headerY = this.panelY + this.contentPadding;
-        this.headerHeight = HEADER_HEIGHT * scale;
-        float headerAnchorX = leftBoundaryAt(this.headerY) + this.contentPadding;
-        this.headerWidth = this.usableWidth;
-        this.headerX = headerAnchorX - PhiSkew.offset(this.headerHeight);
-
-        float headerPadding = HEADER_PADDING * scale;
-        this.headerContentLeft = PhiSkew.contentLeft(this.headerX, this.headerHeight,
-                headerPadding);
-        this.headerContentRight = PhiSkew.contentRight(this.headerX, this.headerWidth,
-                headerPadding);
-
-        this.backButtonSize = BACK_BUTTON_SIZE * scale;
-        this.backButtonX = this.headerContentLeft;
-        this.backButtonY = this.headerY + (this.headerHeight - this.backButtonSize) * 0.5F;
-        this.headerIconSize = HEADER_ICON_SIZE * scale;
-        this.headerIconCenterY = this.headerY + this.headerHeight * 0.5F;
-        this.headerIconCenterXHome = this.headerContentLeft + this.headerIconSize * 0.5F;
-        this.headerTextXHome = this.headerIconCenterXHome + this.headerIconSize * 0.5F
-                + ICON_TEXT_GAP * scale;
-        this.headerTextWidthHome = Math.max(0.0F,
-                this.headerContentRight - this.headerTextXHome);
-        this.headerIconCenterXSubpage = this.backButtonX + this.backButtonSize
-                + BACK_ICON_GAP * scale + this.headerIconSize * 0.5F;
-        this.headerTextXSubpage = this.headerIconCenterXSubpage
-                + this.headerIconSize * 0.5F + ICON_TEXT_GAP * scale;
-        this.headerTextWidthSubpage = Math.max(0.0F,
-                this.headerContentRight - this.headerTextXSubpage);
-
-        this.actionY = this.headerY + this.headerHeight + SECTION_GAP * scale;
+        this.header.update(layout);
+        this.actionY = this.header.y() + this.header.height() + SECTION_GAP * scale;
         this.actionHeight = ACTION_HEIGHT * scale;
         this.listY = this.actionY + this.actionHeight + SECTION_GAP * scale;
         this.listX = leftBoundaryAt(this.listY) + this.contentPadding;
@@ -128,69 +79,74 @@ public final class ProfileLayout {
         return this.uiScale;
     }
 
+    /** @return the shared category header geometry. */
+    public PhiCategoryHeader header() {
+        return this.header;
+    }
+
     /** @return top y of the header content. */
     public float headerY() {
-        return this.headerY;
+        return this.header.y();
     }
 
     /** @return header height. */
     public float headerHeight() {
-        return this.headerHeight;
+        return this.header.height();
     }
 
     /** @return left x of the back button. */
     public float backButtonX() {
-        return this.backButtonX;
+        return this.header.backButtonX();
     }
 
     /** @return top y of the back button. */
     public float backButtonY() {
-        return this.backButtonY;
+        return this.header.backButtonY();
     }
 
     /** @return back button edge length. */
     public float backButtonSize() {
-        return this.backButtonSize;
+        return this.header.backButtonSize();
     }
 
     /** @return home header icon center x. */
     public float headerIconCenterXHome() {
-        return this.headerIconCenterXHome;
+        return this.header.iconCenterXHome();
     }
 
     /** @return subpage header icon center x. */
     public float headerIconCenterXSubpage() {
-        return this.headerIconCenterXSubpage;
+        return this.header.iconCenterXSubpage();
     }
 
     /** @return header icon center y. */
     public float headerIconCenterY() {
-        return this.headerIconCenterY;
+        return this.header.iconCenterY();
     }
 
     /** @return header icon size. */
     public float headerIconSize() {
-        return this.headerIconSize;
+        return this.header.iconSize();
     }
 
     /** @return home header text x. */
     public float headerTextXHome() {
-        return this.headerTextXHome;
+        return this.header.textXHome();
     }
 
     /** @return subpage header text x. */
     public float headerTextXSubpage() {
-        return this.headerTextXSubpage;
+        return this.header.textXSubpage();
     }
 
     /** @return home header text width. */
     public float headerTextWidthHome() {
-        return this.headerTextWidthHome;
+        return this.header.textWidthHome();
     }
 
     /** @return subpage header text width. */
     public float headerTextWidthSubpage() {
-        return this.headerTextWidthSubpage;
+        return this.header.textWidthSubpage();
     }
 
     /** @return top y of the list-page action row. */
@@ -200,7 +156,7 @@ public final class ProfileLayout {
 
     /** @return top y of a subpage body below the header. */
     public float bodyTop() {
-        return this.headerY + this.headerHeight + SECTION_GAP * this.uiScale;
+        return this.header.y() + this.header.height() + SECTION_GAP * this.uiScale;
     }
 
     /** @return height of the list-page action row. */

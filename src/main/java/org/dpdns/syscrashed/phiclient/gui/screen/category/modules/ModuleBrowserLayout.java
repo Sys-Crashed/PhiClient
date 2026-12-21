@@ -4,6 +4,7 @@ import org.dpdns.syscrashed.phiclient.gui.component.PhiToggle;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.PhiCategoryHeader;
 
 /**
  * Geometry of the module browser
@@ -37,6 +38,9 @@ public final class ModuleBrowserLayout {
     /** Gap between the category row and the module dial in design pixels. */
     private static final float FILTER_GAP = 10.0F;
 
+    /** Gap between the shared page header and the browser controls in design pixels. */
+    private static final float HEADER_GAP = 10.0F;
+
     /** Vertical gap between two module rows in design pixels. */
     private static final float ROW_GAP = 10.0F;
 
@@ -51,6 +55,8 @@ public final class ModuleBrowserLayout {
 
     /** Height of the power button in design pixels. */
     private static final float POWER_BUTTON_HEIGHT = 42.0F;
+
+    private final PhiCategoryHeader header = new PhiCategoryHeader();
 
     private float uiScale = 1.0F;
 
@@ -93,12 +99,14 @@ public final class ModuleBrowserLayout {
         float padding = layout.getPadding();
         float contentTop = layout.getHubY() + padding;
         float contentBottom = layout.getHubY() + layout.getHubHeight() - padding;
-        float contentHeight = Math.max(0.0F, contentBottom - contentTop);
         float contentLeft = layout.getBandInnerEdgeXAt(contentTop) + padding;
         float contentRight = layout.getRightEdgeXAt(contentTop) - padding;
         float contentWidth = Math.max(0.0F, contentRight - contentLeft);
         float gap = COLUMN_GAP * scale;
         float availableWidth = Math.max(0.0F, contentWidth - gap);
+        this.header.update(layout);
+        float bodyTop = this.header.y() + this.header.height() + HEADER_GAP * scale;
+        float bodyHeight = Math.max(0.0F, contentBottom - bodyTop);
 
         this.listWidth = availableWidth * LIST_WIDTH_RATIO;
         this.rowHeight = ROW_HEIGHT * scale;
@@ -107,14 +115,15 @@ public final class ModuleBrowserLayout {
 
         float previewColumnX = contentLeft + this.listWidth + gap;
         float previewColumnWidth = Math.max(0.0F, contentWidth - this.listWidth - gap);
-        this.previewWidth = Math.min(previewColumnWidth, contentHeight * PREVIEW_ASPECT);
+        this.previewWidth = Math.min(previewColumnWidth, bodyHeight * PREVIEW_ASPECT);
         this.previewHeight = this.previewWidth / PREVIEW_ASPECT;
 
         // Centre the preview by the geometric centre of two shapes of the same skew family. The
         // bounding boxes are not centred because their top edges are shifted to the right.
-        float columnCentreX = previewColumnX + previewColumnWidth * 0.5F
-                - PhiSkew.offset(contentHeight) * 0.5F;
-        float columnCentreY = (contentTop + contentBottom) * 0.5F;
+        float bodyColumnX = previewColumnX - PhiSkew.SLOPE * (bodyTop - contentTop);
+        float columnCentreX = bodyColumnX + previewColumnWidth * 0.5F
+                - PhiSkew.offset(bodyHeight) * 0.5F;
+        float columnCentreY = (bodyTop + contentBottom) * 0.5F;
         this.previewX = columnCentreX - this.previewWidth * 0.5F
                 - PhiSkew.offset(this.previewHeight) * 0.5F;
         this.previewY = columnCentreY - this.previewHeight * 0.5F;
@@ -130,8 +139,9 @@ public final class ModuleBrowserLayout {
 
         float rowWidth = Math.max(0.0F, this.listWidth - this.rowInset * 2.0F);
         this.searchHeight = SEARCH_HEIGHT * scale;
-        this.searchY = contentTop;
-        float searchTopLeftX = contentLeft + this.rowInset;
+        this.searchY = bodyTop;
+        float searchTopLeftX = contentLeft - PhiSkew.SLOPE * (this.searchY - contentTop)
+                + this.rowInset;
         this.searchX = searchTopLeftX - PhiSkew.offset(this.searchHeight);
         this.searchWidth = rowWidth;
 
@@ -150,6 +160,11 @@ public final class ModuleBrowserLayout {
     /** @return the design scale factor. */
     public float uiScale() {
         return this.uiScale;
+    }
+
+    /** @return the shared category header geometry. */
+    public PhiCategoryHeader header() {
+        return this.header;
     }
 
     /** @return the left x of the dial column at its top edge. */

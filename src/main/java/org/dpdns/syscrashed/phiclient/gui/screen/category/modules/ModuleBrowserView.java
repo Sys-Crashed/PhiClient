@@ -176,6 +176,9 @@ public final class ModuleBrowserView {
      */
     public void draw(NanoVGManager nvg, int mouseX, int mouseY, float partialTicks) {
         updateSelectionTransition();
+        this.geometry.header().draw(nvg, PhiIcons.MODULES, PhiTheme.accent(),
+                "category.modules.title", "modules.home.summary", false, null,
+                mouseX, mouseY, partialTicks);
         drawPreview(nvg);
         this.searchField.draw(nvg, mouseX, mouseY, partialTicks);
         this.filterBar.draw(nvg, mouseX, mouseY, partialTicks);

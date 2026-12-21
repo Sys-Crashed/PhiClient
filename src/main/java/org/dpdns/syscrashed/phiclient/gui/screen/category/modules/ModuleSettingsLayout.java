@@ -4,6 +4,7 @@ import org.dpdns.syscrashed.phiclient.gui.component.PhiToggle;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.PhiCategoryHeader;
 
 /**
  * Geometry of the module settings subpage
@@ -16,25 +17,7 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 public final class ModuleSettingsLayout {
 
     /** Inset between the panel edge and its content in design pixels. */
-    private static final float PANEL_PADDING = 18.0F;
-
-    /** Height of the settings header card in design pixels. */
-    private static final float HEADER_HEIGHT = 58.0F;
-
-    /** Horizontal padding inside the header card in design pixels. */
-    private static final float HEADER_PADDING = 12.0F;
-
-    /** Size of the visible back button in design pixels. */
-    private static final float BACK_BUTTON_SIZE = 34.0F;
-
-    /** Size of the module icon in the header in design pixels. */
-    private static final float MODULE_ICON_SIZE = 28.0F;
-
-    /** Gap between the back button and the module icon in design pixels. */
-    private static final float BACK_ICON_GAP = 16.0F;
-
-    /** Gap between the module icon and the title column in design pixels. */
-    private static final float ICON_TEXT_GAP = 10.0F;
+    private static final float PANEL_PADDING = PhiCategoryHeader.PANEL_PADDING;
 
     /** Height of the header module switch in design pixels. */
     private static final float POWER_HEIGHT = 22.0F;
@@ -57,6 +40,8 @@ public final class ModuleSettingsLayout {
     /** Vertical gap between setting rows in design pixels. */
     private static final float ROW_GAP = 10.0F;
 
+    private final PhiCategoryHeader header = new PhiCategoryHeader();
+
     private float uiScale = 1.0F;
 
     private float panelX;
@@ -64,19 +49,6 @@ public final class ModuleSettingsLayout {
     private float panelWidth;
     private float panelHeight;
     private float panelTopLeft;
-
-    private float headerX;
-    private float headerY;
-    private float headerWidth;
-    private float headerHeight;
-
-    private float backButtonX;
-    private float backButtonY;
-    private float backButtonSize;
-
-    private float iconCenterX;
-    private float iconCenterY;
-    private float iconSize;
 
     private float textX;
     private float textWidth;
@@ -121,41 +93,24 @@ public final class ModuleSettingsLayout {
         float contentPadding = PANEL_PADDING * scale;
         float usableWidth = Math.max(0.0F, this.panelWidth - contentPadding * 2.0F);
 
-        this.headerY = this.panelY + contentPadding;
-        this.headerHeight = HEADER_HEIGHT * scale;
-        float headerAnchorX = leftBoundaryAt(this.headerY) + contentPadding;
-        this.headerWidth = usableWidth;
-        this.headerX = headerAnchorX - PhiSkew.offset(this.headerHeight);
-
-        float headerPadding = HEADER_PADDING * scale;
-        float headerContentLeft = PhiSkew.contentLeft(this.headerX, this.headerHeight, headerPadding);
-        float headerContentRight = PhiSkew.contentRight(this.headerX, this.headerWidth, headerPadding);
-
-        this.backButtonSize = BACK_BUTTON_SIZE * scale;
-        this.backButtonX = headerContentLeft;
-        this.backButtonY = this.headerY + (this.headerHeight - this.backButtonSize) * 0.5F;
-
-        this.iconSize = MODULE_ICON_SIZE * scale;
-        this.iconCenterX = this.backButtonX + this.backButtonSize
-                + BACK_ICON_GAP * scale + this.iconSize * 0.5F;
-        this.iconCenterY = this.headerY + this.headerHeight * 0.5F;
-
-        this.textX = this.iconCenterX + this.iconSize * 0.5F + ICON_TEXT_GAP * scale;
+        this.header.update(layout);
+        this.textX = this.header.textXSubpage();
 
         this.powerHeight = POWER_HEIGHT * scale;
         this.powerWidth = PhiToggle.recommendedWidth(POWER_HEIGHT) * scale;
-        this.powerX = headerContentRight - this.powerWidth;
-        this.powerY = this.headerY + (this.headerHeight - this.powerHeight) * 0.5F;
+        this.powerX = this.header.contentRight() - this.powerWidth;
+        this.powerY = this.header.y() + (this.header.height() - this.powerHeight) * 0.5F;
 
         this.resetWidth = RESET_WIDTH * scale;
         this.resetHeight = RESET_HEIGHT * scale;
         this.resetX = this.powerX - CONTROL_GAP * scale - this.resetWidth
                 - PhiSkew.offset(this.resetHeight);
-        this.resetY = this.headerY + (this.headerHeight - this.resetHeight) * 0.5F;
+        this.resetY = this.header.y() + (this.header.height() - this.resetHeight) * 0.5F;
 
-        this.textWidth = Math.max(0.0F, this.resetX - CONTROL_GAP * scale - this.textX);
+        this.textWidth = Math.max(0.0F, Math.min(this.header.textWidthSubpage(),
+                this.resetX - CONTROL_GAP * scale - this.textX));
 
-        this.listY = this.headerY + this.headerHeight + LIST_GAP * scale;
+        this.listY = this.header.y() + this.header.height() + LIST_GAP * scale;
         this.listHeight = Math.max(0.0F, panelBottom - contentPadding - this.listY);
         this.listX = leftBoundaryAt(this.listY) + contentPadding;
         this.listWidth = usableWidth;
@@ -189,24 +144,29 @@ public final class ModuleSettingsLayout {
         return this.panelHeight;
     }
 
+    /** @return the shared category header geometry. */
+    public PhiCategoryHeader header() {
+        return this.header;
+    }
+
     /** @return the left x of the header's bounding box. */
     public float headerX() {
-        return this.headerX;
+        return this.header.contentLeft();
     }
 
     /** @return the top y of the header. */
     public float headerY() {
-        return this.headerY;
+        return this.header.y();
     }
 
     /** @return the width of the header's bounding box. */
     public float headerWidth() {
-        return this.headerWidth;
+        return Math.max(0.0F, this.header.contentRight() - this.header.contentLeft());
     }
 
     /** @return the height of the header. */
     public float headerHeight() {
-        return this.headerHeight;
+        return this.header.height();
     }
 
     /** @return the corner radius used by the header and row surfaces. */
@@ -216,32 +176,32 @@ public final class ModuleSettingsLayout {
 
     /** @return the left x of the back button. */
     public float backButtonX() {
-        return this.backButtonX;
+        return this.header.backButtonX();
     }
 
     /** @return the top y of the back button. */
     public float backButtonY() {
-        return this.backButtonY;
+        return this.header.backButtonY();
     }
 
     /** @return the edge length of the square back button. */
     public float backButtonSize() {
-        return this.backButtonSize;
+        return this.header.backButtonSize();
     }
 
     /** @return the x of the module icon's centre. */
     public float iconCenterX() {
-        return this.iconCenterX;
+        return this.header.iconCenterXSubpage();
     }
 
     /** @return the y of the module icon's centre. */
     public float iconCenterY() {
-        return this.iconCenterY;
+        return this.header.iconCenterY();
     }
 
     /** @return the edge length of the module icon. */
     public float iconSize() {
-        return this.iconSize;
+        return this.header.iconSize();
     }
 
     /** @return the left x of the header title and description. */

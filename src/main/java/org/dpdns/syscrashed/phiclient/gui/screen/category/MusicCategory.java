@@ -124,8 +124,8 @@ public class MusicCategory extends PhiCategory {
         this.uiScale = this.geometry.uiScale();
         float s = this.uiScale;
 
-        // Headline row: the title at the left, the search field at the right.
-        this.searchField = new PhiSearchField(this.geometry.searchX(), this.geometry.top(),
+        // Shared header: the category title on the left, the search field on the right.
+        this.searchField = new PhiSearchField(this.geometry.searchX(), this.geometry.searchY(),
                 this.geometry.searchWidth(), this.geometry.controlsHeight(), s);
         this.searchField.setPlaceholder(PhiI18n.get("music.search"));
         this.searchField.setText(this.stateMapper.searchText());
@@ -272,10 +272,10 @@ public class MusicCategory extends PhiCategory {
         this.stateMapper.rebuildCards();
         this.stateMapper.syncCardStates();
 
-        // The bar panel and the headline are drawn BEFORE the components, so the transport buttons
+        // The bar panel and the shared header are drawn BEFORE the components, so the transport buttons
         // and the sliders (drawn by super.draw) land on top of them.
         this.renderer.setUiScale(this.uiScale);
-        this.renderer.drawFrame(nvg, getDisplayName());
+        this.renderer.drawFrame(nvg, partialTicks);
 
         super.draw(nvg, layout, mouseX, mouseY, partialTicks);
 

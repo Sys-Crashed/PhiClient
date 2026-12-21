@@ -57,6 +57,7 @@ theme.light=Light
 theme.dark=Dark
 
 # Modules page
+modules.home.summary=Enable modules and adjust their settings
 modules.search=Search modules
 modules.filter.all=All
 modules.category.hud=HUD
@@ -104,6 +105,7 @@ status.active=Active
 # Music page
 music.not_found=No music found
 music.local=Local music
+music.home.summary=Manage your local music library and playlists
 music.tracks=%d tracks
 music.search=Search
 music.tab.all=All

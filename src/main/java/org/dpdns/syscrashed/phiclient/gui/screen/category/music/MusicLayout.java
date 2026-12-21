@@ -2,6 +2,7 @@ package org.dpdns.syscrashed.phiclient.gui.screen.category.music;
 
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.PhiCategoryHeader;
 
 /**
  * The geometry of the music page
@@ -23,6 +24,12 @@ public final class MusicLayout {
     /** Height of the bottom control bar in design pixels. */
     private static final float BAR_HEIGHT = 96.0F;
 
+    /** Vertical gap below the shared page header in design pixels. */
+    private static final float HEADER_GAP = 12.0F;
+
+    /** Horizontal gap between the title column and search field in design pixels. */
+    private static final float HEADER_CONTROL_GAP = 10.0F;
+
     /** Share of the hub area the playlist dialog covers (the dialog is self-adaptive). */
     private static final float DIALOG_AREA_RATIO = 0.35F;
 
@@ -32,19 +39,15 @@ public final class MusicLayout {
     /** Height of the confirmation panel in design pixels. */
     private static final float CONFIRM_HEIGHT = 140.0F;
 
-    /** Font size of the headline in design pixels. */
-    private static final float TITLE_SIZE = 24.0F;
+    private final PhiCategoryHeader header = new PhiCategoryHeader();
 
     private float uiScale = 1.0F;
-    private float top;
     private float controlsHeight;
 
-    private float titleSize;
-    private float titleX;
-    private float titleY;
-
     private float searchX;
+    private float searchY;
     private float searchWidth;
+    private float headerTextWidth;
 
     private float tabX;
     private float tabY;
@@ -84,24 +87,21 @@ public final class MusicLayout {
         float top = layout.getHubY() + padding;
         float contentBottom = layout.getHubY() + layout.getHubHeight() - padding;
 
-        this.top = top;
         this.controlsHeight = ROW_CONTROLS_HEIGHT * s;
 
-        // Headline row: the title at the left, the search field at the right.
-        float titleRowBottom = top + this.controlsHeight;
-        float titleRowRight = contentRight(layout, titleRowBottom);
+        // Shared category header with the search field beside the title column.
+        this.header.update(layout);
+        float headerWidth = Math.max(0.0F,
+                this.header.contentRight() - this.header.contentLeft());
         this.searchWidth = Math.min(200.0F * s,
-                (titleRowRight - contentLeft(layout, titleRowBottom)) * 0.42F);
-        this.searchX = titleRowRight - this.searchWidth;
-
-        // The headline sits in the middle of its row.
-        this.titleSize = TITLE_SIZE * s;
-        this.titleX = contentLeft(layout, titleRowBottom);
-        this.titleY = layout.getHubY() + layout.getPadding()
-                + (this.controlsHeight - this.titleSize) * 0.5F;
+                headerWidth * 0.42F);
+        this.searchY = this.header.y() + (this.header.height() - this.controlsHeight) * 0.5F;
+        this.searchX = this.header.contentRight() - this.searchWidth;
+        this.headerTextWidth = Math.max(0.0F,
+                this.searchX - HEADER_CONTROL_GAP * s - this.header.textXHome());
 
         // View tabs (their own row, anchored at the bottom of the row).
-        float tabY = titleRowBottom + 12.0F * s;
+        float tabY = this.header.y() + this.header.height() + HEADER_GAP * s;
         float tabBottom = tabY + this.controlsHeight;
         this.tabY = tabY;
         this.tabX = contentLeft(layout, tabBottom);
@@ -159,13 +159,6 @@ public final class MusicLayout {
     }
 
     /**
-     * @return the top y of the content area of the page.
-     */
-    public float top() {
-        return this.top;
-    }
-
-    /**
      * @return the height of the search field and of the tab bar.
      */
     public float controlsHeight() {
@@ -173,24 +166,17 @@ public final class MusicLayout {
     }
 
     /**
-     * @return the font size of the headline.
+     * @return the shared category header geometry.
      */
-    public float titleSize() {
-        return this.titleSize;
+    public PhiCategoryHeader header() {
+        return this.header;
     }
 
     /**
-     * @return the left x of the headline.
+     * @return the maximum width of the header title and description.
      */
-    public float titleX() {
-        return this.titleX;
-    }
-
-    /**
-     * @return the baseline y of the headline.
-     */
-    public float titleY() {
-        return this.titleY;
+    public float headerTextWidth() {
+        return this.headerTextWidth;
     }
 
     /**
@@ -198,6 +184,13 @@ public final class MusicLayout {
      */
     public float searchX() {
         return this.searchX;
+    }
+
+    /**
+     * @return the top y of the search field.
+     */
+    public float searchY() {
+        return this.searchY;
     }
 
     /**

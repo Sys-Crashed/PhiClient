@@ -10,9 +10,7 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NvgScope;
-import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
-import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiScrollState;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiToast;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
@@ -38,10 +36,6 @@ public final class ModuleSettingsView {
         /** Called when the back arrow or right mouse button requests navigation back. */
         void onBackRequested();
     }
-
-    private static final float TITLE_SIZE = 17.0F;
-    private static final float DESCRIPTION_SIZE = 11.5F;
-    private static final float TITLE_GAP = 3.0F;
 
     private final ModuleSettingsLayout geometry = new ModuleSettingsLayout();
     private final List<ModuleSettingsRow> rows = new ArrayList<ModuleSettingsRow>();
@@ -148,15 +142,9 @@ public final class ModuleSettingsView {
 
         updateScroll();
 
-        if (this.backButton != null) {
-            this.backButton.draw(nvg, mouseX, mouseY, partialTicks);
-        }
-
-        int moduleColor = this.module.isEnabled()
-                ? PhiTheme.accent() : PhiTheme.textSecondary();
-        ModuleBrowserIcons.iconFor(this.module).draw(nvg, this.geometry.iconCenterX(),
-                this.geometry.iconCenterY(), this.geometry.iconSize(), moduleColor);
-        drawHeaderText(nvg);
+        this.geometry.header().draw(nvg, ModuleBrowserIcons.iconFor(this.module),
+                PhiTheme.accent(), this.module.getNameKey(), this.module.getDescriptionKey(),
+                true, this.backButton, this.geometry.textWidth(), mouseX, mouseY, partialTicks);
 
         if (this.resetButton != null) {
             this.resetButton.draw(nvg, mouseX, mouseY, partialTicks);
@@ -295,21 +283,6 @@ public final class ModuleSettingsView {
             });
             this.rows.add(row);
         }
-    }
-
-    private void drawHeaderText(NanoVGManager nvg) {
-        float titleSize = TITLE_SIZE * this.uiScale;
-        float descriptionSize = DESCRIPTION_SIZE * this.uiScale;
-        float totalHeight = titleSize + TITLE_GAP * this.uiScale + descriptionSize;
-        float titleY = this.geometry.headerY()
-                + (this.geometry.headerHeight() - totalHeight) * 0.5F;
-        float descriptionY = titleY + titleSize + TITLE_GAP * this.uiScale;
-
-        FittedText.draw(nvg, PhiI18n.get(this.module.getNameKey()), this.geometry.textX(),
-                titleY, this.geometry.textWidth(), PhiTheme.textPrimary(), titleSize, Fonts.REGULAR);
-        FittedText.draw(nvg, PhiI18n.get(this.module.getDescriptionKey()), this.geometry.textX(),
-                descriptionY, this.geometry.textWidth(), PhiTheme.textSecondary(),
-                descriptionSize, Fonts.REGULAR);
     }
 
     private void drawRows(NanoVGManager nvg, int mouseX, int mouseY, float partialTicks) {
