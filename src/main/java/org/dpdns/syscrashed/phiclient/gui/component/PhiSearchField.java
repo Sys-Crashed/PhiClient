@@ -301,12 +301,13 @@ public class PhiSearchField extends PhiComponent {
         }
 
         if (this.input.length() == 0) {
-            // The hint stays while the field is empty - focused or not - so the user always knows
-            // what the field is for. The caret is drawn at the start while the field is focused.
-            FittedText.draw(nvg, this.placeholder, contentLeft, textY, textWidth,
-                    PhiTheme.textSecondary(), bodySize, Fonts.REGULAR);
-
-            if (this.focused) {
+            // The placeholder is shown only while the field is empty and unfocused. Once focused,
+            // the caret is the only marker at the start, so the two can never overlap.
+            if (!this.focused) {
+                FittedText.draw(nvg, this.placeholder, contentLeft, textY, textWidth,
+                        PhiTheme.textSecondary(), bodySize, Fonts.REGULAR);
+                Win32ImeBridge.setCaretGuiPosition(-1, -1);
+            } else {
                 float caretX = contentLeft + 1.0F;
                 float pulse = 0.5F + 0.5F * (float) Math.sin((now % 1000L) * Math.PI * 2.0D / 1000.0D);
                 if (this.focusAmount > 0.001F) {
