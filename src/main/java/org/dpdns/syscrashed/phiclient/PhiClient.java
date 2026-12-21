@@ -8,6 +8,7 @@ import org.dpdns.syscrashed.phiclient.compat.optifine.OptiFineCompat;
 import org.dpdns.syscrashed.phiclient.gui.PhiGuiManager;
 import org.dpdns.syscrashed.phiclient.gui.hud.PhiHudRuntime;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
+import org.dpdns.syscrashed.phiclient.management.account.microsoft.PhiMicrosoftAuthService;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicManager;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.i18n.PhiLanguageConfig;
@@ -20,6 +21,7 @@ import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileManager;
 import org.dpdns.syscrashed.phiclient.management.render.PhiEntityCulling;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiPerformanceConfig;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
+import org.dpdns.syscrashed.phiclient.platform.credentials.PhiWindowsCredentialStore;
 
 /**
  * PhiClient singleton - the orchestration center for business-logic initialization
@@ -163,11 +165,13 @@ public final class PhiClient {
         registerService(PhiPerfProbe.class, PhiPerfProbe.get());
         getService(PhiPerfProbe.class).init();
 
-        // Accounts: the persisted offline account must replace the launcher session before the
-        // first frame (and any world or server) ever reads it. A first launch starts with an empty
-        // list - no default account is invented - and the title screen keeps the account panel open
-        // until the player creates one (see PhiAccountManager).
-        registerService(PhiAccountManager.class, new PhiAccountManager());
+        // Accounts: the authentication worker is ready before the public account authority reads
+        // schema 2 and schedules a Microsoft restore. Offline selections still apply synchronously.
+        PhiMicrosoftAuthService authService = new PhiMicrosoftAuthService();
+        registerService(PhiMicrosoftAuthService.class, authService);
+        authService.init();
+        registerService(PhiAccountManager.class, new PhiAccountManager(
+                new PhiWindowsCredentialStore(), authService));
         getService(PhiAccountManager.class).init();
 
         // Modules: restore switches, functional settings and HUD geometry before the GUI can read

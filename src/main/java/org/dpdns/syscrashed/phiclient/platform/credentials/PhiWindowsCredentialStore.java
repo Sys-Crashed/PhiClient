@@ -194,7 +194,7 @@ public final class PhiWindowsCredentialStore implements PhiCredentialStore {
         }
         this.memory.remove(accountId);
         if (!this.nativeReady) {
-            return false;
+            return true;
         }
         if (this.advapi32.CredDeleteW(target(accountId), CRED_TYPE_GENERIC, 0)) {
             return true;

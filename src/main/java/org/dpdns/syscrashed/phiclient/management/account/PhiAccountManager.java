@@ -21,6 +21,11 @@ import java.util.regex.Pattern;
 import org.dpdns.syscrashed.phiclient.PhiLifecycle;
 import org.dpdns.syscrashed.phiclient.injection.interfaces.IMixinMinecraft;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+import org.dpdns.syscrashed.phiclient.management.account.microsoft.PhiMicrosoftAuthError;
+import org.dpdns.syscrashed.phiclient.management.account.microsoft.PhiMicrosoftAuthResult;
+import org.dpdns.syscrashed.phiclient.management.account.microsoft.PhiMicrosoftAuthService;
+import org.dpdns.syscrashed.phiclient.management.account.microsoft.PhiMicrosoftAuthState;
+import org.dpdns.syscrashed.phiclient.management.account.microsoft.PhiMicrosoftIdentity;
 import org.dpdns.syscrashed.phiclient.platform.credentials.PhiCredentialStore;
 import org.dpdns.syscrashed.phiclient.platform.credentials.PhiWindowsCredentialStore;
 import org.dpdns.syscrashed.phiclient.utils.IoUtils;
@@ -68,6 +73,11 @@ public final class PhiAccountManager implements PhiLifecycle {
         MICROSOFT_RELOGIN_REQUIRED
     }
 
+    /** Narrow adapter that installs one validated session into Minecraft. */
+    public interface SessionApplier {
+        boolean apply(Session session);
+    }
+
     private static final String CONFIG_FILE = "accounts.properties";
     private static final String KEY_VERSION = "version";
     private static final String KEY_COUNT = "count";
@@ -83,6 +93,8 @@ public final class PhiAccountManager implements PhiLifecycle {
 
     private final File configFile;
     private final PhiCredentialStore credentialStore;
+    private final PhiMicrosoftAuthService authService;
+    private final SessionApplier sessionApplier;
     private final List<PhiAccount> accounts = new ArrayList<PhiAccount>();
     private final List<PhiAccount> accountView = Collections.unmodifiableList(this.accounts);
 
@@ -92,13 +104,18 @@ public final class PhiAccountManager implements PhiLifecycle {
     private String configErrorKey;
     private boolean configWritable = true;
     private boolean credentialPersistenceDegraded;
+    private PhiMicrosoftAuthError lastMicrosoftError;
     private boolean initialized;
 
     /**
-     * Creates the production manager using the standard files and Windows Credential Manager.
+     * Creates the production manager using the standard files.
+     *
+     * @param credentialStore platform secret store.
+     * @param authService     background Microsoft authentication service.
      */
-    public PhiAccountManager() {
-        this(PhiPaths.configFile(CONFIG_FILE), new PhiWindowsCredentialStore());
+    public PhiAccountManager(PhiCredentialStore credentialStore,
+                             PhiMicrosoftAuthService authService) {
+        this(PhiPaths.configFile(CONFIG_FILE), credentialStore, authService);
     }
 
     /**
@@ -108,11 +125,64 @@ public final class PhiAccountManager implements PhiLifecycle {
      * @param credentialStore platform secret store.
      */
     public PhiAccountManager(File configFile, PhiCredentialStore credentialStore) {
+        this(configFile, credentialStore, null);
+    }
+
+    /**
+     * Creates a manager with explicit files and authentication service.
+     *
+     * @param configFile      public account properties file.
+     * @param credentialStore platform secret store.
+     * @param authService     background Microsoft authentication service, or {@code null}.
+     */
+    public PhiAccountManager(File configFile, PhiCredentialStore credentialStore,
+                             PhiMicrosoftAuthService authService) {
         if (configFile == null || credentialStore == null) {
             throw new IllegalArgumentException("Account manager dependencies must not be null.");
         }
         this.configFile = configFile.getAbsoluteFile();
         this.credentialStore = credentialStore;
+        this.authService = authService;
+        this.sessionApplier = defaultSessionApplier();
+    }
+
+    /**
+     * Creates a manager with an explicit session applier for isolated checks.
+     *
+     * @param configFile      public account properties file.
+     * @param credentialStore platform secret store.
+     * @param authService     authentication service, or {@code null}.
+     * @param sessionApplier  validated session adapter.
+     */
+    public PhiAccountManager(File configFile, PhiCredentialStore credentialStore,
+                             PhiMicrosoftAuthService authService,
+                             SessionApplier sessionApplier) {
+        if (configFile == null || credentialStore == null || sessionApplier == null) {
+            throw new IllegalArgumentException("Account manager dependencies must not be null.");
+        }
+        this.configFile = configFile.getAbsoluteFile();
+        this.credentialStore = credentialStore;
+        this.authService = authService;
+        this.sessionApplier = sessionApplier;
+    }
+
+    private static SessionApplier defaultSessionApplier() {
+        return new SessionApplier() {
+            @Override
+            public boolean apply(Session session) {
+                try {
+                    Minecraft minecraft = Minecraft.getMinecraft();
+                    if (minecraft == null) {
+                        return false;
+                    }
+                    ((IMixinMinecraft) (Object) minecraft).setSession(session);
+                    return true;
+                } catch (Throwable throwable) {
+                    PhiLogger.error("PhiAccountManager - cannot install Minecraft session");
+                    return false;
+                }
+            }
+        };
     }
 
     @Override
@@ -121,6 +191,16 @@ public final class PhiAccountManager implements PhiLifecycle {
             return;
         }
         this.initialized = true;
+        this.lastMicrosoftError = null;
+
+        if (this.authService != null) {
+            this.authService.setResultListener(new PhiMicrosoftAuthService.ResultListener() {
+                @Override
+                public void onMicrosoftAuthResult(PhiMicrosoftAuthResult result) {
+                    PhiAccountManager.this.onMicrosoftAuthResult(result);
+                }
+            });
+        }
 
         int loadedVersion = load();
         if (loadedVersion == 1 && this.configWritable) {
@@ -132,9 +212,7 @@ public final class PhiAccountManager implements PhiLifecycle {
                 applyOfflineSession(this.current);
                 this.sessionState = SessionState.OFFLINE_READY;
             } else {
-                // M1 does not start network restoration yet. The account stays visible and cannot
-                // silently reuse an offline token.
-                this.sessionState = SessionState.MICROSOFT_RELOGIN_REQUIRED;
+                restoreMicrosoft(this.current);
             }
         }
     }
@@ -232,6 +310,9 @@ public final class PhiAccountManager implements PhiLifecycle {
             return;
         }
 
+        if (this.authService != null) {
+            this.authService.cancelActive();
+        }
         List<PhiAccount> candidateAccounts = new ArrayList<PhiAccount>(this.accounts);
         PhiAccount candidate = findIn(candidateAccounts, account.accountId());
         if (candidate == null || !writeCandidate(candidateAccounts, candidate, true)) {
@@ -245,7 +326,7 @@ public final class PhiAccountManager implements PhiLifecycle {
             applyOfflineSession(candidate);
             this.sessionState = SessionState.OFFLINE_READY;
         } else {
-            this.sessionState = SessionState.MICROSOFT_RELOGIN_REQUIRED;
+            restoreMicrosoft(candidate);
         }
         PhiLogger.info("PhiAccountManager - switched to " + candidate.name());
     }
@@ -262,6 +343,9 @@ public final class PhiAccountManager implements PhiLifecycle {
             return failure;
         }
 
+        if (this.authService != null) {
+            this.authService.cancelActive();
+        }
         PhiAccount account = PhiAccount.offline(rawName);
         List<PhiAccount> candidateAccounts = new ArrayList<PhiAccount>(this.accounts);
         candidateAccounts.add(account);
@@ -338,12 +422,249 @@ public final class PhiAccountManager implements PhiLifecycle {
         return this.credentialStore;
     }
 
+    /** @return immutable interactive authentication snapshot. */
+    public PhiMicrosoftAuthState microsoftAuthState() {
+        return this.authService != null
+                ? this.authService.snapshot() : PhiMicrosoftAuthState.idle();
+    }
+
+    /** @return true while the authentication worker is active. */
+    public boolean isMicrosoftAuthBusy() {
+        return this.authService != null && this.authService.isBusy();
+    }
+
+    /** @return most recent Microsoft error, or {@code null}. */
+    public PhiMicrosoftAuthError lastMicrosoftError() {
+        return this.lastMicrosoftError;
+    }
+
+    /**
+     * Starts adding a new/updating a Microsoft account through device-code authorization.
+     *
+     * @return attempt id, or {@code -1} when the service is unavailable.
+     */
+    public long beginMicrosoftLogin() {
+        this.lastMicrosoftError = null;
+        return this.authService != null
+                ? this.authService.beginInteractiveLogin(null, null) : -1L;
+    }
+
+    /**
+     * Starts explicit reauthentication for the current Microsoft account.
+     *
+     * @return attempt id, or {@code -1}.
+     */
+    public long beginMicrosoftReauth() {
+        if (this.authService == null || this.current == null
+                || this.current.type() != PhiAccountType.MICROSOFT) {
+            return -1L;
+        }
+        this.lastMicrosoftError = null;
+        return this.authService.beginInteractiveLogin(this.current.accountId(),
+                this.current.uuid());
+    }
+
+    /**
+     * Retries the current Microsoft account using restoration for a temporary failure or explicit
+     * reauthentication after credential revocation.
+     *
+     * @return true when a retry started.
+     */
+    public boolean retryCurrentMicrosoft() {
+        if (this.current == null || this.current.type() != PhiAccountType.MICROSOFT
+                || this.isMicrosoftAuthBusy()) {
+            return false;
+        }
+        if (this.sessionState == SessionState.MICROSOFT_RELOGIN_REQUIRED) {
+            return this.beginMicrosoftReauth() > 0L;
+        }
+        if (this.sessionState == SessionState.MICROSOFT_TEMPORARY_FAILURE) {
+            restoreMicrosoft(this.current);
+            return this.sessionState == SessionState.MICROSOFT_RESTORING;
+        }
+        return false;
+    }
+
+    /** Cancels the current interactive/restore attempt. */
+    public void cancelMicrosoftAuth() {
+        if (this.authService != null) {
+            this.authService.cancelActive();
+        }
+    }
+
+    private void restoreMicrosoft(PhiAccount account) {
+        this.lastMicrosoftError = null;
+        this.sessionState = SessionState.MICROSOFT_RESTORING;
+        if (this.authService == null || account == null) {
+            this.sessionState = SessionState.MICROSOFT_RELOGIN_REQUIRED;
+            return;
+        }
+        PhiCredentialStore.LoadResult loaded = this.credentialStore.load(account.accountId());
+        if (loaded.getStatus() != PhiCredentialStore.LoadStatus.FOUND
+                || loaded.getRefreshToken() == null
+                || loaded.getRefreshToken().isEmpty()) {
+            this.sessionState = SessionState.MICROSOFT_RELOGIN_REQUIRED;
+            return;
+        }
+        this.authService.beginRestore(account.accountId(), account.uuid(),
+                loaded.getRefreshToken());
+    }
+
+    private void onMicrosoftAuthResult(PhiMicrosoftAuthResult result) {
+        if (result == null) {
+            return;
+        }
+        if (result.getOperation() == PhiMicrosoftAuthResult.Operation.RESTORE) {
+            if (result.isSuccess()) {
+                completeRestore(result);
+            } else {
+                failRestore(result);
+            }
+            return;
+        }
+
+        if (result.isSuccess()) {
+            completeInteractiveLogin(result);
+        } else if (this.authService == null
+                || this.authService.snapshot().getAttemptId() == result.getAttemptId()) {
+            this.lastMicrosoftError = result.getError();
+        }
+    }
+
+    private void completeInteractiveLogin(PhiMicrosoftAuthResult result) {
+        PhiMicrosoftIdentity identity = result.getIdentity();
+        if (identity == null) {
+            this.lastMicrosoftError = PhiMicrosoftAuthError.INVALID_RESPONSE;
+            return;
+        }
+
+        List<PhiAccount> candidateAccounts = new ArrayList<PhiAccount>(this.accounts);
+        PhiAccount account = null;
+        if (result.getTargetAccountId() != null) {
+            account = findById(result.getTargetAccountId());
+            if (account == null || account.type() != PhiAccountType.MICROSOFT
+                    || !account.uuid().equals(identity.uuid())) {
+                this.lastMicrosoftError = PhiMicrosoftAuthError.ACCOUNT_MISMATCH;
+                return;
+            }
+            account = account.withName(identity.name());
+            replaceIn(candidateAccounts, account);
+        } else {
+            for (PhiAccount candidate : candidateAccounts) {
+                if (candidate.type() == PhiAccountType.MICROSOFT
+                        && candidate.uuid().equals(identity.uuid())) {
+                    account = candidate.withName(identity.name());
+                    replaceIn(candidateAccounts, account);
+                    break;
+                }
+            }
+            if (account == null) {
+                account = PhiAccount.microsoft(identity.name(), identity.uuid());
+                candidateAccounts.add(account);
+            }
+        }
+
+        if (!writeCandidate(candidateAccounts, account, true)) {
+            this.lastMicrosoftError = PhiMicrosoftAuthError.ACCOUNT_WRITE_FAILED;
+            this.configErrorKey = ERROR_CONFIG_WRITE;
+            if (account.equals(this.current)) {
+                this.sessionState = SessionState.MICROSOFT_TEMPORARY_FAILURE;
+            }
+            return;
+        }
+
+        PhiCredentialStore.StoreStatus stored =
+                this.credentialStore.store(account.accountId(), identity.refreshToken());
+        this.credentialPersistenceDegraded =
+                stored != PhiCredentialStore.StoreStatus.PERSISTED;
+
+        this.accounts.clear();
+        this.accounts.addAll(candidateAccounts);
+        this.current = account;
+        this.applied = true;
+        if (!applyMicrosoftSession(identity)) {
+            this.lastMicrosoftError = PhiMicrosoftAuthError.INVALID_RESPONSE;
+            this.sessionState = SessionState.MICROSOFT_TEMPORARY_FAILURE;
+            return;
+        }
+        this.sessionState = SessionState.MICROSOFT_READY;
+        this.lastMicrosoftError = null;
+        PhiLogger.info("PhiAccountManager - Microsoft account ready: " + account.name());
+    }
+
+    private void completeRestore(PhiMicrosoftAuthResult result) {
+        if (this.current == null || !this.current.accountId()
+                .equals(result.getTargetAccountId())
+                || this.current.type() != PhiAccountType.MICROSOFT) {
+            return;
+        }
+        PhiMicrosoftIdentity identity = result.getIdentity();
+        if (identity == null) {
+            this.lastMicrosoftError = PhiMicrosoftAuthError.INVALID_RESPONSE;
+            this.sessionState = SessionState.MICROSOFT_TEMPORARY_FAILURE;
+            return;
+        }
+
+        PhiCredentialStore.StoreStatus stored =
+                this.credentialStore.store(this.current.accountId(), identity.refreshToken());
+        this.credentialPersistenceDegraded =
+                stored != PhiCredentialStore.StoreStatus.PERSISTED;
+
+        PhiAccount account = this.current;
+        List<PhiAccount> candidateAccounts = new ArrayList<PhiAccount>(this.accounts);
+        if (!identity.name().equals(account.name())) {
+            account = account.withName(identity.name());
+            replaceIn(candidateAccounts, account);
+            if (!writeCandidate(candidateAccounts, account, true)) {
+                this.lastMicrosoftError = PhiMicrosoftAuthError.ACCOUNT_WRITE_FAILED;
+                this.sessionState = SessionState.MICROSOFT_TEMPORARY_FAILURE;
+                return;
+            }
+            this.accounts.clear();
+            this.accounts.addAll(candidateAccounts);
+            this.current = account;
+        }
+
+        if (!applyMicrosoftSession(identity)) {
+            this.lastMicrosoftError = PhiMicrosoftAuthError.INVALID_RESPONSE;
+            this.sessionState = SessionState.MICROSOFT_TEMPORARY_FAILURE;
+            return;
+        }
+        this.sessionState = SessionState.MICROSOFT_READY;
+        this.lastMicrosoftError = null;
+        PhiLogger.info("PhiAccountManager - restored Microsoft account: " + account.name());
+    }
+
+    private void failRestore(PhiMicrosoftAuthResult result) {
+        if (this.current == null || !this.current.accountId()
+                .equals(result.getTargetAccountId())) {
+            return;
+        }
+        PhiMicrosoftAuthError error = result.getError();
+        this.lastMicrosoftError = error;
+        if (error != null && error.shouldRevokeCredential()) {
+            this.credentialStore.delete(this.current.accountId());
+            this.sessionState = SessionState.MICROSOFT_RELOGIN_REQUIRED;
+        } else {
+            this.sessionState = SessionState.MICROSOFT_TEMPORARY_FAILURE;
+        }
+    }
+
+    private boolean applyMicrosoftSession(PhiMicrosoftIdentity identity) {
+        try {
+            Session session = new Session(identity.name(), identity.uuid(),
+                    identity.accessToken(), "msa");
+            return this.sessionApplier.apply(session);
+        } catch (Throwable throwable) {
+            PhiLogger.error("PhiAccountManager - cannot apply Microsoft session");
+            return false;
+        }
+    }
+
     private Session applyOfflineSession(PhiAccount account) {
         try {
-            Minecraft minecraft = Minecraft.getMinecraft();
             Session session = new Session(account.name(), account.uuid(), "0", "mojang");
-            ((IMixinMinecraft) (Object) minecraft).setSession(session);
-            return session;
+            return this.sessionApplier.apply(session) ? session : null;
         } catch (Throwable throwable) {
             PhiLogger.error("PhiAccountManager - cannot apply offline session for "
                     + account.name());
@@ -544,5 +865,14 @@ public final class PhiAccountManager implements PhiLifecycle {
             }
         }
         return null;
+    }
+
+    private static void replaceIn(List<PhiAccount> list, PhiAccount replacement) {
+        for (int index = 0; index < list.size(); index++) {
+            if (list.get(index).accountId().equals(replacement.accountId())) {
+                list.set(index, replacement);
+                return;
+            }
+        }
     }
 }

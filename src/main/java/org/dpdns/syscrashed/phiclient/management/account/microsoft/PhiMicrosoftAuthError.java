@@ -29,7 +29,8 @@ public enum PhiMicrosoftAuthError {
     MINECRAFT_AUTH_FAILED("microsoft.error.minecraft_auth_failed", true, false),
     NO_ENTITLEMENT("microsoft.error.no_entitlement", false, false),
     PROFILE_NOT_FOUND("microsoft.error.profile_not_found", false, false),
-    ACCOUNT_MISMATCH("microsoft.error.account_mismatch", false, true);
+    ACCOUNT_MISMATCH("microsoft.error.account_mismatch", false, true),
+    ACCOUNT_WRITE_FAILED("microsoft.error.account_write_failed", false, false);
 
     private final String key;
     private final boolean retryable;
