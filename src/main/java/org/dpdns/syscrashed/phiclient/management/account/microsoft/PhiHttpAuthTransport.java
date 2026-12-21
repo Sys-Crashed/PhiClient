@@ -77,7 +77,7 @@ public final class PhiHttpAuthTransport implements PhiAuthTransport {
 
     private static URL validate(Request request) throws IOException {
         if (request == null || request.getMethod() == null || request.getUrl() == null) {
-            throw new PhiAuthTransport.OversizedResponseException();
+            throw new IOException("invalid_endpoint");
         }
         URL url = new URL(request.getUrl());
         String host = url.getHost() != null

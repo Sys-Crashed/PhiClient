@@ -25,6 +25,10 @@ import net.minecraft.client.gui.GuiSelectWorld;
  * playlist, and the column is centred on the Multiplayer button. The corner radius adapts to the
  * button height (ratio 0.4) instead of the window scale, so the shape reads the same on every
  * window size.</p>
+ *
+ * <p>Singleplayer and Multiplayer are disabled while the selected Microsoft account has not
+ * completed startup verification; Options stays available and the account panel remains the
+ * recovery route.</p>
  */
 public final class MainTitleScene extends PhiTitleScene {
 

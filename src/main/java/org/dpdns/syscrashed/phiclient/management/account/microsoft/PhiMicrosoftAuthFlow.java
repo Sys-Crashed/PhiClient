@@ -111,6 +111,9 @@ public final class PhiMicrosoftAuthFlow {
                 "POST", PhiMicrosoftAuthConfig.DEVICE_CODE_URL, form(form), FORM_TYPE,
                 PhiMicrosoftAuthConfig.MAX_RESPONSE_BYTES,
                 Collections.<String, String>emptyMap()));
+        if (response.getStatus() == 429 || response.getStatus() >= 500) {
+            throw new PhiMicrosoftAuthException(PhiMicrosoftAuthError.HTTP);
+        }
         if (response.getStatus() != 200) {
             throw new PhiMicrosoftAuthException(mapOAuthError(response));
         }
@@ -353,6 +356,9 @@ public final class PhiMicrosoftAuthFlow {
         if (refresh == null || refresh.isEmpty()) {
             throw new PhiMicrosoftAuthException(PhiMicrosoftAuthError.INVALID_RESPONSE);
         }
+        if (!isValidTokenValue(access) || !isValidTokenValue(refresh)) {
+            throw new PhiMicrosoftAuthException(PhiMicrosoftAuthError.INVALID_RESPONSE);
+        }
         return new MicrosoftTokens(access, refresh);
     }
 
@@ -544,6 +550,20 @@ public final class PhiMicrosoftAuthFlow {
         }
         for (int index = 0; index < name.length(); index++) {
             char character = name.charAt(index);
+            if (Character.isISOControl(character)
+                    || Character.isWhitespace(character)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isValidTokenValue(String token) {
+        if (token == null || token.isEmpty() || token.length() > MAX_TOKEN_LENGTH) {
+            return false;
+        }
+        for (int index = 0; index < token.length(); index++) {
+            char character = token.charAt(index);
             if (Character.isISOControl(character)
                     || Character.isWhitespace(character)) {
                 return false;

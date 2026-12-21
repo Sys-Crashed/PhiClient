@@ -4,15 +4,15 @@ package org.dpdns.syscrashed.phiclient.management.account;
  * The type of an account of the title screen (package
  * {@code org.dpdns.syscrashed.phiclient.management.account}).
  *
- * <p>Stage 3 of the title screen only supports offline accounts; {@link #MICROSOFT} is reserved for
- * the premium login of a later stage and can never be created through the current UI.</p>
+ * <p>Offline accounts use the legacy {@code "0"} session token, while {@link #MICROSOFT} accounts
+ * are backed by a separately verified Microsoft/Minecraft session and a platform credential.</p>
  */
 public enum PhiAccountType {
 
     /** A legacy offline account: name only, no token, no Mojang session server validation. */
     OFFLINE("offline"),
 
-    /** A Microsoft (premium) account; reserved, not creatable yet. */
+    /** A Microsoft (premium) account backed by verified credentials. */
     MICROSOFT("microsoft");
 
     private final String key;

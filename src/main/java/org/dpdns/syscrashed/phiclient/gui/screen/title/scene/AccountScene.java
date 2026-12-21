@@ -30,11 +30,9 @@ import org.lwjgl.input.Keyboard;
  * The account panel of the title screen: the second scene, reached through the account entry in the
  * top left corner (package {@code org.dpdns.syscrashed.phiclient.gui.screen.title.scene}).
  *
- * <p>The panel is centred on the window and stacks its parts from top to bottom: the title, the
- * list of the accounts, the name input with its add button and the hint line. A row shows the
- * offline icon and the name of the account; the current account is marked by a filled surface, the
- * other rows brighten while the pointer rests on them and reveal a delete cross on their right
- * edge. Clicking a row switches the identity of the client, the cross removes the account.</p>
+ * <p>The panel is centred on the window and stacks the title, account list, Microsoft sign-in
+ * entry, offline name input and hint line. It switches to an in-panel device-code page for
+ * Microsoft login so no browser or WebView is embedded in the game UI.</p>
  *
  * <p>The panel follows the material language of the title screen: it is an axis aligned rectangle
  * without an outline, its corner radii nest concentrically (12 / 8 / 6) and the hierarchy is built
@@ -302,6 +300,7 @@ public final class AccountScene extends PhiTitleScene {
         }
 
         this.addHover = 0.0F;
+        this.microsoftHover = 0.0F;
         this.microsoftHover = 0.0F;
         this.authCopyHover = 0.0F;
         this.authOpenHover = 0.0F;
