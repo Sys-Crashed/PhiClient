@@ -19,8 +19,8 @@ import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
  */
 public final class PhiCategoryHeader {
 
-    /** Vertical gap between the shared title row and the first control row. */
-    public static final float CONTROL_ROW_GAP = 4.0F;
+    /** Vertical gap around the first control row, shared with Settings title-to-card spacing. */
+    public static final float CONTROL_ROW_GAP = 10.0F;
 
     /** Height shared by the first tab or filter row below the title. */
     public static final float CONTROL_ROW_HEIGHT = 30.0F;

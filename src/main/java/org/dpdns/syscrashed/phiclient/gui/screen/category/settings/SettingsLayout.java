@@ -15,7 +15,7 @@ import org.dpdns.syscrashed.phiclient.gui.screen.category.PhiCategoryHeader;
  */
 public final class SettingsLayout {
 
-    private static final float LIST_GAP = 10.0F;
+    private static final float LIST_GAP = PhiCategoryHeader.CONTROL_ROW_GAP;
     private static final float ROW_HEIGHT = 58.0F;
     private static final float ROW_GAP = 10.0F;
 

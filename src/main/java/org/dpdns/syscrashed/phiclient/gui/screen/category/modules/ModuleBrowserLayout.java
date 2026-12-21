@@ -23,9 +23,6 @@ public final class ModuleBrowserLayout {
     /** Height of one module row in design pixels. */
     private static final float ROW_HEIGHT = 64.0F;
 
-    /** Gap between the category row and the module dial in design pixels. */
-    private static final float FILTER_GAP = 6.0F;
-
     /** Vertical gap between two module rows in design pixels. */
     private static final float ROW_GAP = 10.0F;
 
@@ -130,7 +127,8 @@ public final class ModuleBrowserLayout {
         this.filterX = filterTopLeftX - PhiSkew.offset(this.filterHeight);
         this.filterWidth = rowWidth;
 
-        this.listY = this.filterY + this.filterHeight + FILTER_GAP * scale;
+        this.listY = this.filterY + this.filterHeight
+                + PhiCategoryHeader.CONTROL_ROW_GAP * scale;
         this.listX = contentLeft - PhiSkew.SLOPE * (this.listY - contentTop);
         this.listHeight = Math.max(0.0F, contentBottom - this.listY);
     }

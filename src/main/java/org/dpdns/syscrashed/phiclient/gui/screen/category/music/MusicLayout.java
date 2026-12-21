@@ -113,7 +113,7 @@ public final class MusicLayout {
         // so the distance between them is the same at every height. Measuring the right edge at the
         // bottom of the viewport instead would cut the rectangle short by SLOPE * listHeight and
         // push every row away from the right edge of the hub (the rows would no longer line up).
-        float listTop = tabBottom + 12.0F * s;
+        float listTop = tabBottom + PhiCategoryHeader.CONTROL_ROW_GAP * s;
         this.listTop = listTop;
         this.listHeight = Math.max(40.0F * s, this.barY - 12.0F * s - listTop);
         float listX = contentLeft(layout, listTop);
