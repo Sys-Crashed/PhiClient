@@ -24,7 +24,7 @@ import org.dpdns.syscrashed.phiclient.management.account.microsoft.PhiMicrosoftA
 import org.dpdns.syscrashed.phiclient.management.account.microsoft.PhiMicrosoftAuthState;
 import org.dpdns.syscrashed.phiclient.platform.GameState;
 import org.dpdns.syscrashed.phiclient.platform.UrlOpener;
-import org.dpdns.syscrashed.phiclient.utils.animation.EaseInOutCubic;
+import org.dpdns.syscrashed.phiclient.utils.animation.EaseOutCubic;
 import org.lwjgl.input.Keyboard;
 
 /**
@@ -239,7 +239,7 @@ public final class AccountScene extends PhiTitleScene {
     private float authProgressShown;
     private float authProgressFrom;
     private float authProgressTarget;
-    private EaseInOutCubic authProgressAnimation;
+    private EaseOutCubic authProgressAnimation;
     private String autoCopiedUserCode;
 
     /** Whether the panel is showing the Microsoft device-code page. */
@@ -899,7 +899,7 @@ public final class AccountScene extends PhiTitleScene {
                 this.authProgressFrom = this.authProgressShown;
                 this.authProgressTarget = target;
                 this.authProgressAnimation =
-                        new EaseInOutCubic(AUTH_PROGRESS_DURATION_MS, 1.0D);
+                        new EaseOutCubic(AUTH_PROGRESS_DURATION_MS, 1.0D);
             }
         }
 
