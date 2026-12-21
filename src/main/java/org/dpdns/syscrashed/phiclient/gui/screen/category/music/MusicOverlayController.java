@@ -54,6 +54,12 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
     private float overlayVisibility;
     private float confirmVisibility;
 
+    /** True while an existing playlist overlay is fading out before its confirmation enters. */
+    private boolean pendingConfirm;
+
+    /** True when cancelling the confirmation should restore the playlist overlay. */
+    private boolean resumeOverlayAfterConfirm;
+
     /** The time of the last frame (the visibility moves with the delta). */
     private long lastFrame = System.currentTimeMillis();
 
@@ -102,6 +108,8 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
         this.pendingDeleteTrackId = "";
         this.pendingDeletePlaylist = "";
         this.manageTarget = "";
+        this.pendingConfirm = false;
+        this.resumeOverlayAfterConfirm = false;
     }
 
     /**
@@ -157,7 +165,15 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
         this.confirmVisibility = this.confirmVisible
                 ? Math.min(1.0F, this.confirmVisibility + deltaMs / OVERLAY_ANIMATION_MS)
                 : Math.max(0.0F, this.confirmVisibility - deltaMs / OVERLAY_ANIMATION_MS);
-        if (!this.confirmVisible && this.confirmVisibility <= 0.001F) {
+        if (this.pendingConfirm) {
+            this.overlayVisibility = Math.max(0.0F,
+                    this.overlayVisibility - deltaMs / OVERLAY_ANIMATION_MS);
+            if (this.overlayVisibility <= 0.001F) {
+                this.pendingConfirm = false;
+                this.confirmVisibility = 0.0F;
+                this.confirmVisible = true;
+            }
+        } else if (!this.confirmVisible && this.confirmVisibility <= 0.001F) {
             this.overlayVisibility = this.overlayVisible
                     ? Math.min(1.0F, this.overlayVisibility + deltaMs / OVERLAY_ANIMATION_MS)
                     : Math.max(0.0F, this.overlayVisibility - deltaMs / OVERLAY_ANIMATION_MS);
@@ -168,7 +184,7 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
      * @return true while one of the two overlays blocks the page.
      */
     public boolean hasModalOverlay() {
-        return this.overlayVisible || this.confirmVisible
+        return this.overlayVisible || this.confirmVisible || this.pendingConfirm
                 || this.overlayVisibility > 0.001F || this.confirmVisibility > 0.001F;
     }
 
@@ -218,7 +234,7 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
         this.confirmOverlay.show(PhiI18n.get("music.import.title"),
                 PhiI18n.tr("music.import.conflict", conflict.getTargetName()),
                 PhiI18n.get("music.import.conflict.overwrite"), false);
-        this.confirmVisible = true;
+        beginConfirmation();
     }
 
     /**
@@ -266,7 +282,7 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
         this.confirmOverlay.show(PhiI18n.get("music.track.delete.title"),
                 PhiI18n.tr("music.track.delete.message", trackTitle),
                 PhiI18n.get("music.track.delete"), true);
-        this.confirmVisible = true;
+        beginConfirmation();
     }
 
     /**
@@ -279,8 +295,7 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
         this.confirmOverlay.show(PhiI18n.get("music.playlist.delete.title"),
                 PhiI18n.tr("music.playlist.delete.message", name),
                 PhiI18n.get("music.playlist.delete"), true);
-        this.confirmVisibility = 0.0F;
-        this.confirmVisible = true;
+        beginConfirmation();
     }
 
     @Override
@@ -358,6 +373,7 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
             PhiMusicImporter.ImportConflict conflict = this.pendingConflict;
             this.pendingConflict = null;
             this.manager.resolveImportConflict(conflict, true);
+            restoreOverlayAfterConfirm();
             return;
         }
 
@@ -367,6 +383,7 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
             this.manager.deletePlaylist(playlistName);
             this.overlayVisible = false;
             this.overlayVisibility = 0.0F;
+            this.resumeOverlayAfterConfirm = false;
             return;
         }
 
@@ -388,15 +405,39 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
             PhiMusicImporter.ImportConflict conflict = this.pendingConflict;
             this.pendingConflict = null;
             this.manager.resolveImportConflict(conflict, false);
+            restoreOverlayAfterConfirm();
             return;
         }
 
         boolean playlistDeleteCancelled = !this.pendingDeletePlaylist.isEmpty();
         this.pendingDeletePlaylist = "";
         this.pendingDeleteTrackId = "";
-        if (playlistDeleteCancelled && this.overlayVisible) {
-            this.overlayVisibility = 0.0F;
+        if (playlistDeleteCancelled) {
+            restoreOverlayAfterConfirm();
         }
+    }
+
+    private void beginConfirmation() {
+        this.confirmVisibility = 0.0F;
+        this.resumeOverlayAfterConfirm =
+                this.overlayVisible || this.overlayVisibility > 0.001F;
+        if (this.resumeOverlayAfterConfirm) {
+            this.overlayVisible = false;
+            this.pendingConfirm = true;
+            this.confirmVisible = false;
+        } else {
+            this.pendingConfirm = false;
+            this.confirmVisible = true;
+        }
+    }
+
+    private void restoreOverlayAfterConfirm() {
+        if (!this.resumeOverlayAfterConfirm) {
+            return;
+        }
+        this.overlayVisible = true;
+        this.overlayVisibility = 0.0F;
+        this.resumeOverlayAfterConfirm = false;
     }
 
     /**

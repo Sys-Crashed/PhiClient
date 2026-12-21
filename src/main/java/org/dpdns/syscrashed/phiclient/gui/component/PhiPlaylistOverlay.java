@@ -283,9 +283,7 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
                 PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), this.closeHover));
 
         String title = PhiI18n.get(modeTitleKey());
-        // The title shares the slanted left line of the dialog: its left end keeps the inset to
-        // the edge of the dialog at the height of the text.
-        float titleLeft = this.hitTest.edgeLeft(this.hitTest.closeY() + titleSize);
+        float titleLeft = this.hitTest.titleX();
         float titleRight = this.hitTest.closeX() - padding * 0.5F;
         FittedText.draw(nvg, title, titleLeft, this.hitTest.closeY(),
                 Math.max(0.0F, titleRight - titleLeft), PhiTheme.textPrimary(), titleSize, Fonts.REGULAR);

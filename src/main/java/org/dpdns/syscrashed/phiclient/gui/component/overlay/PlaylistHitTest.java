@@ -46,6 +46,9 @@ public final class PlaylistHitTest {
     private float closeY;
     private float closeSize;
 
+    /** The left x of the dialog title, using the same inset as the row boxes. */
+    private float titleX;
+
     /** The confirm button. */
     private float confirmX;
     private float confirmY;
@@ -109,6 +112,7 @@ public final class PlaylistHitTest {
         this.closeX = PhiSkew.rightEdgeAt(this.x, this.width,
                 this.y, this.height, this.closeY + this.closeSize * 0.5F)
                 - this.padding * 0.8F - this.closeSize;
+        this.titleX = this.edgeLeft(this.closeY);
 
         // The name field (CREATE) and the rename field (MANAGE). The field is inscribed into the
         // slanted band of the dialog like the rows below it, so its right end is on the same
@@ -276,6 +280,13 @@ public final class PlaylistHitTest {
      */
     public float closeSize() {
         return this.closeSize;
+    }
+
+    /**
+     * @return the left x of the title text, sharing the row-box inset from the dialog edge.
+     */
+    public float titleX() {
+        return this.titleX;
     }
 
     /**

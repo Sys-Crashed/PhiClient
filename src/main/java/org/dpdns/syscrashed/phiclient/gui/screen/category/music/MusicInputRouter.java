@@ -77,6 +77,9 @@ public final class MusicInputRouter {
             this.overlayController.overlay().mouseClicked(mouseX, mouseY, mouseButton);
             return;
         }
+        if (this.overlayController.hasModalOverlay()) {
+            return;
+        }
         this.page.pageMouseClicked(mouseX, mouseY, mouseButton);
     }
 
@@ -86,7 +89,7 @@ public final class MusicInputRouter {
      * @param mouseButton the mouse button.
      */
     public void mouseReleased(int mouseX, int mouseY, int mouseButton) {
-        if (this.overlayController.isConfirmVisible() || this.overlayController.isOverlayVisible()) {
+        if (this.overlayController.hasModalOverlay()) {
             return;
         }
         this.page.pageMouseReleased(mouseX, mouseY, mouseButton);
@@ -105,6 +108,9 @@ public final class MusicInputRouter {
             this.overlayController.overlay().keyTyped(typedChar, keyCode);
             return;
         }
+        if (this.overlayController.hasModalOverlay()) {
+            return;
+        }
         this.page.pageKeyTyped(typedChar, keyCode);
     }
 
@@ -120,6 +126,9 @@ public final class MusicInputRouter {
         }
         if (this.overlayController.isOverlayVisible()) {
             return this.overlayController.overlay().onWheel(notches, mouseX, mouseY);
+        }
+        if (this.overlayController.hasModalOverlay()) {
+            return true;
         }
         return this.page.pageOnWheel(notches, mouseX, mouseY);
     }

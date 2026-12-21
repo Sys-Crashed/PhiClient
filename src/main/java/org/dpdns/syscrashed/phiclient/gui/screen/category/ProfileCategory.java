@@ -155,6 +155,8 @@ public class ProfileCategory extends PhiCategory {
     private DialogAction dialogAction = DialogAction.NONE;
     private boolean dialogVisible;
     private float dialogVisibility;
+    private String pendingDialogTitle;
+    private String pendingDialogMessage;
     private long lastFrame = System.currentTimeMillis();
     private long lastStatusRefresh;
 
@@ -312,7 +314,8 @@ public class ProfileCategory extends PhiCategory {
 
     @Override
     public boolean hasModalOverlay() {
-        return this.dialogVisible || this.dialogVisibility > 0.001F;
+        return this.dialogVisible || this.dialogVisibility > 0.001F
+                || this.pendingDialogTitle != null;
     }
 
     @Override
@@ -1071,11 +1074,21 @@ public class ProfileCategory extends PhiCategory {
     }
 
     private void showDialogNotice(String titleKey, String messageKey, Object[] args) {
+        String title = PhiI18n.get(titleKey);
         String message = messageKey == null ? ""
                 : args != null && args.length > 0
                 ? PhiI18n.tr(messageKey, args) : PhiI18n.get(messageKey);
-        this.dialogOverlay.showNotice(PhiI18n.get(titleKey), message,
-                PhiI18n.get("profile.action.ok"));
+        if (this.dialogVisible || this.dialogVisibility > 0.001F) {
+            this.pendingDialogTitle = title;
+            this.pendingDialogMessage = message;
+            this.dialogVisible = false;
+            return;
+        }
+        openDialogNotice(title, message);
+    }
+
+    private void openDialogNotice(String title, String message) {
+        this.dialogOverlay.showNotice(title, message, PhiI18n.get("profile.action.ok"));
         this.dialogAction = DialogAction.NOTICE;
         this.dialogVisibility = 0.0F;
         this.dialogVisible = true;
@@ -1109,6 +1122,8 @@ public class ProfileCategory extends PhiCategory {
     private void closeDialog() {
         this.dialogVisible = false;
         this.dialogAction = DialogAction.NONE;
+        this.pendingDialogTitle = null;
+        this.pendingDialogMessage = null;
         this.deleteProfileId = null;
     }
 
@@ -1116,6 +1131,8 @@ public class ProfileCategory extends PhiCategory {
         this.dialogVisible = false;
         this.dialogVisibility = 0.0F;
         this.dialogAction = DialogAction.NONE;
+        this.pendingDialogTitle = null;
+        this.pendingDialogMessage = null;
         this.deleteProfileId = null;
     }
 
@@ -1342,6 +1359,14 @@ public class ProfileCategory extends PhiCategory {
         this.dialogVisibility = this.dialogVisible
                 ? Math.min(1.0F, this.dialogVisibility + delta / DIALOG_ANIMATION_MS)
                 : Math.max(0.0F, this.dialogVisibility - delta / DIALOG_ANIMATION_MS);
+        if (!this.dialogVisible && this.dialogVisibility <= 0.001F
+                && this.pendingDialogTitle != null) {
+            String title = this.pendingDialogTitle;
+            String message = this.pendingDialogMessage;
+            this.pendingDialogTitle = null;
+            this.pendingDialogMessage = null;
+            openDialogNotice(title, message);
+        }
     }
 
     private boolean insideList(int mouseX, int mouseY) {
