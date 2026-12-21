@@ -26,20 +26,14 @@ public final class ModuleBrowserLayout {
     /** Height of one module row in design pixels. */
     private static final float ROW_HEIGHT = 64.0F;
 
-    /** Height of the module search field in design pixels. */
-    private static final float SEARCH_HEIGHT = 30.0F;
-
     /** Height of the category chip row in design pixels. */
     private static final float FILTER_HEIGHT = 26.0F;
-
-    /** Gap below the search field in design pixels. */
-    private static final float SEARCH_GAP = 8.0F;
 
     /** Gap between the category row and the module dial in design pixels. */
     private static final float FILTER_GAP = 10.0F;
 
-    /** Gap between the shared page header and the browser controls in design pixels. */
-    private static final float HEADER_GAP = 10.0F;
+    /** Gap between the compact header row and the category filter in design pixels. */
+    private static final float HEADER_TO_FILTER_GAP = 4.0F;
 
     /** Vertical gap between two module rows in design pixels. */
     private static final float ROW_GAP = 10.0F;
@@ -99,14 +93,13 @@ public final class ModuleBrowserLayout {
         float padding = layout.getPadding();
         float contentTop = layout.getHubY() + padding;
         float contentBottom = layout.getHubY() + layout.getHubHeight() - padding;
+        float contentHeight = Math.max(0.0F, contentBottom - contentTop);
         float contentLeft = layout.getBandInnerEdgeXAt(contentTop) + padding;
         float contentRight = layout.getRightEdgeXAt(contentTop) - padding;
         float contentWidth = Math.max(0.0F, contentRight - contentLeft);
         float gap = COLUMN_GAP * scale;
         float availableWidth = Math.max(0.0F, contentWidth - gap);
-        this.header.update(layout);
-        float bodyTop = this.header.y() + this.header.height() + HEADER_GAP * scale;
-        float bodyHeight = Math.max(0.0F, contentBottom - bodyTop);
+        this.header.updateCompact(layout);
 
         this.listWidth = availableWidth * LIST_WIDTH_RATIO;
         this.rowHeight = ROW_HEIGHT * scale;
@@ -115,15 +108,14 @@ public final class ModuleBrowserLayout {
 
         float previewColumnX = contentLeft + this.listWidth + gap;
         float previewColumnWidth = Math.max(0.0F, contentWidth - this.listWidth - gap);
-        this.previewWidth = Math.min(previewColumnWidth, bodyHeight * PREVIEW_ASPECT);
+        this.previewWidth = Math.min(previewColumnWidth, contentHeight * PREVIEW_ASPECT);
         this.previewHeight = this.previewWidth / PREVIEW_ASPECT;
 
         // Centre the preview by the geometric centre of two shapes of the same skew family. The
         // bounding boxes are not centred because their top edges are shifted to the right.
-        float bodyColumnX = previewColumnX - PhiSkew.SLOPE * (bodyTop - contentTop);
-        float columnCentreX = bodyColumnX + previewColumnWidth * 0.5F
-                - PhiSkew.offset(bodyHeight) * 0.5F;
-        float columnCentreY = (bodyTop + contentBottom) * 0.5F;
+        float columnCentreX = previewColumnX + previewColumnWidth * 0.5F
+                - PhiSkew.offset(contentHeight) * 0.5F;
+        float columnCentreY = (contentTop + contentBottom) * 0.5F;
         this.previewX = columnCentreX - this.previewWidth * 0.5F
                 - PhiSkew.offset(this.previewHeight) * 0.5F;
         this.previewY = columnCentreY - this.previewHeight * 0.5F;
@@ -138,15 +130,14 @@ public final class ModuleBrowserLayout {
                 - this.powerButtonHeight;
 
         float rowWidth = Math.max(0.0F, this.listWidth - this.rowInset * 2.0F);
-        this.searchHeight = SEARCH_HEIGHT * scale;
-        this.searchY = bodyTop;
-        float searchTopLeftX = contentLeft - PhiSkew.SLOPE * (this.searchY - contentTop)
-                + this.rowInset;
-        this.searchX = searchTopLeftX - PhiSkew.offset(this.searchHeight);
-        this.searchWidth = rowWidth;
+        this.searchX = this.header.searchX();
+        this.searchY = this.header.searchY();
+        this.searchWidth = this.header.searchWidth();
+        this.searchHeight = this.header.searchHeight();
 
         this.filterHeight = FILTER_HEIGHT * scale;
-        this.filterY = this.searchY + this.searchHeight + SEARCH_GAP * scale;
+        this.filterY = this.header.y() + this.header.height()
+                + HEADER_TO_FILTER_GAP * scale;
         float filterTopLeftX = contentLeft
                 - PhiSkew.SLOPE * (this.filterY - contentTop) + this.rowInset;
         this.filterX = filterTopLeftX - PhiSkew.offset(this.filterHeight);

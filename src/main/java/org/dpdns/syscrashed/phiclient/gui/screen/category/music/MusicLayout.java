@@ -24,11 +24,8 @@ public final class MusicLayout {
     /** Height of the bottom control bar in design pixels. */
     private static final float BAR_HEIGHT = 96.0F;
 
-    /** Vertical gap below the shared page header in design pixels. */
-    private static final float HEADER_GAP = 12.0F;
-
-    /** Horizontal gap between the title column and search field in design pixels. */
-    private static final float HEADER_CONTROL_GAP = 10.0F;
+    /** Vertical gap below the compact header, preserving the original tab-row position. */
+    private static final float HEADER_GAP = 8.0F;
 
     /** Share of the hub area the playlist dialog covers (the dialog is self-adaptive). */
     private static final float DIALOG_AREA_RATIO = 0.35F;
@@ -89,16 +86,12 @@ public final class MusicLayout {
 
         this.controlsHeight = ROW_CONTROLS_HEIGHT * s;
 
-        // Shared category header with the search field beside the title column.
-        this.header.update(layout);
-        float headerWidth = Math.max(0.0F,
-                this.header.contentRight() - this.header.contentLeft());
-        this.searchWidth = Math.min(200.0F * s,
-                headerWidth * 0.42F);
-        this.searchY = this.header.y() + (this.header.height() - this.controlsHeight) * 0.5F;
-        this.searchX = this.header.contentRight() - this.searchWidth;
-        this.headerTextWidth = Math.max(0.0F,
-                this.searchX - HEADER_CONTROL_GAP * s - this.header.textXHome());
+        // Compact category header with the shared search field on the right.
+        this.header.updateCompact(layout);
+        this.searchX = this.header.searchX();
+        this.searchY = this.header.searchY();
+        this.searchWidth = this.header.searchWidth();
+        this.headerTextWidth = this.header.searchTextWidth();
 
         // View tabs (their own row, anchored at the bottom of the row).
         float tabY = this.header.y() + this.header.height() + HEADER_GAP * s;

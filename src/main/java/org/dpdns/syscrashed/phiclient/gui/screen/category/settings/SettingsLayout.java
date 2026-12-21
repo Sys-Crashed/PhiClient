@@ -15,7 +15,6 @@ import org.dpdns.syscrashed.phiclient.gui.screen.category.PhiCategoryHeader;
  */
 public final class SettingsLayout {
 
-    private static final float PANEL_PADDING = PhiCategoryHeader.PANEL_PADDING;
     private static final float LIST_GAP = 10.0F;
     private static final float ROW_HEIGHT = 58.0F;
     private static final float ROW_GAP = 10.0F;
@@ -29,7 +28,6 @@ public final class SettingsLayout {
     private float panelWidth;
     private float panelHeight;
     private float panelTopLeft;
-    private float contentPadding;
     private float usableWidth;
 
     private float listX;
@@ -59,13 +57,12 @@ public final class SettingsLayout {
         this.panelY = panelTop;
         this.panelX = this.panelTopLeft - PhiSkew.offset(this.panelHeight);
 
-        this.contentPadding = PANEL_PADDING * scale;
-        this.usableWidth = Math.max(0.0F, this.panelWidth - this.contentPadding * 2.0F);
+        this.usableWidth = this.panelWidth;
 
         this.header.update(layout);
         this.listY = this.header.y() + this.header.height() + LIST_GAP * scale;
-        this.listHeight = Math.max(0.0F, panelBottom - this.contentPadding - this.listY);
-        this.listX = leftBoundaryAt(this.listY) + this.contentPadding;
+        this.listHeight = Math.max(0.0F, panelBottom - this.listY);
+        this.listX = leftBoundaryAt(this.listY);
         this.listWidth = this.usableWidth;
         this.rowWidth = this.usableWidth;
         this.rowHeight = ROW_HEIGHT * scale;
@@ -212,7 +209,7 @@ public final class SettingsLayout {
      * @return the left x of the row's bounding box.
      */
     public float rowXAt(float rowY) {
-        return leftBoundaryAt(rowY) + this.contentPadding - PhiSkew.offset(this.rowHeight);
+        return leftBoundaryAt(rowY) - PhiSkew.offset(this.rowHeight);
     }
 
     /**
@@ -220,7 +217,7 @@ public final class SettingsLayout {
      * @return the left edge of the usable page content at that height.
      */
     public float contentLeftAt(float y) {
-        return leftBoundaryAt(y) + this.contentPadding;
+        return leftBoundaryAt(y);
     }
 
     /**
@@ -228,7 +225,7 @@ public final class SettingsLayout {
      * @return the right edge of the usable page content at that height.
      */
     public float contentRightAt(float y) {
-        return leftBoundaryAt(y) + this.panelWidth - this.contentPadding;
+        return leftBoundaryAt(y) + this.panelWidth;
     }
 
     private float leftBoundaryAt(float y) {

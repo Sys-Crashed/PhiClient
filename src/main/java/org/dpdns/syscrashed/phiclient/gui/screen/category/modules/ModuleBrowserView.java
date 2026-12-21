@@ -178,7 +178,7 @@ public final class ModuleBrowserView {
         updateSelectionTransition();
         this.geometry.header().draw(nvg, PhiIcons.MODULES, PhiTheme.accent(),
                 "category.modules.title", "modules.home.summary", false, null,
-                mouseX, mouseY, partialTicks);
+                this.geometry.header().searchTextWidth(), mouseX, mouseY, partialTicks);
         drawPreview(nvg);
         this.searchField.draw(nvg, mouseX, mouseY, partialTicks);
         this.filterBar.draw(nvg, mouseX, mouseY, partialTicks);

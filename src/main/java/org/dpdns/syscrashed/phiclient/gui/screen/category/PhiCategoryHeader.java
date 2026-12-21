@@ -3,7 +3,6 @@ package org.dpdns.syscrashed.phiclient.gui.screen.category;
 import org.dpdns.syscrashed.phiclient.gui.component.PhiIconButton;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcon;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
-import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
@@ -20,11 +19,13 @@ import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
  */
 public final class PhiCategoryHeader {
 
-    /** Horizontal inset between the Hub content edge and a page's inner column. */
-    public static final float PANEL_PADDING = 18.0F;
-
-    private static final float HEIGHT = 58.0F;
-    private static final float CONTENT_PADDING = 12.0F;
+    private static final float STANDARD_TOP_OFFSET = 18.0F;
+    private static final float STANDARD_HEIGHT = 58.0F;
+    private static final float COMPACT_TOP_OFFSET = 0.0F;
+    private static final float COMPACT_HEIGHT = 34.0F;
+    private static final float SEARCH_WIDTH = 200.0F;
+    private static final float SEARCH_HEIGHT = 30.0F;
+    private static final float SEARCH_CONTROL_GAP = 10.0F;
     private static final float BACK_BUTTON_SIZE = 34.0F;
     private static final float ICON_SIZE = 28.0F;
     private static final float BACK_ICON_GAP = 16.0F;
@@ -49,6 +50,11 @@ public final class PhiCategoryHeader {
     private float textXSubpage;
     private float textWidthHome;
     private float textWidthSubpage;
+    private float searchX;
+    private float searchY;
+    private float searchWidth;
+    private float searchHeight;
+    private float searchTextWidth;
 
     /**
      * Recomputes the shared header geometry for the current Hub layout.
@@ -56,23 +62,29 @@ public final class PhiCategoryHeader {
      * @param layout current Hub geometry.
      */
     public void update(PhiHubLayout layout) {
+        update(layout, STANDARD_TOP_OFFSET, STANDARD_HEIGHT);
+    }
+
+    /**
+     * Recomputes a compact header that replaces an existing top control row without pushing the
+     * page body down.
+     *
+     * @param layout current Hub geometry.
+     */
+    public void updateCompact(PhiHubLayout layout) {
+        update(layout, COMPACT_TOP_OFFSET, COMPACT_HEIGHT);
+    }
+
+    private void update(PhiHubLayout layout, float topOffset, float headerHeight) {
         this.uiScale = layout.getUiScale();
         float scale = this.uiScale;
         float hubPadding = layout.getPadding();
-        float panelTop = layout.getHubY() + hubPadding;
-        float panelTopLeft = layout.getBandInnerEdgeXAt(panelTop) + hubPadding;
-        float panelWidth = Math.max(0.0F,
-                layout.getRightEdgeXAt(panelTop) - hubPadding - panelTopLeft);
-        float panelPadding = PANEL_PADDING * scale;
-        float usableWidth = Math.max(0.0F, panelWidth - panelPadding * 2.0F);
+        float contentTop = layout.getHubY() + hubPadding;
 
-        this.y = panelTop + panelPadding;
-        this.height = HEIGHT * scale;
-        float anchorX = panelTopLeft - PhiSkew.SLOPE * (this.y - panelTop) + panelPadding;
-        float headerX = anchorX - PhiSkew.offset(this.height);
-        float headerPadding = CONTENT_PADDING * scale;
-        this.contentLeft = PhiSkew.contentLeft(headerX, this.height, headerPadding);
-        this.contentRight = PhiSkew.contentRight(headerX, usableWidth, headerPadding);
+        this.y = contentTop + topOffset * scale;
+        this.height = headerHeight * scale;
+        this.contentLeft = layout.getBandInnerEdgeXAt(this.y) + hubPadding;
+        this.contentRight = layout.getRightEdgeXAt(this.y + this.height) - hubPadding;
 
         this.backButtonSize = BACK_BUTTON_SIZE * scale;
         this.backButtonX = this.contentLeft;
@@ -90,6 +102,15 @@ public final class PhiCategoryHeader {
         this.textXSubpage = this.iconCenterXSubpage + this.iconSize * 0.5F
                 + ICON_TEXT_GAP * scale;
         this.textWidthSubpage = Math.max(0.0F, this.contentRight - this.textXSubpage);
+
+        float contentWidth = Math.max(0.0F, this.contentRight - this.contentLeft);
+        this.searchHeight = SEARCH_HEIGHT * scale;
+        this.searchY = this.y + (this.height - this.searchHeight) * 0.5F;
+        this.searchWidth = Math.min(SEARCH_WIDTH * scale, contentWidth * 0.42F);
+        float searchRight = layout.getRightEdgeXAt(this.searchY + this.searchHeight) - hubPadding;
+        this.searchX = searchRight - this.searchWidth;
+        this.searchTextWidth = Math.max(0.0F,
+                this.searchX - SEARCH_CONTROL_GAP * scale - this.textXHome);
     }
 
     /**
@@ -235,5 +256,30 @@ public final class PhiCategoryHeader {
     /** @return subpage header text width. */
     public float textWidthSubpage() {
         return this.textWidthSubpage;
+    }
+
+    /** @return left x of the shared search field. */
+    public float searchX() {
+        return this.searchX;
+    }
+
+    /** @return top y of the shared search field. */
+    public float searchY() {
+        return this.searchY;
+    }
+
+    /** @return width of the shared search field. */
+    public float searchWidth() {
+        return this.searchWidth;
+    }
+
+    /** @return height of the shared search field. */
+    public float searchHeight() {
+        return this.searchHeight;
+    }
+
+    /** @return width left for the home title and description beside the search field. */
+    public float searchTextWidth() {
+        return this.searchTextWidth;
     }
 }

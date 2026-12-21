@@ -16,9 +16,6 @@ import org.dpdns.syscrashed.phiclient.gui.screen.category.PhiCategoryHeader;
  */
 public final class ModuleSettingsLayout {
 
-    /** Inset between the panel edge and its content in design pixels. */
-    private static final float PANEL_PADDING = PhiCategoryHeader.PANEL_PADDING;
-
     /** Height of the header module switch in design pixels. */
     private static final float POWER_HEIGHT = 22.0F;
 
@@ -90,8 +87,7 @@ public final class ModuleSettingsLayout {
         this.panelY = panelTop;
         this.panelX = this.panelTopLeft - PhiSkew.offset(this.panelHeight);
 
-        float contentPadding = PANEL_PADDING * scale;
-        float usableWidth = Math.max(0.0F, this.panelWidth - contentPadding * 2.0F);
+        float usableWidth = this.panelWidth;
 
         this.header.update(layout);
         this.textX = this.header.textXSubpage();
@@ -111,8 +107,8 @@ public final class ModuleSettingsLayout {
                 this.resetX - CONTROL_GAP * scale - this.textX));
 
         this.listY = this.header.y() + this.header.height() + LIST_GAP * scale;
-        this.listHeight = Math.max(0.0F, panelBottom - contentPadding - this.listY);
-        this.listX = leftBoundaryAt(this.listY) + contentPadding;
+        this.listHeight = Math.max(0.0F, panelBottom - this.listY);
+        this.listX = leftBoundaryAt(this.listY);
         this.listWidth = usableWidth;
         this.rowWidth = usableWidth;
         this.rowHeight = ROW_HEIGHT * scale;
@@ -302,7 +298,7 @@ public final class ModuleSettingsLayout {
      * @return the left edge of the usable page content at that height.
      */
     public float contentLeftAt(float y) {
-        return leftBoundaryAt(y) + PANEL_PADDING * this.uiScale;
+        return leftBoundaryAt(y);
     }
 
     /**
@@ -310,11 +306,11 @@ public final class ModuleSettingsLayout {
      * @return the right edge of the usable page content at that height.
      */
     public float contentRightAt(float y) {
-        return leftBoundaryAt(y) + this.panelWidth - PANEL_PADDING * this.uiScale;
+        return leftBoundaryAt(y) + this.panelWidth;
     }
 
     private float rowAnchorAt(float rowY) {
-        return leftBoundaryAt(rowY) + PANEL_PADDING * this.uiScale;
+        return leftBoundaryAt(rowY);
     }
 
     private float leftBoundaryAt(float y) {

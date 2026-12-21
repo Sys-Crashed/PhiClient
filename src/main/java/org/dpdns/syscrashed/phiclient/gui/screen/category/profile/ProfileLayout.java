@@ -14,7 +14,6 @@ import org.dpdns.syscrashed.phiclient.gui.screen.category.PhiCategoryHeader;
  */
 public final class ProfileLayout {
 
-    private static final float PADDING = PhiCategoryHeader.PANEL_PADDING;
     private static final float SECTION_GAP = 8.0F;
     private static final float ACTION_HEIGHT = 28.0F;
     private static final float ROW_HEIGHT = 64.0F;
@@ -36,7 +35,6 @@ public final class ProfileLayout {
     private float panelWidth;
     private float panelHeight;
     private float panelTopLeft;
-    private float contentPadding;
     private float usableWidth;
     private float panelBottom;
 
@@ -62,16 +60,14 @@ public final class ProfileLayout {
                 layout.getRightEdgeXAt(panelTop) - hubPadding - this.panelTopLeft);
         this.panelY = panelTop;
         this.panelHeight = Math.max(0.0F, this.panelBottom - panelTop);
-        this.contentPadding = PADDING * scale;
-        this.usableWidth = Math.max(0.0F, this.panelWidth - this.contentPadding * 2.0F);
+        this.usableWidth = this.panelWidth;
 
         this.header.update(layout);
         this.actionY = this.header.y() + this.header.height() + SECTION_GAP * scale;
         this.actionHeight = ACTION_HEIGHT * scale;
         this.listY = this.actionY + this.actionHeight + SECTION_GAP * scale;
-        this.listX = leftBoundaryAt(this.listY) + this.contentPadding;
-        this.listHeight = Math.max(0.0F,
-                this.panelBottom - this.contentPadding - this.listY);
+        this.listX = leftBoundaryAt(this.listY);
+        this.listHeight = Math.max(0.0F, this.panelBottom - this.listY);
     }
 
     /** @return design scale factor. */
@@ -184,14 +180,9 @@ public final class ProfileLayout {
         return this.usableWidth;
     }
 
-    /** @return content padding. */
-    public float contentPadding() {
-        return this.contentPadding;
-    }
-
     /** @return bottom y of the content area. */
     public float contentBottom() {
-        return this.panelBottom - this.contentPadding;
+        return this.panelBottom;
     }
 
     /**
@@ -199,7 +190,7 @@ public final class ProfileLayout {
      * @return left edge of the content column at that height.
      */
     public float contentLeftAt(float y) {
-        return leftBoundaryAt(y) + this.contentPadding;
+        return leftBoundaryAt(y);
     }
 
     /**
@@ -207,7 +198,7 @@ public final class ProfileLayout {
      * @return right edge of the content column at that height.
      */
     public float contentRightAt(float y) {
-        return leftBoundaryAt(y) + this.panelWidth - this.contentPadding;
+        return leftBoundaryAt(y) + this.panelWidth;
     }
 
     /** @return profile row height. */
@@ -245,7 +236,7 @@ public final class ProfileLayout {
      * @return slanted row left anchor.
      */
     public float rowXAt(float rowY) {
-        return leftBoundaryAt(rowY) + this.contentPadding - PhiSkew.offset(this.rowHeight());
+        return leftBoundaryAt(rowY) - PhiSkew.offset(this.rowHeight());
     }
 
     /** @return form label line height. */
