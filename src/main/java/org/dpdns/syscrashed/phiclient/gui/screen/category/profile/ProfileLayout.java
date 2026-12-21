@@ -28,6 +28,8 @@ public final class ProfileLayout {
     private static final float ROW_CONTENT_PADDING = 14.0F;
     private static final float DIALOG_WIDTH = 340.0F;
     private static final float DIALOG_HEIGHT = 140.0F;
+    private static final float CREATE_DIALOG_WIDTH = 420.0F;
+    private static final float CREATE_DIALOG_HEIGHT = 260.0F;
     private static final float[] ROW_ACTION_WIDTHS = {58.0F, 66.0F, 60.0F, 58.0F};
 
     private final PhiCategoryHeader header = new PhiCategoryHeader();
@@ -50,6 +52,11 @@ public final class ProfileLayout {
     private float dialogY;
     private float dialogWidth;
     private float dialogHeight;
+
+    private float createDialogX;
+    private float createDialogY;
+    private float createDialogWidth;
+    private float createDialogHeight;
 
     /**
      * Recomputes all geometry for the current Hub layout.
@@ -86,6 +93,12 @@ public final class ProfileLayout {
         this.dialogX = hubCenterX - this.dialogWidth * 0.5F
                 - PhiSkew.offset(this.dialogHeight) * 0.5F;
         this.dialogY = hubCenterY - this.dialogHeight * 0.5F;
+
+        this.createDialogWidth = CREATE_DIALOG_WIDTH * scale;
+        this.createDialogHeight = CREATE_DIALOG_HEIGHT * scale;
+        this.createDialogX = hubCenterX - this.createDialogWidth * 0.5F
+                - PhiSkew.offset(this.createDialogHeight) * 0.5F;
+        this.createDialogY = hubCenterY - this.createDialogHeight * 0.5F;
     }
 
     /** @return design scale factor. */
@@ -211,6 +224,26 @@ public final class ProfileLayout {
     /** @return height of the centered Profile dialog. */
     public float dialogHeight() {
         return this.dialogHeight;
+    }
+
+    /** @return left x of the centered Profile creation dialog. */
+    public float createDialogX() {
+        return this.createDialogX;
+    }
+
+    /** @return top y of the centered Profile creation dialog. */
+    public float createDialogY() {
+        return this.createDialogY;
+    }
+
+    /** @return width of the centered Profile creation dialog. */
+    public float createDialogWidth() {
+        return this.createDialogWidth;
+    }
+
+    /** @return height of the centered Profile creation dialog. */
+    public float createDialogHeight() {
+        return this.createDialogHeight;
     }
 
     /** @return content width used by rows and fields. */
