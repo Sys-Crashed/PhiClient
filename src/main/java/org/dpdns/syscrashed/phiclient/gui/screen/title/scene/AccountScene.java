@@ -15,6 +15,7 @@ import org.dpdns.syscrashed.phiclient.gui.screen.title.PhiTitleScene;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 import org.dpdns.syscrashed.phiclient.gui.util.HoverTint;
+import org.dpdns.syscrashed.phiclient.gui.util.PhiMotionValue;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiScrollState;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccount;
@@ -142,6 +143,18 @@ public final class AccountScene extends PhiTitleScene {
     /** Height of the device-code panel. */
     private static final float AUTH_PANEL_HEIGHT = 176.0F;
 
+    /** Size of the phase line above the verification progress bar. */
+    private static final float AUTH_PHASE_SIZE = 10.5F;
+
+    /** Height of the verification progress bar. */
+    private static final float AUTH_PROGRESS_HEIGHT = 4.0F;
+
+    /** Gap between the phase line and the verification progress bar. */
+    private static final float AUTH_PROGRESS_GAP = 4.0F;
+
+    /** Gap between the verification progress bar and the following body text. */
+    private static final float AUTH_BODY_GAP = 6.0F;
+
     /** Edge length of the device-code buttons. */
     private static final float AUTH_BUTTON_HEIGHT = 20.0F;
 
@@ -220,6 +233,9 @@ public final class AccountScene extends PhiTitleScene {
     private float authOpenHover;
     private float authCancelHover;
     private float authRetryHover;
+    private PhiMotionValue authProgress = new PhiMotionValue();
+    private float authProgressTarget;
+    private String autoCopiedUserCode;
 
     /** Whether the panel is showing the Microsoft device-code page. */
     private boolean microsoftPage;
@@ -306,6 +322,9 @@ public final class AccountScene extends PhiTitleScene {
         this.authOpenHover = 0.0F;
         this.authCancelHover = 0.0F;
         this.authRetryHover = 0.0F;
+        this.authProgress = new PhiMotionValue();
+        this.authProgressTarget = 0.0F;
+        this.autoCopiedUserCode = null;
         this.microsoftPage = false;
         this.microsoftReauth = false;
     }
@@ -761,8 +780,12 @@ public final class AccountScene extends PhiTitleScene {
         float phaseTop = titleTop + TITLE_HEIGHT + 6.0F;
         FittedText.draw(nvg, PhiI18n.get(this.microsoftPhaseKey(state.getPhase())),
                 contentLeft, phaseTop, contentWidth,
-                PhiTheme.withAlpha(PhiTheme.textSecondary(), fade), 10.5F,
+                PhiTheme.withAlpha(PhiTheme.textSecondary(), fade), AUTH_PHASE_SIZE,
                 Fonts.REGULAR);
+        float progressTop = phaseTop + AUTH_PHASE_SIZE + AUTH_PROGRESS_GAP;
+        this.drawAuthProgress(nvg, contentLeft, progressTop, contentWidth, fade,
+                state.getPhase());
+        float bodyTop = progressTop + AUTH_PROGRESS_HEIGHT + AUTH_BODY_GAP;
 
         float bottom = panelTop + AUTH_PANEL_HEIGHT - CONTENT_PADDING;
         float cancelTop = bottom - AUTH_BUTTON_HEIGHT;
@@ -770,7 +793,8 @@ public final class AccountScene extends PhiTitleScene {
         float actionTop = retryTop;
 
         if (state.getPhase() == PhiMicrosoftAuthState.Phase.WAITING_FOR_USER) {
-            float instructionTop = phaseTop + 15.0F;
+            this.copyDeviceCodeIfNeeded(state);
+            float instructionTop = bodyTop;
             FittedText.draw(nvg, PhiI18n.get("title.account.microsoft.instructions"),
                     contentLeft, instructionTop, contentWidth,
                     PhiTheme.withAlpha(PhiTheme.textSecondary(), fade), 9.5F,
@@ -811,7 +835,7 @@ public final class AccountScene extends PhiTitleScene {
 
         if (state.getPhase() == PhiMicrosoftAuthState.Phase.FAILED) {
             FittedText.draw(nvg, this.microsoftErrorText(state.getError(),
-                            state.getXerrCode()), contentLeft, phaseTop + 17.0F,
+                            state.getXerrCode()), contentLeft, bodyTop,
                     contentWidth, PhiTheme.withAlpha(PhiTheme.danger(), fade), 10.0F,
                     Fonts.REGULAR);
             boolean retryHover = state.isRetryable()
@@ -833,7 +857,7 @@ public final class AccountScene extends PhiTitleScene {
         }
 
         FittedText.draw(nvg, PhiI18n.get("title.account.microsoft.working"), contentLeft,
-                phaseTop + 17.0F, contentWidth,
+                bodyTop, contentWidth,
                 PhiTheme.withAlpha(PhiTheme.textSecondary(), fade), 9.5F, Fonts.REGULAR);
         boolean cancelHover = this.contains(contentLeft, cancelTop, contentWidth,
                 AUTH_BUTTON_HEIGHT, mouseX, mouseY);
@@ -844,6 +868,72 @@ public final class AccountScene extends PhiTitleScene {
         this.authRetryHover = 0.0F;
         this.drawAuthButton(nvg, contentLeft, cancelTop, contentWidth,
                 "title.account.microsoft.cancel", this.authCancelHover, fade, false);
+    }
+
+    private void drawAuthProgress(NanoVGManager nvg, float left, float top, float width,
+                                  float fade, PhiMicrosoftAuthState.Phase phase) {
+        float progress = this.updateAuthProgress(phase);
+        float radius = AUTH_PROGRESS_HEIGHT * 0.5F;
+
+        nvg.drawRoundedRect(left, top, width, AUTH_PROGRESS_HEIGHT, radius,
+                PhiTheme.withAlpha(PhiTheme.level3(), fade));
+
+        float filled = width * progress;
+        if (filled > 0.01F) {
+            int color = phase == PhiMicrosoftAuthState.Phase.FAILED
+                    ? PhiTheme.danger() : PhiTheme.accent();
+            nvg.drawRoundedRect(left, top, filled, AUTH_PROGRESS_HEIGHT,
+                    Math.min(radius, filled * 0.5F), PhiTheme.withAlpha(color, fade));
+        }
+    }
+
+    private float updateAuthProgress(PhiMicrosoftAuthState.Phase phase) {
+        if (phase != PhiMicrosoftAuthState.Phase.FAILED
+                && phase != PhiMicrosoftAuthState.Phase.CANCELLED) {
+            this.authProgressTarget = authProgressTarget(phase);
+        }
+        return this.authProgress.update(this.authProgressTarget, 14.0F);
+    }
+
+    private static float authProgressTarget(PhiMicrosoftAuthState.Phase phase) {
+        if (phase == PhiMicrosoftAuthState.Phase.RESTORING) {
+            return 0.20F;
+        }
+        if (phase == PhiMicrosoftAuthState.Phase.REQUESTING_CODE) {
+            return 0.08F;
+        }
+        if (phase == PhiMicrosoftAuthState.Phase.WAITING_FOR_USER) {
+            return 0.24F;
+        }
+        if (phase == PhiMicrosoftAuthState.Phase.EXCHANGING_XBOX) {
+            return 0.45F;
+        }
+        if (phase == PhiMicrosoftAuthState.Phase.EXCHANGING_XSTS) {
+            return 0.60F;
+        }
+        if (phase == PhiMicrosoftAuthState.Phase.EXCHANGING_MINECRAFT) {
+            return 0.74F;
+        }
+        if (phase == PhiMicrosoftAuthState.Phase.VERIFYING_ENTITLEMENT) {
+            return 0.86F;
+        }
+        if (phase == PhiMicrosoftAuthState.Phase.LOADING_PROFILE) {
+            return 0.95F;
+        }
+        if (phase == PhiMicrosoftAuthState.Phase.SUCCEEDED) {
+            return 1.0F;
+        }
+        return 0.0F;
+    }
+
+    private void copyDeviceCodeIfNeeded(PhiMicrosoftAuthState state) {
+        String code = state.getUserCode();
+        if (code == null || code.isEmpty() || code.equals(this.autoCopiedUserCode)) {
+            return;
+        }
+
+        this.autoCopiedUserCode = code;
+        GameState.get().copy(code);
     }
 
     private void drawAuthButton(NanoVGManager nvg, float x, float y, float width,
@@ -884,6 +974,10 @@ public final class AccountScene extends PhiTitleScene {
             }
             if (this.contains(contentLeft + half + AUTH_BUTTON_GAP, actionTop, half,
                     AUTH_BUTTON_HEIGHT, mouseX, mouseY)) {
+                String code = state.getUserCode();
+                if (code != null && !code.isEmpty()) {
+                    GameState.get().copy(code);
+                }
                 if (org.dpdns.syscrashed.phiclient.management.account.microsoft
                         .PhiMicrosoftAuthConfig.isAllowedVerificationUri(
                         state.getVerificationUri())) {
@@ -938,6 +1032,9 @@ public final class AccountScene extends PhiTitleScene {
         this.authOpenHover = 0.0F;
         this.authCancelHover = 0.0F;
         this.authRetryHover = 0.0F;
+        this.authProgress = new PhiMotionValue();
+        this.authProgressTarget = 0.0F;
+        this.autoCopiedUserCode = null;
     }
 
     private void cancelMicrosoftPage() {
@@ -947,6 +1044,7 @@ public final class AccountScene extends PhiTitleScene {
         }
         this.microsoftPage = false;
         this.microsoftReauth = false;
+        this.autoCopiedUserCode = null;
     }
 
     private String microsoftShortStatusKey(PhiAccountManager.SessionState state) {
@@ -1066,17 +1164,17 @@ public final class AccountScene extends PhiTitleScene {
      */
     private String label(NanoVGManager nvg, PhiAccount account, float rowWidth,
                          float reserve) {
-        String key = account.name() + "|" + reserve;
-        String cached = this.nameCache.get(key);
+        String cacheKey = account.name() + "|" + reserve;
+        String cached = this.nameCache.get(cacheKey);
 
         if (cached != null) {
             return cached;
         }
 
         float maxWidth = Math.max(0.0F, rowWidth - reserve - NAME_INSET);
-        String label = nvg.limitText(key, NAME_SIZE, Fonts.REGULAR, maxWidth);
+        String label = nvg.limitText(account.name(), NAME_SIZE, Fonts.REGULAR, maxWidth);
 
-        this.nameCache.put(key, label);
+        this.nameCache.put(cacheKey, label);
         return label;
     }
 
