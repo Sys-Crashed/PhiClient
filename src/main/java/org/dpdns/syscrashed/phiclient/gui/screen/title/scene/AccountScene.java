@@ -15,7 +15,6 @@ import org.dpdns.syscrashed.phiclient.gui.screen.title.PhiTitleScene;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 import org.dpdns.syscrashed.phiclient.gui.util.HoverTint;
-import org.dpdns.syscrashed.phiclient.gui.util.PhiMotionValue;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiScrollState;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccount;
@@ -25,6 +24,7 @@ import org.dpdns.syscrashed.phiclient.management.account.microsoft.PhiMicrosoftA
 import org.dpdns.syscrashed.phiclient.management.account.microsoft.PhiMicrosoftAuthState;
 import org.dpdns.syscrashed.phiclient.platform.GameState;
 import org.dpdns.syscrashed.phiclient.platform.UrlOpener;
+import org.dpdns.syscrashed.phiclient.utils.animation.EaseInOutCubic;
 import org.lwjgl.input.Keyboard;
 
 /**
@@ -155,6 +155,9 @@ public final class AccountScene extends PhiTitleScene {
     /** Gap between the verification progress bar and the following body text. */
     private static final float AUTH_BODY_GAP = 6.0F;
 
+    /** Duration of one smooth verification progress transition. */
+    private static final int AUTH_PROGRESS_DURATION_MS = 700;
+
     /** Edge length of the device-code buttons. */
     private static final float AUTH_BUTTON_HEIGHT = 20.0F;
 
@@ -233,8 +236,10 @@ public final class AccountScene extends PhiTitleScene {
     private float authOpenHover;
     private float authCancelHover;
     private float authRetryHover;
-    private PhiMotionValue authProgress = new PhiMotionValue();
+    private float authProgressShown;
+    private float authProgressFrom;
     private float authProgressTarget;
+    private EaseInOutCubic authProgressAnimation;
     private String autoCopiedUserCode;
 
     /** Whether the panel is showing the Microsoft device-code page. */
@@ -322,8 +327,7 @@ public final class AccountScene extends PhiTitleScene {
         this.authOpenHover = 0.0F;
         this.authCancelHover = 0.0F;
         this.authRetryHover = 0.0F;
-        this.authProgress = new PhiMotionValue();
-        this.authProgressTarget = 0.0F;
+        this.resetAuthProgress();
         this.autoCopiedUserCode = null;
         this.microsoftPage = false;
         this.microsoftReauth = false;
@@ -890,9 +894,30 @@ public final class AccountScene extends PhiTitleScene {
     private float updateAuthProgress(PhiMicrosoftAuthState.Phase phase) {
         if (phase != PhiMicrosoftAuthState.Phase.FAILED
                 && phase != PhiMicrosoftAuthState.Phase.CANCELLED) {
-            this.authProgressTarget = authProgressTarget(phase);
+            float target = authProgressTarget(phase);
+            if (target != this.authProgressTarget) {
+                this.authProgressFrom = this.authProgressShown;
+                this.authProgressTarget = target;
+                this.authProgressAnimation =
+                        new EaseInOutCubic(AUTH_PROGRESS_DURATION_MS, 1.0D);
+            }
         }
-        return this.authProgress.update(this.authProgressTarget, 14.0F);
+
+        if (this.authProgressAnimation == null) {
+            return this.authProgressShown;
+        }
+
+        float eased = this.authProgressAnimation.getValueFloat();
+        this.authProgressShown = this.authProgressFrom
+                + (this.authProgressTarget - this.authProgressFrom) * eased;
+        return this.authProgressShown;
+    }
+
+    private void resetAuthProgress() {
+        this.authProgressShown = 0.0F;
+        this.authProgressFrom = 0.0F;
+        this.authProgressTarget = 0.0F;
+        this.authProgressAnimation = null;
     }
 
     private static float authProgressTarget(PhiMicrosoftAuthState.Phase phase) {
@@ -1032,8 +1057,7 @@ public final class AccountScene extends PhiTitleScene {
         this.authOpenHover = 0.0F;
         this.authCancelHover = 0.0F;
         this.authRetryHover = 0.0F;
-        this.authProgress = new PhiMotionValue();
-        this.authProgressTarget = 0.0F;
+        this.resetAuthProgress();
         this.autoCopiedUserCode = null;
     }
 
