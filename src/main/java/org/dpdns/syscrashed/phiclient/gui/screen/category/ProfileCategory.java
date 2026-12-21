@@ -102,7 +102,7 @@ public class ProfileCategory extends PhiCategory {
         private float buttonY;
     }
 
-    private static final int TRANSITION_MS = 450;
+    private static final int TRANSITION_MS = 338;
 
     private final PhiProfileManager manager;
     private final ProfileLayout geometry = new ProfileLayout();
@@ -375,24 +375,26 @@ public class ProfileCategory extends PhiCategory {
         NvgScope.unskewFrom(nvg, contentLeft, contentTop);
         if (this.transition.getDirection() == Direction.BACKWARDS) {
             drawTransitionPage(nvg, this, incoming,
-                    -contentWidth * progress, partialTicks);
+                    -contentWidth * progress, 1.0F, partialTicks);
             drawTransitionPage(nvg, this, this.outgoingState,
-                    contentWidth * (1.0F - progress), partialTicks);
+                    contentWidth * (1.0F - progress), progress, partialTicks);
         } else {
             drawTransitionPage(nvg, this, this.outgoingState,
-                    -contentWidth * progress, partialTicks);
+                    -contentWidth * progress, 1.0F - progress, partialTicks);
             drawTransitionPage(nvg, this, incoming,
-                    contentWidth * (1.0F - progress), partialTicks);
+                    contentWidth * (1.0F - progress), 1.0F, partialTicks);
         }
         nvg.restore();
     }
 
     private static void drawTransitionPage(NanoVGManager nvg, ProfileCategory category,
                                            ViewSnapshot state, float offsetX,
-                                           float partialTicks) {
+                                           float alpha, float partialTicks) {
         nvg.save();
         nvg.translate(offsetX, 0.0F);
+        nvg.setGlobalAlpha(alpha);
         category.drawPage(nvg, state, false, -1, -1, partialTicks);
+        nvg.resetGlobalAlpha();
         nvg.restore();
     }
 

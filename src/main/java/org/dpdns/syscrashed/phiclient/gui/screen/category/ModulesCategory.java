@@ -18,14 +18,14 @@ import org.dpdns.syscrashed.phiclient.utils.animation.EaseOutCubic;
  *
  * <p>The page hosts the Phigros-inspired module browser and its non-modal settings subpage. The
  * browser keeps the selected module centred in a dial while the settings page slides in from the
- * right inside the same content band. The 450 ms cubic ease-out transition moves both pages
+ * right inside the same content band. The 338 ms cubic ease-out transition moves both pages
  * across the full content width without an alpha crossfade, clipped to the slanted content band.
  * Drawing stays in the hub's existing NanoVG frame and blur pass.</p>
  */
 public class ModulesCategory extends PhiCategory {
 
     /** Duration of the horizontal browser/settings transition in milliseconds. */
-    private static final int SETTINGS_TRANSITION_MS = 450;
+    private static final int SETTINGS_TRANSITION_MS = 338;
 
     private final ModuleBrowserView browser;
     private final ModuleSettingsView settings;
@@ -229,20 +229,26 @@ public class ModulesCategory extends PhiCategory {
         nvg.intersectScissor(0.0F, 0.0F, contentWidth, contentHeight);
         NvgScope.unskewFrom(nvg, contentLeft, contentTop);
 
-        drawTransitionPage(nvg, false, -contentWidth * progress, partialTicks);
-        drawTransitionPage(nvg, true, contentWidth * (1.0F - progress), partialTicks);
+        boolean forwards = this.settingsTransition.getDirection() == Direction.FORWARDS;
+        float outgoingAlpha = forwards ? 1.0F - progress : progress;
+        drawTransitionPage(nvg, false, -contentWidth * progress,
+                forwards ? outgoingAlpha : 1.0F, partialTicks);
+        drawTransitionPage(nvg, true, contentWidth * (1.0F - progress),
+                forwards ? 1.0F : outgoingAlpha, partialTicks);
         nvg.restore();
     }
 
     private void drawTransitionPage(NanoVGManager nvg, boolean settingsPage, float offsetX,
-                                    float partialTicks) {
+                                    float alpha, float partialTicks) {
         nvg.save();
         nvg.translate(offsetX, 0.0F);
+        nvg.setGlobalAlpha(alpha);
         if (settingsPage) {
             this.settings.draw(nvg, -1, -1, partialTicks);
         } else {
             this.browser.draw(nvg, -1, -1, partialTicks);
         }
+        nvg.resetGlobalAlpha();
         nvg.restore();
     }
 }

@@ -27,7 +27,7 @@ import org.dpdns.syscrashed.phiclient.utils.animation.EaseOutCubic;
 public class SettingsCategory extends PhiCategory {
 
     /** Duration of the horizontal home/subpage transition in milliseconds. */
-    private static final int TRANSITION_MS = 450;
+    private static final int TRANSITION_MS = 338;
 
     private final SettingsLayout geometry = new SettingsLayout();
     private final SettingsHomeView homeView = new SettingsHomeView();
@@ -173,17 +173,23 @@ public class SettingsCategory extends PhiCategory {
         nvg.intersectScissor(0.0F, 0.0F, contentWidth, contentHeight);
         NvgScope.unskewFrom(nvg, contentLeft, contentTop);
 
-        drawTransitionPage(nvg, this.homeView, -contentWidth * progress, partialTicks);
+        boolean forwards = this.transition.getDirection() == Direction.FORWARDS;
+        float outgoingAlpha = forwards ? 1.0F - progress : progress;
+        drawTransitionPage(nvg, this.homeView, -contentWidth * progress,
+                forwards ? outgoingAlpha : 1.0F, partialTicks);
         drawTransitionPage(nvg, this.transitionTarget,
-                contentWidth * (1.0F - progress), partialTicks);
+                contentWidth * (1.0F - progress), forwards ? 1.0F : outgoingAlpha,
+                partialTicks);
         nvg.restore();
     }
 
     private static void drawTransitionPage(NanoVGManager nvg, SettingsPageView page,
-                                           float offsetX, float partialTicks) {
+                                           float offsetX, float alpha, float partialTicks) {
         nvg.save();
         nvg.translate(offsetX, 0.0F);
+        nvg.setGlobalAlpha(alpha);
         page.draw(nvg, -1, -1, partialTicks);
+        nvg.resetGlobalAlpha();
         nvg.restore();
     }
 }
