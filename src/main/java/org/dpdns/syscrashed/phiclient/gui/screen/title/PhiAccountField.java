@@ -364,10 +364,13 @@ public final class PhiAccountField {
         float caretX = textX;
 
         if (this.input.length() == 0) {
-            // The placeholder stays while the field is empty, so the purpose of the field is
-            // visible even when it is not focused.
-            FittedText.draw(nvg, this.placeholder, textX, textY, textWidth,
-                    PhiTheme.withAlpha(PhiTheme.textSecondary(), this.opacity), TEXT_SIZE, Fonts.REGULAR);
+            // The placeholder is shown only while empty and unfocused. Once focused, the caret is
+            // the only marker at the start, so the two never overlap.
+            if (!this.focused) {
+                FittedText.draw(nvg, this.placeholder, textX, textY, textWidth,
+                        PhiTheme.withAlpha(PhiTheme.textSecondary(), this.opacity),
+                        TEXT_SIZE, Fonts.REGULAR);
+            }
         } else {
             nvg.drawText(window.text(), textX, textY,
                     PhiTheme.withAlpha(

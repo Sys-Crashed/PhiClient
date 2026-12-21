@@ -911,9 +911,10 @@ public class ProfileCategory extends PhiCategory {
         this.renameProfileId = null;
         this.nameField.setText("");
         this.descriptionField.setText("");
+        this.nameField.blur();
+        this.descriptionField.blur();
         this.formError = null;
         this.configurePageControls();
-        this.nameField.focus();
     }
 
     private void chooseImport() {
