@@ -128,11 +128,9 @@ public final class PlaylistHitTest {
             this.fieldWidth = Math.max(20.0F, this.renameX - this.padding * 0.5F - this.fieldX);
         }
 
-        // The row list. The manage dialog is a dense track list, so its rows are lower than the
-        // library rows.
-        this.rowHeight = (mode == PlaylistModeState.Mode.MANAGE
-                ? PhiMetrics.MANAGE_ROW_HEIGHT
-                : PhiMetrics.SONG_ROW_HEIGHT) * uiScale;
+        // The create and manage dialogs are both dense track lists, so they share one row height.
+        // The add-to-playlist picker keeps the library row height used for playlist names.
+        this.rowHeight = rowHeightFor(mode, uiScale);
         this.rowGap = PhiMetrics.SONG_ROW_SPACING * uiScale;
         this.listTop = this.fieldY + (mode == PlaylistModeState.Mode.CREATE
                 || mode == PlaylistModeState.Mode.MANAGE
@@ -165,6 +163,17 @@ public final class PlaylistHitTest {
         }
 
         this.listBottom = buttonY - this.padding * 0.6F;
+    }
+
+    /**
+     * @param mode    the dialog mode.
+     * @param uiScale the design scale factor.
+     * @return the scaled row height shared by drawing, hit testing and wheel input.
+     */
+    public static float rowHeightFor(PlaylistModeState.Mode mode, float uiScale) {
+        float designHeight = mode == PlaylistModeState.Mode.ADD
+                ? PhiMetrics.SONG_ROW_HEIGHT : PhiMetrics.MANAGE_ROW_HEIGHT;
+        return designHeight * uiScale;
     }
 
     /**

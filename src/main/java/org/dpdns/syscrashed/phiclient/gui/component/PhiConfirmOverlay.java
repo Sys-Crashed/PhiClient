@@ -14,14 +14,18 @@ import org.lwjgl.input.Keyboard;
  * The generic confirmation overlay of the interface
  * (package {@code org.dpdns.syscrashed.phiclient.gui.component}).
  *
- * <p>It asks the user to confirm an action that cannot be undone - the deletion of a song file or
- * the replacement of an already imported song. The panel follows the global parallelogram shape,
- * the title and the message share one content column and the two buttons sit at the bottom right of
- * the panel. A destructive action paints its confirm button in the danger color of the theme.</p>
+ * <p>It asks the user to confirm an action that cannot be undone, or presents a single-action
+ * notice. The panel follows the global parallelogram shape, the title and the message share one
+ * content column and the buttons sit at the bottom right of the panel. A destructive action paints
+ * its confirm button in the danger color of the theme.</p>
  *
  * <p>Provided methods:</p>
  * <ul>
  *   <li>{@link #show(String, String, String, boolean)} - fills the panel with a new question.</li>
+ *   <li>{@link #show(String, String, String, String, boolean)} - fills the panel with a custom
+ *       cancel label.</li>
+ *   <li>{@link #showNotice(String, String, String)} - fills the panel with a single-action
+ *       notice.</li>
  *   <li>{@link #setListener(Listener)} - the callbacks of the confirm and the cancel button.</li>
  * </ul>
  */
@@ -37,7 +41,7 @@ public class PhiConfirmOverlay extends PhiComponent {
         void onCancel();
     }
 
-    private final float uiScale;
+    private float uiScale;
 
     private Listener listener;
 
@@ -47,7 +51,11 @@ public class PhiConfirmOverlay extends PhiComponent {
 
     private String confirmLabel = "";
 
+    private String cancelLabel = "";
+
     private boolean dangerous;
+
+    private boolean singleAction;
 
     private final PhiSheen cancelSheen = new PhiSheen();
     private final PhiSheen confirmSheen = new PhiSheen();
@@ -83,6 +91,23 @@ public class PhiConfirmOverlay extends PhiComponent {
     }
 
     /**
+     * Reconfigures the panel for the current Hub geometry.
+     *
+     * @param x       the left x of the bounding box.
+     * @param y       the top y of the bounding box.
+     * @param width   the width of the bounding box.
+     * @param height  the height of the bounding box.
+     * @param uiScale the design scale factor of the interface.
+     */
+    public void configure(float x, float y, float width, float height, float uiScale) {
+        setX(x);
+        setY(y);
+        setWidth(width);
+        setHeight(height);
+        this.uiScale = uiScale;
+    }
+
+    /**
      * Fills the panel with a new question.
      *
      * @param title        the headline of the question.
@@ -91,10 +116,42 @@ public class PhiConfirmOverlay extends PhiComponent {
      * @param dangerous    true if the action destroys something (the confirm button turns red).
      */
     public void show(String title, String message, String confirmLabel, boolean dangerous) {
+        show(title, message, confirmLabel, PhiI18n.get("music.confirm.no"), dangerous);
+    }
+
+    /**
+     * Fills the panel with a new question and a custom cancel label.
+     *
+     * @param title        the headline of the question.
+     * @param message      the explanation below the headline.
+     * @param confirmLabel the label of the confirm button.
+     * @param cancelLabel  the label of the cancel button.
+     * @param dangerous    true if the action destroys something.
+     */
+    public void show(String title, String message, String confirmLabel, String cancelLabel,
+                     boolean dangerous) {
         this.title = title != null ? title : "";
         this.message = message != null ? message : "";
         this.confirmLabel = confirmLabel != null ? confirmLabel : "";
+        this.cancelLabel = cancelLabel != null ? cancelLabel : "";
         this.dangerous = dangerous;
+        this.singleAction = false;
+    }
+
+    /**
+     * Fills the panel with a single-action notice.
+     *
+     * @param title        the headline of the notice.
+     * @param message      the explanation below the headline.
+     * @param confirmLabel the label of the confirmation button.
+     */
+    public void showNotice(String title, String message, String confirmLabel) {
+        this.title = title != null ? title : "";
+        this.message = message != null ? message : "";
+        this.confirmLabel = confirmLabel != null ? confirmLabel : "";
+        this.cancelLabel = "";
+        this.dangerous = false;
+        this.singleAction = true;
     }
 
     @Override
@@ -124,15 +181,20 @@ public class PhiConfirmOverlay extends PhiComponent {
         this.confirmWidth = labelWidth;
         this.confirmX = contentRight - this.confirmWidth;
 
-        String cancelLabel = PhiI18n.get("music.confirm.no");
-        this.cancelWidth = nvg.textWidth(cancelLabel, bodySize, Fonts.REGULAR) + padding * 1.4F
-                + PhiSkew.offset(this.buttonHeight);
-        this.cancelX = this.confirmX - this.cancelWidth - padding * 0.5F;
+        if (!this.singleAction) {
+            this.cancelWidth = nvg.textWidth(this.cancelLabel, bodySize, Fonts.REGULAR)
+                    + padding * 1.4F + PhiSkew.offset(this.buttonHeight);
+            this.cancelX = this.confirmX - this.cancelWidth - padding * 0.5F;
+        } else {
+            this.cancelWidth = 0.0F;
+            this.cancelX = this.confirmX;
+        }
 
         long now = System.currentTimeMillis();
         float deltaMs = Math.min(100.0F, now - this.lastFrame);
         this.lastFrame = now;
-        boolean cancelHovered = PhiSkew.contains(mouseX, mouseY, this.cancelX, this.buttonY,
+        boolean cancelHovered = !this.singleAction
+                && PhiSkew.contains(mouseX, mouseY, this.cancelX, this.buttonY,
                 this.cancelWidth, this.buttonHeight);
         boolean confirmHovered = PhiSkew.contains(mouseX, mouseY, this.confirmX, this.buttonY,
                 this.confirmWidth, this.buttonHeight);
@@ -142,14 +204,17 @@ public class PhiConfirmOverlay extends PhiComponent {
         this.confirmSheen.update(confirmHovered);
 
         float buttonRadius = PhiMetrics.NAV_ITEM_RADIUS * this.uiScale;
-        nvg.drawSkewRect(this.cancelX, this.buttonY, this.cancelWidth, this.buttonHeight,
-                buttonRadius, PhiTheme.mix(PhiTheme.level3(), PhiTheme.level4(), this.cancelHover));
-        this.cancelSheen.drawSkew(nvg, this.cancelX, this.buttonY, this.cancelWidth, this.buttonHeight,
-                buttonRadius, this.cancelHover, PhiTheme.sheen());
-        nvg.drawText(cancelLabel, PhiSkew.contentLeft(this.cancelX, this.buttonHeight, padding * 0.7F),
-                this.buttonY + (this.buttonHeight - bodySize) * 0.5F,
-                PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), this.cancelHover),
-                bodySize, Fonts.REGULAR);
+        if (!this.singleAction) {
+            nvg.drawSkewRect(this.cancelX, this.buttonY, this.cancelWidth, this.buttonHeight,
+                    buttonRadius, PhiTheme.mix(PhiTheme.level3(), PhiTheme.level4(), this.cancelHover));
+            this.cancelSheen.drawSkew(nvg, this.cancelX, this.buttonY, this.cancelWidth,
+                    this.buttonHeight, buttonRadius, this.cancelHover, PhiTheme.sheen());
+            nvg.drawText(this.cancelLabel,
+                    PhiSkew.contentLeft(this.cancelX, this.buttonHeight, padding * 0.7F),
+                    this.buttonY + (this.buttonHeight - bodySize) * 0.5F,
+                    PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), this.cancelHover),
+                    bodySize, Fonts.REGULAR);
+        }
 
         int confirmBase = this.dangerous ? PhiTheme.level3() : PhiTheme.level4();
         int confirmHoveredColor = this.dangerous ? PhiTheme.level4() : PhiTheme.level5();
@@ -189,7 +254,8 @@ public class PhiConfirmOverlay extends PhiComponent {
             this.listener.onConfirm();
             return;
         }
-        if (PhiSkew.contains(mouseX, mouseY, this.cancelX, this.buttonY, this.cancelWidth, this.buttonHeight)) {
+        if (!this.singleAction && PhiSkew.contains(mouseX, mouseY, this.cancelX, this.buttonY,
+                this.cancelWidth, this.buttonHeight)) {
             this.cancelSheen.restart();
             this.listener.onCancel();
             return;

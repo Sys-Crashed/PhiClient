@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.dpdns.syscrashed.phiclient.PhiClient;
+import org.dpdns.syscrashed.phiclient.gui.component.PhiConfirmOverlay;
 import org.dpdns.syscrashed.phiclient.gui.component.PhiIconButton;
 import org.dpdns.syscrashed.phiclient.gui.component.PhiSearchField;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
@@ -19,7 +20,9 @@ import org.dpdns.syscrashed.phiclient.gui.screen.category.profile.ProfileButton;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.profile.ProfileLayout;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.profile.ProfileRenderer;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
+import org.dpdns.syscrashed.phiclient.gui.util.EntranceAnimation;
 import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
+import org.dpdns.syscrashed.phiclient.gui.util.PhiOverlayMotion;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiScrollState;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileApplicationResult;
@@ -41,8 +44,8 @@ import org.lwjgl.input.Keyboard;
  * {@code org.dpdns.syscrashed.phiclient.gui.screen.category}).
  *
  * <p>The page hosts the local Profile library, create/rename forms, import validation, semantic
- * diff confirmation, delete confirmation and result reports. All mutations are delegated to
- * {@link PhiProfileManager}; this class only owns page state and input routing.</p>
+ * diff confirmation, result reports and the modal creation/deletion dialogs. All mutations are
+ * delegated to {@link PhiProfileManager}; this class only owns page state and input routing.</p>
  */
 public class ProfileCategory extends PhiCategory {
 
@@ -52,8 +55,13 @@ public class ProfileCategory extends PhiCategory {
         RENAME,
         IMPORTING,
         CONFIRM_APPLY,
-        CONFIRM_DELETE,
         RESULT
+    }
+
+    private enum DialogAction {
+        NONE,
+        CONFIRM_DELETE,
+        NOTICE
     }
 
     private static final class RowActions {
@@ -78,8 +86,6 @@ public class ProfileCategory extends PhiCategory {
 
         private Page page;
         private String renameProfileId;
-        private String deleteProfileId;
-        private String deleteProfileName;
         private PhiProfilePlan pendingPlan;
         private PhiProfileError formError;
         private String formName;
@@ -103,6 +109,7 @@ public class ProfileCategory extends PhiCategory {
     }
 
     private static final int TRANSITION_MS = 338;
+    private static final float DIALOG_ANIMATION_MS = 260.0F;
 
     private final PhiProfileManager manager;
     private final ProfileLayout geometry = new ProfileLayout();
@@ -112,6 +119,7 @@ public class ProfileCategory extends PhiCategory {
             new PhiSearchField(0.0F, 0.0F, 0.0F, 0.0F, 1.0F);
     private final PhiIconButton backButton =
             new PhiIconButton(0.0F, 0.0F, 0.0F, 0.0F, 1.0F, PhiIcons.BACK);
+    private final PhiConfirmOverlay dialogOverlay;
 
     private final ProfileButton createButton;
     private final ProfileButton importButton;
@@ -119,8 +127,6 @@ public class ProfileCategory extends PhiCategory {
     private final ProfileButton formCancelButton;
     private final ProfileButton applyConfirmButton;
     private final ProfileButton applyCancelButton;
-    private final ProfileButton deleteConfirmButton;
-    private final ProfileButton deleteCancelButton;
     private final ProfileButton resultOkButton;
     private final ProfileButton importCancelButton;
 
@@ -146,6 +152,9 @@ public class ProfileCategory extends PhiCategory {
     private Object[] resultArgs;
     private boolean resultDanger;
     private boolean scanRequested;
+    private DialogAction dialogAction = DialogAction.NONE;
+    private boolean dialogVisible;
+    private float dialogVisibility;
     private long lastFrame = System.currentTimeMillis();
     private long lastStatusRefresh;
 
@@ -155,6 +164,7 @@ public class ProfileCategory extends PhiCategory {
     public ProfileCategory() {
         super("Profile", PhiIcons.FOLDER);
         this.manager = PhiClient.getInstance().getService(PhiProfileManager.class);
+        this.dialogOverlay = new PhiConfirmOverlay(0.0F, 0.0F, 0.0F, 0.0F, 1.0F);
 
         this.nameField.setShowIcon(false);
         this.descriptionField.setShowIcon(false);
@@ -174,6 +184,17 @@ public class ProfileCategory extends PhiCategory {
             @Override
             public void onClicked() {
                 ProfileCategory.this.navigateBack();
+            }
+        });
+        this.dialogOverlay.setListener(new PhiConfirmOverlay.Listener() {
+            @Override
+            public void onConfirm() {
+                ProfileCategory.this.confirmDialog();
+            }
+
+            @Override
+            public void onCancel() {
+                ProfileCategory.this.cancelDialog();
             }
         });
 
@@ -213,20 +234,6 @@ public class ProfileCategory extends PhiCategory {
                     }
                 });
         this.applyCancelButton = button("profile.action.cancel", ProfileButton.Style.SECONDARY,
-                new ProfileButton.Listener() {
-                    @Override
-                    public void onClicked() {
-                        ProfileCategory.this.returnToList();
-                    }
-                });
-        this.deleteConfirmButton = button("profile.action.delete", ProfileButton.Style.DANGER,
-                new ProfileButton.Listener() {
-                    @Override
-                    public void onClicked() {
-                        ProfileCategory.this.confirmDelete();
-                    }
-                });
-        this.deleteCancelButton = button("profile.action.cancel", ProfileButton.Style.SECONDARY,
                 new ProfileButton.Listener() {
                     @Override
                     public void onClicked() {
@@ -303,6 +310,26 @@ public class ProfileCategory extends PhiCategory {
         this.lastDrawnState = this.captureSnapshot();
     }
 
+    @Override
+    public boolean hasModalOverlay() {
+        return this.dialogVisible || this.dialogVisibility > 0.001F;
+    }
+
+    @Override
+    public float getModalProgress() {
+        return EntranceAnimation.easeOutCubic(this.dialogVisibility);
+    }
+
+    @Override
+    public void drawOverlayLayer(NanoVGManager nvg, int mouseX, int mouseY,
+                                 float partialTicks) {
+        if (!this.dialogVisible && this.dialogVisibility <= 0.001F) {
+            return;
+        }
+        PhiOverlayMotion.draw(nvg, this.dialogOverlay, this.dialogVisibility,
+                mouseX, mouseY, partialTicks, this.geometry.uiScale());
+    }
+
     private void drawPage(NanoVGManager nvg, ViewSnapshot state, boolean live,
                           int mouseX, int mouseY, float partialTicks) {
         String titleKey;
@@ -323,9 +350,6 @@ public class ProfileCategory extends PhiCategory {
         } else if (state.page == Page.CONFIRM_APPLY) {
             titleKey = "profile.apply.title";
             descriptionKey = "profile.apply.summary";
-        } else if (state.page == Page.CONFIRM_DELETE) {
-            titleKey = "profile.delete.title";
-            descriptionKey = "profile.delete.summary";
         } else {
             titleKey = state.resultError == null
                     ? "profile.result.title_success" : "profile.result.title_failed";
@@ -347,8 +371,6 @@ public class ProfileCategory extends PhiCategory {
             this.drawImportingPage(nvg, mouseX, mouseY, partialTicks);
         } else if (state.page == Page.CONFIRM_APPLY) {
             this.drawApplyPage(nvg, state.pendingPlan, mouseX, mouseY, partialTicks);
-        } else if (state.page == Page.CONFIRM_DELETE) {
-            this.drawDeletePage(nvg, state.deleteProfileName, mouseX, mouseY, partialTicks);
         } else {
             this.drawResultPage(nvg, state, mouseX, mouseY, partialTicks);
         }
@@ -662,18 +684,6 @@ public class ProfileCategory extends PhiCategory {
         this.applyCancelButton.draw(nvg, mouseX, mouseY, partialTicks);
     }
 
-    private void drawDeletePage(NanoVGManager nvg, String profileName, int mouseX, int mouseY,
-                                float partialTicks) {
-        String name = profileName != null ? profileName : "";
-        float height = this.centeredCardHeight(86.0F * this.geometry.uiScale());
-        float top = this.centeredCardTop(height);
-        ProfileRenderer.drawMessageCard(nvg, this.geometry, top, height,
-                PhiI18n.tr("profile.delete.card_title", name),
-                PhiI18n.get("profile.delete.message"), true);
-        this.deleteConfirmButton.draw(nvg, mouseX, mouseY, partialTicks);
-        this.deleteCancelButton.draw(nvg, mouseX, mouseY, partialTicks);
-    }
-
     private void drawResultPage(NanoVGManager nvg, ViewSnapshot state, int mouseX, int mouseY,
                                 float partialTicks) {
         String message;
@@ -699,7 +709,16 @@ public class ProfileCategory extends PhiCategory {
 
     @Override
     public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
-        if (this.manager == null || this.transitionRunning) {
+        if (this.manager == null) {
+            return;
+        }
+        if (this.hasModalOverlay()) {
+            if (this.dialogVisible) {
+                this.dialogOverlay.mouseClicked(mouseX, mouseY, mouseButton);
+            }
+            return;
+        }
+        if (this.transitionRunning) {
             return;
         }
         if (mouseButton == 1 && this.page != Page.LIST) {
@@ -723,9 +742,6 @@ public class ProfileCategory extends PhiCategory {
         } else if (this.page == Page.CONFIRM_APPLY) {
             this.applyConfirmButton.mouseClicked(mouseX, mouseY, mouseButton);
             this.applyCancelButton.mouseClicked(mouseX, mouseY, mouseButton);
-        } else if (this.page == Page.CONFIRM_DELETE) {
-            this.deleteConfirmButton.mouseClicked(mouseX, mouseY, mouseButton);
-            this.deleteCancelButton.mouseClicked(mouseX, mouseY, mouseButton);
         } else {
             this.resultOkButton.mouseClicked(mouseX, mouseY, mouseButton);
         }
@@ -779,6 +795,12 @@ public class ProfileCategory extends PhiCategory {
 
     @Override
     public void keyTyped(char typedChar, int keyCode) {
+        if (this.hasModalOverlay()) {
+            if (this.dialogVisible) {
+                this.dialogOverlay.keyTyped(typedChar, keyCode);
+            }
+            return;
+        }
         if (this.transitionRunning) {
             return;
         }
@@ -790,6 +812,12 @@ public class ProfileCategory extends PhiCategory {
 
     @Override
     public boolean handleBack() {
+        if (this.hasModalOverlay()) {
+            if (this.dialogVisible) {
+                this.dialogOverlay.keyTyped('\0', Keyboard.KEY_ESCAPE);
+            }
+            return true;
+        }
         if (this.transitionRunning) {
             return true;
         }
@@ -815,6 +843,7 @@ public class ProfileCategory extends PhiCategory {
         if (this.page == Page.IMPORTING && this.manager != null) {
             this.manager.cancelImport();
         }
+        closeDialogImmediately();
         this.nameField.blur();
         this.descriptionField.blur();
         this.page = Page.LIST;
@@ -832,7 +861,7 @@ public class ProfileCategory extends PhiCategory {
 
     @Override
     public boolean onWheel(float notches, int mouseX, int mouseY) {
-        if (this.transitionRunning) {
+        if (this.hasModalOverlay() || this.transitionRunning) {
             return false;
         }
         if (this.page == Page.LIST && this.insideList(mouseX, mouseY)) {
@@ -900,8 +929,9 @@ public class ProfileCategory extends PhiCategory {
     }
 
     private void saveForm() {
+        boolean creating = this.page == Page.CREATE;
         PhiProfileOperationResult result;
-        if (this.page == Page.CREATE) {
+        if (creating) {
             result = this.manager.createProfile(this.nameField.getText(),
                     this.descriptionField.getText());
         } else {
@@ -911,10 +941,22 @@ public class ProfileCategory extends PhiCategory {
 
         if (result.isSuccess()) {
             this.refreshStatuses(true);
-            this.showSuccess(this.page == Page.CREATE
-                            ? "profile.result.created_title" : "profile.result.renamed_title",
-                    this.page == Page.CREATE ? "profile.result.created"
-                            : "profile.result.renamed", null);
+            if (creating) {
+                this.nameField.blur();
+                this.descriptionField.blur();
+                this.formError = null;
+                this.renameProfileId = null;
+                this.page = Page.LIST;
+                this.transitionRunning = false;
+                this.outgoingState = null;
+                this.lastDrawnState = null;
+                this.configurePageControls();
+                this.showDialogNotice("profile.result.created_title",
+                        "profile.result.created", null);
+            } else {
+                this.showSuccess("profile.result.renamed_title",
+                        "profile.result.renamed", null);
+            }
             return;
         }
         PhiProfileError error = result.getError();
@@ -978,9 +1020,21 @@ public class ProfileCategory extends PhiCategory {
     }
 
     private void openDelete(String profileId) {
+        PhiProfileDocument document = this.manager.findProfile(profileId);
+        if (document == null) {
+            this.showFailure(PhiProfileError.NOT_FOUND);
+            return;
+        }
         this.deleteProfileId = profileId;
-        this.changePage(Page.CONFIRM_DELETE);
-        this.configurePageControls();
+        this.dialogOverlay.show(
+                PhiI18n.tr("profile.delete.card_title",
+                        document.getManifest().getName()),
+                PhiI18n.get("profile.delete.message"),
+                PhiI18n.get("profile.action.delete"),
+                PhiI18n.get("profile.action.cancel"),
+                true);
+        this.dialogAction = DialogAction.CONFIRM_DELETE;
+        this.dialogVisible = true;
     }
 
     private void confirmApply() {
@@ -1005,17 +1059,6 @@ public class ProfileCategory extends PhiCategory {
         }
     }
 
-    private void confirmDelete() {
-        PhiProfileOperationResult result = this.manager.deleteProfile(this.deleteProfileId);
-        this.deleteProfileId = null;
-        if (result.isSuccess()) {
-            this.refreshStatuses(true);
-            this.showSuccess("profile.result.deleted_title", "profile.result.deleted", null);
-        } else {
-            this.showFailure(result.getError());
-        }
-    }
-
     private void showSuccess(String titleKey, String messageKey, Object[] args) {
         this.resultError = null;
         this.resultDanger = false;
@@ -1024,6 +1067,54 @@ public class ProfileCategory extends PhiCategory {
         this.resultArgs = args;
         this.changePage(Page.RESULT);
         this.configurePageControls();
+    }
+
+    private void showDialogNotice(String titleKey, String messageKey, Object[] args) {
+        String message = messageKey == null ? ""
+                : args != null && args.length > 0
+                ? PhiI18n.tr(messageKey, args) : PhiI18n.get(messageKey);
+        this.dialogOverlay.showNotice(PhiI18n.get(titleKey), message,
+                PhiI18n.get("profile.action.ok"));
+        this.dialogAction = DialogAction.NOTICE;
+        this.dialogVisible = true;
+    }
+
+    private void confirmDialog() {
+        if (!this.dialogVisible) {
+            return;
+        }
+        if (this.dialogAction == DialogAction.CONFIRM_DELETE) {
+            String profileId = this.deleteProfileId;
+            this.deleteProfileId = null;
+            PhiProfileOperationResult result = this.manager.deleteProfile(profileId);
+            if (result.isSuccess()) {
+                this.refreshStatuses(true);
+                this.showDialogNotice("profile.result.deleted_title",
+                        "profile.result.deleted", null);
+            } else {
+                this.closeDialogImmediately();
+                this.showFailure(result.getError());
+            }
+            return;
+        }
+        this.closeDialog();
+    }
+
+    private void cancelDialog() {
+        this.closeDialog();
+    }
+
+    private void closeDialog() {
+        this.dialogVisible = false;
+        this.dialogAction = DialogAction.NONE;
+        this.deleteProfileId = null;
+    }
+
+    private void closeDialogImmediately() {
+        this.dialogVisible = false;
+        this.dialogVisibility = 0.0F;
+        this.dialogAction = DialogAction.NONE;
+        this.deleteProfileId = null;
     }
 
     private void showFailure(PhiProfileError error) {
@@ -1044,6 +1135,7 @@ public class ProfileCategory extends PhiCategory {
     }
 
     private void returnToList() {
+        this.closeDialogImmediately();
         if (this.page == Page.IMPORTING && this.manager != null) {
             this.manager.cancelImport();
         }
@@ -1085,7 +1177,6 @@ public class ProfileCategory extends PhiCategory {
         ViewSnapshot snapshot = new ViewSnapshot();
         snapshot.page = this.page;
         snapshot.renameProfileId = this.renameProfileId;
-        snapshot.deleteProfileId = this.deleteProfileId;
         snapshot.pendingPlan = this.pendingPlan;
         snapshot.formError = this.formError;
         snapshot.formName = this.nameField.getText();
@@ -1095,11 +1186,6 @@ public class ProfileCategory extends PhiCategory {
         snapshot.resultMessageKey = this.resultMessageKey;
         snapshot.resultArgs = this.resultArgs;
         snapshot.resultDanger = this.resultDanger;
-        if (this.deleteProfileId != null && this.manager != null) {
-            PhiProfileDocument document = this.manager.findProfile(this.deleteProfileId);
-            snapshot.deleteProfileName =
-                    document != null ? document.getManifest().getName() : "";
-        }
         return snapshot;
     }
 
@@ -1110,6 +1196,8 @@ public class ProfileCategory extends PhiCategory {
         float scale = this.geometry.uiScale();
         float buttonHeight = 28.0F * scale;
         float gap = 8.0F * scale;
+        this.dialogOverlay.configure(this.geometry.dialogX(), this.geometry.dialogY(),
+                this.geometry.dialogWidth(), this.geometry.dialogHeight(), scale);
 
         if (this.page == Page.LIST) {
             float y = this.geometry.actionY();
@@ -1150,12 +1238,6 @@ public class ProfileCategory extends PhiCategory {
                 this.applyConfirmButton.configure(right - firstWidth, buttonY,
                         firstWidth, buttonHeight, scale);
                 this.applyCancelButton.configure(
-                        right - firstWidth - gap - secondWidth, buttonY,
-                        secondWidth, buttonHeight, scale);
-            } else if (this.page == Page.CONFIRM_DELETE) {
-                this.deleteConfirmButton.configure(right - firstWidth, buttonY,
-                        firstWidth, buttonHeight, scale);
-                this.deleteCancelButton.configure(
                         right - firstWidth - gap - secondWidth, buttonY,
                         secondWidth, buttonHeight, scale);
             } else {
@@ -1255,6 +1337,9 @@ public class ProfileCategory extends PhiCategory {
         this.lastFrame = now;
         this.listScroll.update(delta);
         this.diffScroll.update(delta);
+        this.dialogVisibility = this.dialogVisible
+                ? Math.min(1.0F, this.dialogVisibility + delta / DIALOG_ANIMATION_MS)
+                : Math.max(0.0F, this.dialogVisibility - delta / DIALOG_ANIMATION_MS);
     }
 
     private boolean insideList(int mouseX, int mouseY) {

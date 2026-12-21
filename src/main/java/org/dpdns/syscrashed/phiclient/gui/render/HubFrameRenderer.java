@@ -20,6 +20,9 @@ import org.dpdns.syscrashed.phiclient.gui.util.EntranceAnimation;
  */
 public final class HubFrameRenderer {
 
+    /** Dark modal mask that keeps light-theme dialogs legible over a white blurred frame. */
+    private static final int MODAL_SCRIM = 0x66000000;
+
     /** The geometry of the hub. */
     private final PhiHubLayout layout;
 
@@ -106,10 +109,29 @@ public final class HubFrameRenderer {
         if (secondary) {
             category.drawSecondaryOverlay(nvg, mouseX, mouseY, partialTicks);
         } else {
+            drawModalScrim(nvg, category.getModalProgress());
             category.drawOverlayLayer(nvg, mouseX, mouseY, partialTicks);
         }
         nvg.restore();
     }
+
+    /**
+     * Draws the dim mask inside the Hub window behind the primary modal layer.
+     *
+     * @param nvg      NanoVG drawing context.
+     * @param progress eased modal entrance progress.
+     */
+    private void drawModalScrim(NanoVGManager nvg, float progress) {
+        float alpha = Math.max(0.0F, Math.min(1.0F, progress));
+        if (alpha <= 0.001F) {
+            return;
+        }
+        float radius = PhiMetrics.CORNER_RADIUS * this.layout.getUiScale();
+        nvg.drawSkewRect(this.layout.getHubX(), this.layout.getHubY(),
+                this.layout.getHubWidth(), this.layout.getHubHeight(), radius,
+                PhiTheme.withAlpha(MODAL_SCRIM, alpha));
+    }
+
     /**
      * Applies the open / close scale of the hub (the window shrinks a little while it animates).
      *

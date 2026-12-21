@@ -243,8 +243,7 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
         }
         // One wheel notch glides a fixed two rows with a CubicOut ease, so the movement is smooth
         // and predictable and every row can be selected. The step uses the row height of the mode.
-        float rowH = (this.state.mode() == PlaylistModeState.Mode.MANAGE
-                ? PhiMetrics.MANAGE_ROW_HEIGHT : PhiMetrics.SONG_ROW_HEIGHT) * this.uiScale;
+        float rowH = PlaylistHitTest.rowHeightFor(this.state.mode(), this.uiScale);
         float step = notches * PhiMetrics.WHEEL_ROWS_PER_NOTCH
                 * (rowH + PhiMetrics.SONG_ROW_SPACING * this.uiScale);
         this.state.scrollState().wheelStep(step);
@@ -300,8 +299,8 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
             this.state.nameField().draw(nvg, mouseX, mouseY, partialTicks);
         }
 
-        // The row list, clipped to the panel. The rows use the same metrics as the library list of
-        // the music page, so both lists share one relaxed rhythm.
+        // The row list, clipped to the panel. Create and manage share the dense track-row height;
+        // the add picker keeps the taller playlist-name rows.
         float rowStride = this.hitTest.rowHeight() + this.hitTest.rowGap();
         this.state.scrollState().setContentSize(
                 Math.max(0.0F, this.state.rows().size() * rowStride - this.hitTest.rowGap()),

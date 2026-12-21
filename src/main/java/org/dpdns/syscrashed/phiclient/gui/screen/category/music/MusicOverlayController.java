@@ -4,11 +4,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.dpdns.syscrashed.phiclient.PhiClient;
-import org.dpdns.syscrashed.phiclient.gui.component.PhiComponent;
 import org.dpdns.syscrashed.phiclient.gui.component.PhiConfirmOverlay;
 import org.dpdns.syscrashed.phiclient.gui.component.PhiPlaylistOverlay;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.util.EntranceAnimation;
+import org.dpdns.syscrashed.phiclient.gui.util.PhiOverlayMotion;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.management.music.LibraryView;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicImporter;
@@ -202,7 +202,8 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
      */
     public void drawOverlayLayer(NanoVGManager nvg, int mouseX, int mouseY, float partialTicks) {
         if (this.overlayVisible || this.overlayVisibility > 0.001F) {
-            drawOverlayFade(nvg, this.overlay, this.overlayVisibility, mouseX, mouseY, partialTicks);
+            PhiOverlayMotion.draw(nvg, this.overlay, this.overlayVisibility,
+                    mouseX, mouseY, partialTicks, this.uiScale);
         }
     }
 
@@ -216,7 +217,8 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
      */
     public void drawSecondaryOverlay(NanoVGManager nvg, int mouseX, int mouseY, float partialTicks) {
         if (this.confirmVisible || this.confirmVisibility > 0.001F) {
-            drawOverlayFade(nvg, this.confirmOverlay, this.confirmVisibility, mouseX, mouseY, partialTicks);
+            PhiOverlayMotion.draw(nvg, this.confirmOverlay, this.confirmVisibility,
+                    mouseX, mouseY, partialTicks, this.uiScale);
         }
     }
 
@@ -423,39 +425,4 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
         PhiClient.getInstance().getGuiManager().getToast().show(title, message);
     }
 
-    /**
-     * Draws an overlay with the same entrance as the hub window: it eases in with a small scale-up
-     * (0.94 to 1.0), slides up by {@code 38 * uiScale} and fades in, all driven by the same eased
-     * progress that also drives the background blur. The exit plays the same curve backwards.
-     *
-     * @param nvg          the NanoVG drawing context.
-     * @param overlay      the overlay to draw.
-     * @param visibility   the linear visibility of the overlay.
-     * @param mouseX       the mouse x.
-     * @param mouseY       the mouse y.
-     * @param partialTicks the partial ticks of the frame.
-     */
-    private void drawOverlayFade(NanoVGManager nvg, PhiComponent overlay, float visibility,
-                                 int mouseX, int mouseY, float partialTicks) {
-        float value = Math.max(0.0F, Math.min(1.0F, visibility));
-        float eased = EntranceAnimation.easeOutCubic(value);
-        float scale = EntranceAnimation.scale(eased);
-        float centerX = overlay.getX() + overlay.getWidth() * 0.5F;
-        float centerY = overlay.getY() + overlay.getHeight() * 0.5F;
-        float shift = EntranceAnimation.rise(eased) * this.uiScale;
-
-        nvg.save();
-        nvg.translate(centerX, centerY);
-        nvg.scale(scale, scale);
-        nvg.translate(-centerX, -centerY);
-        nvg.translate(0.0F, shift);
-        nvg.setGlobalAlpha(eased);
-
-        // The entrance scales and shifts the drawn geometry, so the un-transformed pointer would not
-        // match the hover shape. Freeze the hover until the overlay settled (the hub intro does the
-        // same); once settled the geometry is back at its laid-out position and hover works again.
-        boolean settled = value >= 1.0F;
-        overlay.draw(nvg, settled ? mouseX : -1, settled ? mouseY : -1, partialTicks);
-        nvg.restore();
-    }
 }

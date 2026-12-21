@@ -26,6 +26,8 @@ public final class ProfileLayout {
     private static final float ROW_ACTION_HEIGHT = 24.0F;
     private static final float ROW_ACTION_GAP = 6.0F;
     private static final float ROW_CONTENT_PADDING = 14.0F;
+    private static final float DIALOG_WIDTH = 340.0F;
+    private static final float DIALOG_HEIGHT = 140.0F;
     private static final float[] ROW_ACTION_WIDTHS = {58.0F, 66.0F, 60.0F, 58.0F};
 
     private final PhiCategoryHeader header = new PhiCategoryHeader();
@@ -43,6 +45,11 @@ public final class ProfileLayout {
     private float listY;
     private float listX;
     private float listHeight;
+
+    private float dialogX;
+    private float dialogY;
+    private float dialogWidth;
+    private float dialogHeight;
 
     /**
      * Recomputes all geometry for the current Hub layout.
@@ -68,6 +75,17 @@ public final class ProfileLayout {
         this.listY = this.actionY + this.actionHeight + SECTION_GAP * scale;
         this.listX = leftBoundaryAt(this.listY);
         this.listHeight = Math.max(0.0F, this.panelBottom - this.listY);
+
+        float hubWidth = layout.getHubWidth();
+        float hubHeight = layout.getHubHeight();
+        float hubCenterX = layout.getHubX() + hubWidth * 0.5F
+                + PhiSkew.offset(hubHeight) * 0.5F;
+        float hubCenterY = layout.getHubY() + hubHeight * 0.5F;
+        this.dialogWidth = DIALOG_WIDTH * scale;
+        this.dialogHeight = DIALOG_HEIGHT * scale;
+        this.dialogX = hubCenterX - this.dialogWidth * 0.5F
+                - PhiSkew.offset(this.dialogHeight) * 0.5F;
+        this.dialogY = hubCenterY - this.dialogHeight * 0.5F;
     }
 
     /** @return design scale factor. */
@@ -173,6 +191,26 @@ public final class ProfileLayout {
     /** @return list viewport height. */
     public float listHeight() {
         return this.listHeight;
+    }
+
+    /** @return left x of the centered Profile dialog. */
+    public float dialogX() {
+        return this.dialogX;
+    }
+
+    /** @return top y of the centered Profile dialog. */
+    public float dialogY() {
+        return this.dialogY;
+    }
+
+    /** @return width of the centered Profile dialog. */
+    public float dialogWidth() {
+        return this.dialogWidth;
+    }
+
+    /** @return height of the centered Profile dialog. */
+    public float dialogHeight() {
+        return this.dialogHeight;
     }
 
     /** @return content width used by rows and fields. */
