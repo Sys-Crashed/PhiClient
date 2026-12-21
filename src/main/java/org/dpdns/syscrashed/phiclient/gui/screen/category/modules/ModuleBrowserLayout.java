@@ -20,9 +20,6 @@ public final class ModuleBrowserLayout {
     /** Share of the content band reserved for the module dial. */
     private static final float LIST_WIDTH_RATIO = 0.50F;
 
-    /** Horizontal gap between the dial and the preview column in design pixels. */
-    private static final float COLUMN_GAP = 12.0F;
-
     /** Height of one module row in design pixels. */
     private static final float ROW_HEIGHT = 64.0F;
 
@@ -87,7 +84,8 @@ public final class ModuleBrowserLayout {
         float contentLeft = layout.getBandInnerEdgeXAt(contentTop) + padding;
         float contentRight = layout.getRightEdgeXAt(contentTop) - padding;
         float contentWidth = Math.max(0.0F, contentRight - contentLeft);
-        float gap = COLUMN_GAP * scale;
+        // The center gutter follows the same outer spacing as the Hub content band.
+        float gap = padding;
         float availableWidth = Math.max(0.0F, contentWidth - gap);
         this.header.update(layout);
 
