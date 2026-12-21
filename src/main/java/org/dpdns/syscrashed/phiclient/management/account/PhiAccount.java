@@ -1,47 +1,138 @@
 package org.dpdns.syscrashed.phiclient.management.account;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
- * An immutable account of the title screen (package
+ * An immutable public account record of the title screen (package
  * {@code org.dpdns.syscrashed.phiclient.management.account}).
  *
- * <p>An account is a player identity: the name shown everywhere and the UUID the game uses for the
- * playerdata of singleplayer worlds. Two accounts with the same name are the same account
- * ({@link #equals(Object)} compares names only), which is also why the manager refuses duplicate
- * names.</p>
- *
- * <p>Offline accounts get the standard offline UUID of the game -
- * {@code UUID.nameUUIDFromBytes("OfflinePlayer:" + name)} - instead of a constant like some other
- * clients use: a constant UUID would make every offline account share one playerdata file, so
- * switching the account would leak the inventory and position into the next identity.</p>
+ * <p>The stable {@code accountId} identity is independent from the display name and account type.
+ * Offline and Microsoft accounts with the same display name therefore remain distinct identities,
+ * and a Minecraft name change updates only the display field. The record never contains a token,
+ * credential-store value or other secret.</p>
  */
 public final class PhiAccount {
 
+    private final String accountId;
     private final String name;
     private final String uuid;
     private final PhiAccountType type;
 
     /**
-     * @param name the player name (the display name and the identity key).
-     * @param uuid the player UUID as a string.
-     * @param type the type of the account.
+     * Creates a public account record.
+     *
+     * @param accountId stable identity key.
+     * @param name      display name.
+     * @param uuid      player UUID.
+     * @param type      account type.
      */
-    public PhiAccount(String name, String uuid, PhiAccountType type) {
+    public PhiAccount(String accountId, String name, String uuid, PhiAccountType type) {
+        if (accountId == null || accountId.trim().isEmpty()) {
+            throw new IllegalArgumentException("Account id must not be empty.");
+        }
+        if (name == null || name.isEmpty()) {
+            throw new IllegalArgumentException("Account name must not be empty.");
+        }
+        if (uuid == null || uuid.isEmpty()) {
+            throw new IllegalArgumentException("Account UUID must not be empty.");
+        }
+        if (type == null) {
+            throw new IllegalArgumentException("Account type must not be null.");
+        }
+        this.accountId = accountId;
         this.name = name;
         this.uuid = uuid;
         this.type = type;
     }
 
     /**
-     * Creates a new offline account: the standard offline UUID is derived from the name.
+     * Creates an account with the deterministic public identity for its type and UUID. A malformed
+     * legacy UUID falls back to the type/name identity defined by the migration contract.
+     *
+     * @param name display name.
+     * @param uuid player UUID, canonical or legacy.
+     * @param type account type.
+     * @return the immutable account record.
+     */
+    public static PhiAccount of(String name, String uuid, PhiAccountType type) {
+        String canonical = canonicalUuid(uuid);
+        String storedUuid = canonical != null ? canonical : uuid;
+        return new PhiAccount(stableId(type, canonical, name), name, storedUuid, type);
+    }
+
+    /**
+     * Creates a new offline account.
      *
      * @param name the player name.
      * @return the offline account.
      */
     public static PhiAccount offline(String name) {
-        return new PhiAccount(name, offlineUuid(name), PhiAccountType.OFFLINE);
+        return new PhiAccount(stableId(PhiAccountType.OFFLINE, offlineUuid(name), name),
+                name, offlineUuid(name), PhiAccountType.OFFLINE);
+    }
+
+    /**
+     * Creates a Microsoft account from a validated Minecraft profile.
+     *
+     * @param name display name.
+     * @param uuid Minecraft profile UUID.
+     * @return the Microsoft account.
+     */
+    public static PhiAccount microsoft(String name, String uuid) {
+        String canonical = canonicalUuid(uuid);
+        if (canonical == null) {
+            throw new IllegalArgumentException("Microsoft account UUID must be valid.");
+        }
+        return new PhiAccount(stableId(PhiAccountType.MICROSOFT, canonical, name),
+                name, canonical, PhiAccountType.MICROSOFT);
+    }
+
+    /**
+     * Derives the deterministic account id.
+     *
+     * @param type          account type.
+     * @param canonicalUuid canonical UUID, or {@code null} for a malformed legacy record.
+     * @param fallbackName  legacy name used only when the UUID is invalid.
+     * @return stable account id.
+     */
+    public static String stableId(PhiAccountType type, String canonicalUuid,
+                                  String fallbackName) {
+        if (type == null) {
+            throw new IllegalArgumentException("Account type must not be null.");
+        }
+        if (canonicalUuid != null) {
+            byte[] seed = ("PhiClientAccount:" + type.key() + ":" + canonicalUuid)
+                    .getBytes(StandardCharsets.UTF_8);
+            return UUID.nameUUIDFromBytes(seed).toString();
+        }
+        return type.key() + ":name:" + (fallbackName != null ? fallbackName : "");
+    }
+
+    /**
+     * Normalizes a valid UUID into the lowercase hyphenated form. Both hyphenated and compact
+     * Minecraft profile ids are accepted.
+     *
+     * @param raw the raw UUID.
+     * @return the canonical UUID string, or {@code null} when malformed.
+     */
+    public static String canonicalUuid(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String compact = raw.trim().replace("-", "");
+        if (!compact.matches("[0-9a-fA-F]{32}")) {
+            return null;
+        }
+        String hyphenated = compact.substring(0, 8) + "-" + compact.substring(8, 12)
+                + "-" + compact.substring(12, 16) + "-" + compact.substring(16, 20)
+                + "-" + compact.substring(20, 32);
+        try {
+            return UUID.fromString(hyphenated).toString().toLowerCase(Locale.ROOT);
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
     }
 
     /**
@@ -56,43 +147,43 @@ public final class PhiAccount {
         return UUID.nameUUIDFromBytes(seed).toString();
     }
 
-    /**
-     * @return the player name.
-     */
+    /** @return stable identity key. */
+    public String accountId() {
+        return this.accountId;
+    }
+
+    /** @return the player name. */
     public String name() {
         return this.name;
     }
 
-    /**
-     * @return the player UUID as a string.
-     */
+    /** @return the player UUID as a string. */
     public String uuid() {
         return this.uuid;
     }
 
-    /**
-     * @return the type of the account.
-     */
+    /** @return the type of the account. */
     public PhiAccountType type() {
         return this.type;
     }
 
+    /**
+     * @param newName the replacement display name.
+     * @return a copy with the same stable id and UUID.
+     */
+    public PhiAccount withName(String newName) {
+        return new PhiAccount(this.accountId, newName, this.uuid, this.type);
+    }
+
     @Override
     public boolean equals(Object other) {
-        if (this == other) {
-            return true;
-        }
-
-        if (!(other instanceof PhiAccount)) {
-            return false;
-        }
-
-        return this.name.equals(((PhiAccount) other).name);
+        return this == other || other instanceof PhiAccount
+                && this.accountId.equals(((PhiAccount) other).accountId);
     }
 
     @Override
     public int hashCode() {
-        return this.name.hashCode();
+        return this.accountId.hashCode();
     }
 
     @Override

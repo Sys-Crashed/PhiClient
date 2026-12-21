@@ -2,22 +2,27 @@ package org.dpdns.syscrashed.phiclient.management.account;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
 import java.io.Reader;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Properties;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.dpdns.syscrashed.phiclient.PhiLifecycle;
 import org.dpdns.syscrashed.phiclient.injection.interfaces.IMixinMinecraft;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+import org.dpdns.syscrashed.phiclient.platform.credentials.PhiCredentialStore;
+import org.dpdns.syscrashed.phiclient.platform.credentials.PhiWindowsCredentialStore;
 import org.dpdns.syscrashed.phiclient.utils.IoUtils;
 import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
@@ -25,27 +30,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.util.Session;
 
 /**
- * The offline account manager of the title screen (package
+ * The title-screen account authority (package
  * {@code org.dpdns.syscrashed.phiclient.management.account}).
  *
- * <p>This is the single authority over the client-side accounts: it holds the account list, the
- * current account, and the persisted state in {@code <game dir>/PhiClient/accounts.properties}. It
- * is mounted in {@code PhiClient.start()}, so the persisted identity is applied before the first
- * frame ever reads {@code Minecraft#getSession()}.</p>
- *
- * <p>Switching an account replaces the vanilla {@code session} field through
- * {@link IMixinMinecraft#setSession} and is persisted immediately - exactly the SoarClient model:
- * the client, not the launcher, decides who is logged in.</p>
- *
- * <p>Nothing is ever invented on the player's behalf: a first launch starts with an <em>empty</em>
- * list and leaves the launcher session untouched, and the title screen keeps the account panel open
- * until the player creates the first account. Only an account the player created
- * ({@code applied=true}) replaces the session, so a premium launcher session is never silently
- * downgraded to offline just by starting the client once.</p>
- *
- * <p>Rules kept here so the UI cannot break them: the current account cannot be deleted, the list is
- * empty until the player creates the first account, names are 1-31 characters of
- * {@code [A-Za-z0-9_]} plus CJK ideographs, and duplicate names are rejected.</p>
+ * <p>The manager owns the public schema-2 account list, current selection and offline session
+ * application. Microsoft credentials are delegated to the platform
+ * {@link PhiCredentialStore}; this class never reads or writes secrets in the properties file.
+ * Missing or newer account files are preserved and are only replaced after an explicit user
+ * mutation.</p>
  */
 public final class PhiAccountManager implements PhiLifecycle {
 
@@ -55,354 +47,502 @@ public final class PhiAccountManager implements PhiLifecycle {
     /** The translation key of the rejection of a name with illegal characters or a bad length. */
     public static final String ERROR_NAME_INVALID = "account.error.invalid";
 
-    /** The translation key of the rejection of a name that is already taken. */
+    /** The translation key of the rejection of a duplicate offline name. */
     public static final String ERROR_NAME_DUPLICATE = "account.error.duplicate";
 
-    /** The config file name inside the client folder. */
+    /** The translation key shown when the account file comes from a newer client. */
+    public static final String ERROR_CONFIG_NEWER = "account.error.config_newer";
+
+    /** The translation key shown when the account file could not be saved. */
+    public static final String ERROR_CONFIG_WRITE = "account.error.config_write";
+
+    /** The persisting schema version. */
+    public static final int SCHEMA_VERSION = 2;
+
+    /** Runtime session state of the selected account. */
+    public enum SessionState {
+        OFFLINE_READY,
+        MICROSOFT_RESTORING,
+        MICROSOFT_READY,
+        MICROSOFT_TEMPORARY_FAILURE,
+        MICROSOFT_RELOGIN_REQUIRED
+    }
+
     private static final String CONFIG_FILE = "accounts.properties";
-
-    /** The persisted version of the config schema. */
     private static final String KEY_VERSION = "version";
-
-    /** The persisted number of accounts. */
     private static final String KEY_COUNT = "count";
-
-    /** The persisted name of the current account. */
     private static final String KEY_CURRENT = "current";
-
-    /** The persisted flag that the current account was chosen by the user (and replaces the session). */
     private static final String KEY_APPLIED = "applied";
-
-    /** The persisted per-index keys of the account list. */
+    private static final String KEY_ID = "id.";
     private static final String KEY_NAME = "name.";
     private static final String KEY_UUID = "uuid.";
     private static final String KEY_TYPE = "type.";
 
-    /**
-     * The accepted player names: 1-31 characters, letters, digits, underscore or CJK ideographs.
-     * No spaces and no other special characters.
-     */
-    private static final Pattern NAME_PATTERN = Pattern.compile("[A-Za-z0-9_\\u4e00-\\u9fa5]{1,31}");
+    private static final Pattern NAME_PATTERN =
+            Pattern.compile("[A-Za-z0-9_\\u4e00-\\u9fa5]{1,31}");
 
-    /** The config file that persists the account list and the current account. */
     private final File configFile;
-
-    /** The accounts in creation order. Empty until the player creates the first account. */
+    private final PhiCredentialStore credentialStore;
     private final List<PhiAccount> accounts = new ArrayList<PhiAccount>();
-
-    /**
-     * The unmodifiable view handed out by {@link #accounts()}. It is created once and follows the
-     * backing list, so a frame never allocates a wrapper.
-     */
     private final List<PhiAccount> accountView = Collections.unmodifiableList(this.accounts);
 
-    /**
-     * The currently selected account, or {@code null} while the player has not created one yet
-     * (a first launch starts with an empty list).
-     */
     private PhiAccount current;
-
-    /**
-     * Whether the current account was chosen by the user and therefore replaces the launcher
-     * session on every launch.
-     */
     private boolean applied;
-
-    /** Whether {@link #init()} has run. */
+    private SessionState sessionState = SessionState.OFFLINE_READY;
+    private String configErrorKey;
+    private boolean configWritable = true;
+    private boolean credentialPersistenceDegraded;
     private boolean initialized;
 
+    /**
+     * Creates the production manager using the standard files and Windows Credential Manager.
+     */
     public PhiAccountManager() {
-        this.configFile = PhiPaths.configFile(CONFIG_FILE);
+        this(PhiPaths.configFile(CONFIG_FILE), new PhiWindowsCredentialStore());
     }
 
     /**
-     * Loads the persisted accounts and applies the current one when it was chosen by the user. A
-     * first launch (no config file) starts with an empty list instead of inventing a default
-     * account; a profile whose only entry was seeded by an older version and never confirmed is
-     * dropped as well, so no phantom player name survives an upgrade. See the class comment for the
-     * exact rules.
+     * Creates a manager with explicit files, primarily for isolated checks.
+     *
+     * @param configFile      public account properties file.
+     * @param credentialStore platform secret store.
      */
+    public PhiAccountManager(File configFile, PhiCredentialStore credentialStore) {
+        if (configFile == null || credentialStore == null) {
+            throw new IllegalArgumentException("Account manager dependencies must not be null.");
+        }
+        this.configFile = configFile.getAbsoluteFile();
+        this.credentialStore = credentialStore;
+    }
+
     @Override
     public void init() {
         if (this.initialized) {
             return;
         }
-
         this.initialized = true;
 
-        if (!load() || !this.applied) {
-            reset();
-            return;
+        int loadedVersion = load();
+        if (loadedVersion == 1 && this.configWritable) {
+            writeCandidate(this.accounts, this.current, this.applied);
         }
 
-        applySession(this.current);
+        if (this.applied && this.current != null) {
+            if (this.current.type() == PhiAccountType.OFFLINE) {
+                applyOfflineSession(this.current);
+                this.sessionState = SessionState.OFFLINE_READY;
+            } else {
+                // M1 does not start network restoration yet. The account stays visible and cannot
+                // silently reuse an offline token.
+                this.sessionState = SessionState.MICROSOFT_RELOGIN_REQUIRED;
+            }
+        }
     }
 
-    /**
-     * Nothing to release: every change is persisted immediately and the session field belongs to
-     * the game.
-     */
     @Override
     public void shutdown() {
-        // Immediate persistence: no state to flush.
+        // Persistence is immediate; the game owns the session field.
     }
 
-    /**
-     * @return the accounts in display order (an unmodifiable view that follows mutations).
-     */
+    /** @return accounts in stable stored order. */
     public List<PhiAccount> accounts() {
         return this.accountView;
     }
 
-    /**
-     * @return the current account, or {@code null} while the player has not created one yet.
-     */
+    /** @return selected account, or {@code null}. */
     public PhiAccount current() {
-        if (this.current == null && !this.accounts.isEmpty()) {
-            this.current = this.accounts.get(0);
-        }
-
         return this.current;
     }
 
+    /** @return true when the user explicitly selected an account. */
+    public boolean isApplied() {
+        return this.applied;
+    }
+
+    /** @return backward-compatible alias used by existing title-screen code. */
+    public boolean isOfflineApplied() {
+        return this.applied;
+    }
+
+    /** @return current runtime session state. */
+    public SessionState sessionState() {
+        return this.sessionState;
+    }
+
+    /** @return true when the title screen may enter a world or server. */
+    public boolean canEnterGame() {
+        if (!this.applied || this.current == null) {
+            return false;
+        }
+        return this.current.type() == PhiAccountType.OFFLINE
+                || this.sessionState == SessionState.MICROSOFT_READY;
+    }
+
+    /** @return stable config error translation key, or {@code null}. */
+    public String configErrorKey() {
+        return this.configErrorKey;
+    }
+
+    /** @return true when the latest credential write was process-memory only. */
+    public boolean isCredentialPersistenceDegraded() {
+        return this.credentialPersistenceDegraded;
+    }
+
     /**
-     * @param name a player name.
-     * @return the account with that name, or {@code null} when there is none.
+     * @param accountId stable account id.
+     * @return matching account, or {@code null}.
+     */
+    public PhiAccount findById(String accountId) {
+        if (accountId == null) {
+            return null;
+        }
+        for (PhiAccount account : this.accounts) {
+            if (account.accountId().equals(accountId)) {
+                return account;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @param name display name.
+     * @return first matching account, or {@code null}.
      */
     public PhiAccount find(String name) {
+        if (name == null) {
+            return null;
+        }
         for (PhiAccount account : this.accounts) {
             if (account.name().equals(name)) {
                 return account;
             }
         }
-
         return null;
     }
 
     /**
-     * @return whether the current account was chosen by the user and replaces the launcher session.
-     */
-    public boolean isOfflineApplied() {
-        return this.applied;
-    }
-
-    /**
-     * Switches to the given account: it becomes the current account, replaces the session of the
-     * client immediately and the change is persisted for the next launches.
+     * Switches to an account. Offline accounts apply immediately; Microsoft accounts wait for the
+     * full authentication flow before replacing the session.
      *
-     * @param account the account to select (must be one of {@link #accounts()}).
+     * @param account account in this manager's list.
      */
     public void select(PhiAccount account) {
-        if (account == null || !this.accounts.contains(account) || account.equals(this.current)) {
+        if (account == null || !this.accounts.contains(account)
+                || account.equals(this.current)) {
             return;
         }
 
-        this.current = account;
+        List<PhiAccount> candidateAccounts = new ArrayList<PhiAccount>(this.accounts);
+        PhiAccount candidate = findIn(candidateAccounts, account.accountId());
+        if (candidate == null || !writeCandidate(candidateAccounts, candidate, true)) {
+            this.configErrorKey = ERROR_CONFIG_WRITE;
+            return;
+        }
+
+        this.current = candidate;
         this.applied = true;
-        applySession(account);
-        write();
-        PhiLogger.info("PhiAccountManager - switched to " + account.name());
+        if (candidate.type() == PhiAccountType.OFFLINE) {
+            applyOfflineSession(candidate);
+            this.sessionState = SessionState.OFFLINE_READY;
+        } else {
+            this.sessionState = SessionState.MICROSOFT_RELOGIN_REQUIRED;
+        }
+        PhiLogger.info("PhiAccountManager - switched to " + candidate.name());
     }
 
     /**
-     * Creates a new offline account with the given name and switches to it. The name is validated
-     * first; a rejected name does not change anything and returns the reason.
+     * Creates a new offline account and selects it.
      *
-     * @param rawName the requested player name.
-     * @return {@code null} when the account was created, otherwise the translation key of the
-     *         reason it was rejected (for the hint line of the account panel).
+     * @param rawName requested player name.
+     * @return {@code null} on success, otherwise a translation key.
      */
     public String create(String rawName) {
         String failure = validate(rawName);
-
         if (failure != null) {
             return failure;
         }
 
         PhiAccount account = PhiAccount.offline(rawName);
-        this.accounts.add(account);
-        select(account);
+        List<PhiAccount> candidateAccounts = new ArrayList<PhiAccount>(this.accounts);
+        candidateAccounts.add(account);
+        if (!writeCandidate(candidateAccounts, account, true)) {
+            this.configErrorKey = ERROR_CONFIG_WRITE;
+            return ERROR_CONFIG_WRITE;
+        }
+
+        this.accounts.clear();
+        this.accounts.addAll(candidateAccounts);
+        this.current = account;
+        this.applied = true;
+        applyOfflineSession(account);
+        this.sessionState = SessionState.OFFLINE_READY;
         return null;
     }
 
     /**
-     * Deletes the given account. The current account cannot be deleted, so a confirmed account is
-     * always kept; the list itself may still be empty before the player creates one.
+     * Deletes a non-current account. Microsoft credentials are removed before the public record.
      *
-     * @param account the account to delete.
-     * @return true when the account was deleted.
+     * @param account account in this manager's list.
+     * @return true when deleted.
      */
     public boolean delete(PhiAccount account) {
-        if (account == null || !this.accounts.contains(account) || account.equals(this.current)) {
+        if (account == null || !this.accounts.contains(account)
+                || account.equals(this.current)) {
             return false;
         }
 
-        this.accounts.remove(account);
-        write();
+        if (account.type() == PhiAccountType.MICROSOFT
+                && !this.credentialStore.delete(account.accountId())) {
+            return false;
+        }
+
+        List<PhiAccount> candidateAccounts = new ArrayList<PhiAccount>(this.accounts);
+        candidateAccounts.remove(account);
+        if (!writeCandidate(candidateAccounts, this.current, this.applied)) {
+            this.configErrorKey = ERROR_CONFIG_WRITE;
+            return false;
+        }
+
+        this.accounts.clear();
+        this.accounts.addAll(candidateAccounts);
         PhiLogger.info("PhiAccountManager - deleted " + account.name());
         return true;
     }
 
     /**
-     * Validates a requested player name: 1-31 characters of letters, digits, underscore or CJK
-     * ideographs, and not already taken (names are compared case-sensitively, like the game does).
+     * Validates an offline player name.
      *
-     * @param rawName the requested player name.
-     * @return {@code null} when the name is accepted, otherwise the translation key of the reason
-     *         it was rejected.
+     * @param rawName requested player name.
+     * @return {@code null} when accepted, otherwise a translation key.
      */
     public String validate(String rawName) {
         if (rawName == null || rawName.isEmpty()) {
             return ERROR_NAME_EMPTY;
         }
-
         if (!NAME_PATTERN.matcher(rawName).matches()) {
             return ERROR_NAME_INVALID;
         }
-
-        if (find(rawName) != null) {
-            return ERROR_NAME_DUPLICATE;
+        for (PhiAccount account : this.accounts) {
+            if (account.type() == PhiAccountType.OFFLINE
+                    && account.name().equals(rawName)) {
+                return ERROR_NAME_DUPLICATE;
+            }
         }
-
         return null;
     }
 
     /**
-     * Replaces the session of the client with an offline session of the account. The token is the
-     * legacy {@code "0"} (the SoarClient convention): such a session only passes offline servers
-     * and singleplayer, online-mode servers reject it during the handshake - which is the point of
-     * an offline account.
-     *
-     * @param account the account to install.
+     * @return the platform credential store used by this manager.
      */
-    private void applySession(PhiAccount account) {
+    public PhiCredentialStore credentialStore() {
+        return this.credentialStore;
+    }
+
+    private Session applyOfflineSession(PhiAccount account) {
         try {
-            Minecraft mc = Minecraft.getMinecraft();
+            Minecraft minecraft = Minecraft.getMinecraft();
             Session session = new Session(account.name(), account.uuid(), "0", "mojang");
-            ((IMixinMinecraft) (Object) mc).setSession(session);
-        } catch (Throwable t) {
-            PhiLogger.error("PhiAccountManager - cannot apply the session of " + account.name());
+            ((IMixinMinecraft) (Object) minecraft).setSession(session);
+            return session;
+        } catch (Throwable throwable) {
+            PhiLogger.error("PhiAccountManager - cannot apply offline session for "
+                    + account.name());
+            return null;
         }
     }
 
     /**
-     * Drops whatever was persisted and starts from an empty list. The immediate write compacts the
-     * file, so a legacy seeded entry (a launcher name the player never confirmed) cannot reappear on
-     * the next launch.
+     * Loads schema 1 or 2 and migrates schema 1 deterministically.
+     *
+     * @return loaded schema version, or -1 on failure/newer version.
      */
-    private void reset() {
+    private int load() {
         this.accounts.clear();
         this.current = null;
         this.applied = false;
-        write();
-        PhiLogger.info("PhiAccountManager - no confirmed account yet, starting with an empty list");
-    }
+        this.configErrorKey = null;
+        this.configWritable = true;
 
-    /**
-     * Reads the persisted accounts. Broken or empty files return {@code false}, so the caller starts
-     * from an empty list.
-     *
-     * @return true when at least one account was read.
-     */
-    private boolean load() {
         if (!this.configFile.isFile()) {
-            return false;
+            return SCHEMA_VERSION;
         }
 
         Properties properties = new Properties();
         Reader reader = null;
-
         try {
-            reader = new InputStreamReader(new FileInputStream(this.configFile), StandardCharsets.UTF_8);
+            reader = new InputStreamReader(new FileInputStream(this.configFile),
+                    StandardCharsets.UTF_8);
             properties.load(reader);
-        } catch (IOException e) {
-            PhiLogger.warn("PhiAccountManager - cannot read " + this.configFile.getName());
-            return false;
+        } catch (IOException exception) {
+            PhiLogger.warn("PhiAccountManager - cannot read accounts.properties");
+            this.configErrorKey = ERROR_CONFIG_WRITE;
+            return -1;
+        } catch (IllegalArgumentException exception) {
+            PhiLogger.warn("PhiAccountManager - malformed accounts.properties");
+            this.configErrorKey = ERROR_CONFIG_WRITE;
+            return -1;
         } finally {
             IoUtils.closeQuietly(reader);
         }
 
-        int count = 0;
-
-        try {
-            count = Integer.parseInt(properties.getProperty(KEY_COUNT, "0"));
-        } catch (NumberFormatException e) {
-            count = 0;
+        int version = parseVersion(properties.getProperty(KEY_VERSION));
+        if (version > SCHEMA_VERSION) {
+            this.configWritable = false;
+            this.configErrorKey = ERROR_CONFIG_NEWER;
+            PhiLogger.warn("PhiAccountManager - accounts.properties uses schema " + version
+                    + "; preserving it read-only");
+            return version;
+        }
+        if (version < 1) {
+            version = 1;
         }
 
-        if (count < 0) {
-            count = 0;
-        }
-
-        this.accounts.clear();
-
-        // Missing entries are skipped; the write on the next change compacts the indexes.
-        for (int i = 0; i < count; i++) {
-            String name = properties.getProperty(KEY_NAME + i);
-
+        int count = parseCount(properties.getProperty(KEY_COUNT));
+        Set<String> seenIds = new HashSet<String>();
+        for (int index = 0; index < count; index++) {
+            String name = properties.getProperty(KEY_NAME + index);
             if (name == null || name.isEmpty()) {
                 continue;
             }
-
-            String uuid = properties.getProperty(KEY_UUID + i);
-
-            if (uuid == null || uuid.isEmpty()) {
-                uuid = PhiAccount.offlineUuid(name);
+            String rawUuid = properties.getProperty(KEY_UUID + index);
+            PhiAccountType type = PhiAccountType.fromKey(properties.getProperty(KEY_TYPE + index));
+            if (type == PhiAccountType.MICROSOFT
+                    && (rawUuid == null || rawUuid.trim().isEmpty())) {
+                PhiLogger.warn("PhiAccountManager - skipped Microsoft account '" + name
+                        + "' without a UUID");
+                continue;
             }
-
-            PhiAccountType type = PhiAccountType.fromKey(properties.getProperty(KEY_TYPE + i));
-            this.accounts.add(new PhiAccount(name, uuid, type));
+            if (type == PhiAccountType.OFFLINE
+                    && PhiAccount.canonicalUuid(rawUuid) == null) {
+                rawUuid = PhiAccount.offlineUuid(name);
+            }
+            PhiAccount account = PhiAccount.of(name, rawUuid, type);
+            if (version >= 2) {
+                String storedId = properties.getProperty(KEY_ID + index);
+                if (storedId != null && !storedId.trim().isEmpty()) {
+                    account = new PhiAccount(storedId.trim(), account.name(),
+                            account.uuid(), account.type());
+                }
+            }
+            if (seenIds.add(account.accountId())) {
+                this.accounts.add(account);
+            } else {
+                PhiLogger.warn("PhiAccountManager - ignored duplicate account id "
+                        + account.accountId());
+            }
         }
 
-        if (this.accounts.isEmpty()) {
+        if (version == 1 && !Boolean.parseBoolean(
+                properties.getProperty(KEY_APPLIED, "false"))) {
+            // Schema-1 files without confirmed user selection were legacy launcher seeds.
+            this.accounts.clear();
+            return 1;
+        }
+
+        String currentKey = properties.getProperty(KEY_CURRENT);
+        if (version >= 2) {
+            this.current = findById(currentKey);
+        } else if (currentKey != null) {
+            for (PhiAccount account : this.accounts) {
+                if (account.name().equals(currentKey)) {
+                    this.current = account;
+                    break;
+                }
+            }
+        }
+        if (this.current == null && !this.accounts.isEmpty()) {
+            this.current = this.accounts.get(0);
+        }
+        this.applied = Boolean.parseBoolean(properties.getProperty(KEY_APPLIED, "false"));
+        return version;
+    }
+
+    private boolean writeCandidate(List<PhiAccount> candidateAccounts, PhiAccount candidateCurrent,
+                                   boolean candidateApplied) {
+        if (!this.configWritable) {
+            this.configErrorKey = ERROR_CONFIG_NEWER;
             return false;
         }
 
-        this.current = find(properties.getProperty(KEY_CURRENT));
-
-        if (this.current == null) {
-            this.current = this.accounts.get(0);
+        Properties properties = new Properties();
+        properties.setProperty(KEY_VERSION, Integer.toString(SCHEMA_VERSION));
+        properties.setProperty(KEY_COUNT, Integer.toString(candidateAccounts.size()));
+        properties.setProperty(KEY_APPLIED, Boolean.toString(candidateApplied));
+        if (candidateCurrent != null) {
+            properties.setProperty(KEY_CURRENT, candidateCurrent.accountId());
         }
 
-        this.applied = Boolean.parseBoolean(properties.getProperty(KEY_APPLIED, "false"));
-        return true;
+        for (int index = 0; index < candidateAccounts.size(); index++) {
+            PhiAccount account = candidateAccounts.get(index);
+            properties.setProperty(KEY_ID + index, account.accountId());
+            properties.setProperty(KEY_NAME + index, account.name());
+            properties.setProperty(KEY_UUID + index, account.uuid());
+            properties.setProperty(KEY_TYPE + index, account.type().key());
+        }
+
+        Path target = this.configFile.toPath();
+        Path parent = target.getParent();
+        Path temporary = null;
+        try {
+            if (parent != null) {
+                Files.createDirectories(parent);
+                temporary = Files.createTempFile(parent, this.configFile.getName() + ".",
+                        ".tmp");
+            } else {
+                temporary = Files.createTempFile(this.configFile.getName() + ".", ".tmp");
+            }
+            java.io.Writer writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8);
+            try {
+                properties.store(writer, "PhiClient public accounts - no credentials");
+            } finally {
+                writer.close();
+            }
+            try {
+                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException exception) {
+                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+            temporary = null;
+            this.configErrorKey = null;
+            return true;
+        } catch (IOException exception) {
+            PhiLogger.error("PhiAccountManager - cannot write accounts.properties");
+            return false;
+        } finally {
+            if (temporary != null) {
+                try {
+                    Files.deleteIfExists(temporary);
+                } catch (IOException ignored) {
+                    // Keep the previous file intact.
+                }
+            }
+        }
     }
 
-    /**
-     * Persists the account list, the current account and the applied flag.
-     */
-    private void write() {
-        Properties properties = new Properties();
-        properties.setProperty(KEY_VERSION, "1");
-        properties.setProperty(KEY_COUNT, Integer.toString(this.accounts.size()));
-        properties.setProperty(KEY_APPLIED, Boolean.toString(this.applied));
-
-        if (this.current != null) {
-            properties.setProperty(KEY_CURRENT, this.current.name());
-        }
-
-        for (int i = 0; i < this.accounts.size(); i++) {
-            PhiAccount account = this.accounts.get(i);
-            properties.setProperty(KEY_NAME + i, account.name());
-            properties.setProperty(KEY_UUID + i, account.uuid());
-            properties.setProperty(KEY_TYPE + i, account.type().key());
-        }
-
-        File parent = this.configFile.getParentFile();
-
-        if (parent != null && !parent.exists()) {
-            parent.mkdirs();
-        }
-
-        Writer writer = null;
-
+    private static int parseVersion(String raw) {
         try {
-            writer = new OutputStreamWriter(new FileOutputStream(this.configFile), StandardCharsets.UTF_8);
-            properties.store(writer, null);
-        } catch (IOException e) {
-            PhiLogger.error("PhiAccountManager - cannot write " + this.configFile.getName());
-        } finally {
-            IoUtils.closeQuietly(writer);
+            return raw != null ? Integer.parseInt(raw.trim()) : 1;
+        } catch (NumberFormatException exception) {
+            return -1;
         }
+    }
+
+    private static int parseCount(String raw) {
+        try {
+            int count = raw != null ? Integer.parseInt(raw.trim()) : 0;
+            return Math.max(0, count);
+        } catch (NumberFormatException exception) {
+            return 0;
+        }
+    }
+
+    private static PhiAccount findIn(List<PhiAccount> list, String accountId) {
+        for (PhiAccount account : list) {
+            if (account.accountId().equals(accountId)) {
+                return account;
+            }
+        }
+        return null;
     }
 }
