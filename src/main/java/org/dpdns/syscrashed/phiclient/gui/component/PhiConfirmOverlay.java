@@ -1,5 +1,7 @@
 package org.dpdns.syscrashed.phiclient.gui.component;
 
+import java.util.List;
+
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
@@ -7,6 +9,7 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
+import org.dpdns.syscrashed.phiclient.gui.util.PhiTextWrap;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.lwjgl.input.Keyboard;
 
@@ -71,6 +74,11 @@ public class PhiConfirmOverlay extends PhiComponent {
     private float cancelX;
     private float cancelWidth;
 
+    /** Geometry supplied by the owner; the draw pass may expand the panel height for wrapped text. */
+    private float configuredX;
+    private float configuredY;
+    private float configuredHeight;
+
     /**
      * @param x       the left x of the bounding box.
      * @param y       the top y of the bounding box.
@@ -81,6 +89,9 @@ public class PhiConfirmOverlay extends PhiComponent {
     public PhiConfirmOverlay(float x, float y, float width, float height, float uiScale) {
         super(x, y, width, height);
         this.uiScale = uiScale;
+        this.configuredX = x;
+        this.configuredY = y;
+        this.configuredHeight = height;
     }
 
     /**
@@ -105,6 +116,9 @@ public class PhiConfirmOverlay extends PhiComponent {
         setWidth(width);
         setHeight(height);
         this.uiScale = uiScale;
+        this.configuredX = x;
+        this.configuredY = y;
+        this.configuredHeight = height;
     }
 
     /**
@@ -158,23 +172,65 @@ public class PhiConfirmOverlay extends PhiComponent {
     public void draw(NanoVGManager nvg, int mouseX, int mouseY, float partialTicks) {
         float radius = PhiMetrics.CORNER_RADIUS * this.uiScale;
         float padding = 16.0F * this.uiScale;
+        float titleSize = PhiMetrics.FONT_TITLE * this.uiScale;
+        float bodySize = PhiMetrics.FONT_BODY * this.uiScale;
+        float titleLineHeight = titleSize * 1.18F;
+        float bodyLineHeight = bodySize * 1.30F;
+        float textGap = 3.0F * this.uiScale;
+        float topPadding = padding * 0.9F;
+        float bottomPadding = padding * 0.8F;
+        this.buttonHeight = 26.0F * this.uiScale;
+
+        float panelHeight = this.configuredHeight;
+        List<String> titleLines = PhiTextWrap.wrap(nvg, this.title, titleSize, Fonts.REGULAR,
+                contentWidth(padding, panelHeight));
+        List<String> messageLines = PhiTextWrap.wrap(nvg, this.message, bodySize, Fonts.REGULAR,
+                contentWidth(padding, panelHeight));
+        for (int pass = 0; pass < 8; pass++) {
+            float titleBlock = titleLines.size() * titleLineHeight;
+            float messageBlock = messageLines.size() * bodyLineHeight;
+            float gap = titleBlock > 0.0F && messageBlock > 0.0F ? textGap : 0.0F;
+            float required = topPadding + titleBlock + gap + messageBlock
+                    + padding * 0.55F + this.buttonHeight + bottomPadding;
+            float nextHeight = Math.max(this.configuredHeight, required);
+            if (Math.abs(nextHeight - panelHeight) < 0.01F) {
+                break;
+            }
+            panelHeight = nextHeight;
+            float width = contentWidth(padding, panelHeight);
+            titleLines = PhiTextWrap.wrap(nvg, this.title, titleSize, Fonts.REGULAR, width);
+            messageLines = PhiTextWrap.wrap(nvg, this.message, bodySize, Fonts.REGULAR, width);
+        }
+
+        this.height = panelHeight;
+        this.x = this.configuredX
+                - (PhiSkew.offset(panelHeight) - PhiSkew.offset(this.configuredHeight)) * 0.5F;
+        this.y = this.configuredY - (panelHeight - this.configuredHeight) * 0.5F;
         float contentLeft = PhiSkew.contentLeft(this.x, this.height, padding);
         float contentRight = PhiSkew.contentRight(this.x, this.width, padding);
         float contentWidth = Math.max(0.0F, contentRight - contentLeft);
+        titleLines = PhiTextWrap.wrap(nvg, this.title, titleSize, Fonts.REGULAR, contentWidth);
+        messageLines = PhiTextWrap.wrap(nvg, this.message, bodySize, Fonts.REGULAR, contentWidth);
 
         nvg.drawSkewRect(this.x, this.y, this.width, this.height, radius, PhiTheme.level2());
 
-        float titleSize = PhiMetrics.FONT_TITLE * this.uiScale;
-        float bodySize = PhiMetrics.FONT_BODY * this.uiScale;
-
-        FittedText.draw(nvg, this.title, contentLeft, this.y + padding * 0.9F, contentWidth,
-                PhiTheme.textPrimary(), titleSize, Fonts.REGULAR);
-        FittedText.draw(nvg, this.message, contentLeft, this.y + padding * 0.9F + titleSize * 1.45F, contentWidth,
-                PhiTheme.textSecondary(), bodySize, Fonts.REGULAR);
+        float textY = this.y + topPadding;
+        for (String line : titleLines) {
+            FittedText.draw(nvg, line, contentLeft, textY, contentWidth,
+                    PhiTheme.textPrimary(), titleSize, Fonts.REGULAR);
+            textY += titleLineHeight;
+        }
+        if (!titleLines.isEmpty() && !messageLines.isEmpty()) {
+            textY += textGap;
+        }
+        for (String line : messageLines) {
+            FittedText.draw(nvg, line, contentLeft, textY, contentWidth,
+                    PhiTheme.textSecondary(), bodySize, Fonts.REGULAR);
+            textY += bodyLineHeight;
+        }
 
         // The buttons at the bottom right: cancel first, confirm last.
-        this.buttonHeight = 26.0F * this.uiScale;
-        this.buttonY = this.y + this.height - padding * 0.8F - this.buttonHeight;
+        this.buttonY = this.y + this.height - bottomPadding - this.buttonHeight;
 
         float labelWidth = nvg.textWidth(this.confirmLabel, bodySize, Fonts.REGULAR) + padding * 1.4F
                 + PhiSkew.offset(this.buttonHeight);
@@ -225,6 +281,12 @@ public class PhiConfirmOverlay extends PhiComponent {
         nvg.drawText(this.confirmLabel, PhiSkew.contentLeft(this.confirmX, this.buttonHeight, padding * 0.7F),
                 this.buttonY + (this.buttonHeight - bodySize) * 0.5F,
                 this.dangerous ? PhiTheme.danger() : PhiTheme.accent(), bodySize, Fonts.REGULAR);
+    }
+
+    private float contentWidth(float padding, float panelHeight) {
+        float left = PhiSkew.contentLeft(this.x, panelHeight, padding);
+        float right = PhiSkew.contentRight(this.x, this.width, padding);
+        return Math.max(0.0F, right - left);
     }
 
     /**

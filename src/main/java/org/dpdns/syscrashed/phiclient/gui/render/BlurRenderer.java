@@ -83,7 +83,9 @@ public final class BlurRenderer {
      * @param height       the height of the region.
      */
     public void render(float partialTicks, float radius, float x, float y, float width, float height) {
-        if (this.disabled) {
+        // The shader's discrete kernel needs at least a one-pixel radius; smaller progress values
+        // have zero total weight and would write an invalid frame near the end of a modal exit.
+        if (this.disabled || Float.isNaN(radius) || radius < 1.0F) {
             return;
         }
 
