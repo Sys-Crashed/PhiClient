@@ -19,10 +19,13 @@ import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
  */
 public final class PhiCategoryHeader {
 
-    private static final float STANDARD_TOP_OFFSET = 18.0F;
-    private static final float STANDARD_HEIGHT = 58.0F;
-    private static final float COMPACT_TOP_OFFSET = 0.0F;
-    private static final float COMPACT_HEIGHT = 34.0F;
+    /** Vertical gap between the shared title row and the first control row. */
+    public static final float CONTROL_ROW_GAP = 4.0F;
+
+    /** Height shared by the first tab or filter row below the title. */
+    public static final float CONTROL_ROW_HEIGHT = 30.0F;
+
+    private static final float HEIGHT = 34.0F;
     private static final float SEARCH_WIDTH = 200.0F;
     private static final float SEARCH_HEIGHT = 30.0F;
     private static final float SEARCH_CONTROL_GAP = 10.0F;
@@ -62,27 +65,13 @@ public final class PhiCategoryHeader {
      * @param layout current Hub geometry.
      */
     public void update(PhiHubLayout layout) {
-        update(layout, STANDARD_TOP_OFFSET, STANDARD_HEIGHT);
-    }
-
-    /**
-     * Recomputes a compact header that replaces an existing top control row without pushing the
-     * page body down.
-     *
-     * @param layout current Hub geometry.
-     */
-    public void updateCompact(PhiHubLayout layout) {
-        update(layout, COMPACT_TOP_OFFSET, COMPACT_HEIGHT);
-    }
-
-    private void update(PhiHubLayout layout, float topOffset, float headerHeight) {
         this.uiScale = layout.getUiScale();
         float scale = this.uiScale;
         float hubPadding = layout.getPadding();
         float contentTop = layout.getHubY() + hubPadding;
 
-        this.y = contentTop + topOffset * scale;
-        this.height = headerHeight * scale;
+        this.y = contentTop;
+        this.height = HEIGHT * scale;
         this.contentLeft = layout.getBandInnerEdgeXAt(this.y) + hubPadding;
         this.contentRight = layout.getRightEdgeXAt(this.y + this.height) - hubPadding;
 

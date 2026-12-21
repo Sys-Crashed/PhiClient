@@ -18,14 +18,8 @@ import org.dpdns.syscrashed.phiclient.gui.screen.category.PhiCategoryHeader;
  */
 public final class MusicLayout {
 
-    /** Height of the search field and of the tab bar in design pixels. */
-    private static final float ROW_CONTROLS_HEIGHT = 30.0F;
-
     /** Height of the bottom control bar in design pixels. */
     private static final float BAR_HEIGHT = 96.0F;
-
-    /** Vertical gap below the compact header, preserving the original tab-row position. */
-    private static final float HEADER_GAP = 8.0F;
 
     /** Share of the hub area the playlist dialog covers (the dialog is self-adaptive). */
     private static final float DIALOG_AREA_RATIO = 0.35F;
@@ -84,17 +78,18 @@ public final class MusicLayout {
         float top = layout.getHubY() + padding;
         float contentBottom = layout.getHubY() + layout.getHubHeight() - padding;
 
-        this.controlsHeight = ROW_CONTROLS_HEIGHT * s;
+        this.controlsHeight = PhiCategoryHeader.CONTROL_ROW_HEIGHT * s;
 
-        // Compact category header with the shared search field on the right.
-        this.header.updateCompact(layout);
+        // Shared category header with the search field on the right.
+        this.header.update(layout);
         this.searchX = this.header.searchX();
         this.searchY = this.header.searchY();
         this.searchWidth = this.header.searchWidth();
         this.headerTextWidth = this.header.searchTextWidth();
 
         // View tabs (their own row, anchored at the bottom of the row).
-        float tabY = this.header.y() + this.header.height() + HEADER_GAP * s;
+        float tabY = this.header.y() + this.header.height()
+                + PhiCategoryHeader.CONTROL_ROW_GAP * s;
         float tabBottom = tabY + this.controlsHeight;
         this.tabY = tabY;
         this.tabX = contentLeft(layout, tabBottom);

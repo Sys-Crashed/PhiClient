@@ -26,14 +26,8 @@ public final class ModuleBrowserLayout {
     /** Height of one module row in design pixels. */
     private static final float ROW_HEIGHT = 64.0F;
 
-    /** Height of the category chip row in design pixels. */
-    private static final float FILTER_HEIGHT = 26.0F;
-
     /** Gap between the category row and the module dial in design pixels. */
-    private static final float FILTER_GAP = 10.0F;
-
-    /** Gap between the compact header row and the category filter in design pixels. */
-    private static final float HEADER_TO_FILTER_GAP = 4.0F;
+    private static final float FILTER_GAP = 6.0F;
 
     /** Vertical gap between two module rows in design pixels. */
     private static final float ROW_GAP = 10.0F;
@@ -99,7 +93,7 @@ public final class ModuleBrowserLayout {
         float contentWidth = Math.max(0.0F, contentRight - contentLeft);
         float gap = COLUMN_GAP * scale;
         float availableWidth = Math.max(0.0F, contentWidth - gap);
-        this.header.updateCompact(layout);
+        this.header.update(layout);
 
         this.listWidth = availableWidth * LIST_WIDTH_RATIO;
         this.rowHeight = ROW_HEIGHT * scale;
@@ -135,9 +129,9 @@ public final class ModuleBrowserLayout {
         this.searchWidth = this.header.searchWidth();
         this.searchHeight = this.header.searchHeight();
 
-        this.filterHeight = FILTER_HEIGHT * scale;
+        this.filterHeight = PhiCategoryHeader.CONTROL_ROW_HEIGHT * scale;
         this.filterY = this.header.y() + this.header.height()
-                + HEADER_TO_FILTER_GAP * scale;
+                + PhiCategoryHeader.CONTROL_ROW_GAP * scale;
         float filterTopLeftX = contentLeft
                 - PhiSkew.SLOPE * (this.filterY - contentTop) + this.rowInset;
         this.filterX = filterTopLeftX - PhiSkew.offset(this.filterHeight);
