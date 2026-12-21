@@ -33,7 +33,7 @@ import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileOperationResu
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfilePlan;
 import org.dpdns.syscrashed.phiclient.platform.PhiProfileFileDialog;
 import org.dpdns.syscrashed.phiclient.utils.animation.Direction;
-import org.dpdns.syscrashed.phiclient.utils.animation.EaseInOutCubic;
+import org.dpdns.syscrashed.phiclient.utils.animation.EaseOutCubic;
 import org.lwjgl.input.Keyboard;
 
 /**
@@ -102,7 +102,7 @@ public class ProfileCategory extends PhiCategory {
         private float buttonY;
     }
 
-    private static final int TRANSITION_MS = 360;
+    private static final int TRANSITION_MS = 450;
 
     private final PhiProfileManager manager;
     private final ProfileLayout geometry = new ProfileLayout();
@@ -126,7 +126,7 @@ public class ProfileCategory extends PhiCategory {
 
     private final PhiScrollState listScroll = new PhiScrollState();
     private final PhiScrollState diffScroll = new PhiScrollState();
-    private final EaseInOutCubic transition = new EaseInOutCubic(TRANSITION_MS, 1.0D);
+    private final EaseOutCubic transition = new EaseOutCubic(TRANSITION_MS, 1.0D);
     private final List<RowActions> rowActions = new ArrayList<RowActions>();
     private final Map<String, ProfileStatus> statuses =
             new LinkedHashMap<String, ProfileStatus>();

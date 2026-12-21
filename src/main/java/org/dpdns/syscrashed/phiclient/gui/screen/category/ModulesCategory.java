@@ -11,26 +11,26 @@ import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleBrowserV
 import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleSettingsView;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModule;
 import org.dpdns.syscrashed.phiclient.utils.animation.Direction;
-import org.dpdns.syscrashed.phiclient.utils.animation.EaseInOutCubic;
+import org.dpdns.syscrashed.phiclient.utils.animation.EaseOutCubic;
 
 /**
  * The modules page of the PhiHub (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category}).
  *
  * <p>The page hosts the Phigros-inspired module browser and its non-modal settings subpage. The
  * browser keeps the selected module centred in a dial while the settings page slides in from the
- * right inside the same content band. The 360 ms cubic ease-in-out transition moves both pages
+ * right inside the same content band. The 450 ms cubic ease-out transition moves both pages
  * across the full content width without an alpha crossfade, clipped to the slanted content band.
  * Drawing stays in the hub's existing NanoVG frame and blur pass.</p>
  */
 public class ModulesCategory extends PhiCategory {
 
     /** Duration of the horizontal browser/settings transition in milliseconds. */
-    private static final int SETTINGS_TRANSITION_MS = 360;
+    private static final int SETTINGS_TRANSITION_MS = 450;
 
     private final ModuleBrowserView browser;
     private final ModuleSettingsView settings;
-    private final EaseInOutCubic settingsTransition =
-            new EaseInOutCubic(SETTINGS_TRANSITION_MS, 1.0D);
+    private final EaseOutCubic settingsTransition =
+            new EaseOutCubic(SETTINGS_TRANSITION_MS, 1.0D);
 
     private boolean settingsVisible;
     private boolean settingsTransitionRunning;

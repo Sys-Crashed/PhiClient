@@ -13,7 +13,7 @@ import org.dpdns.syscrashed.phiclient.gui.screen.category.settings.SettingsLayou
 import org.dpdns.syscrashed.phiclient.gui.screen.category.settings.SettingsPageView;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.settings.SettingsSubpageView;
 import org.dpdns.syscrashed.phiclient.utils.animation.Direction;
-import org.dpdns.syscrashed.phiclient.utils.animation.EaseInOutCubic;
+import org.dpdns.syscrashed.phiclient.utils.animation.EaseOutCubic;
 
 /**
  * The Settings page of the PhiHub
@@ -27,13 +27,13 @@ import org.dpdns.syscrashed.phiclient.utils.animation.EaseInOutCubic;
 public class SettingsCategory extends PhiCategory {
 
     /** Duration of the horizontal home/subpage transition in milliseconds. */
-    private static final int TRANSITION_MS = 360;
+    private static final int TRANSITION_MS = 450;
 
     private final SettingsLayout geometry = new SettingsLayout();
     private final SettingsHomeView homeView = new SettingsHomeView();
     private final AppearanceSettingsView appearanceView;
     private final LanguageSettingsView languageView;
-    private final EaseInOutCubic transition = new EaseInOutCubic(TRANSITION_MS, 1.0D);
+    private final EaseOutCubic transition = new EaseOutCubic(TRANSITION_MS, 1.0D);
 
     private SettingsGroup currentGroup;
     private boolean transitionRunning;
