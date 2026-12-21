@@ -6,6 +6,8 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.screen.GuiPhiTitleScreen;
 import org.dpdns.syscrashed.phiclient.gui.screen.title.PhiTitleButton;
 import org.dpdns.syscrashed.phiclient.gui.screen.title.PhiTitleScene;
+import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
+import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
 
 import net.minecraft.client.gui.GuiMultiplayer;
 import net.minecraft.client.gui.GuiOptions;
@@ -163,13 +165,29 @@ public final class MainTitleScene extends PhiTitleScene {
                 buttonTop + BUTTON_STEP * 2.0F), buttonTop + BUTTON_STEP * 2.0F,
                 BUTTON_WIDTH, BUTTON_HEIGHT, radius);
 
-        this.singleplayer.update(this.singleplayer.contains(mouseX, mouseY));
-        this.multiplayer.update(this.multiplayer.contains(mouseX, mouseY));
+        PhiAccountManager manager = org.dpdns.syscrashed.phiclient.PhiClient.getInstance()
+                .getService(PhiAccountManager.class);
+        boolean canEnter = manager == null || manager.canEnterGame();
+        this.singleplayer.setEnabled(canEnter);
+        this.multiplayer.setEnabled(canEnter);
+
+        this.singleplayer.update(canEnter && this.singleplayer.contains(mouseX, mouseY));
+        this.multiplayer.update(canEnter && this.multiplayer.contains(mouseX, mouseY));
         this.options.update(this.options.contains(mouseX, mouseY));
 
         this.singleplayer.draw(nvg);
         this.multiplayer.draw(nvg);
         this.options.draw(nvg);
+
+        if (!canEnter && manager != null) {
+            String statusKey = statusKey(manager.sessionState());
+            float statusY = Math.min(height - 24.0F,
+                    buttonTop + BUTTON_STEP * 3.0F + 4.0F);
+            nvg.drawTextCentered(PhiI18n.get(statusKey), width * 0.5F + 1.0F,
+                    statusY + 1.0F, 0x73000000, 9.5F, Fonts.REGULAR);
+            nvg.drawTextCentered(PhiI18n.get(statusKey), width * 0.5F, statusY,
+                    0xFFFFFFFF, 9.5F, Fonts.REGULAR);
+        }
     }
 
     @Override
@@ -194,5 +212,15 @@ public final class MainTitleScene extends PhiTitleScene {
         }
 
         return false;
+    }
+
+    private static String statusKey(PhiAccountManager.SessionState state) {
+        if (state == PhiAccountManager.SessionState.MICROSOFT_TEMPORARY_FAILURE) {
+            return "title.account.status.temporary_failure";
+        }
+        if (state == PhiAccountManager.SessionState.MICROSOFT_RELOGIN_REQUIRED) {
+            return "title.account.status.relogin_required";
+        }
+        return "title.account.status.restoring";
     }
 }

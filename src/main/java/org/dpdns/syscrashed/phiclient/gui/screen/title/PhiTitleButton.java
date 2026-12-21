@@ -30,6 +30,12 @@ public final class PhiTitleButton {
     /** Color of the hover feedback. */
     private static final int FEEDBACK = 0x59FFFFFF;
 
+    /** Fill of a disabled button. */
+    private static final int FILL_DISABLED = 0x26E6E6E6;
+
+    /** Label color of a disabled button. */
+    private static final int LABEL_DISABLED = 0x80FFFFFF;
+
     /** Minimum horizontal padding that the label keeps to the slanted edges of the button. */
     private static final float LABEL_PADDING = 8.0F;
 
@@ -48,6 +54,7 @@ public final class PhiTitleButton {
 
     private float hoverAmount;
     private long lastFrame;
+    private boolean enabled = true;
 
     public PhiTitleButton(String labelKey, float x, float y, float width, float height, float radius,
                           Runnable action) {
@@ -72,6 +79,22 @@ public final class PhiTitleButton {
     }
 
     /**
+     * @param enabled whether the button accepts hover and click feedback.
+     */
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+        if (!enabled) {
+            this.hoverAmount = 0.0F;
+            this.sheen.update(false);
+        }
+    }
+
+    /** @return whether the button accepts clicks. */
+    public boolean isEnabled() {
+        return this.enabled;
+    }
+
+    /**
      * @return whether the point is inside the slanted shape of the button.
      */
     public boolean contains(float pointX, float pointY) {
@@ -88,8 +111,9 @@ public final class PhiTitleButton {
         long delta = this.lastFrame == 0L ? 0L : now - this.lastFrame;
         this.lastFrame = now;
 
-        this.hoverAmount = HoverTint.approach(this.hoverAmount, hovered, delta);
-        this.sheen.update(hovered);
+        boolean activeHover = hovered && this.enabled;
+        this.hoverAmount = HoverTint.approach(this.hoverAmount, activeHover, delta);
+        this.sheen.update(activeHover);
     }
 
     /**
@@ -97,10 +121,13 @@ public final class PhiTitleButton {
      * centred inside the slanted shape, so it sits half of the slant offset to the right.
      */
     public void draw(NanoVGManager nvg) {
-        nvg.drawSkewRect(this.x, this.y, this.width, this.height, this.radius, FILL);
+        nvg.drawSkewRect(this.x, this.y, this.width, this.height, this.radius,
+                this.enabled ? FILL : FILL_DISABLED);
 
-        this.sheen.drawSkew(nvg, this.x, this.y, this.width, this.height, this.radius,
-                this.hoverAmount, FEEDBACK);
+        if (this.enabled) {
+            this.sheen.drawSkew(nvg, this.x, this.y, this.width, this.height, this.radius,
+                    this.hoverAmount, FEEDBACK);
+        }
 
         float textY = this.y + (this.height - FONT_SIZE) * 0.5F - FONT_SIZE * 0.08F;
         float textX = this.x + this.width * 0.5F + PhiSkew.offset(this.height) * 0.5F;
@@ -111,14 +138,15 @@ public final class PhiTitleButton {
         String label = nvg.limitText(PhiI18n.get(this.labelKey), FONT_SIZE, Fonts.REGULAR,
                 Math.max(0.0F, this.width - LABEL_PADDING * 2.0F));
 
-        nvg.drawTextCentered(label, textX, textY, LABEL, FONT_SIZE, Fonts.REGULAR);
+        nvg.drawTextCentered(label, textX, textY,
+                this.enabled ? LABEL : LABEL_DISABLED, FONT_SIZE, Fonts.REGULAR);
     }
 
     /**
      * Runs the action of the button.
      */
     public void click() {
-        if (this.action != null) {
+        if (this.enabled && this.action != null) {
             this.action.run();
         }
     }

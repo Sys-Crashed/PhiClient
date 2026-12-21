@@ -19,6 +19,11 @@ import org.dpdns.syscrashed.phiclient.gui.widget.PhiScrollState;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccount;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
+import org.dpdns.syscrashed.phiclient.management.account.PhiAccountType;
+import org.dpdns.syscrashed.phiclient.management.account.microsoft.PhiMicrosoftAuthError;
+import org.dpdns.syscrashed.phiclient.management.account.microsoft.PhiMicrosoftAuthState;
+import org.dpdns.syscrashed.phiclient.platform.GameState;
+import org.dpdns.syscrashed.phiclient.platform.UrlOpener;
 import org.lwjgl.input.Keyboard;
 
 /**
@@ -103,6 +108,9 @@ public final class AccountScene extends PhiTitleScene {
      */
     private static final float NAME_RESERVE = 20.0F;
 
+    /** Extra right-edge space used when a Microsoft row shows a short status marker. */
+    private static final float NAME_RESERVE_STATUS = 62.0F;
+
     /** Edge length of the delete cross. */
     private static final float DELETE_SIZE = 9.0F;
 
@@ -130,6 +138,18 @@ public final class AccountScene extends PhiTitleScene {
     /** Height of the input row. */
     private static final float INPUT_HEIGHT = 20.0F;
 
+    /** Height of the Add Microsoft account row. */
+    private static final float MICROSOFT_HEIGHT = 20.0F;
+
+    /** Height of the device-code panel. */
+    private static final float AUTH_PANEL_HEIGHT = 176.0F;
+
+    /** Edge length of the device-code buttons. */
+    private static final float AUTH_BUTTON_HEIGHT = 20.0F;
+
+    /** Gap between device-code buttons. */
+    private static final float AUTH_BUTTON_GAP = 6.0F;
+
     /** Corner radius of the input row and of the add button. */
     private static final float INNER_RADIUS = 6.0F;
 
@@ -152,7 +172,7 @@ public final class AccountScene extends PhiTitleScene {
     private static final float HINT_HEIGHT = 12.0F;
 
     /** The translation key of the hint that is shown while there is no error. */
-    private static final String HINT_OFFLINE_KEY = "title.account.offline_only";
+    private static final String HINT_DEFAULT_KEY = "title.account.microsoft_hint";
 
     /** The translation key of the hint that is shown while the account setup is forced. */
     private static final String HINT_SETUP_KEY = "title.account.setup_required";
@@ -171,7 +191,8 @@ public final class AccountScene extends PhiTitleScene {
      * line. The list is the only part that shrinks when the window is short.
      */
     private static final float PANEL_CHROME = CONTENT_PADDING + TITLE_HEIGHT + TITLE_GAP
-            + LIST_GAP + INPUT_HEIGHT + HINT_GAP + HINT_HEIGHT + CONTENT_PADDING;
+            + LIST_GAP + MICROSOFT_HEIGHT + LIST_GAP + INPUT_HEIGHT + HINT_GAP
+            + HINT_HEIGHT + CONTENT_PADDING;
 
     /** The duration of the entrance of the panel (milliseconds). */
     private static final float FADE_MS = 240.0F;
@@ -196,6 +217,17 @@ public final class AccountScene extends PhiTitleScene {
 
     /** The hover amount of the add button. */
     private float addHover;
+    private float microsoftHover;
+    private float authCopyHover;
+    private float authOpenHover;
+    private float authCancelHover;
+    private float authRetryHover;
+
+    /** Whether the panel is showing the Microsoft device-code page. */
+    private boolean microsoftPage;
+
+    /** Whether the current interactive login is a reauthentication of an existing account. */
+    private boolean microsoftReauth;
 
     /** The translation key of the last failed action (null while there is none). */
     private String error;
@@ -251,6 +283,10 @@ public final class AccountScene extends PhiTitleScene {
 
     @Override
     public void onSceneClosed() {
+        PhiAccountManager manager = this.manager();
+        if (manager != null && this.microsoftPage) {
+            manager.cancelMicrosoftAuth();
+        }
         Keyboard.enableRepeatEvents(false);
 
         // The scene starts clean the next time it is opened. The focus ramp is reset as well, so
@@ -266,6 +302,13 @@ public final class AccountScene extends PhiTitleScene {
         }
 
         this.addHover = 0.0F;
+        this.microsoftHover = 0.0F;
+        this.authCopyHover = 0.0F;
+        this.authOpenHover = 0.0F;
+        this.authCancelHover = 0.0F;
+        this.authRetryHover = 0.0F;
+        this.microsoftPage = false;
+        this.microsoftReauth = false;
     }
 
     @Override
@@ -274,6 +317,22 @@ public final class AccountScene extends PhiTitleScene {
 
         if (manager == null) {
             return;
+        }
+
+        if (this.microsoftPage) {
+            PhiMicrosoftAuthState auth = manager.microsoftAuthState();
+            if (auth.getPhase() == PhiMicrosoftAuthState.Phase.SUCCEEDED) {
+                this.microsoftPage = false;
+                this.microsoftReauth = false;
+                PhiMicrosoftAuthError last = manager.lastMicrosoftError();
+                this.error = last != null ? last.getKey() : null;
+            } else if (auth.getPhase() == PhiMicrosoftAuthState.Phase.CANCELLED) {
+                this.microsoftPage = false;
+                this.microsoftReauth = false;
+            } else {
+                this.drawMicrosoftPage(nvg, manager, mouseX, mouseY, uiScale);
+                return;
+            }
         }
 
         List<PhiAccount> accounts = manager.accounts();
@@ -307,11 +366,16 @@ public final class AccountScene extends PhiTitleScene {
 
         // The list of the accounts.
         float listTop = titleTop + TITLE_HEIGHT + TITLE_GAP;
-        this.drawRows(nvg, accounts, manager.current(), contentLeft, listTop, fade, mouseX, mouseY,
-                frameDelta);
+        this.drawRows(nvg, manager, accounts, manager.current(), contentLeft, listTop, fade,
+                mouseX, mouseY, frameDelta);
+
+        // Microsoft sign-in entry, directly between the account list and the offline input.
+        float microsoftTop = listTop + this.listHeight() + LIST_GAP;
+        this.drawMicrosoftButton(nvg, manager, contentLeft, microsoftTop, contentWidth, fade,
+                mouseX, mouseY, frameDelta);
 
         // The name input and the add button.
-        float inputTop = listTop + this.listHeight() + LIST_GAP;
+        float inputTop = microsoftTop + MICROSOFT_HEIGHT + LIST_GAP;
         float inputWidth = contentWidth - ADD_SIZE - ADD_GAP;
         this.field.setBounds(contentLeft, inputTop, inputWidth, INPUT_HEIGHT);
         this.field.setOpacity(fade);
@@ -337,7 +401,7 @@ public final class AccountScene extends PhiTitleScene {
         // The hint line: the reason of the last failure, otherwise the standing note about the
         // offline accounts.
         float hintTop = inputTop + INPUT_HEIGHT + HINT_GAP;
-        this.drawHint(nvg, contentLeft, hintTop, contentWidth, fade);
+        this.drawHint(nvg, manager, contentLeft, hintTop, contentWidth, fade);
     }
 
     @Override
@@ -351,6 +415,9 @@ public final class AccountScene extends PhiTitleScene {
         if (manager == null) {
             return false;
         }
+        if (this.microsoftPage) {
+            return this.mouseClickedMicrosoft(manager, mouseX, mouseY);
+        }
 
         // The input row comes first: it is the only element that is always there.
         if (this.field.contains(mouseX, mouseY)) {
@@ -362,11 +429,18 @@ public final class AccountScene extends PhiTitleScene {
         float contentWidth = this.contentWidth();
         float panelTop = this.panelTop(this.parent.getScaledHeight());
         float listTop = this.listTop(panelTop);
-        float inputTop = listTop + this.listHeight() + LIST_GAP;
+        float microsoftTop = listTop + this.listHeight() + LIST_GAP;
+        float inputTop = microsoftTop + MICROSOFT_HEIGHT + LIST_GAP;
         float addLeft = contentLeft + contentWidth - ADD_SIZE;
 
         if (this.contains(addLeft, inputTop, ADD_SIZE, ADD_SIZE, mouseX, mouseY)) {
             this.createAccount(this.field.getText());
+            return true;
+        }
+
+        if (this.contains(contentLeft, microsoftTop, contentWidth, MICROSOFT_HEIGHT,
+                mouseX, mouseY)) {
+            this.startMicrosoftLogin(manager, false);
             return true;
         }
 
@@ -397,6 +471,18 @@ public final class AccountScene extends PhiTitleScene {
                 return true;
             }
 
+            if (account.equals(manager.current())
+                    && account.type() == PhiAccountType.MICROSOFT) {
+                if (manager.sessionState()
+                        == PhiAccountManager.SessionState.MICROSOFT_RELOGIN_REQUIRED) {
+                    this.startMicrosoftLogin(manager, true);
+                } else if (manager.sessionState()
+                        == PhiAccountManager.SessionState.MICROSOFT_TEMPORARY_FAILURE) {
+                    manager.retryCurrentMicrosoft();
+                }
+                return true;
+            }
+
             manager.select(account);
             return true;
         }
@@ -420,6 +506,12 @@ public final class AccountScene extends PhiTitleScene {
 
     @Override
     public boolean keyTyped(char typedChar, int keyCode) {
+        if (this.microsoftPage) {
+            if (keyCode == Keyboard.KEY_ESCAPE) {
+                this.cancelMicrosoftPage();
+            }
+            return true;
+        }
         if (keyCode == Keyboard.KEY_ESCAPE) {
             // The focused input releases the keyboard first, the panel is only left when the
             // input is not focused anymore.
@@ -447,6 +539,9 @@ public final class AccountScene extends PhiTitleScene {
 
     @Override
     public void onWheel(float notches, int mouseX, int mouseY) {
+        if (this.microsoftPage) {
+            return;
+        }
         float listTop = this.listTop(this.panelTop(this.parent.getScaledHeight()));
         float panelLeft = this.panelLeft();
 
@@ -471,7 +566,8 @@ public final class AccountScene extends PhiTitleScene {
      * @param mouseY     the pointer y.
      * @param frameDelta the time since the last frame.
      */
-    private void drawRows(NanoVGManager nvg, List<PhiAccount> accounts, PhiAccount current,
+    private void drawRows(NanoVGManager nvg, PhiAccountManager manager,
+                          List<PhiAccount> accounts, PhiAccount current,
                           float rowLeft, float listTop, float fade, int mouseX, int mouseY,
                           float frameDelta) {
         float rowWidth = this.contentWidth();
@@ -505,15 +601,42 @@ public final class AccountScene extends PhiTitleScene {
 
             int iconColor = isCurrent ? PhiTheme.textPrimary() : PhiTheme.textSecondary();
 
-            PhiIcons.OFFLINE.draw(nvg, rowLeft + ICON_INSET + ICON_SIZE * 0.5F,
-                    rowTop + ROW_HEIGHT * 0.5F, ICON_SIZE, PhiTheme.withAlpha(iconColor, fade));
+            float iconCenterX = rowLeft + ICON_INSET + ICON_SIZE * 0.5F;
+            if (account.type() == PhiAccountType.OFFLINE) {
+                PhiIcons.OFFLINE.draw(nvg, iconCenterX, rowTop + ROW_HEIGHT * 0.5F,
+                        ICON_SIZE, PhiTheme.withAlpha(iconColor, fade));
+            } else {
+                nvg.drawTextCentered("M", iconCenterX,
+                        rowTop + (ROW_HEIGHT - 11.0F) * 0.5F,
+                        PhiTheme.withAlpha(iconColor, fade), 11.0F, Fonts.REGULAR);
+            }
+
+            String statusKey = isCurrent && account.type() == PhiAccountType.MICROSOFT
+                    ? this.microsoftShortStatusKey(manager.sessionState()) : null;
+            float reserve = statusKey != null ? NAME_RESERVE_STATUS : NAME_RESERVE;
 
             // The name is truncated, so it never runs into the delete cross.
-            String name = this.label(nvg, account, rowWidth);
+            String name = this.label(nvg, account, rowWidth, reserve);
 
             nvg.drawText(name, rowLeft + NAME_INSET,
                     this.textTop(rowTop, NAME_SIZE, ROW_HEIGHT),
                     PhiTheme.withAlpha(iconColor, fade), NAME_SIZE, Fonts.REGULAR);
+
+            if (statusKey != null) {
+                int statusColor = manager.sessionState()
+                        == PhiAccountManager.SessionState.MICROSOFT_READY
+                        ? PhiTheme.accent()
+                        : manager.sessionState()
+                        == PhiAccountManager.SessionState.MICROSOFT_RESTORING
+                        ? PhiTheme.textSecondary() : PhiTheme.danger();
+                String status = nvg.limitText(PhiI18n.get(statusKey), 8.5F, Fonts.REGULAR,
+                        Math.max(0.0F, NAME_RESERVE_STATUS - 14.0F));
+                nvg.drawTextAligned(status, rowLeft + rowWidth - DELETE_INSET,
+                        rowTop + (ROW_HEIGHT - 8.5F) * 0.5F,
+                        org.lwjgl.nanovg.NanoVG.NVG_ALIGN_RIGHT
+                                | org.lwjgl.nanovg.NanoVG.NVG_ALIGN_TOP,
+                        PhiTheme.withAlpha(statusColor, fade), 8.5F, Fonts.REGULAR);
+            }
 
             if (!isCurrent && this.rowHover[i] > 0.5F) {
                 this.drawDelete(nvg, rowLeft, rowWidth, rowTop, this.rowHover[i], mouseX, mouseY, fade);
@@ -556,16 +679,332 @@ public final class AccountScene extends PhiTitleScene {
      * @param width the width of the line.
      * @param fade  the opacity of the panel.
      */
-    private void drawHint(NanoVGManager nvg, float left, float top, float width, float fade) {
-        boolean failed = this.error != null;
-        String key = this.parent.isAccountSetupRequired() ? HINT_SETUP_KEY : HINT_OFFLINE_KEY;
-        String text = failed
+    private void drawHint(NanoVGManager nvg, PhiAccountManager manager, float left,
+                          float top, float width, float fade) {
+        boolean failed = this.error != null || manager.configErrorKey() != null;
+        String key = this.parent.isAccountSetupRequired() ? HINT_SETUP_KEY
+                : this.microsoftHintKey(manager);
+        String text = this.error != null
                 ? PhiI18n.get(this.error) + HINT_ERROR_SUFFIX
+                : manager.configErrorKey() != null
+                ? PhiI18n.get(manager.configErrorKey()) + HINT_ERROR_SUFFIX
                 : PhiI18n.get(key);
         int color = failed ? PhiTheme.danger() : PhiTheme.textSecondary();
 
         FittedText.draw(nvg, text, left, this.textTop(top, HINT_SIZE, HINT_HEIGHT), width,
                 PhiTheme.withAlpha(color, fade), HINT_SIZE, Fonts.REGULAR);
+    }
+
+    private String microsoftHintKey(PhiAccountManager manager) {
+        PhiAccount current = manager.current();
+        if (current != null && current.type() == PhiAccountType.MICROSOFT
+                && manager.isApplied()) {
+            if (manager.sessionState()
+                    == PhiAccountManager.SessionState.MICROSOFT_RESTORING) {
+                return "title.account.status.restoring";
+            }
+            if (manager.sessionState()
+                    == PhiAccountManager.SessionState.MICROSOFT_RELOGIN_REQUIRED) {
+                return "title.account.status.relogin_required";
+            }
+            if (manager.sessionState()
+                    == PhiAccountManager.SessionState.MICROSOFT_TEMPORARY_FAILURE) {
+                return "title.account.status.temporary_failure";
+            }
+            return manager.isCredentialPersistenceDegraded()
+                    ? "title.account.credential_memory_only"
+                    : "title.account.microsoft_ready";
+        }
+        return HINT_DEFAULT_KEY;
+    }
+
+    private void drawMicrosoftButton(NanoVGManager nvg, PhiAccountManager manager,
+                                     float left, float top, float width, float fade,
+                                     int mouseX, int mouseY, float frameDelta) {
+        boolean hovered = this.contains(left, top, width, MICROSOFT_HEIGHT, mouseX, mouseY);
+        this.microsoftHover = HoverTint.approach(this.microsoftHover, hovered, frameDelta);
+        nvg.drawRoundedRect(left, top, width, MICROSOFT_HEIGHT, INNER_RADIUS,
+                PhiTheme.withAlpha(PhiTheme.level3(), fade));
+        if (this.microsoftHover > 0.0F) {
+            nvg.drawRoundedRect(left, top, width, MICROSOFT_HEIGHT, INNER_RADIUS,
+                    PhiTheme.withAlpha(PhiTheme.level4(), this.microsoftHover * fade));
+        }
+        String label = nvg.limitText(PhiI18n.get("title.account.microsoft_add"), 9.5F,
+                Fonts.REGULAR, Math.max(0.0F, width - 16.0F));
+        nvg.drawTextCentered(label, left + width * 0.5F,
+                top + (MICROSOFT_HEIGHT - 9.5F) * 0.5F,
+                PhiTheme.withAlpha(PhiTheme.textPrimary(), fade), 9.5F, Fonts.REGULAR);
+    }
+
+    private void drawMicrosoftPage(NanoVGManager nvg, PhiAccountManager manager,
+                                   int mouseX, int mouseY, float uiScale) {
+        PhiMicrosoftAuthState state = manager.microsoftAuthState();
+        float frameDelta = this.advance();
+        float height = this.parent.getScaledHeight();
+        float fade = this.fade();
+        float rise = (1.0F - fade) * FADE_RISE;
+        float panelLeft = this.panelLeft();
+        float panelTop = this.panelTopForHeight(height, AUTH_PANEL_HEIGHT) + rise;
+        float panelWidth = this.panelWidth();
+        float contentLeft = panelLeft + CONTENT_PADDING;
+        float contentWidth = this.contentWidth();
+
+        nvg.drawRoundedRect(panelLeft, panelTop, panelWidth, AUTH_PANEL_HEIGHT,
+                PANEL_RADIUS, PhiTheme.withAlpha(PhiTheme.level1(),
+                        PANEL_OPACITY * fade));
+
+        float titleTop = panelTop + CONTENT_PADDING;
+        FittedText.draw(nvg, PhiI18n.get("title.account.microsoft.title"), contentLeft,
+                this.textTop(titleTop, TITLE_SIZE, TITLE_HEIGHT), contentWidth,
+                PhiTheme.withAlpha(PhiTheme.textPrimary(), fade), TITLE_SIZE,
+                Fonts.REGULAR);
+
+        float phaseTop = titleTop + TITLE_HEIGHT + 6.0F;
+        FittedText.draw(nvg, PhiI18n.get(this.microsoftPhaseKey(state.getPhase())),
+                contentLeft, phaseTop, contentWidth,
+                PhiTheme.withAlpha(PhiTheme.textSecondary(), fade), 10.5F,
+                Fonts.REGULAR);
+
+        float bottom = panelTop + AUTH_PANEL_HEIGHT - CONTENT_PADDING;
+        float cancelTop = bottom - AUTH_BUTTON_HEIGHT;
+        float retryTop = cancelTop - AUTH_BUTTON_HEIGHT - AUTH_BUTTON_GAP;
+        float actionTop = retryTop;
+
+        if (state.getPhase() == PhiMicrosoftAuthState.Phase.WAITING_FOR_USER) {
+            float instructionTop = phaseTop + 15.0F;
+            FittedText.draw(nvg, PhiI18n.get("title.account.microsoft.instructions"),
+                    contentLeft, instructionTop, contentWidth,
+                    PhiTheme.withAlpha(PhiTheme.textSecondary(), fade), 9.5F,
+                    Fonts.REGULAR);
+            FittedText.draw(nvg, state.getVerificationUri(), contentLeft,
+                    instructionTop + 14.0F, contentWidth,
+                    PhiTheme.withAlpha(PhiTheme.accent(), fade), 10.5F,
+                    Fonts.REGULAR);
+            String code = nvg.limitText(state.getUserCode(), 18.0F, Fonts.REGULAR,
+                    Math.max(0.0F, contentWidth - 12.0F));
+            nvg.drawTextCentered(code, contentLeft + contentWidth * 0.5F,
+                    instructionTop + 32.0F,
+                    PhiTheme.withAlpha(PhiTheme.textPrimary(), fade), 18.0F,
+                    Fonts.REGULAR);
+
+            float half = (contentWidth - AUTH_BUTTON_GAP) * 0.5F;
+            boolean copyHover = this.contains(contentLeft, actionTop, half,
+                    AUTH_BUTTON_HEIGHT, mouseX, mouseY);
+            boolean openHover = this.contains(contentLeft + half + AUTH_BUTTON_GAP,
+                    actionTop, half, AUTH_BUTTON_HEIGHT, mouseX, mouseY);
+            boolean cancelHover = this.contains(contentLeft, cancelTop, contentWidth,
+                    AUTH_BUTTON_HEIGHT, mouseX, mouseY);
+            this.authCopyHover = HoverTint.approach(this.authCopyHover, copyHover,
+                    frameDelta);
+            this.authOpenHover = HoverTint.approach(this.authOpenHover, openHover,
+                    frameDelta);
+            this.authCancelHover = HoverTint.approach(this.authCancelHover, cancelHover,
+                    frameDelta);
+            this.authRetryHover = 0.0F;
+            this.drawAuthButton(nvg, contentLeft, actionTop, half,
+                    "title.account.microsoft.copy", this.authCopyHover, fade, false);
+            this.drawAuthButton(nvg, contentLeft + half + AUTH_BUTTON_GAP, actionTop, half,
+                    "title.account.microsoft.open_browser", this.authOpenHover, fade, false);
+            this.drawAuthButton(nvg, contentLeft, cancelTop, contentWidth,
+                    "title.account.microsoft.cancel", this.authCancelHover, fade, false);
+            return;
+        }
+
+        if (state.getPhase() == PhiMicrosoftAuthState.Phase.FAILED) {
+            FittedText.draw(nvg, this.microsoftErrorText(state.getError(),
+                            state.getXerrCode()), contentLeft, phaseTop + 17.0F,
+                    contentWidth, PhiTheme.withAlpha(PhiTheme.danger(), fade), 10.0F,
+                    Fonts.REGULAR);
+            boolean retryHover = state.isRetryable()
+                    && this.contains(contentLeft, retryTop, contentWidth,
+                    AUTH_BUTTON_HEIGHT, mouseX, mouseY);
+            boolean cancelHover = this.contains(contentLeft, cancelTop, contentWidth,
+                    AUTH_BUTTON_HEIGHT, mouseX, mouseY);
+            this.authRetryHover = HoverTint.approach(this.authRetryHover, retryHover,
+                    frameDelta);
+            this.authCancelHover = HoverTint.approach(this.authCancelHover, cancelHover,
+                    frameDelta);
+            if (state.isRetryable()) {
+                this.drawAuthButton(nvg, contentLeft, retryTop, contentWidth,
+                        "title.account.microsoft.retry", this.authRetryHover, fade, false);
+            }
+            this.drawAuthButton(nvg, contentLeft, cancelTop, contentWidth,
+                    "title.account.microsoft.cancel", this.authCancelHover, fade, false);
+            return;
+        }
+
+        FittedText.draw(nvg, PhiI18n.get("title.account.microsoft.working"), contentLeft,
+                phaseTop + 17.0F, contentWidth,
+                PhiTheme.withAlpha(PhiTheme.textSecondary(), fade), 9.5F, Fonts.REGULAR);
+        boolean cancelHover = this.contains(contentLeft, cancelTop, contentWidth,
+                AUTH_BUTTON_HEIGHT, mouseX, mouseY);
+        this.authCancelHover = HoverTint.approach(this.authCancelHover, cancelHover,
+                frameDelta);
+        this.authCopyHover = 0.0F;
+        this.authOpenHover = 0.0F;
+        this.authRetryHover = 0.0F;
+        this.drawAuthButton(nvg, contentLeft, cancelTop, contentWidth,
+                "title.account.microsoft.cancel", this.authCancelHover, fade, false);
+    }
+
+    private void drawAuthButton(NanoVGManager nvg, float x, float y, float width,
+                                String labelKey, float hover, float fade, boolean danger) {
+        nvg.drawRoundedRect(x, y, width, AUTH_BUTTON_HEIGHT, INNER_RADIUS,
+                PhiTheme.withAlpha(PhiTheme.level3(), fade));
+        if (hover > 0.0F) {
+            nvg.drawRoundedRect(x, y, width, AUTH_BUTTON_HEIGHT, INNER_RADIUS,
+                    PhiTheme.withAlpha(PhiTheme.level4(), hover * fade));
+        }
+        String label = nvg.limitText(PhiI18n.get(labelKey), 9.5F, Fonts.REGULAR,
+                Math.max(0.0F, width - 12.0F));
+        int color = danger ? PhiTheme.danger() : PhiTheme.mix(
+                PhiTheme.textSecondary(), PhiTheme.textPrimary(), hover);
+        nvg.drawTextCentered(label, x + width * 0.5F,
+                y + (AUTH_BUTTON_HEIGHT - 9.5F) * 0.5F,
+                PhiTheme.withAlpha(color, fade), 9.5F, Fonts.REGULAR);
+    }
+
+    private boolean mouseClickedMicrosoft(PhiAccountManager manager, int mouseX, int mouseY) {
+        PhiMicrosoftAuthState state = manager.microsoftAuthState();
+        float height = this.parent.getScaledHeight();
+        float panelLeft = this.panelLeft();
+        float panelTop = this.panelTopForHeight(height, AUTH_PANEL_HEIGHT);
+        float contentLeft = panelLeft + CONTENT_PADDING;
+        float contentWidth = this.contentWidth();
+        float bottom = panelTop + AUTH_PANEL_HEIGHT - CONTENT_PADDING;
+        float cancelTop = bottom - AUTH_BUTTON_HEIGHT;
+        float retryTop = cancelTop - AUTH_BUTTON_HEIGHT - AUTH_BUTTON_GAP;
+        float actionTop = retryTop;
+
+        if (state.getPhase() == PhiMicrosoftAuthState.Phase.WAITING_FOR_USER) {
+            float half = (contentWidth - AUTH_BUTTON_GAP) * 0.5F;
+            if (this.contains(contentLeft, actionTop, half, AUTH_BUTTON_HEIGHT,
+                    mouseX, mouseY)) {
+                GameState.get().copy(state.getUserCode());
+                return true;
+            }
+            if (this.contains(contentLeft + half + AUTH_BUTTON_GAP, actionTop, half,
+                    AUTH_BUTTON_HEIGHT, mouseX, mouseY)) {
+                if (org.dpdns.syscrashed.phiclient.management.account.microsoft
+                        .PhiMicrosoftAuthConfig.isAllowedVerificationUri(
+                        state.getVerificationUri())) {
+                    UrlOpener.open(state.getVerificationUri());
+                }
+                return true;
+            }
+            if (this.contains(contentLeft, cancelTop, contentWidth, AUTH_BUTTON_HEIGHT,
+                    mouseX, mouseY)) {
+                this.cancelMicrosoftPage();
+            }
+            return true;
+        }
+
+        if (state.getPhase() == PhiMicrosoftAuthState.Phase.FAILED
+                && state.isRetryable()
+                && this.contains(contentLeft, retryTop, contentWidth, AUTH_BUTTON_HEIGHT,
+                mouseX, mouseY)) {
+            this.startMicrosoftLogin(manager, this.microsoftReauth);
+            return true;
+        }
+
+        if (this.contains(contentLeft, cancelTop, contentWidth, AUTH_BUTTON_HEIGHT,
+                mouseX, mouseY)) {
+            this.cancelMicrosoftPage();
+            return true;
+        }
+
+        float panelWidth = this.panelWidth();
+        boolean insidePanel = mouseX >= panelLeft && mouseX <= panelLeft + panelWidth
+                && mouseY >= panelTop && mouseY <= panelTop + AUTH_PANEL_HEIGHT;
+        if (!insidePanel && !this.parent.isAccountSetupRequired()) {
+            this.cancelMicrosoftPage();
+            MainTitleScene main = this.parent.getSceneByClass(MainTitleScene.class);
+            if (main != null) {
+                this.parent.setCurrentScene(main);
+            }
+        }
+        return true;
+    }
+
+    private void startMicrosoftLogin(PhiAccountManager manager, boolean reauth) {
+        long attempt = reauth ? manager.beginMicrosoftReauth() : manager.beginMicrosoftLogin();
+        if (attempt <= 0L) {
+            this.error = PhiMicrosoftAuthError.NOT_CONFIGURED.getKey();
+            return;
+        }
+        this.microsoftPage = true;
+        this.microsoftReauth = reauth;
+        this.error = null;
+        this.authCopyHover = 0.0F;
+        this.authOpenHover = 0.0F;
+        this.authCancelHover = 0.0F;
+        this.authRetryHover = 0.0F;
+    }
+
+    private void cancelMicrosoftPage() {
+        PhiAccountManager manager = this.manager();
+        if (manager != null) {
+            manager.cancelMicrosoftAuth();
+        }
+        this.microsoftPage = false;
+        this.microsoftReauth = false;
+    }
+
+    private String microsoftShortStatusKey(PhiAccountManager.SessionState state) {
+        if (state == PhiAccountManager.SessionState.MICROSOFT_READY) {
+            return "title.account.microsoft_status.ready";
+        }
+        if (state == PhiAccountManager.SessionState.MICROSOFT_RESTORING) {
+            return "title.account.microsoft_status.restoring";
+        }
+        if (state == PhiAccountManager.SessionState.MICROSOFT_TEMPORARY_FAILURE) {
+            return "title.account.microsoft_status.retry";
+        }
+        return "title.account.microsoft_status.sign_in";
+    }
+
+    private String microsoftPhaseKey(PhiMicrosoftAuthState.Phase phase) {
+        if (phase == PhiMicrosoftAuthState.Phase.WAITING_FOR_USER) {
+            return "title.account.microsoft.phase.waiting";
+        }
+        if (phase == PhiMicrosoftAuthState.Phase.EXCHANGING_XBOX) {
+            return "title.account.microsoft.phase.xbox";
+        }
+        if (phase == PhiMicrosoftAuthState.Phase.EXCHANGING_XSTS) {
+            return "title.account.microsoft.phase.xsts";
+        }
+        if (phase == PhiMicrosoftAuthState.Phase.EXCHANGING_MINECRAFT) {
+            return "title.account.microsoft.phase.minecraft";
+        }
+        if (phase == PhiMicrosoftAuthState.Phase.VERIFYING_ENTITLEMENT) {
+            return "title.account.microsoft.phase.entitlement";
+        }
+        if (phase == PhiMicrosoftAuthState.Phase.LOADING_PROFILE) {
+            return "title.account.microsoft.phase.profile";
+        }
+        if (phase == PhiMicrosoftAuthState.Phase.FAILED) {
+            return "title.account.microsoft.phase.failed";
+        }
+        if (phase == PhiMicrosoftAuthState.Phase.RESTORING) {
+            return "title.account.microsoft.phase.restoring";
+        }
+        return "title.account.microsoft.phase.requesting";
+    }
+
+    private String microsoftErrorText(PhiMicrosoftAuthError error, long xerr) {
+        PhiMicrosoftAuthError safe = error != null
+                ? error : PhiMicrosoftAuthError.INVALID_RESPONSE;
+        if ((safe == PhiMicrosoftAuthError.XSTS_UNKNOWN
+                || safe == PhiMicrosoftAuthError.XSTS_BANNED
+                || safe == PhiMicrosoftAuthError.XSTS_PARENTAL
+                || safe == PhiMicrosoftAuthError.XSTS_NO_XBOX
+                || safe == PhiMicrosoftAuthError.XSTS_REGION
+                || safe == PhiMicrosoftAuthError.XSTS_ADULT_VERIFICATION
+                || safe == PhiMicrosoftAuthError.XSTS_CHILD_FAMILY)
+                && xerr > 0L) {
+            return PhiI18n.tr(safe.getKey(), Long.valueOf(xerr)) + HINT_ERROR_SUFFIX;
+        }
+        return PhiI18n.get(safe.getKey()) + HINT_ERROR_SUFFIX;
     }
 
     /**
@@ -626,15 +1065,16 @@ public final class AccountScene extends PhiTitleScene {
     /**
      * @return the truncated name of an account (shaped once and cached).
      */
-    private String label(NanoVGManager nvg, PhiAccount account, float rowWidth) {
-        String key = account.name();
+    private String label(NanoVGManager nvg, PhiAccount account, float rowWidth,
+                         float reserve) {
+        String key = account.name() + "|" + reserve;
         String cached = this.nameCache.get(key);
 
         if (cached != null) {
             return cached;
         }
 
-        float maxWidth = Math.max(0.0F, rowWidth - NAME_RESERVE - NAME_INSET);
+        float maxWidth = Math.max(0.0F, rowWidth - reserve - NAME_INSET);
         String label = nvg.limitText(key, NAME_SIZE, Fonts.REGULAR, maxWidth);
 
         this.nameCache.put(key, label);
@@ -696,8 +1136,12 @@ public final class AccountScene extends PhiTitleScene {
      *         and never over the version line.
      */
     private float panelTop(float height) {
-        float centred = (height - this.panelHeight()) * 0.5F;
-        float lowest = height - PANEL_BOTTOM_LIMIT - this.panelHeight();
+        return this.panelTopForHeight(height, this.panelHeight());
+    }
+
+    private float panelTopForHeight(float windowHeight, float panelHeight) {
+        float centred = (windowHeight - panelHeight) * 0.5F;
+        float lowest = windowHeight - PANEL_BOTTOM_LIMIT - panelHeight;
         float highest = PANEL_TOP_LIMIT;
 
         if (lowest < highest) {

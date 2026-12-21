@@ -215,13 +215,13 @@ public class GuiPhiTitleScreen extends GuiScreen {
     }
 
     /**
-     * @return true while the player has not created and confirmed an offline account yet, so the
-     *         account panel has to stay open until one exists.
+     * @return true while the player has not confirmed any account selection yet, so the account
+     *         panel has to stay open until one is applied.
      */
     public boolean isAccountSetupRequired() {
         PhiAccountManager manager = PhiClient.getInstance().getService(PhiAccountManager.class);
 
-        return manager != null && !manager.isOfflineApplied();
+        return manager != null && !manager.isApplied();
     }
 
     /**
@@ -440,9 +440,26 @@ public class GuiPhiTitleScreen extends GuiScreen {
         int accountIconColor = PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(),
                 this.accountHover);
 
-        // The entry always shows the offline mark: the client only knows offline accounts, so the
-        // old logo would suggest a launcher identity that is not there.
-        PhiIcons.OFFLINE.draw(nvg, accountIconX, accountIconY, ACCOUNT_LOGO_SIZE, accountIconColor);
+        PhiAccountManager accountManager =
+                PhiClient.getInstance().getService(PhiAccountManager.class);
+        org.dpdns.syscrashed.phiclient.management.account.PhiAccount selected =
+                accountManager != null && accountManager.isApplied()
+                        ? accountManager.current() : null;
+        if (selected == null) {
+            int logo = nvg.getRasterImage("/assets/phiclient/images/phi_logo.png");
+            if (logo != 0) {
+                nvg.drawImage(logo, accountIconX - ACCOUNT_LOGO_SIZE * 0.5F,
+                        accountIconY - ACCOUNT_LOGO_SIZE * 0.5F,
+                        ACCOUNT_LOGO_SIZE, ACCOUNT_LOGO_SIZE, 1.0F);
+            }
+        } else if (selected.type()
+                == org.dpdns.syscrashed.phiclient.management.account.PhiAccountType.OFFLINE) {
+            PhiIcons.OFFLINE.draw(nvg, accountIconX, accountIconY, ACCOUNT_LOGO_SIZE,
+                    accountIconColor);
+        } else {
+            nvg.drawTextCentered("M", accountIconX, accountIconY - 5.5F,
+                    accountIconColor, 11.0F, Fonts.REGULAR);
+        }
 
         // Version line: the replacement of the "Minecraft 1.8.9" of the vanilla menu.
         float versionY = height - 12.0F;
