@@ -301,21 +301,6 @@ public class MusicCategory extends PhiCategory {
         this.overlayController.drawOverlayLayer(nvg, mouseX, mouseY, partialTicks);
     }
 
-    @Override
-    public boolean hasSecondaryOverlay() {
-        return this.overlayController.hasSecondaryOverlay();
-    }
-
-    @Override
-    public float getSecondaryProgress() {
-        return this.overlayController.secondaryProgress();
-    }
-
-    @Override
-    public void drawSecondaryOverlay(NanoVGManager nvg, int mouseX, int mouseY, float partialTicks) {
-        this.overlayController.drawSecondaryOverlay(nvg, mouseX, mouseY, partialTicks);
-    }
-
     /**
      * Asks the user about a pending import collision (overwrite or cancel). The decision is applied
      * on the client thread, so the collision is published by the importer and consumed here.

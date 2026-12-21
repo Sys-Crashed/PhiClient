@@ -19,10 +19,10 @@ import org.dpdns.syscrashed.phiclient.management.music.PhiPlaylist;
  * The two modal overlays of the music page
  * (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category.music}).
  *
- * <p>The playlist dialog and the confirmation panel are the two modal layers of the page. The
- * controller owns them, their visibility, the entrance and the exit of the layers and the decisions
- * the user makes in them (creating a playlist, adding a track, deleting a track, deciding an import
- * collision).</p>
+ * <p>The playlist dialog and the confirmation panel are the two modal overlays of the page. Only
+ * one is shown at a time: a confirmation replaces the active playlist layer instead of stacking a
+ * second blurred dialog above it. The controller owns their visibility, entrance, exit and the
+ * decisions the user makes in them.</p>
  *
  * <p>The visibility is a linear time progress; the eased value drives the entrance, the background
  * blur and the exit symmetrically (260 ms, like the hub intro).</p>
@@ -154,12 +154,14 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
         float deltaMs = Math.min(100.0F, now - this.lastFrame);
         this.lastFrame = now;
 
-        this.overlayVisibility = this.overlayVisible
-                ? Math.min(1.0F, this.overlayVisibility + deltaMs / OVERLAY_ANIMATION_MS)
-                : Math.max(0.0F, this.overlayVisibility - deltaMs / OVERLAY_ANIMATION_MS);
         this.confirmVisibility = this.confirmVisible
                 ? Math.min(1.0F, this.confirmVisibility + deltaMs / OVERLAY_ANIMATION_MS)
                 : Math.max(0.0F, this.confirmVisibility - deltaMs / OVERLAY_ANIMATION_MS);
+        if (!this.confirmVisible && this.confirmVisibility <= 0.001F) {
+            this.overlayVisibility = this.overlayVisible
+                    ? Math.min(1.0F, this.overlayVisibility + deltaMs / OVERLAY_ANIMATION_MS)
+                    : Math.max(0.0F, this.overlayVisibility - deltaMs / OVERLAY_ANIMATION_MS);
+        }
     }
 
     /**
@@ -179,20 +181,6 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
     }
 
     /**
-     * @return true while the confirmation layer blocks the page.
-     */
-    public boolean hasSecondaryOverlay() {
-        return this.confirmVisible || this.confirmVisibility > 0.001F;
-    }
-
-    /**
-     * @return the eased progress of the confirmation layer.
-     */
-    public float secondaryProgress() {
-        return EntranceAnimation.easeOutCubic(this.confirmVisibility);
-    }
-
-    /**
      * Draws the playlist dialog.
      *
      * @param nvg          the NanoVG drawing context.
@@ -201,23 +189,13 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
      * @param partialTicks the partial ticks of the frame.
      */
     public void drawOverlayLayer(NanoVGManager nvg, int mouseX, int mouseY, float partialTicks) {
-        if (this.overlayVisible || this.overlayVisibility > 0.001F) {
-            PhiOverlayMotion.draw(nvg, this.overlay, this.overlayVisibility,
-                    mouseX, mouseY, partialTicks, this.uiScale);
-        }
-    }
-
-    /**
-     * Draws the confirmation panel.
-     *
-     * @param nvg          the NanoVG drawing context.
-     * @param mouseX       the mouse x.
-     * @param mouseY       the mouse y.
-     * @param partialTicks the partial ticks of the frame.
-     */
-    public void drawSecondaryOverlay(NanoVGManager nvg, int mouseX, int mouseY, float partialTicks) {
         if (this.confirmVisible || this.confirmVisibility > 0.001F) {
             PhiOverlayMotion.draw(nvg, this.confirmOverlay, this.confirmVisibility,
+                    mouseX, mouseY, partialTicks, this.uiScale);
+            return;
+        }
+        if (this.overlayVisible || this.overlayVisibility > 0.001F) {
+            PhiOverlayMotion.draw(nvg, this.overlay, this.overlayVisibility,
                     mouseX, mouseY, partialTicks, this.uiScale);
         }
     }
@@ -301,6 +279,7 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
         this.confirmOverlay.show(PhiI18n.get("music.playlist.delete.title"),
                 PhiI18n.tr("music.playlist.delete.message", name),
                 PhiI18n.get("music.playlist.delete"), true);
+        this.confirmVisibility = 0.0F;
         this.confirmVisible = true;
     }
 
@@ -387,6 +366,7 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
         if (!playlistName.isEmpty()) {
             this.manager.deletePlaylist(playlistName);
             this.overlayVisible = false;
+            this.overlayVisibility = 0.0F;
             return;
         }
 
@@ -411,8 +391,12 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
             return;
         }
 
+        boolean playlistDeleteCancelled = !this.pendingDeletePlaylist.isEmpty();
         this.pendingDeletePlaylist = "";
         this.pendingDeleteTrackId = "";
+        if (playlistDeleteCancelled && this.overlayVisible) {
+            this.overlayVisibility = 0.0F;
+        }
     }
 
     /**
