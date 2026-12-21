@@ -32,9 +32,6 @@ public final class ModuleBrowserLayout {
     /** Vertical gap between two module rows in design pixels. */
     private static final float ROW_GAP = 10.0F;
 
-    /** Horizontal inset of a row from its column in design pixels. */
-    private static final float ROW_INSET = 6.0F;
-
     /** Width-to-height ratio of the preview shape. */
     private static final float PREVIEW_ASPECT = 16.0F / 9.0F;
 
@@ -54,7 +51,6 @@ public final class ModuleBrowserLayout {
     private float listHeight;
     private float rowHeight;
     private float rowGap;
-    private float rowInset;
 
     private float searchX;
     private float searchY;
@@ -98,7 +94,6 @@ public final class ModuleBrowserLayout {
         this.listWidth = availableWidth * LIST_WIDTH_RATIO;
         this.rowHeight = ROW_HEIGHT * scale;
         this.rowGap = ROW_GAP * scale;
-        this.rowInset = ROW_INSET * scale;
 
         float previewColumnX = contentLeft + this.listWidth + gap;
         float previewColumnWidth = Math.max(0.0F, contentWidth - this.listWidth - gap);
@@ -123,7 +118,7 @@ public final class ModuleBrowserLayout {
         this.powerButtonY = contentBottom - pageButtonInset
                 - this.powerButtonHeight;
 
-        float rowWidth = Math.max(0.0F, this.listWidth - this.rowInset * 2.0F);
+        float rowWidth = this.listWidth;
         this.searchX = this.header.searchX();
         this.searchY = this.header.searchY();
         this.searchWidth = this.header.searchWidth();
@@ -133,7 +128,7 @@ public final class ModuleBrowserLayout {
         this.filterY = this.header.y() + this.header.height()
                 + PhiCategoryHeader.CONTROL_ROW_GAP * scale;
         float filterTopLeftX = contentLeft
-                - PhiSkew.SLOPE * (this.filterY - contentTop) + this.rowInset;
+                - PhiSkew.SLOPE * (this.filterY - contentTop);
         this.filterX = filterTopLeftX - PhiSkew.offset(this.filterHeight);
         this.filterWidth = rowWidth;
 
@@ -182,9 +177,9 @@ public final class ModuleBrowserLayout {
         return this.rowGap;
     }
 
-    /** @return the horizontal inset of a row from the dial column. */
+    /** @return the horizontal inset of a row from the dial column (zero for edge alignment). */
     public float rowInset() {
-        return this.rowInset;
+        return 0.0F;
     }
 
     /** @return the left x of the search field's bounding box. */

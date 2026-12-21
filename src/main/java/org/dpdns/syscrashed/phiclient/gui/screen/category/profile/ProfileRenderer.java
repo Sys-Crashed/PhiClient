@@ -196,13 +196,13 @@ public final class ProfileRenderer {
                                        float top, float height, String title, String message,
                                        boolean danger) {
         float scale = layout.uiScale();
-        float left = layout.contentLeftAt(top + height);
+        float bottomLeft = layout.contentLeftAt(top + height);
         float width = layout.usableWidth();
-        nvg.drawSkewRect(left - PhiSkew.offset(height), top, width, height,
+        nvg.drawSkewRect(bottomLeft, top, width, height,
                 layout.rowRadius(), PhiTheme.level3());
         float padding = 16.0F * scale;
-        float contentLeft = PhiSkew.contentLeft(left - PhiSkew.offset(height), height, padding);
-        float contentRight = PhiSkew.contentRight(left - PhiSkew.offset(height), width, padding);
+        float contentLeft = PhiSkew.contentLeft(bottomLeft, height, padding);
+        float contentRight = PhiSkew.contentRight(bottomLeft, width, padding);
         float widthText = Math.max(0.0F, contentRight - contentLeft);
         float titleSize = 15.0F * scale;
         float bodySize = 12.0F * scale;
