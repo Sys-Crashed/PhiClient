@@ -1,7 +1,9 @@
 package org.dpdns.syscrashed.phiclient.gui.screen.category.profile;
 
 import org.dpdns.syscrashed.phiclient.gui.component.PhiIconButton;
+import org.dpdns.syscrashed.phiclient.gui.component.PhiSearchField;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
+import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
@@ -234,11 +236,13 @@ public final class ProfileRenderer {
     public static void drawStaticField(NanoVGManager nvg, ProfileLayout layout,
                                        float x, float y, float width, float height,
                                        String text, String placeholder) {
-        nvg.drawSkewRect(x, y, width, height, height * 0.34F, PhiTheme.level3());
-        float padding = height * 0.28F;
+        float scale = layout.uiScale();
+        float radius = PhiMetrics.NAV_ITEM_RADIUS * scale;
+        nvg.drawSkewRect(x, y, width, height, radius, PhiTheme.level3());
+        float fontSize = PhiMetrics.FONT_BODY * scale;
+        float padding = PhiSearchField.textPadding(fontSize);
         float contentLeft = PhiSkew.contentLeft(x, height, padding);
         float contentRight = PhiSkew.contentRight(x, width, padding);
-        float fontSize = Math.min(13.0F * layout.uiScale(), height * 0.46F);
         boolean empty = text == null || text.isEmpty();
         String display = empty ? placeholder : text;
         FittedText.draw(nvg, display, contentLeft, y + (height - fontSize) * 0.5F,

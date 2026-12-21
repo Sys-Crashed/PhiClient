@@ -118,6 +118,14 @@ public class PhiSearchField extends PhiComponent {
     }
 
     /**
+     * @param fontSize the body font size of the field.
+     * @return the horizontal text inset shared by live fields and their transition snapshots.
+     */
+    public static float textPadding(float fontSize) {
+        return Math.max(0.0F, fontSize) * 0.9F;
+    }
+
+    /**
      * @param listener the change callback.
      */
     public void setChangeListener(ChangeListener listener) {
@@ -274,7 +282,7 @@ public class PhiSearchField extends PhiComponent {
         nvg.drawSkewRect(this.x, this.y, this.width, this.height, radius, background);
 
         float bodySize = PhiMetrics.FONT_BODY * this.uiScale;
-        float padding = bodySize * 0.9F;
+        float padding = textPadding(bodySize);
         SkewedRect content = new SkewedRect(this.x, this.y, this.width, this.height, padding);
         float contentLeft = content.contentLeft();
         float contentRight = content.contentRight();
