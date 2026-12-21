@@ -16,7 +16,7 @@ PhiClient 是一个基于 **Minecraft 1.8.9** 的自定义客户端：替换原�
 ## 主要功能
 
 - **自定义标题界面**：启动画面与主菜单完全替换，支持单人 / 多人 / 选项，背景图可切换、可导入，文件夹内图片实时生效。
-- **离线账号**：标题界面可添加、切换离线账号（仅离线，不进行正版验证）。
+- **标题界面账号**：支持离线账号与 Microsoft 设备代码正版登录。Microsoft refresh token 保存到 Windows Credential Manager，启动时恢复会话；验证完成前阻止进入游戏，Minecraft Services 访问需等待 Mojang AppID allowlist 审批。
 - **游戏内 Hub**：游戏中按 `Right-Shift` 打开，包含 Home / Modules / Music / Settings / Profile 五个分页；导航栏底部另有独立 HUD Editor 入口。
   - **Home**：玩家卡片、可切换的 Tip、ChangeLog、复制服务器 IP / 坐标、明暗主题切换、GitHub 入口。
   - **Modules**：浏览、搜索与分类筛选 FPS、CPS、Fullbright、KeyStroke，查看预览并持久化模块开关与独立设置。

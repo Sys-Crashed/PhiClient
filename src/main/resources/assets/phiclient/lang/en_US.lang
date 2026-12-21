@@ -170,6 +170,7 @@ changelog.type.removed=Removed
 changelog.entry.1=Added named Profiles that capture appearance, language, module settings and HUD placement
 changelog.entry.2=Added validated .phiprofile export and import with semantic diff previews
 changelog.entry.3=Added transactional Profile apply with Active/Modified status and rollback on failure
+changelog.entry.4=Added Microsoft device-code sign-in with Credential Manager restore and title-screen verification gating
 
 # Tips (exactly 8 entries)
 tips.1=Support the development - the donation link is coming soon.
