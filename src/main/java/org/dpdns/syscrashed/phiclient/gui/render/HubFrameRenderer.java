@@ -101,34 +101,41 @@ public final class HubFrameRenderer {
      * @param mouseY       the pointer y.
      * @param partialTicks the render interpolation factor.
      * @param intro        the progress of the open animation.
+     * @param screenWidth  the scaled screen width.
+     * @param screenHeight the scaled screen height.
      * @param secondary    true for the second dialog on top of the overlay.
      */
     public void drawOverlayFrame(NanoVGManager nvg, PhiCategory category, int mouseX, int mouseY,
-                                 float partialTicks, float intro, boolean secondary) {
+                                 float partialTicks, float intro, int screenWidth,
+                                 int screenHeight, boolean secondary) {
+        if (!secondary) {
+            drawModalScrim(nvg, category.getModalProgress(), screenWidth, screenHeight);
+        }
         applyHubScale(nvg, intro);
         if (secondary) {
             category.drawSecondaryOverlay(nvg, mouseX, mouseY, partialTicks);
         } else {
-            drawModalScrim(nvg, category.getModalProgress());
             category.drawOverlayLayer(nvg, mouseX, mouseY, partialTicks);
         }
         nvg.restore();
     }
 
     /**
-     * Draws the dim mask inside the Hub window behind the primary modal layer.
+     * Draws a uniform full-screen dim mask behind the primary modal layer. A full-screen mask avoids
+     * introducing a visible edge along the Hub window while preserving dialog contrast.
      *
-     * @param nvg      NanoVG drawing context.
-     * @param progress eased modal entrance progress.
+     * @param nvg          NanoVG drawing context.
+     * @param progress     eased modal entrance progress.
+     * @param screenWidth  the scaled screen width.
+     * @param screenHeight the scaled screen height.
      */
-    private void drawModalScrim(NanoVGManager nvg, float progress) {
+    private void drawModalScrim(NanoVGManager nvg, float progress, int screenWidth,
+                                int screenHeight) {
         float alpha = Math.max(0.0F, Math.min(1.0F, progress));
         if (alpha <= 0.001F) {
             return;
         }
-        float radius = PhiMetrics.CORNER_RADIUS * this.layout.getUiScale();
-        nvg.drawSkewRect(this.layout.getHubX(), this.layout.getHubY(),
-                this.layout.getHubWidth(), this.layout.getHubHeight(), radius,
+        nvg.drawRect(0.0F, 0.0F, screenWidth, screenHeight,
                 PhiTheme.withAlpha(MODAL_SCRIM, alpha));
     }
 

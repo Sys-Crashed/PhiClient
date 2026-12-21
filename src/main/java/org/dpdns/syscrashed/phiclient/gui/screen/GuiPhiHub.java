@@ -283,7 +283,8 @@ public class GuiPhiHub extends GuiScreen {
                 @Override
                 public void run() {
                     GuiPhiHub.this.frameRenderer.drawOverlayFrame(nvg, GuiPhiHub.this.currentCategory,
-                            mouseXFinal, mouseYFinal, partialTicks, intro, false);
+                            mouseXFinal, mouseYFinal, partialTicks, intro, GuiPhiHub.this.width,
+                            GuiPhiHub.this.height, false);
                 }
             }, true);
 
@@ -297,7 +298,8 @@ public class GuiPhiHub extends GuiScreen {
                     @Override
                     public void run() {
                         GuiPhiHub.this.frameRenderer.drawOverlayFrame(nvg, GuiPhiHub.this.currentCategory,
-                                mouseXFinal, mouseYFinal, partialTicks, intro, true);
+                                mouseXFinal, mouseYFinal, partialTicks, intro,
+                                GuiPhiHub.this.width, GuiPhiHub.this.height, true);
                     }
                 }, true);
             }

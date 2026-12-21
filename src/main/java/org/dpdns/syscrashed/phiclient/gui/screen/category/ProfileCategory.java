@@ -1034,6 +1034,7 @@ public class ProfileCategory extends PhiCategory {
                 PhiI18n.get("profile.action.cancel"),
                 true);
         this.dialogAction = DialogAction.CONFIRM_DELETE;
+        this.dialogVisibility = 0.0F;
         this.dialogVisible = true;
     }
 
@@ -1076,6 +1077,7 @@ public class ProfileCategory extends PhiCategory {
         this.dialogOverlay.showNotice(PhiI18n.get(titleKey), message,
                 PhiI18n.get("profile.action.ok"));
         this.dialogAction = DialogAction.NOTICE;
+        this.dialogVisibility = 0.0F;
         this.dialogVisible = true;
     }
 
