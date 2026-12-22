@@ -8,14 +8,24 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
  * (package {@code org.dpdns.syscrashed.phiclient.gui.util}).
  *
  * <p>Ordinary modals scale from 94 to 100 percent, rise by 38 design pixels and fade with
- * ease-out cubic timing. When one modal replaces another, the outgoing modal travels left while
- * the incoming modal travels from the right toward its rest position at the same time, both with
- * ease-out cubic timing.</p>
+ * ease-out cubic timing. Replacement pairs use a layered card handoff: the outgoing modal shrinks
+ * slightly while drifting left and down, and the incoming modal rises from the lower right from
+ * the shared 94 percent entrance scale. Their travel uses a smooth symmetric curve while their
+ * complementary opacity uses ease-out cubic timing.</p>
  */
 public final class PhiOverlayMotion {
 
     /** Horizontal travel of a modal replacement transition in design pixels. */
-    private static final float REPLACEMENT_SHIFT = 32.0F;
+    private static final float REPLACEMENT_SHIFT = 38.0F;
+
+    /** Vertical entrance travel of a replacement modal in design pixels. */
+    private static final float REPLACEMENT_ENTRANCE_RISE = 18.0F;
+
+    /** Vertical exit drift of the outgoing replacement modal in design pixels. */
+    private static final float REPLACEMENT_EXIT_DROP = 6.0F;
+
+    /** Scale reduction of the outgoing replacement modal. */
+    private static final float REPLACEMENT_EXIT_SHRINK = 0.04F;
 
     private PhiOverlayMotion() {
     }
@@ -36,26 +46,15 @@ public final class PhiOverlayMotion {
         float value = Math.max(0.0F, Math.min(1.0F, visibility));
         float eased = EntranceAnimation.easeOutCubic(value);
         float scale = EntranceAnimation.scale(eased);
-        float centerX = overlay.getX() + overlay.getWidth() * 0.5F;
-        float centerY = overlay.getY() + overlay.getHeight() * 0.5F;
         float shift = EntranceAnimation.rise(eased) * uiScale;
-
-        nvg.save();
-        nvg.translate(centerX, centerY);
-        nvg.scale(scale, scale);
-        nvg.translate(-centerX, -centerY);
-        nvg.translate(0.0F, shift);
-        nvg.setGlobalAlpha(eased);
-
         boolean settled = value >= 1.0F;
-        overlay.draw(nvg, settled ? mouseX : -1, settled ? mouseY : -1, partialTicks);
-        nvg.restore();
-        nvg.resetGlobalAlpha();
+        drawTransformed(nvg, overlay, 0.0F, shift, scale, eased,
+                settled ? mouseX : -1, settled ? mouseY : -1, partialTicks);
     }
 
     /**
-     * Draws the outgoing modal during a modal-to-modal replacement: OutCubic to the left with
-     * opacity falling to zero.
+     * Draws the outgoing modal during a modal-to-modal replacement: smoothstep travel left and
+     * slightly down with a small scale reduction, plus an ease-out cubic fade to zero.
      *
      * @param nvg          NanoVG drawing context.
      * @param overlay      outgoing overlay component.
@@ -66,14 +65,18 @@ public final class PhiOverlayMotion {
     public static void drawReplacementExit(NanoVGManager nvg, PhiComponent overlay,
                                            float visibility, float partialTicks, float uiScale) {
         float value = Math.max(0.0F, Math.min(1.0F, visibility));
-        float gone = EntranceAnimation.easeOutCubic(1.0F - value);
-        drawShifted(nvg, overlay, -REPLACEMENT_SHIFT * uiScale * gone, 1.0F - gone,
+        float progress = 1.0F - value;
+        float motion = smoothStep(progress);
+        float fade = EntranceAnimation.easeOutCubic(progress);
+        float scale = 1.0F - REPLACEMENT_EXIT_SHRINK * motion;
+        drawTransformed(nvg, overlay, -REPLACEMENT_SHIFT * uiScale * motion,
+                REPLACEMENT_EXIT_DROP * uiScale * motion, scale, 1.0F - fade,
                 -1, -1, partialTicks);
     }
 
     /**
-     * Draws the incoming replacement modal: OutCubic from the right back to its rest position with
-     * opacity rising to one.
+     * Draws the incoming replacement modal: smoothstep travel from the lower right to its rest
+     * position, the shared 94-to-100 percent scale and an ease-out cubic fade to one.
      *
      * @param nvg          NanoVG drawing context.
      * @param overlay      incoming overlay component.
@@ -87,19 +90,34 @@ public final class PhiOverlayMotion {
                                                float visibility, int mouseX, int mouseY,
                                                float partialTicks, float uiScale) {
         float value = Math.max(0.0F, Math.min(1.0F, visibility));
+        float motion = smoothStep(value);
         float shown = EntranceAnimation.easeOutCubic(value);
         boolean settled = value >= 1.0F;
-        drawShifted(nvg, overlay, REPLACEMENT_SHIFT * uiScale * (1.0F - shown), shown,
+        drawTransformed(nvg, overlay,
+                REPLACEMENT_SHIFT * uiScale * (1.0F - motion),
+                REPLACEMENT_ENTRANCE_RISE * uiScale * (1.0F - motion),
+                EntranceAnimation.scale(motion), shown,
                 settled ? mouseX : -1, settled ? mouseY : -1, partialTicks);
     }
 
-    private static void drawShifted(NanoVGManager nvg, PhiComponent overlay, float offsetX,
-                                    float alpha, int mouseX, int mouseY, float partialTicks) {
+    private static void drawTransformed(NanoVGManager nvg, PhiComponent overlay, float offsetX,
+                                        float offsetY, float scale, float alpha, int mouseX,
+                                        int mouseY, float partialTicks) {
+        float centerX = overlay.getX() + overlay.getWidth() * 0.5F;
+        float centerY = overlay.getY() + overlay.getHeight() * 0.5F;
         nvg.save();
-        nvg.translate(offsetX, 0.0F);
+        nvg.translate(centerX, centerY);
+        nvg.scale(scale, scale);
+        nvg.translate(-centerX, -centerY);
+        nvg.translate(offsetX, offsetY);
         nvg.setGlobalAlpha(alpha);
         overlay.draw(nvg, mouseX, mouseY, partialTicks);
         nvg.restore();
         nvg.resetGlobalAlpha();
+    }
+
+    private static float smoothStep(float value) {
+        float clamped = Math.max(0.0F, Math.min(1.0F, value));
+        return clamped * clamped * (3.0F - 2.0F * clamped);
     }
 }

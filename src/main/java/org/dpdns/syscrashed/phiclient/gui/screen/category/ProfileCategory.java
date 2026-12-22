@@ -110,6 +110,7 @@ public class ProfileCategory extends PhiCategory {
 
     private static final int TRANSITION_MS = 338;
     private static final float DIALOG_ANIMATION_MS = 260.0F;
+    private static final float DIALOG_REPLACEMENT_MS = 300.0F;
 
     private final PhiProfileManager manager;
     private final ProfileLayout geometry = new ProfileLayout();
@@ -1413,9 +1414,11 @@ public class ProfileCategory extends PhiCategory {
         this.lastFrame = now;
         this.listScroll.update(delta);
         this.diffScroll.update(delta);
+        float dialogDuration = this.dialogReplacement
+                ? DIALOG_REPLACEMENT_MS : DIALOG_ANIMATION_MS;
         this.dialogVisibility = this.dialogVisible
-                ? Math.min(1.0F, this.dialogVisibility + delta / DIALOG_ANIMATION_MS)
-                : Math.max(0.0F, this.dialogVisibility - delta / DIALOG_ANIMATION_MS);
+                ? Math.min(1.0F, this.dialogVisibility + delta / dialogDuration)
+                : Math.max(0.0F, this.dialogVisibility - delta / dialogDuration);
         if (this.dialogReplacement && this.dialogVisible && this.dialogVisibility >= 1.0F) {
             this.dialogVisibility = 1.0F;
             this.dialogReplacement = false;
