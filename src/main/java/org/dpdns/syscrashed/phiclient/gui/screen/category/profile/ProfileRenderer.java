@@ -11,6 +11,7 @@ import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileDiff;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileDocument;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileManager;
+import org.lwjgl.nanovg.NanoVG;
 
 /**
  * Draws the shared header, cards, rows and semantic diff entries of the Profile category (package
@@ -160,10 +161,36 @@ public final class ProfileRenderer {
         float contentLeft = PhiSkew.contentLeft(rowX, rowHeight, padding);
         float contentRight = PhiSkew.contentRight(rowX, rowWidth, padding);
         float fontSize = 12.5F * scale;
-        String text = formatDiffEntry(entry);
-        FittedText.draw(nvg, text, contentLeft, rowY + (rowHeight - fontSize) * 0.5F,
-                Math.max(0.0F, contentRight - contentLeft), PhiTheme.textPrimary(),
-                fontSize, Fonts.REGULAR);
+        String label = PhiI18n.get(entry.getLabelKey());
+        if (entry.getChangeKey() != null) {
+            label = PhiI18n.tr(entry.getChangeKey(), label);
+        }
+        String leftText = PhiI18n.tr("profile.diff.change", label,
+                formatValue(entry.getKind(), entry.getBefore()));
+        String rightText = formatValue(entry.getKind(), entry.getAfter());
+        float contentWidth = Math.max(0.0F, contentRight - contentLeft);
+        float arrowSize = Math.min(fontSize, rowHeight * 0.40F);
+        float arrowGap = 6.0F * scale;
+        float textLimit = Math.max(0.0F, contentWidth - arrowSize - arrowGap * 2.0F);
+        float rightNatural = nvg.textWidth(rightText, fontSize, Fonts.REGULAR);
+        float rightReserve = Math.min(rightNatural, textLimit * 0.45F);
+        String leftFitted = nvg.limitText(leftText, fontSize, Fonts.REGULAR,
+                Math.max(0.0F, textLimit - rightReserve));
+        float leftWidth = nvg.textWidth(leftFitted, fontSize, Fonts.REGULAR);
+        String rightFitted = nvg.limitText(rightText, fontSize, Fonts.REGULAR,
+                Math.max(0.0F, textLimit - leftWidth));
+        float textY = rowY + (rowHeight - fontSize) * 0.5F;
+        float centerY = rowY + rowHeight * 0.5F;
+        int color = PhiTheme.textPrimary();
+
+        nvg.drawTextAligned(leftFitted, contentLeft, textY,
+                NanoVG.NVG_ALIGN_LEFT | NanoVG.NVG_ALIGN_TOP,
+                color, fontSize, Fonts.REGULAR);
+        float arrowCenterX = contentLeft + leftWidth + arrowGap + arrowSize * 0.5F;
+        PhiIcons.ARROW_RIGHT.draw(nvg, arrowCenterX, centerY, arrowSize, color);
+        nvg.drawTextAligned(rightFitted, arrowCenterX + arrowSize * 0.5F + arrowGap, textY,
+                NanoVG.NVG_ALIGN_LEFT | NanoVG.NVG_ALIGN_TOP,
+                color, fontSize, Fonts.REGULAR);
     }
 
     /**
@@ -252,20 +279,6 @@ public final class ProfileRenderer {
                     widthText, danger ? PhiTheme.danger() : PhiTheme.textSecondary(),
                     bodySize, Fonts.REGULAR);
         }
-    }
-
-    /**
-     * @param entry semantic diff entry.
-     * @return localized single-line description of the change.
-     */
-    public static String formatDiffEntry(PhiProfileDiff.Entry entry) {
-        String label = PhiI18n.get(entry.getLabelKey());
-        if (entry.getChangeKey() != null) {
-            label = PhiI18n.tr(entry.getChangeKey(), label);
-        }
-        String before = formatValue(entry.getKind(), entry.getBefore());
-        String after = formatValue(entry.getKind(), entry.getAfter());
-        return PhiI18n.tr("profile.diff.change", label, before, after);
     }
 
     /**

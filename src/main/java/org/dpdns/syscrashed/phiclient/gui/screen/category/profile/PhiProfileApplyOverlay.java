@@ -62,6 +62,7 @@ public final class PhiProfileApplyOverlay extends PhiComponent {
     private float contentRight;
     private float listTop;
     private float listHeight;
+    private float listClipX;
     private float listHitX;
     private float diffRowHeight;
     private float diffRowGap;
@@ -196,15 +197,14 @@ public final class PhiProfileApplyOverlay extends PhiComponent {
             return;
         }
 
-        float clipX = this.x + PhiSkew.offset(this.height);
-        NvgScope.pushSkewed(nvg, clipX, this.listTop);
+        NvgScope.pushSkewed(nvg, this.listClipX, this.listTop);
         nvg.intersectScissor(0.0F, 0.0F, this.width, this.listHeight);
-        NvgScope.popSkewed(nvg, clipX, this.listTop);
+        NvgScope.popSkewed(nvg, this.listClipX, this.listTop);
 
+        float padding = PADDING * scale;
         float rowPadding = ROW_PADDING * scale;
-        float rowX = this.contentLeft - PhiSkew.offset(this.diffRowHeight) - rowPadding;
-        float rowWidth = Math.max(0.0F,
-                this.contentRight - this.contentLeft) + rowPadding * 2.0F;
+        float rowMargin = padding - rowPadding;
+        float rowWidth = Math.max(0.0F, this.width - rowMargin * 2.0F);
         float stride = this.diffRowHeight + this.diffRowGap;
         float offset = this.scroll.getOffset();
         for (int index = 0; index < entries.size(); index++) {
@@ -213,10 +213,17 @@ public final class PhiProfileApplyOverlay extends PhiComponent {
                     || rowY > this.listTop + this.listHeight) {
                 continue;
             }
+            float rowX = this.diffRowX(rowY);
             ProfileRenderer.drawDiffRow(nvg, scale, entries.get(index), rowX, rowY,
                     rowWidth, this.diffRowHeight, this.diffRowRadius);
         }
         NvgScope.pop(nvg);
+    }
+
+    private float diffRowX(float rowY) {
+        float rowMargin = (PADDING - ROW_PADDING) * this.uiScale;
+        return PhiSkew.leftEdgeAt(this.x, this.y, this.height, rowY)
+                + rowMargin - PhiSkew.offset(this.diffRowHeight);
     }
 
     private void layout(NanoVGManager nvg) {
@@ -244,7 +251,8 @@ public final class PhiProfileApplyOverlay extends PhiComponent {
         this.diffRowHeight = 38.0F * scale;
         this.diffRowGap = 5.0F * scale;
         this.diffRowRadius = PhiMetrics.NAV_ITEM_RADIUS * scale;
-        this.listHitX = this.x + PhiSkew.offset(this.height) - PhiSkew.offset(this.listHeight);
+        this.listClipX = PhiSkew.leftEdgeAt(this.x, this.y, this.height, this.listTop);
+        this.listHitX = this.listClipX - PhiSkew.offset(this.listHeight);
 
         float stride = this.diffRowHeight + this.diffRowGap;
         List<PhiProfileDiff.Entry> entries = this.plan.getDiff().getEntries();

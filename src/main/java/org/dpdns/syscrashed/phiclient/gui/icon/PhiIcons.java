@@ -70,6 +70,12 @@ public enum PhiIcons implements PhiIcon {
     /** Next track - Soar {@code Icon.FORWARD}, used as the next transport control by SoarClient. */
     NEXT("icon-next.svg"),
 
+    /**
+     * Right arrow - Material Symbols Rounded {@code ARROW_FORWARD}, used between semantic diff
+     * values in the Profile apply dialog.
+     */
+    ARROW_RIGHT("icon-arrow-right.svg"),
+
     /** Theme / contrast - Soar {@code Icon.MOON}. */
     CONTRAST("icon-contrast.svg"),
 
