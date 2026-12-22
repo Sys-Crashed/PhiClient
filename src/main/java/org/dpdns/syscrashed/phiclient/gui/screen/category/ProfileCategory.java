@@ -120,6 +120,7 @@ public class ProfileCategory extends PhiCategory {
     private final PhiIconButton backButton =
             new PhiIconButton(0.0F, 0.0F, 0.0F, 0.0F, 1.0F, PhiIcons.BACK);
     private final PhiConfirmOverlay dialogOverlay;
+    private final PhiConfirmOverlay outgoingDialogOverlay;
     private final PhiProfileCreateOverlay createOverlay = new PhiProfileCreateOverlay();
 
     private final ProfileButton createButton;
@@ -157,10 +158,8 @@ public class ProfileCategory extends PhiCategory {
     private boolean dialogVisible;
     private float dialogVisibility;
     private boolean createDialogActive;
-    private String pendingDialogTitle;
-    private String pendingDialogMessage;
-    private boolean dialogReplacementExit;
-    private boolean dialogReplacementEntrance;
+    private boolean dialogReplacement;
+    private boolean replacementFromCreate;
     private long lastFrame = System.currentTimeMillis();
     private long lastStatusRefresh;
 
@@ -171,6 +170,8 @@ public class ProfileCategory extends PhiCategory {
         super("Profile", PhiIcons.FOLDER);
         this.manager = PhiClient.getInstance().getService(PhiProfileManager.class);
         this.dialogOverlay = new PhiConfirmOverlay(0.0F, 0.0F, 0.0F, 0.0F, 1.0F);
+        this.outgoingDialogOverlay =
+                new PhiConfirmOverlay(0.0F, 0.0F, 0.0F, 0.0F, 1.0F);
 
         this.nameField.setShowIcon(false);
         this.descriptionField.setShowIcon(false);
@@ -330,13 +331,13 @@ public class ProfileCategory extends PhiCategory {
     @Override
     public boolean hasModalOverlay() {
         return this.dialogVisible || this.dialogVisibility > 0.001F
-                || this.pendingDialogTitle != null || this.dialogReplacementExit
-                || this.dialogReplacementEntrance;
+                || this.dialogReplacement;
     }
 
     @Override
     public float getModalProgress() {
-        return EntranceAnimation.easeOutCubic(this.dialogVisibility);
+        return this.dialogReplacement ? 1.0F
+                : EntranceAnimation.easeOutCubic(this.dialogVisibility);
     }
 
     @Override
@@ -345,19 +346,22 @@ public class ProfileCategory extends PhiCategory {
         if (!this.dialogVisible && this.dialogVisibility <= 0.001F) {
             return;
         }
-        if (this.dialogReplacementExit) {
-            PhiOverlayMotion.drawReplacementExit(nvg, this.createDialogActive
-                            ? this.createOverlay : this.dialogOverlay, this.dialogVisibility,
-                    partialTicks, this.geometry.uiScale());
-        } else if (this.dialogReplacementEntrance) {
-            PhiOverlayMotion.drawReplacementEntrance(nvg, this.createDialogActive
-                            ? this.createOverlay : this.dialogOverlay, this.dialogVisibility,
+        if (this.dialogReplacement) {
+            float progress = Math.max(0.0F, Math.min(1.0F, this.dialogVisibility));
+            float outgoingVisibility = 1.0F - progress;
+            if (outgoingVisibility > 0.001F) {
+                PhiOverlayMotion.drawReplacementExit(nvg,
+                        this.replacementFromCreate
+                                ? this.createOverlay : this.outgoingDialogOverlay,
+                        outgoingVisibility, partialTicks, this.geometry.uiScale());
+            }
+            PhiOverlayMotion.drawReplacementEntrance(nvg, this.dialogOverlay, progress,
                     mouseX, mouseY, partialTicks, this.geometry.uiScale());
-        } else {
-            PhiOverlayMotion.draw(nvg, this.createDialogActive
-                            ? this.createOverlay : this.dialogOverlay, this.dialogVisibility,
-                    mouseX, mouseY, partialTicks, this.geometry.uiScale());
+            return;
         }
+        PhiOverlayMotion.draw(nvg, this.createDialogActive
+                        ? this.createOverlay : this.dialogOverlay, this.dialogVisibility,
+                mouseX, mouseY, partialTicks, this.geometry.uiScale());
     }
 
     private void drawPage(NanoVGManager nvg, ViewSnapshot state, boolean live,
@@ -953,8 +957,8 @@ public class ProfileCategory extends PhiCategory {
         this.dialogAction = DialogAction.NONE;
         this.dialogVisibility = 0.0F;
         this.dialogVisible = true;
-        this.dialogReplacementExit = false;
-        this.dialogReplacementEntrance = false;
+        this.dialogReplacement = false;
+        this.replacementFromCreate = false;
         this.configurePageControls();
     }
 
@@ -1073,8 +1077,8 @@ public class ProfileCategory extends PhiCategory {
         this.createDialogActive = false;
         this.dialogVisibility = 0.0F;
         this.dialogVisible = true;
-        this.dialogReplacementExit = false;
-        this.dialogReplacementEntrance = false;
+        this.dialogReplacement = false;
+        this.replacementFromCreate = false;
     }
 
     private void confirmApply() {
@@ -1115,24 +1119,30 @@ public class ProfileCategory extends PhiCategory {
                 : args != null && args.length > 0
                 ? PhiI18n.tr(messageKey, args) : PhiI18n.get(messageKey);
         if (this.dialogVisible || this.dialogVisibility > 0.001F) {
-            this.pendingDialogTitle = title;
-            this.pendingDialogMessage = message;
-            this.dialogVisible = false;
-            this.dialogReplacementExit = true;
-            this.dialogReplacementEntrance = false;
+            boolean fromCreate = this.createDialogActive;
+            if (!fromCreate) {
+                this.outgoingDialogOverlay.copyContentFrom(this.dialogOverlay);
+            }
+            this.dialogOverlay.showNotice(title, message, PhiI18n.get("profile.action.ok"));
+            this.dialogAction = DialogAction.NOTICE;
+            this.createDialogActive = false;
+            this.dialogVisibility = 0.0F;
+            this.dialogVisible = true;
+            this.dialogReplacement = true;
+            this.replacementFromCreate = fromCreate;
             return;
         }
-        openDialogNotice(title, message, false);
+        openDialogNotice(title, message);
     }
 
-    private void openDialogNotice(String title, String message, boolean replacementEntrance) {
+    private void openDialogNotice(String title, String message) {
         this.dialogOverlay.showNotice(title, message, PhiI18n.get("profile.action.ok"));
         this.dialogAction = DialogAction.NOTICE;
         this.createDialogActive = false;
         this.dialogVisibility = 0.0F;
         this.dialogVisible = true;
-        this.dialogReplacementExit = false;
-        this.dialogReplacementEntrance = replacementEntrance;
+        this.dialogReplacement = false;
+        this.replacementFromCreate = false;
     }
 
     private void confirmDialog() {
@@ -1163,10 +1173,8 @@ public class ProfileCategory extends PhiCategory {
     private void closeDialog() {
         this.dialogVisible = false;
         this.dialogAction = DialogAction.NONE;
-        this.pendingDialogTitle = null;
-        this.pendingDialogMessage = null;
-        this.dialogReplacementExit = false;
-        this.dialogReplacementEntrance = false;
+        this.dialogReplacement = false;
+        this.replacementFromCreate = false;
         this.deleteProfileId = null;
     }
 
@@ -1175,10 +1183,8 @@ public class ProfileCategory extends PhiCategory {
         this.dialogVisibility = 0.0F;
         this.dialogAction = DialogAction.NONE;
         this.createDialogActive = false;
-        this.pendingDialogTitle = null;
-        this.pendingDialogMessage = null;
-        this.dialogReplacementExit = false;
-        this.dialogReplacementEntrance = false;
+        this.dialogReplacement = false;
+        this.replacementFromCreate = false;
         this.deleteProfileId = null;
     }
 
@@ -1262,6 +1268,8 @@ public class ProfileCategory extends PhiCategory {
         float buttonHeight = 28.0F * scale;
         float gap = 8.0F * scale;
         this.dialogOverlay.configure(this.geometry.dialogX(), this.geometry.dialogY(),
+                this.geometry.dialogWidth(), this.geometry.dialogHeight(), scale);
+        this.outgoingDialogOverlay.configure(this.geometry.dialogX(), this.geometry.dialogY(),
                 this.geometry.dialogWidth(), this.geometry.dialogHeight(), scale);
         this.createOverlay.configure(this.geometry.createDialogX(),
                 this.geometry.createDialogY(), this.geometry.createDialogWidth(),
@@ -1408,20 +1416,15 @@ public class ProfileCategory extends PhiCategory {
         this.dialogVisibility = this.dialogVisible
                 ? Math.min(1.0F, this.dialogVisibility + delta / DIALOG_ANIMATION_MS)
                 : Math.max(0.0F, this.dialogVisibility - delta / DIALOG_ANIMATION_MS);
-        if (!this.dialogVisible && this.dialogVisibility <= 0.001F
-                && this.pendingDialogTitle != null) {
-            String title = this.pendingDialogTitle;
-            String message = this.pendingDialogMessage;
-            this.pendingDialogTitle = null;
-            this.pendingDialogMessage = null;
-            openDialogNotice(title, message, true);
-        } else if (!this.dialogVisible && this.dialogVisibility <= 0.001F) {
+        if (this.dialogReplacement && this.dialogVisible && this.dialogVisibility >= 1.0F) {
+            this.dialogVisibility = 1.0F;
+            this.dialogReplacement = false;
+            this.replacementFromCreate = false;
+        }
+        if (!this.dialogVisible && this.dialogVisibility <= 0.001F) {
             this.createDialogActive = false;
-            this.dialogReplacementExit = false;
-            this.dialogReplacementEntrance = false;
-        } else if (this.dialogVisible && this.dialogReplacementEntrance
-                && this.dialogVisibility >= 1.0F) {
-            this.dialogReplacementEntrance = false;
+            this.dialogReplacement = false;
+            this.replacementFromCreate = false;
         }
     }
 

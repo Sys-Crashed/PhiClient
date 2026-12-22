@@ -122,6 +122,24 @@ public class PhiConfirmOverlay extends PhiComponent {
     }
 
     /**
+     * Copies the visible content and action state from another confirmation overlay. This lets the
+     * outgoing dialog keep its content while a replacement dialog enters at the same time.
+     *
+     * @param source the overlay whose content should be copied.
+     */
+    public void copyContentFrom(PhiConfirmOverlay source) {
+        if (source == null || source == this) {
+            return;
+        }
+        this.title = source.title;
+        this.message = source.message;
+        this.confirmLabel = source.confirmLabel;
+        this.cancelLabel = source.cancelLabel;
+        this.dangerous = source.dangerous;
+        this.singleAction = source.singleAction;
+    }
+
+    /**
      * Fills the panel with a new question.
      *
      * @param title        the headline of the question.

@@ -9,7 +9,8 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
  *
  * <p>Ordinary modals scale from 94 to 100 percent, rise by 38 design pixels and fade with
  * ease-out cubic timing. When one modal replaces another, the outgoing modal travels left and the
- * incoming modal travels right from the same offset, both with ease-out cubic timing.</p>
+ * incoming modal travels right from the same offset at the same time, both with ease-out cubic
+ * timing.</p>
  */
 public final class PhiOverlayMotion {
 
