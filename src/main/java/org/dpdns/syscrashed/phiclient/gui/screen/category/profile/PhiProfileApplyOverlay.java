@@ -41,7 +41,6 @@ public final class PhiProfileApplyOverlay extends PhiComponent {
     private static final float BODY_SIZE = 11.5F;
     private static final float COUNT_SIZE = 11.0F;
     private static final float COUNT_HEIGHT = 16.0F;
-    private static final float ROW_PADDING = 12.0F;
     private static final float BUTTON_HEIGHT = 28.0F;
     private static final float APPLY_WIDTH = 82.0F;
     private static final float CANCEL_WIDTH = 76.0F;
@@ -201,10 +200,7 @@ public final class PhiProfileApplyOverlay extends PhiComponent {
         nvg.intersectScissor(0.0F, 0.0F, this.width, this.listHeight);
         NvgScope.popSkewed(nvg, this.listClipX, this.listTop);
 
-        float padding = PADDING * scale;
-        float rowPadding = ROW_PADDING * scale;
-        float rowMargin = padding - rowPadding;
-        float rowWidth = Math.max(0.0F, this.width - rowMargin * 2.0F);
+        float rowWidth = this.diffRowWidth();
         float stride = this.diffRowHeight + this.diffRowGap;
         float offset = this.scroll.getOffset();
         for (int index = 0; index < entries.size(); index++) {
@@ -221,9 +217,12 @@ public final class PhiProfileApplyOverlay extends PhiComponent {
     }
 
     private float diffRowX(float rowY) {
-        float rowMargin = (PADDING - ROW_PADDING) * this.uiScale;
-        return PhiSkew.leftEdgeAt(this.x, this.y, this.height, rowY)
-                + rowMargin - PhiSkew.offset(this.diffRowHeight);
+        return PhiSkew.leftEdgeAt(this.x, this.y, this.height, rowY + this.diffRowHeight)
+                + PADDING * this.uiScale;
+    }
+
+    private float diffRowWidth() {
+        return Math.max(0.0F, this.width - PADDING * this.uiScale * 2.0F);
     }
 
     private void layout(NanoVGManager nvg) {
