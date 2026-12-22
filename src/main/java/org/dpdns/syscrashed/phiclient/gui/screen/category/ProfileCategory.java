@@ -9,20 +9,17 @@ import java.util.Map;
 import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.component.PhiConfirmOverlay;
 import org.dpdns.syscrashed.phiclient.gui.component.PhiIconButton;
-import org.dpdns.syscrashed.phiclient.gui.component.PhiSearchField;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NvgScope;
-import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
-import org.dpdns.syscrashed.phiclient.gui.screen.category.profile.PhiProfileCreateOverlay;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.profile.PhiProfileApplyOverlay;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.profile.PhiProfileFormOverlay;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.profile.ProfileButton;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.profile.ProfileLayout;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.profile.ProfileRenderer;
-import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.EntranceAnimation;
-import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiOverlayMotion;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiScrollState;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
@@ -44,17 +41,15 @@ import org.lwjgl.input.Keyboard;
  * The Profile category of the PhiHub (package
  * {@code org.dpdns.syscrashed.phiclient.gui.screen.category}).
  *
- * <p>The page hosts the local Profile library, create/rename forms, import validation, semantic
- * diff confirmation, result reports and the modal creation/deletion dialogs. All mutations are
- * delegated to {@link PhiProfileManager}; this class only owns page state and input routing.</p>
+ * <p>The page hosts the local Profile library, import validation and result pages, while create,
+ * rename, semantic-diff apply confirmation, deletion and notices use modal overlays. All mutations
+ * are delegated to {@link PhiProfileManager}; this class only owns page state and input routing.</p>
  */
 public class ProfileCategory extends PhiCategory {
 
     private enum Page {
         LIST,
-        RENAME,
         IMPORTING,
-        CONFIRM_APPLY,
         RESULT
     }
 
@@ -85,11 +80,6 @@ public class ProfileCategory extends PhiCategory {
     private static final class ViewSnapshot {
 
         private Page page;
-        private String renameProfileId;
-        private PhiProfilePlan pendingPlan;
-        private PhiProfileError formError;
-        private String formName;
-        private String formDescription;
         private PhiProfileError resultError;
         private String resultTitleKey;
         private String resultMessageKey;
@@ -97,43 +87,24 @@ public class ProfileCategory extends PhiCategory {
         private boolean resultDanger;
     }
 
-    private static final class FormGeometry {
-
-        private float nameLabelY;
-        private float nameFieldY;
-        private float descriptionLabelY;
-        private float descriptionFieldY;
-        private float errorY;
-        private float errorHeight;
-        private float buttonY;
-    }
-
     private static final int TRANSITION_MS = 338;
     private static final float DIALOG_ANIMATION_MS = 260.0F;
 
     private final PhiProfileManager manager;
     private final ProfileLayout geometry = new ProfileLayout();
-    private final PhiSearchField nameField =
-            new PhiSearchField(0.0F, 0.0F, 0.0F, 0.0F, 1.0F);
-    private final PhiSearchField descriptionField =
-            new PhiSearchField(0.0F, 0.0F, 0.0F, 0.0F, 1.0F);
     private final PhiIconButton backButton =
             new PhiIconButton(0.0F, 0.0F, 0.0F, 0.0F, 1.0F, PhiIcons.BACK);
     private final PhiConfirmOverlay dialogOverlay;
     private final PhiConfirmOverlay outgoingDialogOverlay;
-    private final PhiProfileCreateOverlay createOverlay = new PhiProfileCreateOverlay();
+    private final PhiProfileFormOverlay formOverlay = new PhiProfileFormOverlay();
+    private final PhiProfileApplyOverlay applyOverlay = new PhiProfileApplyOverlay();
 
     private final ProfileButton createButton;
     private final ProfileButton importButton;
-    private final ProfileButton formSaveButton;
-    private final ProfileButton formCancelButton;
-    private final ProfileButton applyConfirmButton;
-    private final ProfileButton applyCancelButton;
     private final ProfileButton resultOkButton;
     private final ProfileButton importCancelButton;
 
     private final PhiScrollState listScroll = new PhiScrollState();
-    private final PhiScrollState diffScroll = new PhiScrollState();
     private final EaseOutCubic transition = new EaseOutCubic(TRANSITION_MS, 1.0D);
     private final List<RowActions> rowActions = new ArrayList<RowActions>();
     private final Map<String, ProfileStatus> statuses =
@@ -147,7 +118,6 @@ public class ProfileCategory extends PhiCategory {
     private String renameProfileId;
     private String deleteProfileId;
     private PhiProfilePlan pendingPlan;
-    private PhiProfileError formError;
     private PhiProfileError resultError;
     private String resultTitleKey;
     private String resultMessageKey;
@@ -157,9 +127,11 @@ public class ProfileCategory extends PhiCategory {
     private DialogAction dialogAction = DialogAction.NONE;
     private boolean dialogVisible;
     private float dialogVisibility;
-    private boolean createDialogActive;
+    private boolean formDialogActive;
+    private boolean applyDialogActive;
     private boolean dialogReplacement;
-    private boolean replacementFromCreate;
+    private boolean replacementFromForm;
+    private boolean replacementFromApply;
     private long lastFrame = System.currentTimeMillis();
     private long lastStatusRefresh;
 
@@ -173,20 +145,6 @@ public class ProfileCategory extends PhiCategory {
         this.outgoingDialogOverlay =
                 new PhiConfirmOverlay(0.0F, 0.0F, 0.0F, 0.0F, 1.0F);
 
-        this.nameField.setShowIcon(false);
-        this.descriptionField.setShowIcon(false);
-        this.nameField.setSubmitListener(new PhiSearchField.SubmitListener() {
-            @Override
-            public void onSubmit(String text) {
-                ProfileCategory.this.saveForm();
-            }
-        });
-        this.descriptionField.setSubmitListener(new PhiSearchField.SubmitListener() {
-            @Override
-            public void onSubmit(String text) {
-                ProfileCategory.this.saveForm();
-            }
-        });
         this.backButton.setAction(new PhiIconButton.Action() {
             @Override
             public void onClicked() {
@@ -204,10 +162,21 @@ public class ProfileCategory extends PhiCategory {
                 ProfileCategory.this.cancelDialog();
             }
         });
-        this.createOverlay.setListener(new PhiProfileCreateOverlay.Listener() {
+        this.formOverlay.setListener(new PhiProfileFormOverlay.Listener() {
             @Override
             public void onSave(String name, String description) {
-                ProfileCategory.this.saveCreate(name, description);
+                ProfileCategory.this.saveProfileForm(name, description);
+            }
+
+            @Override
+            public void onCancel() {
+                ProfileCategory.this.cancelDialog();
+            }
+        });
+        this.applyOverlay.setListener(new PhiProfileApplyOverlay.Listener() {
+            @Override
+            public void onConfirm() {
+                ProfileCategory.this.confirmApply();
             }
 
             @Override
@@ -232,34 +201,6 @@ public class ProfileCategory extends PhiCategory {
                     }
                 });
         this.importButton.setIcon(PhiIcons.FOLDER);
-        this.formSaveButton = button("profile.action.save", ProfileButton.Style.PRIMARY,
-                new ProfileButton.Listener() {
-                    @Override
-                    public void onClicked() {
-                        ProfileCategory.this.saveForm();
-                    }
-                });
-        this.formCancelButton = button("profile.action.cancel", ProfileButton.Style.SECONDARY,
-                new ProfileButton.Listener() {
-                    @Override
-                    public void onClicked() {
-                        ProfileCategory.this.returnToList();
-                    }
-                });
-        this.applyConfirmButton = button("profile.action.apply", ProfileButton.Style.PRIMARY,
-                new ProfileButton.Listener() {
-                    @Override
-                    public void onClicked() {
-                        ProfileCategory.this.confirmApply();
-                    }
-                });
-        this.applyCancelButton = button("profile.action.cancel", ProfileButton.Style.SECONDARY,
-                new ProfileButton.Listener() {
-                    @Override
-                    public void onClicked() {
-                        ProfileCategory.this.returnToList();
-                    }
-                });
         this.resultOkButton = button("profile.action.ok", ProfileButton.Style.PRIMARY,
                 new ProfileButton.Listener() {
                     @Override
@@ -353,16 +294,18 @@ public class ProfileCategory extends PhiCategory {
             float outgoingVisibility = 1.0F - progress;
             if (outgoingVisibility > 0.001F) {
                 PhiOverlayMotion.drawReplacementExit(nvg,
-                        this.replacementFromCreate
-                                ? this.createOverlay : this.outgoingDialogOverlay,
+                        this.replacementFromForm
+                                ? this.formOverlay : this.replacementFromApply
+                                ? this.applyOverlay : this.outgoingDialogOverlay,
                         outgoingVisibility, partialTicks, this.geometry.uiScale());
             }
             PhiOverlayMotion.drawReplacementEntrance(nvg, this.dialogOverlay, progress,
                     mouseX, mouseY, partialTicks, this.geometry.uiScale());
             return;
         }
-        PhiOverlayMotion.draw(nvg, this.createDialogActive
-                        ? this.createOverlay : this.dialogOverlay, this.dialogVisibility,
+        PhiOverlayMotion.draw(nvg, this.formDialogActive
+                        ? this.formOverlay : this.applyDialogActive
+                        ? this.applyOverlay : this.dialogOverlay, this.dialogVisibility,
                 mouseX, mouseY, partialTicks, this.geometry.uiScale());
     }
 
@@ -374,15 +317,9 @@ public class ProfileCategory extends PhiCategory {
         if (state.page == Page.LIST) {
             titleKey = "category.profile.title";
             descriptionKey = "profile.home.summary";
-        } else if (state.page == Page.RENAME) {
-            titleKey = "profile.rename.title";
-            descriptionKey = "profile.rename.summary";
         } else if (state.page == Page.IMPORTING) {
             titleKey = "profile.import.title";
             descriptionKey = "profile.import.summary";
-        } else if (state.page == Page.CONFIRM_APPLY) {
-            titleKey = "profile.apply.title";
-            descriptionKey = "profile.apply.summary";
         } else {
             titleKey = state.resultError == null
                     ? "profile.result.title_success" : "profile.result.title_failed";
@@ -394,16 +331,8 @@ public class ProfileCategory extends PhiCategory {
 
         if (state.page == Page.LIST) {
             this.drawListPage(nvg, mouseX, mouseY, partialTicks);
-        } else if (state.page == Page.RENAME) {
-            if (live) {
-                this.drawFormPage(nvg, mouseX, mouseY, partialTicks);
-            } else {
-                this.drawFormSnapshot(nvg, state, partialTicks);
-            }
         } else if (state.page == Page.IMPORTING) {
             this.drawImportingPage(nvg, mouseX, mouseY, partialTicks);
-        } else if (state.page == Page.CONFIRM_APPLY) {
-            this.drawApplyPage(nvg, state.pendingPlan, mouseX, mouseY, partialTicks);
         } else {
             this.drawResultPage(nvg, state, mouseX, mouseY, partialTicks);
         }
@@ -535,117 +464,6 @@ public class ProfileCategory extends PhiCategory {
         NvgScope.pop(nvg);
     }
 
-    private void drawFormPage(NanoVGManager nvg, int mouseX, int mouseY,
-                              float partialTicks) {
-        float scale = this.geometry.uiScale();
-        FormGeometry form = this.formGeometry();
-        float fieldHeight = this.geometry.formFieldHeight();
-        float fieldWidth = this.geometry.usableWidth();
-
-        this.nameField.setPlaceholder(PhiI18n.get("profile.form.name_hint"));
-        this.descriptionField.setPlaceholder(PhiI18n.get("profile.form.description_hint"));
-        float nameFieldX = this.geometry.contentLeftAt(form.nameFieldY + fieldHeight);
-        float descriptionFieldX =
-                this.geometry.contentLeftAt(form.descriptionFieldY + fieldHeight);
-        this.nameField.configure(nameFieldX, form.nameFieldY, fieldWidth, fieldHeight, scale);
-        this.descriptionField.configure(descriptionFieldX, form.descriptionFieldY,
-                fieldWidth, fieldHeight, scale);
-
-        float labelHeight = this.geometry.formLabelHeight();
-        float bodySize = 11.5F * scale;
-        float labelOffset = Math.max(0.0F, (labelHeight - bodySize) * 0.5F);
-        float nameTextX = this.geometry.contentLeftAt(form.nameLabelY);
-        FittedText.draw(nvg, PhiI18n.get("profile.form.name"), nameTextX,
-                form.nameLabelY + labelOffset,
-                fieldWidth, PhiTheme.textSecondary(), bodySize, Fonts.REGULAR);
-        float descriptionTextX = this.geometry.contentLeftAt(form.descriptionLabelY);
-        FittedText.draw(nvg, PhiI18n.get("profile.form.description"), descriptionTextX,
-                form.descriptionLabelY + labelOffset, fieldWidth, PhiTheme.textSecondary(),
-                bodySize,
-                Fonts.REGULAR);
-
-        this.nameField.draw(nvg, mouseX, mouseY, partialTicks);
-        this.descriptionField.draw(nvg, mouseX, mouseY, partialTicks);
-        this.formSaveButton.draw(nvg, mouseX, mouseY, partialTicks);
-        this.formCancelButton.draw(nvg, mouseX, mouseY, partialTicks);
-
-        if (this.formError != null) {
-            float errorSize = 11.0F * scale;
-            float errorOffset = Math.max(0.0F, (form.errorHeight - errorSize) * 0.5F);
-            FittedText.draw(nvg, PhiI18n.get(this.formError.getKey()) + " !",
-                    this.geometry.contentLeftAt(form.errorY), form.errorY + errorOffset,
-                    this.geometry.usableWidth(), PhiTheme.danger(), errorSize,
-                    Fonts.REGULAR);
-        }
-    }
-
-    private void drawFormSnapshot(NanoVGManager nvg, ViewSnapshot state,
-                                  float partialTicks) {
-        float scale = this.geometry.uiScale();
-        FormGeometry form = this.formGeometry();
-        float fieldHeight = this.geometry.formFieldHeight();
-        float fieldWidth = this.geometry.usableWidth();
-        float labelHeight = this.geometry.formLabelHeight();
-        float bodySize = 11.5F * scale;
-        float labelOffset = Math.max(0.0F, (labelHeight - bodySize) * 0.5F);
-
-        String nameLabel = PhiI18n.get("profile.form.name");
-        String descriptionLabel = PhiI18n.get("profile.form.description");
-        FittedText.draw(nvg, nameLabel, this.geometry.contentLeftAt(form.nameLabelY),
-                form.nameLabelY + labelOffset, fieldWidth, PhiTheme.textSecondary(),
-                bodySize, Fonts.REGULAR);
-        FittedText.draw(nvg, descriptionLabel,
-                this.geometry.contentLeftAt(form.descriptionLabelY),
-                form.descriptionLabelY + labelOffset, fieldWidth,
-                PhiTheme.textSecondary(), bodySize, Fonts.REGULAR);
-
-        float nameX = this.geometry.contentLeftAt(form.nameFieldY + fieldHeight);
-        float descriptionX =
-                this.geometry.contentLeftAt(form.descriptionFieldY + fieldHeight);
-        ProfileRenderer.drawStaticField(nvg, this.geometry, nameX, form.nameFieldY,
-                fieldWidth, fieldHeight, state.formName,
-                PhiI18n.get("profile.form.name_hint"));
-        ProfileRenderer.drawStaticField(nvg, this.geometry, descriptionX,
-                form.descriptionFieldY, fieldWidth, fieldHeight, state.formDescription,
-                PhiI18n.get("profile.form.description_hint"));
-
-        this.formSaveButton.draw(nvg, -1, -1, partialTicks);
-        this.formCancelButton.draw(nvg, -1, -1, partialTicks);
-        if (state.formError != null) {
-            float errorSize = 11.0F * scale;
-            float errorOffset = Math.max(0.0F, (form.errorHeight - errorSize) * 0.5F);
-            FittedText.draw(nvg, PhiI18n.get(state.formError.getKey()) + " !",
-                    this.geometry.contentLeftAt(form.errorY), form.errorY + errorOffset,
-                    fieldWidth, PhiTheme.danger(), errorSize, Fonts.REGULAR);
-        }
-    }
-
-    private FormGeometry formGeometry() {
-        float scale = this.geometry.uiScale();
-        float labelHeight = this.geometry.formLabelHeight();
-        float fieldHeight = this.geometry.formFieldHeight();
-        float gap = 10.0F * scale;
-        float errorHeight = 14.0F * scale;
-        float buttonGap = 10.0F * scale;
-        float buttonHeight = 28.0F * scale;
-        float totalHeight = labelHeight + fieldHeight + gap + labelHeight + fieldHeight
-                + gap + errorHeight + buttonGap + buttonHeight;
-        float availableTop = this.geometry.bodyTop();
-        float availableBottom = this.geometry.contentBottom();
-        float top = ProfileRenderer.centeredTop(availableTop,
-                availableBottom - availableTop, totalHeight);
-
-        FormGeometry form = new FormGeometry();
-        form.nameLabelY = top;
-        form.nameFieldY = form.nameLabelY + labelHeight;
-        form.descriptionLabelY = form.nameFieldY + fieldHeight + gap;
-        form.descriptionFieldY = form.descriptionLabelY + labelHeight;
-        form.errorY = form.descriptionFieldY + fieldHeight + gap;
-        form.errorHeight = errorHeight;
-        form.buttonY = form.errorY + form.errorHeight + buttonGap;
-        return form;
-    }
-
     private void drawImportingPage(NanoVGManager nvg, int mouseX, int mouseY,
                                    float partialTicks) {
         float height = this.centeredCardHeight(80.0F * this.geometry.uiScale());
@@ -654,67 +472,6 @@ public class ProfileCategory extends PhiCategory {
                 PhiI18n.get("profile.import.validating"),
                 PhiI18n.get("profile.import.validating.desc"), false);
         this.importCancelButton.draw(nvg, mouseX, mouseY, partialTicks);
-    }
-
-    private void drawApplyPage(NanoVGManager nvg, PhiProfilePlan plan, int mouseX, int mouseY,
-                               float partialTicks) {
-        if (plan == null) {
-            return;
-        }
-        float scale = this.geometry.uiScale();
-        float top = this.geometry.bodyTop();
-        String summary = PhiI18n.tr("profile.diff.summary",
-                Integer.valueOf(plan.getDiff().getEntries().size()),
-                Integer.valueOf(plan.getIgnored().size()),
-                Integer.valueOf(plan.getPreserved().size()),
-                Integer.valueOf(countDefaults(plan)));
-        float summarySize = 11.0F * scale;
-        float summaryHeight = 16.0F * scale;
-        FittedText.draw(nvg, summary, this.geometry.contentLeftAt(top),
-                top + (summaryHeight - summarySize) * 0.5F,
-                this.geometry.usableWidth(), PhiTheme.textSecondary(),
-                summarySize, Fonts.REGULAR);
-
-        float diffTop = top + summaryHeight + 4.0F * scale;
-        float buttonsY = this.geometry.contentBottom()
-                - this.getApplyButtonHeight();
-        float diffHeight = Math.max(0.0F,
-                buttonsY - 8.0F * scale - diffTop);
-        float rowStride = this.geometry.diffRowHeight() + this.geometry.diffRowGap();
-        List<org.dpdns.syscrashed.phiclient.management.profile.PhiProfileDiff.Entry> entries =
-                plan.getDiff().getEntries();
-        this.diffScroll.setContentSize(
-                entries.isEmpty() ? 0.0F : entries.size() * rowStride
-                        - this.geometry.diffRowGap(), diffHeight);
-
-        if (entries.isEmpty()) {
-            float cardHeight = Math.min(68.0F * scale, diffHeight);
-            float cardTop = ProfileRenderer.centeredTop(diffTop, diffHeight, cardHeight);
-            ProfileRenderer.drawMessageCard(nvg, this.geometry, cardTop, cardHeight,
-                    PhiI18n.get("profile.apply.no_changes"),
-                    PhiI18n.get("profile.apply.no_changes_desc"), false);
-        } else {
-            float diffX = this.geometry.contentLeftAt(diffTop);
-            NvgScope.pushSkewed(nvg, diffX, diffTop);
-            nvg.intersectScissor(0.0F, 0.0F, this.geometry.usableWidth(), diffHeight);
-            NvgScope.popSkewed(nvg, diffX, diffTop);
-            float offset = this.diffScroll.getOffset();
-            for (int index = 0; index < entries.size(); index++) {
-                float rowY = diffTop + index * rowStride - offset;
-                if (rowY + this.geometry.diffRowHeight() < diffTop
-                        || rowY > diffTop + diffHeight) {
-                    continue;
-                }
-                float rowX = this.geometry.contentLeftAt(rowY + this.geometry.diffRowHeight())
-                        - PhiSkew.offset(this.geometry.diffRowHeight());
-                ProfileRenderer.drawDiffRow(nvg, this.geometry, entries.get(index),
-                        rowX, rowY);
-            }
-            NvgScope.pop(nvg);
-        }
-
-        this.applyConfirmButton.draw(nvg, mouseX, mouseY, partialTicks);
-        this.applyCancelButton.draw(nvg, mouseX, mouseY, partialTicks);
     }
 
     private void drawResultPage(NanoVGManager nvg, ViewSnapshot state, int mouseX, int mouseY,
@@ -747,8 +504,10 @@ public class ProfileCategory extends PhiCategory {
         }
         if (this.hasModalOverlay()) {
             if (this.dialogVisible) {
-                if (this.createDialogActive) {
-                    this.createOverlay.mouseClicked(mouseX, mouseY, mouseButton);
+                if (this.formDialogActive) {
+                    this.formOverlay.mouseClicked(mouseX, mouseY, mouseButton);
+                } else if (this.applyDialogActive) {
+                    this.applyOverlay.mouseClicked(mouseX, mouseY, mouseButton);
                 } else {
                     this.dialogOverlay.mouseClicked(mouseX, mouseY, mouseButton);
                 }
@@ -772,13 +531,8 @@ public class ProfileCategory extends PhiCategory {
 
         if (this.page == Page.LIST) {
             this.mouseClickedList(mouseX, mouseY);
-        } else if (this.page == Page.RENAME) {
-            this.mouseClickedForm(mouseX, mouseY);
         } else if (this.page == Page.IMPORTING) {
             this.importCancelButton.mouseClicked(mouseX, mouseY, mouseButton);
-        } else if (this.page == Page.CONFIRM_APPLY) {
-            this.applyConfirmButton.mouseClicked(mouseX, mouseY, mouseButton);
-            this.applyCancelButton.mouseClicked(mouseX, mouseY, mouseButton);
         } else {
             this.resultOkButton.mouseClicked(mouseX, mouseY, mouseButton);
         }
@@ -811,31 +565,14 @@ public class ProfileCategory extends PhiCategory {
         }
     }
 
-    private void mouseClickedForm(int mouseX, int mouseY) {
-        boolean nameInside = this.containsField(this.nameField, mouseX, mouseY);
-        boolean descriptionInside = this.containsField(this.descriptionField, mouseX, mouseY);
-        if (nameInside) {
-            this.descriptionField.blur();
-            this.nameField.mouseClicked(mouseX, mouseY, 0);
-            return;
-        }
-        if (descriptionInside) {
-            this.nameField.blur();
-            this.descriptionField.mouseClicked(mouseX, mouseY, 0);
-            return;
-        }
-        this.nameField.blur();
-        this.descriptionField.blur();
-        this.formSaveButton.mouseClicked(mouseX, mouseY, 0);
-        this.formCancelButton.mouseClicked(mouseX, mouseY, 0);
-    }
-
     @Override
     public void keyTyped(char typedChar, int keyCode) {
         if (this.hasModalOverlay()) {
             if (this.dialogVisible) {
-                if (this.createDialogActive) {
-                    this.createOverlay.keyTyped(typedChar, keyCode);
+                if (this.formDialogActive) {
+                    this.formOverlay.keyTyped(typedChar, keyCode);
+                } else if (this.applyDialogActive) {
+                    this.applyOverlay.keyTyped(typedChar, keyCode);
                 } else {
                     this.dialogOverlay.keyTyped(typedChar, keyCode);
                 }
@@ -845,18 +582,16 @@ public class ProfileCategory extends PhiCategory {
         if (this.transitionRunning) {
             return;
         }
-        if (this.page == Page.RENAME) {
-            this.nameField.keyTyped(typedChar, keyCode);
-            this.descriptionField.keyTyped(typedChar, keyCode);
-        }
     }
 
     @Override
     public boolean handleBack() {
         if (this.hasModalOverlay()) {
             if (this.dialogVisible) {
-                if (this.createDialogActive) {
-                    this.createOverlay.keyTyped('\0', Keyboard.KEY_ESCAPE);
+                if (this.formDialogActive) {
+                    this.formOverlay.keyTyped('\0', Keyboard.KEY_ESCAPE);
+                } else if (this.applyDialogActive) {
+                    this.applyOverlay.keyTyped('\0', Keyboard.KEY_ESCAPE);
                 } else {
                     this.dialogOverlay.keyTyped('\0', Keyboard.KEY_ESCAPE);
                 }
@@ -865,16 +600,6 @@ public class ProfileCategory extends PhiCategory {
         }
         if (this.transitionRunning) {
             return true;
-        }
-        if (this.page == Page.RENAME) {
-            if (this.nameField.isFocused()) {
-                this.nameField.keyTyped('\0', Keyboard.KEY_ESCAPE);
-                return true;
-            }
-            if (this.descriptionField.isFocused()) {
-                this.descriptionField.keyTyped('\0', Keyboard.KEY_ESCAPE);
-                return true;
-            }
         }
         if (this.page != Page.LIST) {
             this.returnToList();
@@ -889,8 +614,6 @@ public class ProfileCategory extends PhiCategory {
             this.manager.cancelImport();
         }
         closeDialogImmediately();
-        this.nameField.blur();
-        this.descriptionField.blur();
         this.page = Page.LIST;
         this.transitionRunning = false;
         this.outgoingState = null;
@@ -898,7 +621,6 @@ public class ProfileCategory extends PhiCategory {
         this.pendingPlan = null;
         this.renameProfileId = null;
         this.deleteProfileId = null;
-        this.formError = null;
         this.resultError = null;
         this.scanRequested = false;
         this.configurePageControls();
@@ -906,26 +628,17 @@ public class ProfileCategory extends PhiCategory {
 
     @Override
     public boolean onWheel(float notches, int mouseX, int mouseY) {
-        if (this.hasModalOverlay() || this.transitionRunning) {
+        if (this.hasModalOverlay()) {
+            return this.dialogVisible && this.applyDialogActive && !this.dialogReplacement
+                    && this.applyOverlay.onWheel(notches, mouseX, mouseY);
+        }
+        if (this.transitionRunning) {
             return false;
         }
         if (this.page == Page.LIST && this.insideList(mouseX, mouseY)) {
             this.listScroll.wheelStep(notches
                     * (this.geometry.rowHeight() + this.geometry.rowGap()));
             return true;
-        }
-        if (this.page == Page.CONFIRM_APPLY && this.pendingPlan != null) {
-            float scale = this.geometry.uiScale();
-            float top = this.geometry.bodyTop() + 20.0F * scale;
-            float buttonsY = this.geometry.contentBottom() - this.getApplyButtonHeight();
-            float diffHeight = Math.max(0.0F, buttonsY - 8.0F * scale - top);
-            float diffX = this.geometry.contentLeftAt(top);
-            if (PhiSkew.contains(mouseX, mouseY, diffX - PhiSkew.offset(diffHeight),
-                    top, this.geometry.usableWidth(), diffHeight)) {
-                this.diffScroll.wheelStep(notches
-                        * (this.geometry.diffRowHeight() + this.geometry.diffRowGap()));
-                return true;
-            }
         }
         return false;
     }
@@ -937,10 +650,11 @@ public class ProfileCategory extends PhiCategory {
         PhiProfilePlan plan = this.manager.takeImportPlan();
         PhiProfileError error = this.manager.takeImportError();
         if (plan != null) {
-            this.pendingPlan = plan;
-            this.diffScroll.reset();
-            this.changePage(Page.CONFIRM_APPLY);
-            this.configurePageControls();
+            this.page = Page.LIST;
+            this.transitionRunning = false;
+            this.outgoingState = null;
+            this.lastDrawnState = null;
+            this.openApplyOverlay(plan);
         } else if (error != null) {
             this.showFailure(error);
         } else {
@@ -953,15 +667,8 @@ public class ProfileCategory extends PhiCategory {
             return;
         }
         this.renameProfileId = null;
-        this.formError = null;
-        this.createOverlay.show();
-        this.createDialogActive = true;
-        this.dialogAction = DialogAction.NONE;
-        this.dialogVisibility = 0.0F;
-        this.dialogVisible = true;
-        this.dialogReplacement = false;
-        this.replacementFromCreate = false;
-        this.configurePageControls();
+        this.formOverlay.showCreate();
+        this.openFormOverlay();
     }
 
     private void chooseImport() {
@@ -979,13 +686,47 @@ public class ProfileCategory extends PhiCategory {
         this.configurePageControls();
     }
 
-    private void saveForm() {
-        PhiProfileOperationResult result = this.manager.renameProfile(this.renameProfileId,
-                this.nameField.getText(), this.descriptionField.getText());
+    private void openFormOverlay() {
+        this.formDialogActive = true;
+        this.applyDialogActive = false;
+        this.dialogAction = DialogAction.NONE;
+        this.dialogVisibility = 0.0F;
+        this.dialogVisible = true;
+        this.dialogReplacement = false;
+        this.replacementFromForm = false;
+        this.replacementFromApply = false;
+        this.configurePageControls();
+    }
 
+    private void openApplyOverlay(PhiProfilePlan plan) {
+        this.pendingPlan = plan;
+        this.applyOverlay.show(plan);
+        this.formDialogActive = false;
+        this.applyDialogActive = true;
+        this.dialogAction = DialogAction.NONE;
+        this.dialogVisibility = 0.0F;
+        this.dialogVisible = true;
+        this.dialogReplacement = false;
+        this.replacementFromForm = false;
+        this.replacementFromApply = false;
+        this.configurePageControls();
+    }
+
+    private void saveProfileForm(String name, String description) {
+        if (this.renameProfileId != null) {
+            this.saveRename(name, description);
+        } else {
+            this.saveCreate(name, description);
+        }
+    }
+
+    private void saveRename(String name, String description) {
+        PhiProfileOperationResult result = this.manager.renameProfile(this.renameProfileId,
+                name, description);
         if (result.isSuccess()) {
             this.refreshStatuses(true);
-            this.showSuccess("profile.result.renamed_title",
+            this.renameProfileId = null;
+            this.showDialogNotice("profile.result.renamed_title",
                     "profile.result.renamed", null);
             return;
         }
@@ -993,9 +734,10 @@ public class ProfileCategory extends PhiCategory {
         if (error == PhiProfileError.INVALID_NAME
                 || error == PhiProfileError.INVALID_DESCRIPTION
                 || error == PhiProfileError.DUPLICATE_NAME) {
-            this.formError = error;
+            this.formOverlay.setError(error);
         } else {
-            this.showFailure(error);
+            this.showDialogNotice("profile.result.title_failed",
+                    this.errorKey(error), null);
         }
     }
 
@@ -1007,34 +749,42 @@ public class ProfileCategory extends PhiCategory {
                     "profile.result.created", null);
             return;
         }
-        this.createOverlay.setError(result.getError() != null
+        this.formOverlay.setError(result.getError() != null
                 ? result.getError() : PhiProfileError.INVALID_FORMAT);
     }
 
     private void openApply(String profileId) {
+        if (this.hasModalOverlay()) {
+            return;
+        }
         try {
-            this.pendingPlan = this.manager.prepareApply(profileId);
-            this.diffScroll.reset();
-            this.changePage(Page.CONFIRM_APPLY);
-            this.configurePageControls();
+            PhiProfilePlan plan = this.manager.prepareApply(profileId);
+            if (plan == null) {
+                this.showDialogNotice("profile.result.title_failed",
+                        PhiProfileError.INVALID_FORMAT.getKey(), null);
+                return;
+            }
+            this.openApplyOverlay(plan);
         } catch (PhiProfileException exception) {
-            this.showFailure(exception.getError());
+            this.showDialogNotice("profile.result.title_failed",
+                    this.errorKey(exception.getError()), null);
         }
     }
 
     private void openRename(String profileId) {
+        if (this.hasModalOverlay()) {
+            return;
+        }
         PhiProfileDocument document = this.manager.findProfile(profileId);
         if (document == null) {
-            this.showFailure(PhiProfileError.NOT_FOUND);
+            this.showDialogNotice("profile.result.title_failed",
+                    PhiProfileError.NOT_FOUND.getKey(), null);
             return;
         }
         this.renameProfileId = profileId;
-        this.nameField.setText(document.getManifest().getName());
-        this.descriptionField.setText(document.getManifest().getDescription());
-        this.formError = null;
-        this.changePage(Page.RENAME);
-        this.configurePageControls();
-        this.nameField.focus();
+        this.formOverlay.showRename(document.getManifest().getName(),
+                document.getManifest().getDescription());
+        this.openFormOverlay();
     }
 
     private void export(String profileId) {
@@ -1076,11 +826,13 @@ public class ProfileCategory extends PhiCategory {
                 PhiI18n.get("profile.action.cancel"),
                 true);
         this.dialogAction = DialogAction.CONFIRM_DELETE;
-        this.createDialogActive = false;
+        this.formDialogActive = false;
+        this.applyDialogActive = false;
         this.dialogVisibility = 0.0F;
         this.dialogVisible = true;
         this.dialogReplacement = false;
-        this.replacementFromCreate = false;
+        this.replacementFromForm = false;
+        this.replacementFromApply = false;
     }
 
     private void confirmApply() {
@@ -1092,7 +844,7 @@ public class ProfileCategory extends PhiCategory {
         PhiProfileApplicationResult result = this.manager.apply(plan);
         if (result.isSuccess()) {
             this.refreshStatuses(true);
-            this.showSuccess("profile.result.applied_title", "profile.result.applied",
+            this.showDialogNotice("profile.result.applied_title", "profile.result.applied",
                     new Object[] {
                             Integer.valueOf(result.getAppliedCount()),
                             Integer.valueOf(result.getIgnoredCount()),
@@ -1100,8 +852,9 @@ public class ProfileCategory extends PhiCategory {
                             Integer.valueOf(result.getDefaultedCount())
                     });
         } else {
-            this.showFailure(result.isRollbackFailed()
-                    ? PhiProfileError.ROLLBACK_FAILED : result.getError());
+            this.showDialogNotice("profile.result.title_failed",
+                    this.errorKey(result.isRollbackFailed()
+                            ? PhiProfileError.ROLLBACK_FAILED : result.getError()), null);
         }
     }
 
@@ -1121,17 +874,20 @@ public class ProfileCategory extends PhiCategory {
                 : args != null && args.length > 0
                 ? PhiI18n.tr(messageKey, args) : PhiI18n.get(messageKey);
         if (this.dialogVisible || this.dialogVisibility > 0.001F) {
-            boolean fromCreate = this.createDialogActive;
-            if (!fromCreate) {
+            boolean fromForm = this.formDialogActive;
+            boolean fromApply = this.applyDialogActive;
+            if (!fromForm && !fromApply) {
                 this.outgoingDialogOverlay.copyContentFrom(this.dialogOverlay);
             }
             this.dialogOverlay.showNotice(title, message, PhiI18n.get("profile.action.ok"));
             this.dialogAction = DialogAction.NOTICE;
-            this.createDialogActive = false;
+            this.formDialogActive = false;
+            this.applyDialogActive = false;
             this.dialogVisibility = 0.0F;
             this.dialogVisible = true;
             this.dialogReplacement = true;
-            this.replacementFromCreate = fromCreate;
+            this.replacementFromForm = fromForm;
+            this.replacementFromApply = fromApply;
             return;
         }
         openDialogNotice(title, message);
@@ -1140,11 +896,13 @@ public class ProfileCategory extends PhiCategory {
     private void openDialogNotice(String title, String message) {
         this.dialogOverlay.showNotice(title, message, PhiI18n.get("profile.action.ok"));
         this.dialogAction = DialogAction.NOTICE;
-        this.createDialogActive = false;
+        this.formDialogActive = false;
+        this.applyDialogActive = false;
         this.dialogVisibility = 0.0F;
         this.dialogVisible = true;
         this.dialogReplacement = false;
-        this.replacementFromCreate = false;
+        this.replacementFromForm = false;
+        this.replacementFromApply = false;
     }
 
     private void confirmDialog() {
@@ -1173,10 +931,17 @@ public class ProfileCategory extends PhiCategory {
     }
 
     private void closeDialog() {
+        if (this.formDialogActive) {
+            this.renameProfileId = null;
+        }
+        if (this.applyDialogActive) {
+            this.pendingPlan = null;
+        }
         this.dialogVisible = false;
         this.dialogAction = DialogAction.NONE;
         this.dialogReplacement = false;
-        this.replacementFromCreate = false;
+        this.replacementFromForm = false;
+        this.replacementFromApply = false;
         this.deleteProfileId = null;
     }
 
@@ -1184,10 +949,14 @@ public class ProfileCategory extends PhiCategory {
         this.dialogVisible = false;
         this.dialogVisibility = 0.0F;
         this.dialogAction = DialogAction.NONE;
-        this.createDialogActive = false;
+        this.formDialogActive = false;
+        this.applyDialogActive = false;
         this.dialogReplacement = false;
-        this.replacementFromCreate = false;
+        this.replacementFromForm = false;
+        this.replacementFromApply = false;
         this.deleteProfileId = null;
+        this.renameProfileId = null;
+        this.pendingPlan = null;
     }
 
     private void showFailure(PhiProfileError error) {
@@ -1212,13 +981,10 @@ public class ProfileCategory extends PhiCategory {
         if (this.page == Page.IMPORTING && this.manager != null) {
             this.manager.cancelImport();
         }
-        this.nameField.blur();
-        this.descriptionField.blur();
         this.changePage(Page.LIST, true);
         this.renameProfileId = null;
         this.deleteProfileId = null;
         this.pendingPlan = null;
-        this.formError = null;
         this.resultError = null;
         this.resultMessageKey = null;
         this.resultArgs = null;
@@ -1249,11 +1015,6 @@ public class ProfileCategory extends PhiCategory {
     private ViewSnapshot captureSnapshot() {
         ViewSnapshot snapshot = new ViewSnapshot();
         snapshot.page = this.page;
-        snapshot.renameProfileId = this.renameProfileId;
-        snapshot.pendingPlan = this.pendingPlan;
-        snapshot.formError = this.formError;
-        snapshot.formName = this.nameField.getText();
-        snapshot.formDescription = this.descriptionField.getText();
         snapshot.resultError = this.resultError;
         snapshot.resultTitleKey = this.resultTitleKey;
         snapshot.resultMessageKey = this.resultMessageKey;
@@ -1268,14 +1029,16 @@ public class ProfileCategory extends PhiCategory {
         }
         float scale = this.geometry.uiScale();
         float buttonHeight = 28.0F * scale;
-        float gap = 8.0F * scale;
         this.dialogOverlay.configure(this.geometry.dialogX(), this.geometry.dialogY(),
                 this.geometry.dialogWidth(), this.geometry.dialogHeight(), scale);
         this.outgoingDialogOverlay.configure(this.geometry.dialogX(), this.geometry.dialogY(),
                 this.geometry.dialogWidth(), this.geometry.dialogHeight(), scale);
-        this.createOverlay.configure(this.geometry.createDialogX(),
-                this.geometry.createDialogY(), this.geometry.createDialogWidth(),
-                this.geometry.createDialogHeight(), scale);
+        this.formOverlay.configure(this.geometry.formDialogX(),
+                this.geometry.formDialogY(), this.geometry.formDialogWidth(),
+                this.geometry.formDialogHeight(), scale);
+        this.applyOverlay.configure(this.geometry.applyDialogX(),
+                this.geometry.applyDialogY(), this.geometry.applyDialogWidth(),
+                this.geometry.applyDialogHeight(), scale);
 
         if (this.page == Page.LIST) {
             float y = this.geometry.actionY();
@@ -1285,37 +1048,12 @@ public class ProfileCategory extends PhiCategory {
                     actionWidth, height, scale);
             this.importButton.configure(this.geometry.listActionX(1, y), y,
                     actionWidth, height, scale);
-        } else if (this.page == Page.RENAME) {
-            FormGeometry form = this.formGeometry();
-            float fieldHeight = this.geometry.formFieldHeight();
-            float fieldWidth = this.geometry.usableWidth();
-            this.nameField.configure(
-                    this.geometry.contentLeftAt(form.nameFieldY + fieldHeight),
-                    form.nameFieldY, fieldWidth, fieldHeight, scale);
-            this.descriptionField.configure(
-                    this.geometry.contentLeftAt(form.descriptionFieldY + fieldHeight),
-                    form.descriptionFieldY, fieldWidth, fieldHeight, scale);
-            float buttonY = form.buttonY;
-            float right = this.geometry.contentRightAt(buttonY + buttonHeight);
-            float saveWidth = 82.0F * scale;
-            float cancelWidth = 76.0F * scale;
-            this.formSaveButton.configure(right - saveWidth, buttonY, saveWidth,
-                    buttonHeight, scale);
-            this.formCancelButton.configure(right - saveWidth - gap - cancelWidth,
-                    buttonY, cancelWidth, buttonHeight, scale);
         } else {
             float buttonY = this.geometry.contentBottom() - buttonHeight;
             float right = this.geometry.contentRightAt(buttonY + buttonHeight);
-            float firstWidth = 86.0F * scale;
             float secondWidth = 76.0F * scale;
             if (this.page == Page.IMPORTING) {
                 this.importCancelButton.configure(right - secondWidth, buttonY,
-                        secondWidth, buttonHeight, scale);
-            } else if (this.page == Page.CONFIRM_APPLY) {
-                this.applyConfirmButton.configure(right - firstWidth, buttonY,
-                        firstWidth, buttonHeight, scale);
-                this.applyCancelButton.configure(
-                        right - firstWidth - gap - secondWidth, buttonY,
                         secondWidth, buttonHeight, scale);
             } else {
                 float okWidth = 72.0F * scale;
@@ -1413,19 +1151,22 @@ public class ProfileCategory extends PhiCategory {
         float delta = Math.min(100.0F, now - this.lastFrame);
         this.lastFrame = now;
         this.listScroll.update(delta);
-        this.diffScroll.update(delta);
+        this.applyOverlay.advance(delta);
         this.dialogVisibility = this.dialogVisible
                 ? Math.min(1.0F, this.dialogVisibility + delta / DIALOG_ANIMATION_MS)
                 : Math.max(0.0F, this.dialogVisibility - delta / DIALOG_ANIMATION_MS);
         if (this.dialogReplacement && this.dialogVisible && this.dialogVisibility >= 1.0F) {
             this.dialogVisibility = 1.0F;
             this.dialogReplacement = false;
-            this.replacementFromCreate = false;
+            this.replacementFromForm = false;
+            this.replacementFromApply = false;
         }
         if (!this.dialogVisible && this.dialogVisibility <= 0.001F) {
-            this.createDialogActive = false;
+            this.formDialogActive = false;
+            this.applyDialogActive = false;
             this.dialogReplacement = false;
-            this.replacementFromCreate = false;
+            this.replacementFromForm = false;
+            this.replacementFromApply = false;
         }
     }
 
@@ -1446,19 +1187,14 @@ public class ProfileCategory extends PhiCategory {
                 && mouseY <= this.geometry.backButtonY() + this.geometry.backButtonSize();
     }
 
-    private static boolean containsField(PhiSearchField field, int mouseX, int mouseY) {
-        return PhiSkew.contains(mouseX, mouseY, field.getX(), field.getY(),
-                field.getWidth(), field.getHeight());
-    }
-
-    private float getApplyButtonHeight() {
+    private float subpageButtonHeight() {
         return 28.0F * this.geometry.uiScale();
     }
 
     private float centeredCardHeight(float desiredHeight) {
         float areaTop = this.geometry.bodyTop();
         float areaBottom = this.geometry.contentBottom()
-                - getApplyButtonHeight() - 8.0F * this.geometry.uiScale();
+                - subpageButtonHeight() - 8.0F * this.geometry.uiScale();
         float available = Math.max(0.0F, areaBottom - areaTop);
         float minimum = Math.min(32.0F * this.geometry.uiScale(), available);
         return Math.max(minimum, Math.min(desiredHeight, available));
@@ -1467,17 +1203,11 @@ public class ProfileCategory extends PhiCategory {
     private float centeredCardTop(float cardHeight) {
         float areaTop = this.geometry.bodyTop();
         float areaBottom = this.geometry.contentBottom()
-                - getApplyButtonHeight() - 8.0F * this.geometry.uiScale();
+                - subpageButtonHeight() - 8.0F * this.geometry.uiScale();
         return ProfileRenderer.centeredTop(areaTop, areaBottom - areaTop, cardHeight);
     }
 
-    private static int countDefaults(PhiProfilePlan plan) {
-        int count = 0;
-        for (String note : plan.getNotes()) {
-            if (note.startsWith("default_")) {
-                count++;
-            }
-        }
-        return count;
+    private static String errorKey(PhiProfileError error) {
+        return (error != null ? error : PhiProfileError.INVALID_FORMAT).getKey();
     }
 }

@@ -1,9 +1,7 @@
 package org.dpdns.syscrashed.phiclient.gui.screen.category.profile;
 
 import org.dpdns.syscrashed.phiclient.gui.component.PhiIconButton;
-import org.dpdns.syscrashed.phiclient.gui.component.PhiSearchField;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
-import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
@@ -137,16 +135,33 @@ public final class ProfileRenderer {
      */
     public static void drawDiffRow(NanoVGManager nvg, ProfileLayout layout,
                                    PhiProfileDiff.Entry entry, float rowX, float rowY) {
-        float scale = layout.uiScale();
-        float height = layout.diffRowHeight();
-        nvg.drawSkewRect(rowX, rowY, layout.usableWidth(), height, layout.rowRadius(),
+        drawDiffRow(nvg, layout.uiScale(), entry, rowX, rowY, layout.usableWidth(),
+                layout.diffRowHeight(), layout.rowRadius());
+    }
+
+    /**
+     * Draws one semantic diff row with explicit geometry.
+     *
+     * @param nvg       NanoVG manager.
+     * @param scale     design scale.
+     * @param entry     diff entry.
+     * @param rowX      row bounding left.
+     * @param rowY      row top.
+     * @param rowWidth  row bounding width.
+     * @param rowHeight row height.
+     * @param radius    row corner radius.
+     */
+    public static void drawDiffRow(NanoVGManager nvg, float scale, PhiProfileDiff.Entry entry,
+                                   float rowX, float rowY, float rowWidth, float rowHeight,
+                                   float radius) {
+        nvg.drawSkewRect(rowX, rowY, rowWidth, rowHeight, radius,
                 PhiTheme.level3());
         float padding = 12.0F * scale;
-        float contentLeft = PhiSkew.contentLeft(rowX, height, padding);
-        float contentRight = PhiSkew.contentRight(rowX, layout.usableWidth(), padding);
+        float contentLeft = PhiSkew.contentLeft(rowX, rowHeight, padding);
+        float contentRight = PhiSkew.contentRight(rowX, rowWidth, padding);
         float fontSize = 12.5F * scale;
         String text = formatDiffEntry(entry);
-        FittedText.draw(nvg, text, contentLeft, rowY + (height - fontSize) * 0.5F,
+        FittedText.draw(nvg, text, contentLeft, rowY + (rowHeight - fontSize) * 0.5F,
                 Math.max(0.0F, contentRight - contentLeft), PhiTheme.textPrimary(),
                 fontSize, Fonts.REGULAR);
     }
@@ -197,21 +212,39 @@ public final class ProfileRenderer {
     public static void drawMessageCard(NanoVGManager nvg, ProfileLayout layout,
                                        float top, float height, String title, String message,
                                        boolean danger) {
-        float scale = layout.uiScale();
         float bottomLeft = layout.contentLeftAt(top + height);
-        float width = layout.usableWidth();
-        nvg.drawSkewRect(bottomLeft, top, width, height,
-                layout.rowRadius(), PhiTheme.level3());
+        drawMessageCard(nvg, bottomLeft, top, layout.usableWidth(), height,
+                layout.rowRadius(), layout.uiScale(), title, message, danger);
+    }
+
+    /**
+     * Draws a message card with explicit geometry.
+     *
+     * @param nvg     NanoVG manager.
+     * @param x       card bounding left.
+     * @param y       card top.
+     * @param width   card width.
+     * @param height  card height.
+     * @param radius  card corner radius.
+     * @param scale   design scale.
+     * @param title   localized title.
+     * @param message localized body text.
+     * @param danger  whether the body uses the danger color.
+     */
+    public static void drawMessageCard(NanoVGManager nvg, float x, float y, float width,
+                                       float height, float radius, float scale, String title,
+                                       String message, boolean danger) {
+        nvg.drawSkewRect(x, y, width, height, radius, PhiTheme.level3());
         float padding = 16.0F * scale;
-        float contentLeft = PhiSkew.contentLeft(bottomLeft, height, padding);
-        float contentRight = PhiSkew.contentRight(bottomLeft, width, padding);
+        float contentLeft = PhiSkew.contentLeft(x, height, padding);
+        float contentRight = PhiSkew.contentRight(x, width, padding);
         float widthText = Math.max(0.0F, contentRight - contentLeft);
         float titleSize = 15.0F * scale;
         float bodySize = 12.0F * scale;
         float gap = 4.0F * scale;
         boolean hasMessage = message != null && !message.isEmpty();
         float blockHeight = titleSize + (hasMessage ? gap + bodySize : 0.0F);
-        float titleY = centeredTop(top, height, blockHeight);
+        float titleY = centeredTop(y, height, blockHeight);
         FittedText.draw(nvg, title, contentLeft, titleY, widthText,
                 PhiTheme.textPrimary(), titleSize, Fonts.REGULAR);
         if (hasMessage) {
@@ -219,36 +252,6 @@ public final class ProfileRenderer {
                     widthText, danger ? PhiTheme.danger() : PhiTheme.textSecondary(),
                     bodySize, Fonts.REGULAR);
         }
-    }
-
-    /**
-     * Draws a static text field used only while an outgoing form page slides away.
-     *
-     * @param nvg         NanoVG manager.
-     * @param layout      Profile geometry.
-     * @param x           bounding left.
-     * @param y           bounding top.
-     * @param width       bounding width.
-     * @param height      bounding height.
-     * @param text        current text.
-     * @param placeholder placeholder text.
-     */
-    public static void drawStaticField(NanoVGManager nvg, ProfileLayout layout,
-                                       float x, float y, float width, float height,
-                                       String text, String placeholder) {
-        float scale = layout.uiScale();
-        float radius = PhiMetrics.NAV_ITEM_RADIUS * scale;
-        nvg.drawSkewRect(x, y, width, height, radius, PhiTheme.level3());
-        float fontSize = PhiMetrics.FONT_BODY * scale;
-        float padding = PhiSearchField.textPadding(fontSize);
-        float contentLeft = PhiSkew.contentLeft(x, height, padding);
-        float contentRight = PhiSkew.contentRight(x, width, padding);
-        boolean empty = text == null || text.isEmpty();
-        String display = empty ? placeholder : text;
-        FittedText.draw(nvg, display, contentLeft, y + (height - fontSize) * 0.5F,
-                Math.max(0.0F, contentRight - contentLeft),
-                empty ? PhiTheme.textSecondary() : PhiTheme.textPrimary(),
-                fontSize, Fonts.REGULAR);
     }
 
     /**

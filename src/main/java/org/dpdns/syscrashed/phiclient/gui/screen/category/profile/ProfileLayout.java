@@ -23,15 +23,15 @@ public final class ProfileLayout {
     private static final float ISSUE_HEIGHT = 42.0F;
     private static final float DIFF_ROW_HEIGHT = 38.0F;
     private static final float DIFF_ROW_GAP = 5.0F;
-    private static final float FORM_LABEL_HEIGHT = 17.0F;
-    private static final float FORM_FIELD_HEIGHT = 34.0F;
     private static final float ROW_ACTION_HEIGHT = 24.0F;
     private static final float ROW_ACTION_GAP = 6.0F;
     private static final float ROW_CONTENT_PADDING = 14.0F;
     private static final float DIALOG_WIDTH = 340.0F;
     private static final float DIALOG_HEIGHT = 140.0F;
-    private static final float CREATE_DIALOG_WIDTH = 420.0F;
-    private static final float CREATE_DIALOG_HEIGHT = 260.0F;
+    private static final float FORM_DIALOG_WIDTH = 420.0F;
+    private static final float FORM_DIALOG_HEIGHT = 260.0F;
+    private static final float APPLY_DIALOG_WIDTH = 480.0F;
+    private static final float APPLY_DIALOG_HEIGHT = 340.0F;
     private static final float[] ROW_ACTION_WIDTHS = {58.0F, 66.0F, 60.0F, 58.0F};
 
     private final PhiCategoryHeader header = new PhiCategoryHeader();
@@ -55,10 +55,15 @@ public final class ProfileLayout {
     private float dialogWidth;
     private float dialogHeight;
 
-    private float createDialogX;
-    private float createDialogY;
-    private float createDialogWidth;
-    private float createDialogHeight;
+    private float formDialogX;
+    private float formDialogY;
+    private float formDialogWidth;
+    private float formDialogHeight;
+
+    private float applyDialogX;
+    private float applyDialogY;
+    private float applyDialogWidth;
+    private float applyDialogHeight;
 
     /**
      * Recomputes all geometry for the current Hub layout.
@@ -96,11 +101,17 @@ public final class ProfileLayout {
                 - PhiSkew.offset(this.dialogHeight) * 0.5F;
         this.dialogY = hubCenterY - this.dialogHeight * 0.5F;
 
-        this.createDialogWidth = CREATE_DIALOG_WIDTH * scale;
-        this.createDialogHeight = CREATE_DIALOG_HEIGHT * scale;
-        this.createDialogX = hubCenterX - this.createDialogWidth * 0.5F
-                - PhiSkew.offset(this.createDialogHeight) * 0.5F;
-        this.createDialogY = hubCenterY - this.createDialogHeight * 0.5F;
+        this.formDialogWidth = FORM_DIALOG_WIDTH * scale;
+        this.formDialogHeight = FORM_DIALOG_HEIGHT * scale;
+        this.formDialogX = hubCenterX - this.formDialogWidth * 0.5F
+                - PhiSkew.offset(this.formDialogHeight) * 0.5F;
+        this.formDialogY = hubCenterY - this.formDialogHeight * 0.5F;
+
+        this.applyDialogWidth = APPLY_DIALOG_WIDTH * scale;
+        this.applyDialogHeight = APPLY_DIALOG_HEIGHT * scale;
+        this.applyDialogX = hubCenterX - this.applyDialogWidth * 0.5F
+                - PhiSkew.offset(this.applyDialogHeight) * 0.5F;
+        this.applyDialogY = hubCenterY - this.applyDialogHeight * 0.5F;
     }
 
     /** @return design scale factor. */
@@ -252,24 +263,44 @@ public final class ProfileLayout {
         return this.dialogHeight;
     }
 
-    /** @return left x of the centered Profile creation dialog. */
-    public float createDialogX() {
-        return this.createDialogX;
+    /** @return left x of the centered Profile form dialog. */
+    public float formDialogX() {
+        return this.formDialogX;
     }
 
-    /** @return top y of the centered Profile creation dialog. */
-    public float createDialogY() {
-        return this.createDialogY;
+    /** @return top y of the centered Profile form dialog. */
+    public float formDialogY() {
+        return this.formDialogY;
     }
 
-    /** @return width of the centered Profile creation dialog. */
-    public float createDialogWidth() {
-        return this.createDialogWidth;
+    /** @return width of the centered Profile form dialog. */
+    public float formDialogWidth() {
+        return this.formDialogWidth;
     }
 
-    /** @return height of the centered Profile creation dialog. */
-    public float createDialogHeight() {
-        return this.createDialogHeight;
+    /** @return height of the centered Profile form dialog. */
+    public float formDialogHeight() {
+        return this.formDialogHeight;
+    }
+
+    /** @return left x of the centered Profile apply dialog. */
+    public float applyDialogX() {
+        return this.applyDialogX;
+    }
+
+    /** @return top y of the centered Profile apply dialog. */
+    public float applyDialogY() {
+        return this.applyDialogY;
+    }
+
+    /** @return width of the centered Profile apply dialog. */
+    public float applyDialogWidth() {
+        return this.applyDialogWidth;
+    }
+
+    /** @return height of the centered Profile apply dialog. */
+    public float applyDialogHeight() {
+        return this.applyDialogHeight;
     }
 
     /** @return content width used by rows and fields. */
@@ -334,16 +365,6 @@ public final class ProfileLayout {
      */
     public float rowXAt(float rowY) {
         return leftBoundaryAt(rowY) - PhiSkew.offset(this.rowHeight());
-    }
-
-    /** @return form label line height. */
-    public float formLabelHeight() {
-        return FORM_LABEL_HEIGHT * this.uiScale;
-    }
-
-    /** @return form input height. */
-    public float formFieldHeight() {
-        return FORM_FIELD_HEIGHT * this.uiScale;
     }
 
     /** @return row action button height. */

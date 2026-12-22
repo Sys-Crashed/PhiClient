@@ -16,16 +16,16 @@ import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileError;
 import org.lwjgl.input.Keyboard;
 
 /**
- * The modal profile-creation form
+ * The modal profile create/rename form
  * (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category.profile}).
  *
- * <p>The dialog replaces the old full-page creation form. It owns the name and description fields,
- * keeps both fields unfocused when opened and delegates creation to the category. The form is
- * compact, centered and uses the same parallelogram controls as the live Profile page.</p>
+ * <p>The dialog owns the name and description fields, keeps both fields unfocused when opened and
+ * delegates creation or renaming to the category. The form is compact, centered and uses the same
+ * parallelogram controls as the live Profile page.</p>
  */
-public final class PhiProfileCreateOverlay extends PhiComponent {
+public final class PhiProfileFormOverlay extends PhiComponent {
 
-    /** Receives the create-form actions. */
+    /** Receives the profile-form actions. */
     public interface Listener {
 
         /**
@@ -62,31 +62,32 @@ public final class PhiProfileCreateOverlay extends PhiComponent {
 
     private Listener listener;
     private PhiProfileError error;
+    private boolean renameMode;
     private float fieldWidth;
     private float errorY;
     private float errorWidth;
 
-    /** Creates an empty create-profile overlay. */
-    public PhiProfileCreateOverlay() {
+    /** Creates an empty profile form overlay. */
+    public PhiProfileFormOverlay() {
         super(0.0F, 0.0F, 0.0F, 0.0F);
         this.nameField.setShowIcon(false);
         this.descriptionField.setShowIcon(false);
         this.nameField.setChangeListener(new PhiSearchField.ChangeListener() {
             @Override
             public void onChanged(String text) {
-                PhiProfileCreateOverlay.this.error = null;
+                PhiProfileFormOverlay.this.error = null;
             }
         });
         this.descriptionField.setChangeListener(new PhiSearchField.ChangeListener() {
             @Override
             public void onChanged(String text) {
-                PhiProfileCreateOverlay.this.error = null;
+                PhiProfileFormOverlay.this.error = null;
             }
         });
         PhiSearchField.SubmitListener submit = new PhiSearchField.SubmitListener() {
             @Override
             public void onSubmit(String text) {
-                PhiProfileCreateOverlay.this.submit();
+                PhiProfileFormOverlay.this.submit();
             }
         };
         this.nameField.setSubmitListener(submit);
@@ -94,14 +95,14 @@ public final class PhiProfileCreateOverlay extends PhiComponent {
         this.saveButton.setListener(new ProfileButton.Listener() {
             @Override
             public void onClicked() {
-                PhiProfileCreateOverlay.this.submit();
+                PhiProfileFormOverlay.this.submit();
             }
         });
         this.cancelButton.setListener(new ProfileButton.Listener() {
             @Override
             public void onClicked() {
-                if (PhiProfileCreateOverlay.this.listener != null) {
-                    PhiProfileCreateOverlay.this.listener.onCancel();
+                if (PhiProfileFormOverlay.this.listener != null) {
+                    PhiProfileFormOverlay.this.listener.onCancel();
                 }
             }
         });
@@ -131,10 +132,26 @@ public final class PhiProfileCreateOverlay extends PhiComponent {
         this.uiScale = uiScale;
     }
 
-    /** Clears both fields and resets validation state before opening the form. */
-    public void show() {
-        this.nameField.setText("");
-        this.descriptionField.setText("");
+    /** Clears both fields and resets validation state before opening the create form. */
+    public void showCreate() {
+        this.renameMode = false;
+        this.showFields("", "");
+    }
+
+    /**
+     * Fills both fields before opening the rename form.
+     *
+     * @param name        current profile name.
+     * @param description current profile description.
+     */
+    public void showRename(String name, String description) {
+        this.renameMode = true;
+        this.showFields(name, description);
+    }
+
+    private void showFields(String name, String description) {
+        this.nameField.setText(name != null ? name : "");
+        this.descriptionField.setText(description != null ? description : "");
         this.nameField.blur();
         this.descriptionField.blur();
         this.error = null;
@@ -179,8 +196,10 @@ public final class PhiProfileCreateOverlay extends PhiComponent {
         nvg.drawSkewRect(this.x, this.y, this.width, this.height, radius, PhiTheme.level2());
 
         float titleY = this.y + padding * 0.9F;
-        String title = PhiI18n.get("profile.create.title");
-        String summary = PhiI18n.get("profile.create.summary");
+        String title = PhiI18n.get(this.renameMode
+                ? "profile.rename.title" : "profile.create.title");
+        String summary = PhiI18n.get(this.renameMode
+                ? "profile.rename.summary" : "profile.create.summary");
         float textWidth = this.contentWidth(padding);
         FittedText.draw(nvg, title, this.leftAt(titleY, padding), titleY, textWidth,
                 PhiTheme.textPrimary(), titleSize, Fonts.REGULAR);
@@ -229,7 +248,8 @@ public final class PhiProfileCreateOverlay extends PhiComponent {
         float textWidth = this.contentWidth(padding);
 
         float titleY = this.y + padding * 0.9F;
-        List<String> summaryLines = PhiTextWrap.wrap(nvg, PhiI18n.get("profile.create.summary"),
+        List<String> summaryLines = PhiTextWrap.wrap(nvg, PhiI18n.get(this.renameMode
+                        ? "profile.rename.summary" : "profile.create.summary"),
                 bodySize, Fonts.REGULAR, textWidth);
         float summaryHeight = Math.max(bodyLineHeight, summaryLines.size() * bodyLineHeight);
         float formTop = titleY + titleLineHeight + 3.0F * scale
