@@ -168,10 +168,12 @@ changelog.type.fixed=修正
 changelog.type.improved=改善
 changelog.type.changed=変更
 changelog.type.removed=削除
-changelog.entry.1=外観、言語、モジュール設定、HUD 配置を保存する名前付き Profile を追加
-changelog.entry.2=検証済みの .phiprofile 書き出し・読み込みと意味差分プレビューを追加
-changelog.entry.3=Active/Modified 状態と失敗時のロールバックを備えたトランザクション型 Profile 適用を追加
-changelog.entry.4=Microsoft デバイスコードサインイン、Credential Manager 復元、タイトル画面の確認ゲートを追加
+changelog.entry.1=Microsoft デバイスコードサインイン、Credential Manager による復元、タイトル画面の確認ゲートを追加
+changelog.entry.2=外観、言語、モジュール設定、HUD 配置を保存する名前付き Profile を追加
+changelog.entry.3=検証済みの .phiprofile 書き出し・読み込みと意味差分プレビューを追加
+changelog.entry.4=ロールバック付きのトランザクション型 Profile 適用と、作成・名前変更・適用ダイアログを追加
+changelog.entry.5=設定ページを刷新し、外観・言語のグループ化と永続的なダーク/ライトテーマプレビューを追加
+changelog.entry.6=カテゴリ見出しとモーダル遷移を統一し、入力プレースホルダーと HUD Editor の空状態表示を改善
 
 # Tips (exactly 8 entries)
 tips.1=開発をサポートしてください - 寄付リンクは近日公開です。

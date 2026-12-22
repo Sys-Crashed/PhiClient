@@ -169,10 +169,12 @@ changelog.type.fixed=Fixed
 changelog.type.improved=Improved
 changelog.type.changed=Changed
 changelog.type.removed=Removed
-changelog.entry.1=Added named Profiles that capture appearance, language, module settings and HUD placement
-changelog.entry.2=Added validated .phiprofile export and import with semantic diff previews
-changelog.entry.3=Added transactional Profile apply with Active/Modified status and rollback on failure
-changelog.entry.4=Added Microsoft device-code sign-in with Credential Manager restore and title-screen verification gating
+changelog.entry.1=Added Microsoft device-code sign-in with Credential Manager restore and title-screen verification gating
+changelog.entry.2=Added named Profiles that capture appearance, language, module settings and HUD placement
+changelog.entry.3=Added validated .phiprofile export and import with semantic diff previews
+changelog.entry.4=Added transactional Profile apply with rollback and modal create, rename and apply dialogs
+changelog.entry.5=Redesigned Settings with grouped Appearance and Language pages and persistent Dark/Light theme previews
+changelog.entry.6=Unified category headers and modal transitions, improved input placeholders and polished the HUD Editor empty state
 
 # Tips (exactly 8 entries)
 tips.1=Support the development - the donation link is coming soon.

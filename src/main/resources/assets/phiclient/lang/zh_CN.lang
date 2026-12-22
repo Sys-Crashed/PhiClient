@@ -168,10 +168,12 @@ changelog.type.fixed=修复
 changelog.type.improved=改进
 changelog.type.changed=变更
 changelog.type.removed=移除
-changelog.entry.1=新增可命名 Profile，可保存外观、语言、模块设置与 HUD 位置
-changelog.entry.2=新增经过校验的 .phiprofile 导出与导入，并提供语义差异预览
-changelog.entry.3=新增事务式 Profile 应用、Active/Modified 状态和失败回滚
-changelog.entry.4=新增 Microsoft 设备代码登录、Windows Credential Manager 恢复与标题屏验证门禁
+changelog.entry.1=新增 Microsoft 设备代码登录、Windows Credential Manager 恢复与标题屏验证门禁
+changelog.entry.2=新增可命名 Profile，可保存外观、语言、模块设置与 HUD 位置
+changelog.entry.3=新增经过校验的 .phiprofile 导出与导入，并提供语义差异预览
+changelog.entry.4=新增事务式 Profile 应用与失败回滚，以及创建、重命名和应用弹窗
+changelog.entry.5=重制设置页面，分组展示外观与语言，并新增持久化的深色/浅色主题预览
+changelog.entry.6=统一分类页标题与弹窗转场，改进输入框占位文本，并打磨 HUD Editor 空状态动画
 
 # Tips (exactly 8 entries)
 tips.1=支持开发 - 赞助链接即将上线。
