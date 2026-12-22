@@ -7,6 +7,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.net.URI;
 
+import org.dpdns.syscrashed.phiclient.PhiClient;
+
 /**
  * Central Microsoft/Minecraft authentication constants (package
  * {@code org.dpdns.syscrashed.phiclient.management.account.microsoft}).
@@ -75,7 +77,8 @@ public final class PhiMicrosoftAuthConfig {
     public static final int MAX_PROFILE_RESPONSE_BYTES = 1024 * 1024;
 
     /** User-Agent sent on authentication requests. */
-    public static final String USER_AGENT = "PhiClient/0.3.1 (Minecraft 1.8.9)";
+    public static final String USER_AGENT =
+            "PhiClient/" + PhiClient.VERSION + " (Minecraft " + PhiClient.MC_VERSION + ")";
 
     private PhiMicrosoftAuthConfig() {
     }
