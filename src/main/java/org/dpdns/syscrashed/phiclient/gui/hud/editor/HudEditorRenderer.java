@@ -3,18 +3,14 @@ package org.dpdns.syscrashed.phiclient.gui.hud.editor;
 import java.util.List;
 
 import org.dpdns.syscrashed.phiclient.gui.hud.PhiHudRenderContext;
-import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
-import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NvgScope;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
-import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
-import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
+import org.dpdns.syscrashed.phiclient.gui.util.PhiOverlayMotion;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudShape;
-import org.lwjgl.nanovg.NanoVG;
 
 /**
  * Renderer of the HUD editor
@@ -23,20 +19,16 @@ import org.lwjgl.nanovg.NanoVG;
  * <p>The view draws the compact editor chrome directly over the screen that {@code GuiHudEditor}
  * has already blurred. The enabled HUD elements use the same shared renderers as the in-game
  * overlay and keep their real viewport coordinates, with selection feedback, centre guides, snap
- * guides and the empty state layered above them. Selection outlines fade between HUD elements at
- * Soar speed 14, while selection information follows the selected element instead of occupying
- * fixed top or bottom bars.</p>
+ * guides and the empty state layered above them using the shared modal entrance. Selection outlines
+ * fade between HUD elements at Soar speed 14, while selection information follows the selected
+ * element instead of occupying fixed top or bottom bars.</p>
  */
 public final class HudEditorRenderer {
 
-    private static final float PANEL_PADDING = 12.0F;
-    private static final float TITLE_SIZE = 19.0F;
-    private static final float DESCRIPTION_SIZE = 12.5F;
-    private static final float CONTROL_TEXT_SIZE = 11.5F;
     private static final float LABEL_SIZE = 10.5F;
     private static final float SELECTION_ANIMATION_SPEED = 14.0F;
 
-    private final PhiSheen emptyActionSheen = new PhiSheen();
+    private final HudEditorEmptyState emptyState = new HudEditorEmptyState();
 
     /**
      * Draws the complete HUD editor page.
@@ -59,8 +51,11 @@ public final class HudEditorRenderer {
             return;
         }
 
+        this.emptyState.configure(geometry);
+        this.emptyState.advance(items.isEmpty());
         if (items.isEmpty()) {
-            drawEmptyState(nvg, geometry, mouseX, mouseY);
+            PhiOverlayMotion.draw(nvg, this.emptyState, this.emptyState.visibility(),
+                    mouseX, mouseY, partialTicks, geometry.uiScale());
             return;
         }
 
@@ -206,73 +201,4 @@ public final class HudEditorRenderer {
         nvg.drawText(text, contentLeft, textY, PhiTheme.level0(), fontSize, Fonts.REGULAR);
     }
 
-    private void drawEmptyState(NanoVGManager nvg, HudEditorLayout geometry,
-            int mouseX, int mouseY) {
-        float scale = geometry.uiScale();
-        nvg.drawSkewRect(geometry.emptyX(), geometry.emptyY(), geometry.emptyWidth(),
-                geometry.emptyHeight(), geometry.panelRadius(), PhiTheme.level2());
-
-        float padding = PANEL_PADDING * scale;
-        float safeLeft = PhiSkew.contentLeft(geometry.emptyX(), geometry.emptyHeight(), padding);
-        float safeRight = PhiSkew.contentRight(geometry.emptyX(), geometry.emptyWidth(), padding);
-        float textWidth = Math.max(0.0F, safeRight - safeLeft);
-        float centerX = geometry.emptyContentCenterX();
-
-        FittedText.drawAligned(nvg, PhiI18n.get("hud.editor.empty.title"), centerX,
-                geometry.emptyTitleY(), textWidth,
-                NanoVG.NVG_ALIGN_CENTER | NanoVG.NVG_ALIGN_TOP,
-                PhiTheme.textPrimary(), TITLE_SIZE * scale, Fonts.REGULAR);
-        FittedText.drawAligned(nvg, PhiI18n.get("hud.editor.empty.description"), centerX,
-                geometry.emptyDescriptionY(), textWidth,
-                NanoVG.NVG_ALIGN_CENTER | NanoVG.NVG_ALIGN_TOP,
-                PhiTheme.textSecondary(), DESCRIPTION_SIZE * scale, Fonts.REGULAR);
-
-        drawEmptyAction(nvg, geometry, mouseX, mouseY);
-    }
-
-    private void drawEmptyAction(NanoVGManager nvg, HudEditorLayout geometry,
-            int mouseX, int mouseY) {
-        if (geometry.emptyActionWidth() <= 0.0F || geometry.emptyActionHeight() <= 0.0F) {
-            return;
-        }
-
-        boolean hovered = geometry.containsEmptyAction(mouseX, mouseY);
-        float hoverAmount = hovered ? 1.0F : 0.0F;
-        this.emptyActionSheen.update(hovered);
-        int background = PhiTheme.mix(PhiTheme.level4(), PhiTheme.level5(), hoverAmount);
-        float radius = PhiMetrics.NAV_ITEM_RADIUS * geometry.uiScale();
-
-        nvg.drawSkewRect(geometry.emptyActionX(), geometry.emptyActionY(),
-                geometry.emptyActionWidth(), geometry.emptyActionHeight(), radius, background);
-        this.emptyActionSheen.drawSkew(nvg, geometry.emptyActionX(), geometry.emptyActionY(),
-                geometry.emptyActionWidth(), geometry.emptyActionHeight(), radius, hoverAmount,
-                PhiTheme.sheen());
-
-        float scale = geometry.uiScale();
-        float padding = geometry.emptyActionHeight() * 0.28F;
-        float contentLeft = PhiSkew.contentLeft(geometry.emptyActionX(),
-                geometry.emptyActionHeight(), padding);
-        float contentRight = PhiSkew.contentRight(geometry.emptyActionX(),
-                geometry.emptyActionWidth(), padding);
-        float iconSize = geometry.emptyActionHeight() * 0.44F;
-        float textSize = CONTROL_TEXT_SIZE * scale;
-        String text = PhiI18n.get("hud.editor.empty.modules");
-        float textWidth = nvg.textWidth(text, textSize, Fonts.REGULAR);
-        float gap = 6.0F * scale;
-        float totalWidth = iconSize + gap + textWidth;
-        float centerX = geometry.emptyActionX() + geometry.emptyActionWidth() * 0.5F
-                + PhiSkew.offset(geometry.emptyActionHeight()) * 0.5F;
-        float startX = centerX - totalWidth * 0.5F;
-        float centerY = geometry.emptyActionY() + geometry.emptyActionHeight() * 0.5F;
-        int iconColor = PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.accent(), hoverAmount);
-        int textColor = PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), hoverAmount);
-
-        startX = Math.max(contentLeft, startX);
-        float availableTextWidth = Math.max(0.0F,
-                contentRight - (startX + iconSize + gap));
-        PhiIcons.MODULES.draw(nvg, startX + iconSize * 0.5F, centerY, iconSize, iconColor);
-        FittedText.draw(nvg, text, startX + iconSize + gap,
-                geometry.emptyActionY() + (geometry.emptyActionHeight() - textSize) * 0.5F,
-                availableTextWidth, textColor, textSize, Fonts.REGULAR);
-    }
 }
