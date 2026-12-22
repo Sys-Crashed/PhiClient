@@ -33,9 +33,6 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
     /** Duration of the overlay entrance and exit (matches the hub intro animation). */
     private static final float OVERLAY_ANIMATION_MS = 260.0F;
 
-    /** Duration of the simultaneous modal replacement handoff. */
-    private static final float REPLACEMENT_ANIMATION_MS = 300.0F;
-
     /** The music facade. */
     private final PhiMusicManager manager;
 
@@ -170,23 +167,18 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
         float deltaMs = Math.min(100.0F, now - this.lastFrame);
         this.lastFrame = now;
         float step = deltaMs / OVERLAY_ANIMATION_MS;
-        float replacementStep = deltaMs / REPLACEMENT_ANIMATION_MS;
 
         if (this.replacingWithConfirm) {
-            this.overlayVisibility = Math.max(0.0F,
-                    this.overlayVisibility - replacementStep);
-            this.confirmVisibility = Math.min(1.0F,
-                    this.confirmVisibility + replacementStep);
+            this.overlayVisibility = Math.max(0.0F, this.overlayVisibility - step);
+            this.confirmVisibility = Math.min(1.0F, this.confirmVisibility + step);
             if (this.overlayVisibility <= 0.001F && this.confirmVisibility >= 0.999F) {
                 this.overlayVisibility = 0.0F;
                 this.confirmVisibility = 1.0F;
                 this.replacingWithConfirm = false;
             }
         } else if (this.replacingWithOverlay) {
-            this.confirmVisibility = Math.max(0.0F,
-                    this.confirmVisibility - replacementStep);
-            this.overlayVisibility = Math.min(1.0F,
-                    this.overlayVisibility + replacementStep);
+            this.confirmVisibility = Math.max(0.0F, this.confirmVisibility - step);
+            this.overlayVisibility = Math.min(1.0F, this.overlayVisibility + step);
             if (this.confirmVisibility <= 0.001F && this.overlayVisibility >= 0.999F) {
                 this.confirmVisibility = 0.0F;
                 this.overlayVisibility = 1.0F;

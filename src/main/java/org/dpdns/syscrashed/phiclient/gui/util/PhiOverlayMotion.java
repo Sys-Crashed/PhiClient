@@ -8,24 +8,21 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
  * (package {@code org.dpdns.syscrashed.phiclient.gui.util}).
  *
  * <p>Ordinary modals scale from 94 to 100 percent, rise by 38 design pixels and fade with
- * ease-out cubic timing. Replacement pairs use a layered card handoff: the outgoing modal shrinks
- * slightly while drifting left and down, and the incoming modal rises from the lower right from
- * the shared 94 percent entrance scale. Their travel uses a smooth symmetric curve while their
- * complementary opacity uses ease-out cubic timing.</p>
+ * ease-out cubic timing. Replacement pairs move simultaneously in opposite horizontal directions
+ * with ease-out cubic timing. Their opacity windows are staggered so the outgoing dialog clears
+ * before the incoming dialog becomes prominent, avoiding a translucent double exposure while
+ * keeping the motion concurrent.</p>
  */
 public final class PhiOverlayMotion {
 
     /** Horizontal travel of a modal replacement transition in design pixels. */
-    private static final float REPLACEMENT_SHIFT = 38.0F;
+    private static final float REPLACEMENT_SHIFT = 32.0F;
 
-    /** Vertical entrance travel of a replacement modal in design pixels. */
-    private static final float REPLACEMENT_ENTRANCE_RISE = 18.0F;
+    /** Portion of the replacement timeline used to fade the outgoing dialog out. */
+    private static final float REPLACEMENT_EXIT_FADE_PORTION = 0.40F;
 
-    /** Vertical exit drift of the outgoing replacement modal in design pixels. */
-    private static final float REPLACEMENT_EXIT_DROP = 6.0F;
-
-    /** Scale reduction of the outgoing replacement modal. */
-    private static final float REPLACEMENT_EXIT_SHRINK = 0.04F;
+    /** Portion of the replacement timeline before the incoming dialog begins fading in. */
+    private static final float REPLACEMENT_ENTRANCE_FADE_START = 0.18F;
 
     private PhiOverlayMotion() {
     }
@@ -53,8 +50,8 @@ public final class PhiOverlayMotion {
     }
 
     /**
-     * Draws the outgoing modal during a modal-to-modal replacement: smoothstep travel left and
-     * slightly down with a small scale reduction, plus an ease-out cubic fade to zero.
+     * Draws the outgoing modal during a modal-to-modal replacement: ease-out cubic travel to the
+     * left with a staged fade that completes before the incoming dialog becomes opaque.
      *
      * @param nvg          NanoVG drawing context.
      * @param overlay      outgoing overlay component.
@@ -66,17 +63,19 @@ public final class PhiOverlayMotion {
                                            float visibility, float partialTicks, float uiScale) {
         float value = Math.max(0.0F, Math.min(1.0F, visibility));
         float progress = 1.0F - value;
-        float motion = smoothStep(progress);
-        float fade = EntranceAnimation.easeOutCubic(progress);
-        float scale = 1.0F - REPLACEMENT_EXIT_SHRINK * motion;
+        float motion = EntranceAnimation.easeOutCubic(progress);
+        float fadeProgress = Math.min(1.0F, progress / REPLACEMENT_EXIT_FADE_PORTION);
+        float alpha = 1.0F - EntranceAnimation.easeOutCubic(fadeProgress);
+        if (alpha <= 0.001F) {
+            return;
+        }
         drawTransformed(nvg, overlay, -REPLACEMENT_SHIFT * uiScale * motion,
-                REPLACEMENT_EXIT_DROP * uiScale * motion, scale, 1.0F - fade,
-                -1, -1, partialTicks);
+                0.0F, 1.0F, alpha, -1, -1, partialTicks);
     }
 
     /**
-     * Draws the incoming replacement modal: smoothstep travel from the lower right to its rest
-     * position, the shared 94-to-100 percent scale and an ease-out cubic fade to one.
+     * Draws the incoming replacement modal: ease-out cubic travel from the right to its rest
+     * position, fading in only after the outgoing dialog has mostly cleared.
      *
      * @param nvg          NanoVG drawing context.
      * @param overlay      incoming overlay component.
@@ -90,13 +89,18 @@ public final class PhiOverlayMotion {
                                                float visibility, int mouseX, int mouseY,
                                                float partialTicks, float uiScale) {
         float value = Math.max(0.0F, Math.min(1.0F, visibility));
-        float motion = smoothStep(value);
-        float shown = EntranceAnimation.easeOutCubic(value);
+        float motion = EntranceAnimation.easeOutCubic(value);
+        float fadeProgress = Math.max(0.0F,
+                (value - REPLACEMENT_ENTRANCE_FADE_START)
+                        / (1.0F - REPLACEMENT_ENTRANCE_FADE_START));
+        float alpha = EntranceAnimation.easeOutCubic(Math.min(1.0F, fadeProgress));
+        if (alpha <= 0.001F) {
+            return;
+        }
         boolean settled = value >= 1.0F;
         drawTransformed(nvg, overlay,
                 REPLACEMENT_SHIFT * uiScale * (1.0F - motion),
-                REPLACEMENT_ENTRANCE_RISE * uiScale * (1.0F - motion),
-                EntranceAnimation.scale(motion), shown,
+                0.0F, 1.0F, alpha,
                 settled ? mouseX : -1, settled ? mouseY : -1, partialTicks);
     }
 
@@ -116,8 +120,4 @@ public final class PhiOverlayMotion {
         nvg.resetGlobalAlpha();
     }
 
-    private static float smoothStep(float value) {
-        float clamped = Math.max(0.0F, Math.min(1.0F, value));
-        return clamped * clamped * (3.0F - 2.0F * clamped);
-    }
 }
