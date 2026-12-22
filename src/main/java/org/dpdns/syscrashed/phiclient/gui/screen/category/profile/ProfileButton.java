@@ -1,6 +1,7 @@
 package org.dpdns.syscrashed.phiclient.gui.screen.category.profile;
 
 import org.dpdns.syscrashed.phiclient.gui.component.PhiComponent;
+import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcon;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
@@ -10,8 +11,11 @@ import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.lwjgl.nanovg.NanoVG;
 
 /**
- * Skewed text button used by the Profile category (package
+ * Skewed button used by the Profile category (package
  * {@code org.dpdns.syscrashed.phiclient.gui.screen.category.profile}).
+ *
+ * <p>The button shows an optional leading vector icon followed by a localized label. Both are
+ * centered as one group inside the slanted content rectangle.</p>
  */
 public final class ProfileButton extends PhiComponent {
 
@@ -31,6 +35,7 @@ public final class ProfileButton extends PhiComponent {
     private final String labelKey;
     private final Style style;
     private final PhiSheen sheen = new PhiSheen();
+    private PhiIcon icon;
     private Listener listener;
     private boolean enabled = true;
 
@@ -71,6 +76,13 @@ public final class ProfileButton extends PhiComponent {
      */
     public void setListener(Listener listener) {
         this.listener = listener;
+    }
+
+    /**
+     * @param icon optional leading icon; {@code null} keeps the text-only layout.
+     */
+    public void setIcon(PhiIcon icon) {
+        this.icon = icon;
     }
 
     /**
@@ -117,10 +129,29 @@ public final class ProfileButton extends PhiComponent {
             color = PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), progress);
         }
         float contentWidth = Math.max(0.0F, contentRight - contentLeft);
+        float iconSize = Math.min(fontSize, this.height * 0.48F);
+        float desiredIconGap = 6.0F * this.uiScale;
+        boolean showIcon = this.icon != null && iconSize > 0.0F
+                && contentWidth >= iconSize + desiredIconGap;
+        float iconGap = showIcon ? desiredIconGap : 0.0F;
+        float textLimit = Math.max(0.0F,
+                contentWidth - (showIcon ? iconSize + iconGap : 0.0F));
         String fitted = nvg.limitText(PhiI18n.get(this.labelKey), fontSize,
-                Fonts.REGULAR, contentWidth);
-        nvg.drawTextAligned(fitted, (contentLeft + contentRight) * 0.5F, textY,
-                NanoVG.NVG_ALIGN_CENTER | NanoVG.NVG_ALIGN_TOP,
+                Fonts.REGULAR, textLimit);
+        float fittedWidth = nvg.textWidth(fitted, fontSize, Fonts.REGULAR);
+        float blockWidth = fittedWidth + (showIcon ? iconSize + iconGap : 0.0F);
+        float blockLeft = (contentLeft + contentRight - blockWidth) * 0.5F;
+
+        if (showIcon) {
+            this.icon.draw(nvg, blockLeft + iconSize * 0.5F,
+                    this.y + this.height * 0.5F, iconSize, color);
+            blockLeft += iconSize + iconGap;
+        }
+
+        nvg.drawTextAligned(fitted, showIcon ? blockLeft : (contentLeft + contentRight) * 0.5F,
+                textY, showIcon
+                        ? NanoVG.NVG_ALIGN_LEFT | NanoVG.NVG_ALIGN_TOP
+                        : NanoVG.NVG_ALIGN_CENTER | NanoVG.NVG_ALIGN_TOP,
                 color, fontSize, Fonts.REGULAR);
     }
 

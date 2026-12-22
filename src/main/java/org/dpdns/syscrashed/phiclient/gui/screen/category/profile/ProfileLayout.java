@@ -16,6 +16,8 @@ public final class ProfileLayout {
 
     private static final float SECTION_GAP = 8.0F;
     private static final float ACTION_HEIGHT = 28.0F;
+    private static final float LIST_ACTION_WIDTH = 122.0F;
+    private static final float LIST_ACTION_GAP = 8.0F;
     private static final float ROW_HEIGHT = 64.0F;
     private static final float ROW_GAP = 8.0F;
     private static final float ISSUE_HEIGHT = 42.0F;
@@ -189,6 +191,30 @@ public final class ProfileLayout {
     /** @return height of the list-page action row. */
     public float actionHeight() {
         return this.actionHeight;
+    }
+
+    /** @return width shared by both list-page action buttons. */
+    public float listActionWidth() {
+        return LIST_ACTION_WIDTH * this.uiScale;
+    }
+
+    /** @return gap between the two list-page action buttons. */
+    public float listActionGap() {
+        return LIST_ACTION_GAP * this.uiScale;
+    }
+
+    /**
+     * @param index action index: create, import.
+     * @param top   top y of the action row.
+     * @return left x of the action button.
+     */
+    public float listActionX(int index, float top) {
+        if (index < 0 || index > 1) {
+            throw new IllegalArgumentException("List action index must be 0 or 1.");
+        }
+        float width = listActionWidth();
+        float right = contentRightAt(top + this.actionHeight);
+        return right - (2 - index) * width - (1 - index) * listActionGap();
     }
 
     /** @return top y of the list/diff viewport. */

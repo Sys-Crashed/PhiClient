@@ -223,6 +223,7 @@ public class ProfileCategory extends PhiCategory {
                         ProfileCategory.this.enterCreate();
                     }
                 });
+        this.createButton.setIcon(PhiIcons.PLUS);
         this.importButton = button("profile.action.import", ProfileButton.Style.SECONDARY,
                 new ProfileButton.Listener() {
                     @Override
@@ -230,6 +231,7 @@ public class ProfileCategory extends PhiCategory {
                         ProfileCategory.this.chooseImport();
                     }
                 });
+        this.importButton.setIcon(PhiIcons.FOLDER);
         this.formSaveButton = button("profile.action.save", ProfileButton.Style.PRIMARY,
                 new ProfileButton.Listener() {
                     @Override
@@ -1278,12 +1280,11 @@ public class ProfileCategory extends PhiCategory {
         if (this.page == Page.LIST) {
             float y = this.geometry.actionY();
             float height = this.geometry.actionHeight();
-            float importWidth = 92.0F * scale;
-            float createWidth = 122.0F * scale;
-            float right = this.geometry.contentRightAt(y + height);
-            this.importButton.configure(right - importWidth, y, importWidth, height, scale);
-            this.createButton.configure(right - importWidth - gap - createWidth, y,
-                    createWidth, height, scale);
+            float actionWidth = this.geometry.listActionWidth();
+            this.createButton.configure(this.geometry.listActionX(0, y), y,
+                    actionWidth, height, scale);
+            this.importButton.configure(this.geometry.listActionX(1, y), y,
+                    actionWidth, height, scale);
         } else if (this.page == Page.RENAME) {
             FormGeometry form = this.formGeometry();
             float fieldHeight = this.geometry.formFieldHeight();
