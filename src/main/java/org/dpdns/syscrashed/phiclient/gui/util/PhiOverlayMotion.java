@@ -8,9 +8,9 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
  * (package {@code org.dpdns.syscrashed.phiclient.gui.util}).
  *
  * <p>Ordinary modals scale from 94 to 100 percent, rise by 38 design pixels and fade with
- * ease-out cubic timing. When one modal replaces another, the outgoing modal travels left and the
- * incoming modal travels right from the same offset at the same time, both with ease-out cubic
- * timing.</p>
+ * ease-out cubic timing. When one modal replaces another, the outgoing modal travels left while
+ * the incoming modal travels from the right toward its rest position at the same time, both with
+ * ease-out cubic timing.</p>
  */
 public final class PhiOverlayMotion {
 
@@ -72,7 +72,7 @@ public final class PhiOverlayMotion {
     }
 
     /**
-     * Draws the incoming replacement modal: OutCubic from the left back to its rest position with
+     * Draws the incoming replacement modal: OutCubic from the right back to its rest position with
      * opacity rising to one.
      *
      * @param nvg          NanoVG drawing context.
@@ -89,7 +89,7 @@ public final class PhiOverlayMotion {
         float value = Math.max(0.0F, Math.min(1.0F, visibility));
         float shown = EntranceAnimation.easeOutCubic(value);
         boolean settled = value >= 1.0F;
-        drawShifted(nvg, overlay, -REPLACEMENT_SHIFT * uiScale * (1.0F - shown), shown,
+        drawShifted(nvg, overlay, REPLACEMENT_SHIFT * uiScale * (1.0F - shown), shown,
                 settled ? mouseX : -1, settled ? mouseY : -1, partialTicks);
     }
 

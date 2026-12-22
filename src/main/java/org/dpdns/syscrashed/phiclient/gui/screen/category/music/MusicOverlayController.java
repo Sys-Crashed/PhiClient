@@ -21,8 +21,9 @@ import org.dpdns.syscrashed.phiclient.management.music.PhiPlaylist;
  *
  * <p>The playlist dialog and the confirmation panel are the two modal overlays of the page. At rest
  * only one is shown: during replacement both animate at the same time, with the outgoing layer
- * moving left and fading out while the incoming layer moves right and fades in. The controller owns
- * their visibility, entrance, exit and the decisions the user makes in them.</p>
+ * moving left and fading out while the incoming layer enters from the right and settles at its
+ * rest position. The controller owns their visibility, entrance, exit and the decisions the user
+ * makes in them.</p>
  *
  * <p>The visibility is a linear time progress; the eased value drives the entrance, the background
  * blur and the exit symmetrically (260 ms, like the hub intro).</p>
