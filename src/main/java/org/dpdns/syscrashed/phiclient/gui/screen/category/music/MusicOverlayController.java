@@ -60,6 +60,15 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
     /** True when cancelling the confirmation should restore the playlist overlay. */
     private boolean resumeOverlayAfterConfirm;
 
+    /** True while a replacement confirmation enters from the left. */
+    private boolean replacementConfirmEntrance;
+
+    /** True while the confirmation leaves before the playlist overlay re-enters. */
+    private boolean pendingOverlayEntrance;
+
+    /** True while the restored playlist overlay enters from the left. */
+    private boolean replacementOverlayEntrance;
+
     /** The time of the last frame (the visibility moves with the delta). */
     private long lastFrame = System.currentTimeMillis();
 
@@ -110,6 +119,9 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
         this.manageTarget = "";
         this.pendingConfirm = false;
         this.resumeOverlayAfterConfirm = false;
+        this.replacementConfirmEntrance = false;
+        this.pendingOverlayEntrance = false;
+        this.replacementOverlayEntrance = false;
     }
 
     /**
@@ -169,14 +181,33 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
             this.overlayVisibility = Math.max(0.0F,
                     this.overlayVisibility - deltaMs / OVERLAY_ANIMATION_MS);
             if (this.overlayVisibility <= 0.001F) {
+                this.overlayVisibility = 0.0F;
                 this.pendingConfirm = false;
                 this.confirmVisibility = 0.0F;
                 this.confirmVisible = true;
+                this.replacementConfirmEntrance = true;
+            }
+        } else if (this.pendingOverlayEntrance) {
+            if (!this.confirmVisible && this.confirmVisibility <= 0.001F) {
+                this.confirmVisibility = 0.0F;
+                this.pendingOverlayEntrance = false;
+                this.overlayVisibility = 0.0F;
+                this.overlayVisible = true;
+                this.replacementOverlayEntrance = true;
             }
         } else if (!this.confirmVisible && this.confirmVisibility <= 0.001F) {
             this.overlayVisibility = this.overlayVisible
                     ? Math.min(1.0F, this.overlayVisibility + deltaMs / OVERLAY_ANIMATION_MS)
                     : Math.max(0.0F, this.overlayVisibility - deltaMs / OVERLAY_ANIMATION_MS);
+        }
+
+        if (this.replacementConfirmEntrance && this.confirmVisible
+                && this.confirmVisibility >= 1.0F) {
+            this.replacementConfirmEntrance = false;
+        }
+        if (this.replacementOverlayEntrance && this.overlayVisible
+                && this.overlayVisibility >= 1.0F) {
+            this.replacementOverlayEntrance = false;
         }
     }
 
@@ -185,6 +216,8 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
      */
     public boolean hasModalOverlay() {
         return this.overlayVisible || this.confirmVisible || this.pendingConfirm
+                || this.pendingOverlayEntrance || this.replacementConfirmEntrance
+                || this.replacementOverlayEntrance
                 || this.overlayVisibility > 0.001F || this.confirmVisibility > 0.001F;
     }
 
@@ -206,13 +239,29 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
      */
     public void drawOverlayLayer(NanoVGManager nvg, int mouseX, int mouseY, float partialTicks) {
         if (this.confirmVisible || this.confirmVisibility > 0.001F) {
-            PhiOverlayMotion.draw(nvg, this.confirmOverlay, this.confirmVisibility,
-                    mouseX, mouseY, partialTicks, this.uiScale);
+            if (this.pendingOverlayEntrance) {
+                PhiOverlayMotion.drawReplacementExit(nvg, this.confirmOverlay,
+                        this.confirmVisibility, partialTicks, this.uiScale);
+            } else if (this.replacementConfirmEntrance) {
+                PhiOverlayMotion.drawReplacementEntrance(nvg, this.confirmOverlay,
+                        this.confirmVisibility, mouseX, mouseY, partialTicks, this.uiScale);
+            } else {
+                PhiOverlayMotion.draw(nvg, this.confirmOverlay, this.confirmVisibility,
+                        mouseX, mouseY, partialTicks, this.uiScale);
+            }
             return;
         }
         if (this.overlayVisible || this.overlayVisibility > 0.001F) {
-            PhiOverlayMotion.draw(nvg, this.overlay, this.overlayVisibility,
-                    mouseX, mouseY, partialTicks, this.uiScale);
+            if (this.pendingConfirm) {
+                PhiOverlayMotion.drawReplacementExit(nvg, this.overlay, this.overlayVisibility,
+                        partialTicks, this.uiScale);
+            } else if (this.replacementOverlayEntrance) {
+                PhiOverlayMotion.drawReplacementEntrance(nvg, this.overlay,
+                        this.overlayVisibility, mouseX, mouseY, partialTicks, this.uiScale);
+            } else {
+                PhiOverlayMotion.draw(nvg, this.overlay, this.overlayVisibility,
+                        mouseX, mouseY, partialTicks, this.uiScale);
+            }
         }
     }
 
@@ -243,6 +292,7 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
      * @param name the playlist name.
      */
     public void openManage(String name) {
+        clearReplacementState();
         this.manageTarget = name;
         this.overlay.showManage(name, this.manager.getLibrary().getEffectiveTracks(
                 LibraryView.PLAYLIST, name));
@@ -253,6 +303,7 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
      * Opens the create dialog: a name field and a checklist of every library track.
      */
     public void openCreate() {
+        clearReplacementState();
         this.overlay.showCreate(this.manager.getLibrary().getAllTracks());
         this.overlayVisible = true;
     }
@@ -263,6 +314,7 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
      * @param trackId the track to add.
      */
     public void openPick(String trackId) {
+        clearReplacementState();
         List<String> names = new ArrayList<String>();
         for (PhiPlaylist playlist : this.manager.getPlaylists()) {
             names.add(playlist.getName());
@@ -368,6 +420,7 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
     @Override
     public void onConfirm() {
         this.confirmVisible = false;
+        this.replacementConfirmEntrance = false;
 
         if (this.pendingConflict != null) {
             PhiMusicImporter.ImportConflict conflict = this.pendingConflict;
@@ -384,6 +437,8 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
             this.overlayVisible = false;
             this.overlayVisibility = 0.0F;
             this.resumeOverlayAfterConfirm = false;
+            this.pendingOverlayEntrance = false;
+            this.replacementOverlayEntrance = false;
             return;
         }
 
@@ -400,6 +455,7 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
     @Override
     public void onCancel() {
         this.confirmVisible = false;
+        this.replacementConfirmEntrance = false;
 
         if (this.pendingConflict != null) {
             PhiMusicImporter.ImportConflict conflict = this.pendingConflict;
@@ -419,9 +475,12 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
 
     private void beginConfirmation() {
         this.confirmVisibility = 0.0F;
-        this.resumeOverlayAfterConfirm =
-                this.overlayVisible || this.overlayVisibility > 0.001F;
-        if (this.resumeOverlayAfterConfirm) {
+        this.replacementConfirmEntrance = false;
+        this.pendingOverlayEntrance = false;
+        this.replacementOverlayEntrance = false;
+        boolean replacingOverlay = this.overlayVisible || this.overlayVisibility > 0.001F;
+        this.resumeOverlayAfterConfirm = replacingOverlay;
+        if (replacingOverlay) {
             this.overlayVisible = false;
             this.pendingConfirm = true;
             this.confirmVisible = false;
@@ -438,6 +497,16 @@ public final class MusicOverlayController implements PhiPlaylistOverlay.Listener
         this.overlayVisible = true;
         this.overlayVisibility = 0.0F;
         this.resumeOverlayAfterConfirm = false;
+        this.replacementConfirmEntrance = false;
+        this.pendingOverlayEntrance = true;
+        this.replacementOverlayEntrance = false;
+    }
+
+    private void clearReplacementState() {
+        this.pendingConfirm = false;
+        this.replacementConfirmEntrance = false;
+        this.pendingOverlayEntrance = false;
+        this.replacementOverlayEntrance = false;
     }
 
     /**
