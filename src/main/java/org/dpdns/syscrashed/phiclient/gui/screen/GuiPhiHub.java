@@ -84,6 +84,9 @@ public class GuiPhiHub extends GuiScreen {
 
     private final PhiNavBar navBar = new PhiNavBar();
 
+    /** Language listener owned by this screen instance and removed when the screen closes. */
+    private final PhiI18n.LanguageListener languageListener;
+
     private PhiCategory currentCategory;
 
     private final Animation introAnimation = new EaseOutCubic(260, 1.0D);
@@ -184,7 +187,7 @@ public class GuiPhiHub extends GuiScreen {
         // A language switch invalidates the layout size markers, so the next frame rebuilds every
         // page (which refreshes all text caches), clears the old-language toast and replays the
         // slide-up entrance of the current page as the refresh transition.
-        PhiI18n.addListener(new PhiI18n.LanguageListener() {
+        this.languageListener = new PhiI18n.LanguageListener() {
             @Override
             public void onLanguageChanged(PhiLanguage language) {
                 GuiPhiHub.this.laidOutWidth = -1.0F;
@@ -196,12 +199,15 @@ public class GuiPhiHub extends GuiScreen {
                 GuiPhiHub.this.categoryTransition.setDirection(Direction.FORWARDS);
                 GuiPhiHub.this.categoryTransitionActive = true;
             }
-        });
+        };
     }
 
     @Override
     public void initGui() {
         super.initGui();
+
+        PhiI18n.removeListener(this.languageListener);
+        PhiI18n.addListener(this.languageListener);
 
         this.introAnimation.reset();
         this.introAnimation.setDirection(Direction.FORWARDS);
@@ -490,6 +496,8 @@ public class GuiPhiHub extends GuiScreen {
 
     @Override
     public void onGuiClosed() {
+        PhiI18n.removeListener(this.languageListener);
+
         if (this.currentCategory != null) {
             String settingsModuleId = this.currentCategory instanceof ModulesCategory
                     ? ((ModulesCategory) this.currentCategory).getOpenSettingsModuleId() : null;

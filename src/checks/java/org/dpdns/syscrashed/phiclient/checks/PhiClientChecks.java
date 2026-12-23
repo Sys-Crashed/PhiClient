@@ -103,6 +103,9 @@ public final class PhiClientChecks {
         section("Interaction motion");
         checkPressFeedback();
 
+        section("UI lifecycle");
+        checkHubListenerLifecycle();
+
         section("NanoVG frame safety");
         checkNanoVgClipping();
 
@@ -380,6 +383,15 @@ public final class PhiClientChecks {
         check("press feedback peaks continuously at 120ms", close(peak, 1.06F));
         check("press feedback shrinks smoothly", halfwayDown > end && halfwayDown < peak);
         check("press feedback returns to rest at 300ms", close(end, 1.0F));
+    }
+
+    private static void checkHubListenerLifecycle() throws Exception {
+        String hub = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/screen/"
+                + "GuiPhiHub.java");
+        check("Hub language listener is registered on entry and removed on close",
+                hub.contains("PhiI18n.addListener(this.languageListener)")
+                        && hub.contains("PhiI18n.removeListener(this.languageListener)")
+                        && !hub.contains("PhiI18n.addListener(new PhiI18n.LanguageListener"));
     }
 
     private static boolean close(float left, float right) {
