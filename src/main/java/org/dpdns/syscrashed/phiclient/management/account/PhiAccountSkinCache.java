@@ -1,7 +1,5 @@
 package org.dpdns.syscrashed.phiclient.management.account;
 
-import java.awt.AlphaComposite;
-import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -41,11 +39,14 @@ import com.google.gson.JsonParser;
  * {@code org.dpdns.syscrashed.phiclient.management.account}).
  *
  * <p>The cache resolves the current skin through Mojang's public session profile, downloads only the
- * official texture host, crops the front face with its hat overlay into an 8x8 PNG, and stores it
- * under {@code PhiClient/cache/account-skins/}. Network work runs on one daemon worker; drawing only
- * asks for the cached file and never blocks on the network.</p>
+ * official texture host, rasterizes the front face and hat overlay at the exact 14x14 account-row
+ * display size, and stores it under {@code PhiClient/cache/account-skins/}. Network work runs on
+ * one daemon worker; drawing only asks for the cached file and never blocks on the network.</p>
  */
-final class PhiAccountSkinCache {
+public final class PhiAccountSkinCache {
+
+    /** Pixel edge of the cached head, matching the account-row and IAC icon slots. */
+    public static final int HEAD_IMAGE_SIZE = 14;
 
     private static final String PROFILE_URL =
             "https://sessionserver.mojang.com/session/minecraft/profile/";
@@ -55,11 +56,12 @@ final class PhiAccountSkinCache {
     private static final int MAX_PROFILE_BYTES = 64 * 1024;
     private static final int MAX_SKIN_BYTES = 64 * 1024;
     private static final int MAX_TEXTURE_VALUE_LENGTH = 16 * 1024;
-    private static final int HEAD_SIZE = 8;
+    private static final int FACE_SIZE = 8;
     private static final int FACE_X = 8;
     private static final int FACE_Y = 8;
     private static final int HAT_X = 40;
     private static final int HAT_Y = 8;
+    private static final String HEAD_SUFFIX = "-" + HEAD_IMAGE_SIZE + ".png";
 
     private final File directory;
     private final Object lock = new Object();
@@ -152,7 +154,7 @@ final class PhiAccountSkinCache {
         }
 
         String accountId = account.accountId();
-        File target = new File(this.directory, accountId + "-" + hash + ".png");
+        File target = headFile(accountId, hash);
         writeCachedUrl(accountId, normalized);
 
         synchronized (this.lock) {
@@ -211,7 +213,7 @@ final class PhiAccountSkinCache {
 
         String compactUuid = account.uuid().replace("-", "");
         byte[] profileBody = readRemote(PROFILE_URL + compactUuid,
-                MAX_PROFILE_BYTES, "application/json", "sessionserver.mojang.com");
+                MAX_PROFILE_BYTES, "application/json", "sessionserver.mojang.com", false);
         if (profileBody == null) {
             return;
         }
@@ -227,10 +229,9 @@ final class PhiAccountSkinCache {
 
     private void cacheFromUrl(PhiAccount account, String skinUrl, String hash) {
         String accountId = account.accountId();
-        File target = new File(this.directory, accountId + "-" + hash + ".png");
+        File target = headFile(accountId, hash);
         if (!target.isFile() || target.length() == 0L) {
-            byte[] skin = readRemote(skinUrl, MAX_SKIN_BYTES, "image/png",
-                    "textures.minecraft.net");
+            byte[] skin = readTexture(skinUrl);
             byte[] head = cropHead(skin);
             if (head == null
                     || !PhiConfigIO.writeBytesAtomic(target, head, LOG_PREFIX)) {
@@ -257,7 +258,7 @@ final class PhiAccountSkinCache {
         File newest = null;
         for (File child : children) {
             if (child == null || !child.isFile() || !child.getName().startsWith(prefix)
-                    || !child.getName().endsWith(".png")) {
+                    || !child.getName().endsWith(HEAD_SUFFIX)) {
                 continue;
             }
             if (newest == null || child.lastModified() > newest.lastModified()) {
@@ -349,7 +350,7 @@ final class PhiAccountSkinCache {
     }
 
     /**
-     * Crops the front face and the modern hat overlay into one 8x8 PNG.
+     * Rasterizes the front face and the modern hat overlay into one exact 14x14 PNG.
      *
      * @param skinBytes bounded official skin PNG.
      * @return head PNG, or {@code null} for an invalid image.
@@ -360,20 +361,20 @@ final class PhiAccountSkinCache {
             return null;
         }
 
-        BufferedImage head = new BufferedImage(HEAD_SIZE, HEAD_SIZE,
+        BufferedImage head = new BufferedImage(HEAD_IMAGE_SIZE, HEAD_IMAGE_SIZE,
                 BufferedImage.TYPE_INT_ARGB);
-        Graphics2D graphics = head.createGraphics();
-        try {
-            graphics.setComposite(AlphaComposite.Src);
-            graphics.drawImage(skin, 0, 0, HEAD_SIZE, HEAD_SIZE,
-                    FACE_X, FACE_Y, FACE_X + HEAD_SIZE, FACE_Y + HEAD_SIZE, null);
-            if (skin.getHeight() >= 64) {
-                graphics.setComposite(AlphaComposite.SrcOver);
-                graphics.drawImage(skin, 0, 0, HEAD_SIZE, HEAD_SIZE,
-                        HAT_X, HAT_Y, HAT_X + HEAD_SIZE, HAT_Y + HEAD_SIZE, null);
+        boolean modernSkin = skin.getHeight() >= 64;
+        for (int y = 0; y < HEAD_IMAGE_SIZE; y++) {
+            int sourceY = y * FACE_SIZE / HEAD_IMAGE_SIZE;
+            int hatY = HAT_Y + sourceY;
+            for (int x = 0; x < HEAD_IMAGE_SIZE; x++) {
+                int sourceX = x * FACE_SIZE / HEAD_IMAGE_SIZE;
+                int pixel = skin.getRGB(FACE_X + sourceX, FACE_Y + sourceY);
+                if (modernSkin) {
+                    pixel = compositeOver(pixel, skin.getRGB(HAT_X + sourceX, hatY));
+                }
+                head.setRGB(x, y, pixel);
             }
-        } finally {
-            graphics.dispose();
         }
 
         ByteArrayOutputStream output = new ByteArrayOutputStream();
@@ -385,6 +386,31 @@ final class PhiAccountSkinCache {
         } catch (IOException exception) {
             return null;
         }
+    }
+
+    private static int compositeOver(int base, int top) {
+        int topAlpha = (top >>> 24) & 0xFF;
+        if (topAlpha == 0) {
+            return base;
+        }
+        if (topAlpha == 255) {
+            return top;
+        }
+
+        int baseAlpha = (base >>> 24) & 0xFF;
+        int inverse = 255 - topAlpha;
+        int outAlpha = topAlpha + baseAlpha * inverse / 255;
+        if (outAlpha == 0) {
+            return 0;
+        }
+
+        int red = (((top >> 16) & 0xFF) * topAlpha
+                + ((base >> 16) & 0xFF) * baseAlpha * inverse / 255) / outAlpha;
+        int green = (((top >> 8) & 0xFF) * topAlpha
+                + ((base >> 8) & 0xFF) * baseAlpha * inverse / 255) / outAlpha;
+        int blue = ((top & 0xFF) * topAlpha
+                + (base & 0xFF) * baseAlpha * inverse / 255) / outAlpha;
+        return (outAlpha << 24) | (red << 16) | (green << 8) | blue;
     }
 
     private static BufferedImage decodeSkin(byte[] bytes) {
@@ -427,6 +453,10 @@ final class PhiAccountSkinCache {
         return new File(this.directory, accountId + ".url");
     }
 
+    private File headFile(String accountId, String hash) {
+        return new File(this.directory, accountId + "-" + hash + HEAD_SUFFIX);
+    }
+
     private void writeCachedUrl(String accountId, String normalizedUrl) {
         PhiConfigIO.writeBytesAtomic(urlFile(accountId),
                 normalizedUrl.getBytes(StandardCharsets.UTF_8), LOG_PREFIX);
@@ -441,14 +471,34 @@ final class PhiAccountSkinCache {
                 new String(bytes, StandardCharsets.UTF_8).trim());
     }
 
-    private static byte[] readRemote(String url, int maxBytes, String accept, String host) {
+    private static byte[] readTexture(String httpsUrl) {
+        byte[] bytes = readRemote(httpsUrl, MAX_SKIN_BYTES, "image/png",
+                "textures.minecraft.net", false);
+        if (bytes != null || httpsUrl == null || !httpsUrl.startsWith("https://")) {
+            return bytes;
+        }
+
+        // Mojang's signed profile still issues http://textures.minecraft.net URLs. When HTTPS is
+        // unavailable on a user's route, retry the same exact official host over its issued scheme.
+        return readRemote("http://" + httpsUrl.substring("https://".length()),
+                MAX_SKIN_BYTES, "image/png", "textures.minecraft.net", true);
+    }
+
+    private static byte[] readRemote(String url, int maxBytes, String accept, String host,
+                                     boolean allowHttp) {
         HttpURLConnection connection = null;
         InputStream input = null;
         try {
             URL parsed = new URL(url);
-            if (!"https".equalsIgnoreCase(parsed.getProtocol())
+            String protocol = parsed.getProtocol() != null
+                    ? parsed.getProtocol().toLowerCase(java.util.Locale.ROOT) : "";
+            boolean allowedProtocol = "https".equals(protocol)
+                    || allowHttp && "http".equals(protocol);
+            if (!allowedProtocol
                     || !host.equalsIgnoreCase(parsed.getHost())
-                    || (parsed.getPort() != -1 && parsed.getPort() != 443)
+                    || (parsed.getPort() != -1
+                    && !("https".equals(protocol) && parsed.getPort() == 443)
+                    && !("http".equals(protocol) && parsed.getPort() == 80))
                     || parsed.getUserInfo() != null) {
                 return null;
             }

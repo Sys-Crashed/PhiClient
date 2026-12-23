@@ -1,0 +1,53 @@
+package org.dpdns.syscrashed.phiclient.gui.component;
+
+import java.io.File;
+
+import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
+import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
+import org.dpdns.syscrashed.phiclient.management.account.PhiAccount;
+import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
+import org.dpdns.syscrashed.phiclient.management.account.PhiAccountSkinCache;
+
+/**
+ * Shared renderer for one Microsoft account skin head (package
+ * {@code org.dpdns.syscrashed.phiclient.gui.component}).
+ *
+ * <p>The cached PNG and the draw region both use exactly {@link #SIZE} pixels, so the pixel-art head
+ * is never rescaled between its upload and its account-row or IAC icon slot. Both call sites draw
+ * it as an axis-aligned rounded square.</p>
+ */
+public final class PhiAccountHeadRenderer {
+
+    /** Exact edge length in interface pixels for cached and drawn heads. */
+    public static final int SIZE = PhiAccountSkinCache.HEAD_IMAGE_SIZE;
+
+    private PhiAccountHeadRenderer() {
+    }
+
+    /**
+     * Draws one cached skin head, or a quiet rounded placeholder while it is unavailable.
+     *
+     * @param nvg     drawing context.
+     * @param manager account manager owning the skin cache.
+     * @param account Microsoft account.
+     * @param x       left edge.
+     * @param y       top edge.
+     * @param radius  corner radius.
+     * @param alpha   opacity.
+     */
+    public static void draw(NanoVGManager nvg, PhiAccountManager manager, PhiAccount account,
+                            float x, float y, float radius, float alpha) {
+        File cached = manager != null ? manager.skinHeadFile(account) : null;
+        if (cached != null) {
+            int image = nvg.getFileImage(cached, SIZE);
+            if (image != 0) {
+                nvg.drawImageRegion(image, x, y, SIZE, SIZE, radius,
+                        0.0F, 0.0F, SIZE, SIZE, SIZE, SIZE, alpha);
+                return;
+            }
+        }
+
+        nvg.drawRoundedRect(x, y, SIZE, SIZE, radius,
+                PhiTheme.withAlpha(PhiTheme.level4(), alpha));
+    }
+}

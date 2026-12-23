@@ -1,11 +1,11 @@
 package org.dpdns.syscrashed.phiclient.gui.screen.title.scene;
 
-import java.io.File;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.dpdns.syscrashed.phiclient.PhiClient;
+import org.dpdns.syscrashed.phiclient.gui.component.PhiAccountHeadRenderer;
 import org.dpdns.syscrashed.phiclient.gui.component.overlay.PlaylistRowRenderer;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
@@ -180,9 +180,6 @@ public final class AccountScene extends PhiTitleScene {
 
     /** Edge length of the icon of the add button. */
     private static final float ADD_ICON_SIZE = 14.0F;
-
-    /** Maximum edge used when the cached 8x8 skin head is uploaded through file-image caching. */
-    private static final int SKIN_HEAD_IMAGE_EDGE = 64;
 
     /** Distance between the input row and the add button. */
     private static final float ADD_GAP = 6.0F;
@@ -642,7 +639,8 @@ public final class AccountScene extends PhiTitleScene {
                 PhiIcons.OFFLINE.draw(nvg, iconCenterX, rowTop + ROW_HEIGHT * 0.5F,
                         ICON_SIZE, PhiTheme.withAlpha(iconColor, fade));
             } else {
-                this.drawMicrosoftHead(nvg, manager, account, iconLeft, iconTop, fade);
+                PhiAccountHeadRenderer.draw(nvg, manager, account, iconLeft, iconTop,
+                        3.0F, fade);
             }
 
             String statusKey = isCurrent && account.type() == PhiAccountType.MICROSOFT
@@ -678,23 +676,6 @@ public final class AccountScene extends PhiTitleScene {
         }
 
         nvg.restore();
-    }
-
-    private void drawMicrosoftHead(NanoVGManager nvg, PhiAccountManager manager,
-                                   PhiAccount account, float left, float top, float fade) {
-        File cached = manager.skinHeadFile(account);
-        if (cached != null) {
-            int image = nvg.getFileImage(cached, SKIN_HEAD_IMAGE_EDGE);
-            if (image != 0) {
-                nvg.drawImage(image, left, top, ICON_SIZE, ICON_SIZE, fade);
-                return;
-            }
-        }
-
-        // Keep the icon slot quiet until the real head is cached; Microsoft rows never show "M" or
-        // a synthetic person glyph.
-        nvg.drawRoundedRect(left, top, ICON_SIZE, ICON_SIZE, 3.0F,
-                PhiTheme.withAlpha(PhiTheme.level4(), fade));
     }
 
     /**

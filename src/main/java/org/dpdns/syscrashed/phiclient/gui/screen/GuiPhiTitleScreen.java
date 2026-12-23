@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.dpdns.syscrashed.phiclient.PhiClient;
+import org.dpdns.syscrashed.phiclient.gui.component.PhiAccountHeadRenderer;
 import org.dpdns.syscrashed.phiclient.gui.component.PhiGitHubPanel;
 import org.dpdns.syscrashed.phiclient.gui.component.overlay.PlaylistRowRenderer;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
@@ -20,7 +21,9 @@ import org.dpdns.syscrashed.phiclient.gui.screen.title.scene.MainTitleScene;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.HoverTint;
 import org.dpdns.syscrashed.phiclient.gui.util.ImeInput;
+import org.dpdns.syscrashed.phiclient.management.account.PhiAccount;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
+import org.dpdns.syscrashed.phiclient.management.account.PhiAccountType;
 import org.dpdns.syscrashed.phiclient.management.title.PhiTitleBackgroundLibrary;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -437,13 +440,14 @@ public class GuiPhiTitleScreen extends GuiScreen {
 
         float accountIconX = accountX + ACCOUNT_SIZE * 0.5F;
         float accountIconY = accountY + ACCOUNT_SIZE * 0.5F;
+        float accountIconLeft = accountX + (ACCOUNT_SIZE - PhiAccountHeadRenderer.SIZE) * 0.5F;
+        float accountIconTop = accountY + (ACCOUNT_SIZE - PhiAccountHeadRenderer.SIZE) * 0.5F;
         int accountIconColor = PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(),
                 this.accountHover);
 
         PhiAccountManager accountManager =
                 PhiClient.getInstance().getService(PhiAccountManager.class);
-        org.dpdns.syscrashed.phiclient.management.account.PhiAccount selected =
-                accountManager != null && accountManager.isApplied()
+        PhiAccount selected = accountManager != null && accountManager.isApplied()
                         ? accountManager.current() : null;
         if (selected == null) {
             int logo = nvg.getRasterImage("/assets/phiclient/images/phi_logo.png");
@@ -452,13 +456,12 @@ public class GuiPhiTitleScreen extends GuiScreen {
                         accountIconY - ACCOUNT_LOGO_SIZE * 0.5F,
                         ACCOUNT_LOGO_SIZE, ACCOUNT_LOGO_SIZE, 1.0F);
             }
-        } else if (selected.type()
-                == org.dpdns.syscrashed.phiclient.management.account.PhiAccountType.OFFLINE) {
+        } else if (selected.type() == PhiAccountType.OFFLINE) {
             PhiIcons.OFFLINE.draw(nvg, accountIconX, accountIconY, ACCOUNT_LOGO_SIZE,
                     accountIconColor);
         } else {
-            nvg.drawTextCentered("M", accountIconX, accountIconY - 5.5F,
-                    accountIconColor, 11.0F, Fonts.REGULAR);
+            PhiAccountHeadRenderer.draw(nvg, accountManager, selected,
+                    accountIconLeft, accountIconTop, 4.0F, 1.0F);
         }
 
         // Version line: the replacement of the "Minecraft 1.8.9" of the vanilla menu.

@@ -65,10 +65,14 @@ public final class AccountSkinCheck {
         ImageIO.write(skin, "png", skinBytes);
         byte[] headBytes = PhiAccountSkinCache.cropHead(skinBytes.toByteArray());
         BufferedImage head = ImageIO.read(new ByteArrayInputStream(headBytes));
-        assertEquals("cropped head width", 8, head.getWidth());
-        assertEquals("cropped head height", 8, head.getHeight());
+        assertEquals("cropped head matches the exact icon width",
+                PhiAccountSkinCache.HEAD_IMAGE_SIZE, head.getWidth());
+        assertEquals("cropped head matches the exact icon height",
+                PhiAccountSkinCache.HEAD_IMAGE_SIZE, head.getHeight());
         assertEquals("hat overlay covers the matching face pixel", blue, head.getRGB(0, 0));
-        assertEquals("base face remains visible", green, head.getRGB(1, 1));
+        assertEquals("base face remains visible", green, head.getRGB(2, 2));
+        assertEquals("account rows and IAC share the exact 14 pixel slot",
+                14, PhiAccountSkinCache.HEAD_IMAGE_SIZE);
 
         BufferedImage invalid = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
         ByteArrayOutputStream invalidBytes = new ByteArrayOutputStream();

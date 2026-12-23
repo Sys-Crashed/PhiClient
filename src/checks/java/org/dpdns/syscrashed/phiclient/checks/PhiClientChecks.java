@@ -565,9 +565,18 @@ public final class PhiClientChecks {
 
         String accountScene = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/"
                 + "screen/title/scene/AccountScene.java");
-        check("Microsoft account rows draw skin heads instead of the M mark",
-                accountScene.contains("manager.skinHeadFile(account)")
-                        && !accountScene.contains("drawTextCentered(\"M\""));
+        String titleScreen = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/"
+                + "screen/GuiPhiTitleScreen.java");
+        String headRenderer = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/"
+                + "component/PhiAccountHeadRenderer.java");
+        check("account rows and IAC draw exact rounded skin heads",
+                accountScene.contains("PhiAccountHeadRenderer.draw(nvg, manager, account")
+                        && titleScreen.contains(
+                        "PhiAccountHeadRenderer.draw(nvg, accountManager, selected")
+                        && headRenderer.contains("getFileImage(cached, SIZE)")
+                        && headRenderer.contains("drawImageRegion(")
+                        && !accountScene.contains("drawTextCentered(\"M\"")
+                        && !titleScreen.contains("drawTextCentered(\"M\""));
     }
 
     private static void writeAccountConfig(File file, PhiAccount current,
