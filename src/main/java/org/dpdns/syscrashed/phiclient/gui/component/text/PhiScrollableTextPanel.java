@@ -1,6 +1,5 @@
 package org.dpdns.syscrashed.phiclient.gui.component.text;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +9,7 @@ import org.dpdns.syscrashed.phiclient.gui.component.PhiScrollable;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
+import org.dpdns.syscrashed.phiclient.gui.util.PhiTextWrap;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiScrollState;
 
 /**
@@ -99,7 +99,8 @@ public abstract class PhiScrollableTextPanel extends PhiComponent implements Phi
     }
 
     /**
-     * Splits a text into lines that fit into the given width.
+     * Splits a text into lines that fit into the given width using the shared width-aware wrapper,
+     * including character-boundary wrapping for Chinese and Japanese text without spaces.
      *
      * @param nvg   the NanoVG drawing context.
      * @param text  the text to split.
@@ -115,34 +116,7 @@ public abstract class PhiScrollableTextPanel extends PhiComponent implements Phi
             return cached;
         }
 
-        List<String> result = new ArrayList<String>();
-
-        if (text == null || text.isEmpty()) {
-            WRAP_CACHE.put(key, result);
-            return result;
-        }
-
-        String[] words = text.split(" ");
-        StringBuilder line = new StringBuilder();
-
-        for (String word : words) {
-            String candidate = line.length() == 0 ? word : line + " " + word;
-
-            if (nvg.textWidth(candidate, size, Fonts.REGULAR) > width && line.length() > 0) {
-                result.add(line.toString());
-                line = new StringBuilder(word);
-            } else if (line.length() == 0) {
-                // A single word that is longer than the column is shortened.
-                line = new StringBuilder(nvg.limitText(word, size, Fonts.REGULAR, width));
-            } else {
-                line = new StringBuilder(candidate);
-            }
-        }
-
-        if (line.length() > 0) {
-            result.add(line.toString());
-        }
-
+        List<String> result = PhiTextWrap.wrap(nvg, text, size, Fonts.REGULAR, width);
         WRAP_CACHE.put(key, result);
         return result;
     }

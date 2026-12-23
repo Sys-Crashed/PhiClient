@@ -27,6 +27,7 @@ import org.dpdns.syscrashed.phiclient.gui.component.PressScaleCheck;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.TextBoundaryCheck;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.FontContextCheck;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiPageTransition;
+import org.dpdns.syscrashed.phiclient.gui.util.TextWrapCheck;
 import org.dpdns.syscrashed.phiclient.management.account.AccountSkinCheck;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccount;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
@@ -690,6 +691,13 @@ public final class PhiClientChecks {
     private static void checkFontsAndText() throws Exception {
         check("font registration follows the active NanoVG context", FontContextCheck.run());
         check("text truncation keeps UTF-16 boundaries safe", TextBoundaryCheck.run());
+        check("Latin and CJK text wraps without truncation", TextWrapCheck.run());
+
+        String scrollable = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/"
+                + "component/text/PhiScrollableTextPanel.java");
+        check("ChangeLog text reuses the shared CJK-aware wrapper",
+                scrollable.contains(
+                        "PhiTextWrap.wrap(nvg, text, size, Fonts.REGULAR, width)"));
 
         String shapes = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/nanovg/"
                 + "NvgShapeRenderer.java");

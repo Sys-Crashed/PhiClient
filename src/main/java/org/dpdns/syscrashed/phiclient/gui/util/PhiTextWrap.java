@@ -30,8 +30,32 @@ public final class PhiTextWrap {
      */
     public static List<String> wrap(NanoVGManager nvg, String text, float size, Font font,
                                     float maxWidth) {
+        if (nvg == null) {
+            return new ArrayList<String>();
+        }
+
+        final float resolvedSize = size;
+        final Font resolvedFont = font;
+        return wrap(text, maxWidth, new WidthMeasure() {
+            @Override
+            public float measure(String value) {
+                return nvg.textWidth(value, resolvedSize, resolvedFont);
+            }
+        });
+    }
+
+    /**
+     * Wraps text using an explicit width function so the line-breaking logic can be checked without
+     * a live NanoVG context.
+     *
+     * @param text       source text.
+     * @param maxWidth   maximum line width.
+     * @param widthMeasure function returning the measured width of a string.
+     * @return wrapped lines; never {@code null}.
+     */
+    static List<String> wrap(String text, float maxWidth, WidthMeasure widthMeasure) {
         List<String> lines = new ArrayList<String>();
-        if (nvg == null || text == null || text.isEmpty()) {
+        if (text == null || text.isEmpty() || widthMeasure == null) {
             return lines;
         }
 
@@ -39,13 +63,13 @@ public final class PhiTextWrap {
         String normalized = text.replace("\r\n", "\n").replace('\r', '\n');
         String[] paragraphs = normalized.split("\n", -1);
         for (String paragraph : paragraphs) {
-            wrapParagraph(lines, nvg, paragraph, size, font, width);
+            wrapParagraph(lines, paragraph, widthMeasure, width);
         }
         return lines;
     }
 
-    private static void wrapParagraph(List<String> lines, NanoVGManager nvg, String paragraph,
-                                      float size, Font font, float maxWidth) {
+    private static void wrapParagraph(List<String> lines, String paragraph,
+                                      WidthMeasure widthMeasure, float maxWidth) {
         if (paragraph.isEmpty()) {
             lines.add("");
             return;
@@ -62,7 +86,7 @@ public final class PhiTextWrap {
                 if (line.length() == 0) {
                     continue;
                 }
-                if (nvg.textWidth(line.toString() + " ", size, font) <= maxWidth) {
+                if (widthMeasure.measure(line.toString() + " ") <= maxWidth) {
                     line.append(' ');
                 } else {
                     addTrimmed(lines, line.toString());
@@ -72,7 +96,7 @@ public final class PhiTextWrap {
             }
 
             String candidate = line.toString() + glyph;
-            if (line.length() > 0 && nvg.textWidth(candidate, size, font) > maxWidth) {
+            if (line.length() > 0 && widthMeasure.measure(candidate) > maxWidth) {
                 int breakIndex = line.lastIndexOf(" ");
                 if (breakIndex > 0) {
                     String before = line.substring(0, breakIndex).trim();
@@ -88,7 +112,7 @@ public final class PhiTextWrap {
                 }
             }
             if (line.length() > 0
-                    && nvg.textWidth(line.toString() + glyph, size, font) > maxWidth) {
+                    && widthMeasure.measure(line.toString() + glyph) > maxWidth) {
                 addTrimmed(lines, line.toString());
                 line.setLength(0);
             }
@@ -104,5 +128,17 @@ public final class PhiTextWrap {
         if (!trimmed.isEmpty()) {
             lines.add(trimmed);
         }
+    }
+
+    /**
+     * Measures the display width of a candidate line.
+     */
+    interface WidthMeasure {
+
+        /**
+         * @param text text to measure.
+         * @return the display width of the text.
+         */
+        float measure(String text);
     }
 }
