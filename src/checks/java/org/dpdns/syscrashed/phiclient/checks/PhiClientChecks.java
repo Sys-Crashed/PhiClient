@@ -60,6 +60,7 @@ import org.dpdns.syscrashed.phiclient.management.settings.PerformanceBooleanChec
 import org.dpdns.syscrashed.phiclient.management.title.PhiTitleBackgroundLibrary;
 import org.dpdns.syscrashed.phiclient.platform.credentials.PhiMemoryCredentialStore;
 import org.dpdns.syscrashed.phiclient.platform.credentials.PhiCredentialStore;
+import org.dpdns.syscrashed.phiclient.platform.credentials.WindowsCredentialStoreCheck;
 import org.dpdns.syscrashed.phiclient.platform.PhiFileDialogResult;
 import org.dpdns.syscrashed.phiclient.utils.PhiConfigIO;
 import org.dpdns.syscrashed.phiclient.utils.PhiFileIntegrity;
@@ -118,6 +119,9 @@ public final class PhiClientChecks {
 
         section("Account consistency");
         checkAccountConsistency();
+
+        section("Windows credential persistence");
+        checkWindowsCredentialPersistence();
 
         section("Microsoft authentication");
         checkMicrosoftAuthRaces();
@@ -507,6 +511,16 @@ public final class PhiClientChecks {
                 + "management/account/PhiAccountManager.java");
         check("account manager validates successful attempt ids",
                 accountManager.contains("getAttemptId() != result.getAttemptId()"));
+    }
+
+    private static void checkWindowsCredentialPersistence() {
+        try {
+            check("Windows credential survives a fresh store instance",
+                    WindowsCredentialStoreCheck.run());
+        } catch (Throwable failure) {
+            fail("Windows credential survives a fresh store instance: "
+                    + failure.getMessage());
+        }
     }
 
     private static void checkMicrosoftEntitlements() {

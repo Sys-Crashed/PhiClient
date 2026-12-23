@@ -16,6 +16,7 @@ import com.sun.jna.Memory;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.Structure;
+import com.sun.jna.WString;
 import com.sun.jna.ptr.PointerByReference;
 import com.sun.jna.win32.StdCallLibrary;
 import com.sun.jna.win32.W32APIOptions;
@@ -71,16 +72,16 @@ public final class PhiWindowsCredentialStore implements PhiCredentialStore {
 
         public int flags;
         public int type;
-        public String targetName;
-        public String comment;
+        public WString targetName;
+        public WString comment;
         public FileTime lastWritten = new FileTime();
         public int credentialBlobSize;
         public Pointer credentialBlob;
         public int persist;
         public int attributeCount;
         public Pointer attributes;
-        public String targetAlias;
-        public String userName;
+        public WString targetAlias;
+        public WString userName;
 
         public CREDENTIALW() {
         }
@@ -214,14 +215,14 @@ public final class PhiWindowsCredentialStore implements PhiCredentialStore {
         CREDENTIALW credential = new CREDENTIALW();
         credential.flags = 0;
         credential.type = CRED_TYPE_GENERIC;
-        credential.targetName = target(accountId);
-        credential.comment = COMMENT;
+        credential.targetName = new WString(target(accountId));
+        credential.comment = new WString(COMMENT);
         credential.credentialBlobSize = blob.length;
         credential.credentialBlob = memory;
         credential.persist = CRED_PERSIST_LOCAL_MACHINE;
         credential.attributeCount = 0;
         credential.attributes = null;
-        credential.userName = USER_NAME;
+        credential.userName = new WString(USER_NAME);
         credential.write();
 
         return this.advapi32.CredWriteW(credential, 0);
