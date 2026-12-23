@@ -41,15 +41,14 @@ import com.google.gson.JsonParser;
  * {@code org.dpdns.syscrashed.phiclient.management.account}).
  *
  * <p>The cache resolves the current skin through Mojang's public session profile, downloads only the
- * official texture host, rasterizes the front face and hat overlay into a smooth 128x128 PNG in the
- * same shape SoarClient uses, and stores it under {@code PhiClient/cache/account-skins/}. Network
- * work runs on one daemon worker; drawing only asks for the cached file and never blocks on the
- * network.</p>
+ * official texture host, rasterizes the 8x8 front face plus the 9x9 inflated hat layer into a smooth
+ * 144x144 PNG, and stores it under {@code PhiClient/cache/account-skins/}. Network work runs on one
+ * daemon worker; drawing only asks for the cached file and never blocks on the network.</p>
  */
 public final class PhiAccountSkinCache {
 
-    /** Pixel edge of the smooth cached head, matching SoarClient's face resource. */
-    public static final int HEAD_IMAGE_SIZE = 128;
+    /** Pixel edge of the cached 3D head including the inflated outer layer. */
+    public static final int HEAD_IMAGE_SIZE = 144;
 
     private static final String PROFILE_URL =
             "https://sessionserver.mojang.com/session/minecraft/profile/";
@@ -64,6 +63,8 @@ public final class PhiAccountSkinCache {
     private static final int FACE_Y = 8;
     private static final int HAT_X = 40;
     private static final int HAT_Y = 8;
+    private static final int BASE_IMAGE_SIZE = 128;
+    private static final int OUTER_MARGIN = (HEAD_IMAGE_SIZE - BASE_IMAGE_SIZE) / 2;
     private static final String HEAD_SUFFIX = "-" + HEAD_IMAGE_SIZE + ".png";
     private static final String SKIN_SUFFIX = "-skin.png";
 
@@ -413,7 +414,7 @@ public final class PhiAccountSkinCache {
     }
 
     /**
-     * Rasterizes the front face and the modern hat overlay into one smooth 128x128 PNG.
+     * Rasterizes the 8x8 front face and the 9x9 inflated hat layer into one smooth 144x144 PNG.
      *
      * @param skinBytes bounded official skin PNG.
      * @return head PNG, or {@code null} for an invalid image.
@@ -424,27 +425,16 @@ public final class PhiAccountSkinCache {
             return null;
         }
 
-        BufferedImage face = new BufferedImage(FACE_SIZE, FACE_SIZE,
-                BufferedImage.TYPE_INT_ARGB);
-        Graphics2D faceGraphics = face.createGraphics();
-        try {
-            faceGraphics.drawImage(skin.getSubimage(FACE_X, FACE_Y, FACE_SIZE, FACE_SIZE),
-                    0, 0, null);
-            if (skin.getHeight() >= 64) {
-                faceGraphics.drawImage(skin.getSubimage(HAT_X, HAT_Y, FACE_SIZE, FACE_SIZE),
-                        0, 0, null);
-            }
-        } finally {
-            faceGraphics.dispose();
-        }
-
-        Image scaled = face.getScaledInstance(HEAD_IMAGE_SIZE, HEAD_IMAGE_SIZE,
-                Image.SCALE_SMOOTH);
+        BufferedImage face = resizeSmooth(
+                skin.getSubimage(FACE_X, FACE_Y, FACE_SIZE, FACE_SIZE), BASE_IMAGE_SIZE);
+        BufferedImage layer = resizeSmooth(
+                skin.getSubimage(HAT_X, HAT_Y, FACE_SIZE, FACE_SIZE), HEAD_IMAGE_SIZE);
         BufferedImage head = new BufferedImage(HEAD_IMAGE_SIZE, HEAD_IMAGE_SIZE,
                 BufferedImage.TYPE_INT_ARGB);
         Graphics2D headGraphics = head.createGraphics();
         try {
-            headGraphics.drawImage(scaled, 0, 0, null);
+            headGraphics.drawImage(face, OUTER_MARGIN, OUTER_MARGIN, null);
+            headGraphics.drawImage(layer, 0, 0, null);
         } finally {
             headGraphics.dispose();
         }
@@ -458,6 +448,18 @@ public final class PhiAccountSkinCache {
         } catch (IOException exception) {
             return null;
         }
+    }
+
+    private static BufferedImage resizeSmooth(BufferedImage image, int size) {
+        Image scaled = image.getScaledInstance(size, size, Image.SCALE_SMOOTH);
+        BufferedImage result = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = result.createGraphics();
+        try {
+            graphics.drawImage(scaled, 0, 0, null);
+        } finally {
+            graphics.dispose();
+        }
+        return result;
     }
 
     private static BufferedImage decodeSkin(byte[] bytes) {

@@ -586,6 +586,8 @@ public final class PhiClientChecks {
                 + "injection/mixin/mixins/MixinAbstractClientPlayer.java");
         String localPlayerSkin = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
                 + "gui/render/PhiLocalPlayerSkin.java");
+        String homeHeadRenderer = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "gui/render/PlayerHeadRenderer.java");
         check("account rows and IAC draw smooth rounded skin heads",
                 accountScene.contains("PhiAccountHeadRenderer.draw(nvg, manager, account")
                         && titleScreen.contains(
@@ -599,6 +601,11 @@ public final class PhiClientChecks {
                 mixinConfig.contains("\"MixinAbstractClientPlayer\"")
                         && playerSkinMixin.contains("PhiLocalPlayerSkin.locationFor")
                         && localPlayerSkin.contains("new DynamicTexture(image)"));
+        check("Home player avatar renders the inflated outer skin layer",
+                homeHeadRenderer.contains("HAT_X")
+                        && homeHeadRenderer.contains("radius + border")
+                        && headRenderer.contains("OUTER_SIZE = 16")
+                        && headRenderer.contains("radius + 1.0F"));
     }
 
     private static void writeAccountConfig(File file, PhiAccount current,

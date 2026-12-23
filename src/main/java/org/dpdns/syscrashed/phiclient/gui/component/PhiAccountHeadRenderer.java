@@ -12,14 +12,16 @@ import org.dpdns.syscrashed.phiclient.management.account.PhiAccountSkinCache;
  * Shared renderer for one Microsoft account skin head (package
  * {@code org.dpdns.syscrashed.phiclient.gui.component}).
  *
- * <p>The cache holds SoarClient's smooth 128x128 face resource, while the account-row and IAC slot
- * display it at 14x14 with rounded corners.</p>
+ * <p>The cache holds a smooth 144x144 head whose 128x128 base face is surrounded by the inflated
+ * outer layer. The account-row and IAC slots display the 14x14 base at 14 pixels and the full outer
+ * silhouette at 16 pixels.</p>
  */
 public final class PhiAccountHeadRenderer {
 
     /** Edge length of the displayed account-row and IAC icon slot. */
     public static final int SIZE = 14;
 
+    private static final int OUTER_SIZE = 16;
     private static final int SOURCE_SIZE = PhiAccountSkinCache.HEAD_IMAGE_SIZE;
 
     private PhiAccountHeadRenderer() {
@@ -42,7 +44,8 @@ public final class PhiAccountHeadRenderer {
         if (cached != null) {
             int image = nvg.getFileImage(cached, SOURCE_SIZE);
             if (image != 0) {
-                nvg.drawImageRegion(image, x, y, SIZE, SIZE, radius,
+                nvg.drawImageRegion(image, x - 1.0F, y - 1.0F, OUTER_SIZE, OUTER_SIZE,
+                        radius + 1.0F,
                         0.0F, 0.0F, SOURCE_SIZE, SOURCE_SIZE,
                         SOURCE_SIZE, SOURCE_SIZE, alpha);
                 return;

@@ -35,6 +35,12 @@ public final class PlayerHeadRenderer {
     /** The position of the front of the head inside the skin. */
     public static final int FACE_Y = 8;
 
+    /** The position of the front of the hat layer inside the skin. */
+    public static final int HAT_X = 40;
+
+    /** The position of the front of the hat layer inside the skin. */
+    public static final int HAT_Y = 8;
+
     /** The size of the front of the head inside the skin. */
     public static final int FACE_SIZE = 8;
 
@@ -86,6 +92,14 @@ public final class PlayerHeadRenderer {
         // The portrait is a plain square - the skin is not sheared like the rest of the interface.
         nvg.drawImageRegion(image, x, y, size, size, radius,
                 FACE_X, FACE_Y, FACE_SIZE, FACE_SIZE, SKIN_SIZE, SKIN_SIZE, 1.0F);
+
+        // The head's outer layer is inflated by 0.5 skin pixels on every side. In the orthographic
+        // face view that becomes a 9x9 layer over the 8x8 base, with only its visible pixels forming
+        // the outline around the square face.
+        float border = size / 16.0F;
+        nvg.drawImageRegion(image, x - border, y - border,
+                size + border * 2.0F, size + border * 2.0F, radius + border,
+                HAT_X, HAT_Y, FACE_SIZE, FACE_SIZE, SKIN_SIZE, SKIN_SIZE, 1.0F);
 
         return true;
     }
