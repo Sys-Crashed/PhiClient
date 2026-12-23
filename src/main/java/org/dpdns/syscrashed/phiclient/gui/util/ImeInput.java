@@ -34,6 +34,9 @@ public final class ImeInput {
      * @param sink      receives one character per committed character, in order.
      */
     public static void dispatch(Minecraft mc, int guiWidth, int guiHeight, CharSink sink) {
+        if (!Display.isActive()) {
+            return;
+        }
         int caretGuiX = Win32ImeBridge.getCaretGuiX();
 
         if (caretGuiX >= 0) {

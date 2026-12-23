@@ -126,6 +126,9 @@ public final class PhiClientChecks {
         section("Fonts, text and textures");
         checkFontsAndText();
 
+        section("IME safety");
+        checkImeSafety();
+
         section("NanoVG frame safety");
         checkNanoVgClipping();
 
@@ -567,6 +570,22 @@ public final class PhiClientChecks {
         check("external texture wrappers use a bounded typed cache",
                 shapes.contains("IMAGE_CACHE_LIMIT")
                         && shapes.contains("glTexture + \"|\" + width + \"|\" + height"));
+    }
+
+    private static void checkImeSafety() throws Exception {
+        String input = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/util/"
+                + "ImeInput.java");
+        String bridge = readSource("src/main/java/org/dpdns/syscrashed/phiclient/platform/"
+                + "win32/Win32ImeBridge.java");
+        check("IME input requires an active game display",
+                input.contains("Display.isActive()"));
+        check("IME bridge verifies the foreground process",
+                bridge.contains("GetWindowThreadProcessId")
+                        && bridge.contains("GetCurrentProcessId")
+                        && bridge.contains("FOREGROUND_PROCESS_ID"));
+        check("IME result memory is reused",
+                bridge.contains("ReusableMemory")
+                        && !bridge.contains("new Memory(Math.max"));
     }
 
     private static boolean close(float left, float right) {

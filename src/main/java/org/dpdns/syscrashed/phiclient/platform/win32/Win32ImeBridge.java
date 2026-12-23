@@ -7,6 +7,7 @@ import com.sun.jna.Memory;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.Structure;
+import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.win32.StdCallLibrary;
 import com.sun.jna.win32.W32APIOptions;
 
@@ -54,6 +55,12 @@ public final class Win32ImeBridge {
     private static final int STATE_READY = 1;
     private static final int STATE_UNAVAILABLE = 2;
 
+    /** Hard upper bound for one IME result string. */
+    private static final int MAX_RESULT_BYTES = 64 * 1024;
+
+    /** Initial reusable native buffer size. */
+    private static final int INITIAL_RESULT_BUFFER_BYTES = 4096;
+
     /**
      * Minimal view of Imm32 (only what the bridge needs). The interface extends
      * {@link StdCallLibrary} so it also works on a 32-bit JVM where Win32 uses stdcall.
@@ -81,6 +88,14 @@ public final class Win32ImeBridge {
     public interface User32 extends StdCallLibrary {
 
         long GetForegroundWindow();
+
+        int GetWindowThreadProcessId(long hwnd, IntByReference processId);
+    }
+
+    /** Minimal view of Kernel32 needed to verify the foreground window's process. */
+    public interface Kernel32 extends StdCallLibrary {
+
+        int GetCurrentProcessId();
     }
 
     /**
@@ -107,6 +122,9 @@ public final class Win32ImeBridge {
 
     private static Imm32 imm32;
     private static User32 user32;
+    private static Kernel32 kernel32;
+    private static final IntByReference FOREGROUND_PROCESS_ID = new IntByReference();
+    private static ReusableMemory resultBuffer;
 
     /** How many bytes of the result string were already consumed by the previous polls. */
     private static long lastResultBytes;
@@ -142,6 +160,8 @@ public final class Win32ImeBridge {
         try {
             imm32 = (Imm32) Native.loadLibrary("imm32", Imm32.class, W32APIOptions.UNICODE_OPTIONS);
             user32 = (User32) Native.loadLibrary("user32", User32.class, W32APIOptions.UNICODE_OPTIONS);
+            kernel32 = (Kernel32) Native.loadLibrary("kernel32", Kernel32.class,
+                    W32APIOptions.UNICODE_OPTIONS);
             state = STATE_READY;
             PhiLogger.info("Win32ImeBridge - Windows IME bridge ready (CJK input enabled)");
         } catch (Throwable t) {
@@ -181,6 +201,11 @@ public final class Win32ImeBridge {
             if (hwnd == 0L) {
                 return null;
             }
+            FOREGROUND_PROCESS_ID.setValue(0);
+            if (user32.GetWindowThreadProcessId(hwnd, FOREGROUND_PROCESS_ID) == 0
+                    || FOREGROUND_PROCESS_ID.getValue() != kernel32.GetCurrentProcessId()) {
+                return null;
+            }
             himc = imm32.ImmGetContext(hwnd);
         } catch (Throwable t) {
             return null;
@@ -193,7 +218,7 @@ public final class Win32ImeBridge {
             placeCompositionWindow(himc);
 
             int total = imm32.ImmGetCompositionStringW(himc, GCS_RESULTSTR, null, 0);
-            if (total <= 0 || total <= lastResultBytes) {
+            if (total <= 0 || total > MAX_RESULT_BYTES || total <= lastResultBytes) {
                 // The result string was reset (a new composition began) or nothing is new.
                 if (total < lastResultBytes) {
                     lastResultBytes = Math.max(0, total);
@@ -201,7 +226,7 @@ public final class Win32ImeBridge {
                 return null;
             }
 
-            Memory buffer = new Memory(Math.max(total, 2));
+            ReusableMemory buffer = ensureResultBuffer(total);
             int got = imm32.ImmGetCompositionStringW(himc, GCS_RESULTSTR, buffer, total);
             if (got <= lastResultBytes) {
                 lastResultBytes = Math.max(0, got);
@@ -283,6 +308,29 @@ public final class Win32ImeBridge {
         if (imm32.ImmSetCompositionWindow(himc, form) != 0) {
             placedX = caretScreenX;
             placedY = caretScreenY;
+        }
+    }
+
+    private static ReusableMemory ensureResultBuffer(int requiredBytes) {
+        if (resultBuffer == null || resultBuffer.size() < requiredBytes) {
+            if (resultBuffer != null) {
+                resultBuffer.release();
+            }
+            resultBuffer = new ReusableMemory(Math.max(INITIAL_RESULT_BUFFER_BYTES,
+                    requiredBytes));
+        }
+        return resultBuffer;
+    }
+
+    /** JNA 3.4 exposes {@link Memory#dispose()} only to subclasses, so growth can release it. */
+    private static final class ReusableMemory extends Memory {
+
+        private ReusableMemory(long size) {
+            super(size);
+        }
+
+        private void release() {
+            dispose();
         }
     }
 }
