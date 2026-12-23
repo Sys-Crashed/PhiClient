@@ -89,6 +89,7 @@ public final class PhiAccountManager implements PhiLifecycle {
     private final File configFile;
     private final PhiCredentialStore credentialStore;
     private final PhiMicrosoftAuthService authService;
+    private final PhiAccountSkinCache skinCache;
     private final SessionApplier sessionApplier;
     private final List<PhiAccount> accounts = new ArrayList<PhiAccount>();
     private final List<PhiAccount> accountView = Collections.unmodifiableList(this.accounts);
@@ -138,6 +139,7 @@ public final class PhiAccountManager implements PhiLifecycle {
         this.configFile = configFile.getAbsoluteFile();
         this.credentialStore = credentialStore;
         this.authService = authService;
+        this.skinCache = createSkinCache(this.configFile);
         this.sessionApplier = defaultSessionApplier();
     }
 
@@ -158,7 +160,13 @@ public final class PhiAccountManager implements PhiLifecycle {
         this.configFile = configFile.getAbsoluteFile();
         this.credentialStore = credentialStore;
         this.authService = authService;
+        this.skinCache = createSkinCache(this.configFile);
         this.sessionApplier = sessionApplier;
+    }
+
+    private static PhiAccountSkinCache createSkinCache(File configFile) {
+        return new PhiAccountSkinCache(new File(new File(configFile.getParentFile(), "cache"),
+                "account-skins"));
     }
 
     private static SessionApplier defaultSessionApplier() {
@@ -215,6 +223,7 @@ public final class PhiAccountManager implements PhiLifecycle {
     @Override
     public void shutdown() {
         // Persistence is immediate; the game owns the session field.
+        this.skinCache.shutdown();
     }
 
     /** @return accounts in stable stored order. */
@@ -437,6 +446,14 @@ public final class PhiAccountManager implements PhiLifecycle {
     public PhiMicrosoftAuthState microsoftAuthState() {
         return this.authService != null
                 ? this.authService.snapshot() : PhiMicrosoftAuthState.idle();
+    }
+
+    /**
+     * @param account account whose row icon is requested.
+     * @return cached Microsoft skin head PNG, or {@code null} while it is unavailable.
+     */
+    public File skinHeadFile(PhiAccount account) {
+        return this.skinCache.head(account);
     }
 
     /** @return true while the authentication worker is active. */

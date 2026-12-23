@@ -1,0 +1,82 @@
+package org.dpdns.syscrashed.phiclient.management.account;
+
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+
+import javax.imageio.ImageIO;
+
+/**
+ * Protocol and image checks for cached Microsoft account skin heads (package
+ * {@code org.dpdns.syscrashed.phiclient.management.account}).
+ */
+public final class AccountSkinCheck {
+
+    private AccountSkinCheck() {
+    }
+
+    /**
+     * Verifies skin URL extraction, official-host validation and head cropping.
+     *
+     * @throws Exception when the fixture cannot be built.
+     */
+    public static void run() throws Exception {
+        String hash = "0123456789abcdef0123456789abcdef"
+                + "0123456789abcdef0123456789abcdef";
+        String textures = "{\"textures\":{\"SKIN\":{\"url\":"
+                + "\"http://textures.minecraft.net/texture/" + hash + "\"}}}";
+        String encoded = Base64.getEncoder().encodeToString(
+                textures.getBytes(StandardCharsets.UTF_8));
+        String profile = "{\"properties\":[{\"name\":\"textures\",\"value\":\""
+                + encoded + "\"}]}";
+        assertEquals("official skin URL is normalized to HTTPS",
+                "https://textures.minecraft.net/texture/" + hash,
+                PhiAccountSkinCache.parseSkinUrl(profile));
+        String untrustedTextures = textures.replace(
+                "textures.minecraft.net", "example.com");
+        String untrustedProfile = "{\"properties\":[{\"name\":\"textures\",\"value\":\""
+                + Base64.getEncoder().encodeToString(
+                        untrustedTextures.getBytes(StandardCharsets.UTF_8))
+                + "\"}]}";
+        assertEquals("untrusted texture host is rejected", null,
+                PhiAccountSkinCache.parseSkinUrl(untrustedProfile));
+
+        BufferedImage skin = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+        int green = 0xFF00FF00;
+        int blue = 0xFF0000FF;
+        for (int y = 0; y < 64; y++) {
+            for (int x = 0; x < 64; x++) {
+                skin.setRGB(x, y, green);
+            }
+        }
+        for (int y = 8; y < 16; y++) {
+            for (int x = 40; x < 48; x++) {
+                skin.setRGB(x, y, 0x00000000);
+            }
+        }
+        skin.setRGB(40, 8, blue);
+
+        ByteArrayOutputStream skinBytes = new ByteArrayOutputStream();
+        ImageIO.write(skin, "png", skinBytes);
+        byte[] headBytes = PhiAccountSkinCache.cropHead(skinBytes.toByteArray());
+        BufferedImage head = ImageIO.read(new ByteArrayInputStream(headBytes));
+        assertEquals("cropped head width", 8, head.getWidth());
+        assertEquals("cropped head height", 8, head.getHeight());
+        assertEquals("hat overlay covers the matching face pixel", blue, head.getRGB(0, 0));
+        assertEquals("base face remains visible", green, head.getRGB(1, 1));
+
+        BufferedImage invalid = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
+        ByteArrayOutputStream invalidBytes = new ByteArrayOutputStream();
+        ImageIO.write(invalid, "png", invalidBytes);
+        assertEquals("non-skin dimensions are rejected", null,
+                PhiAccountSkinCache.cropHead(invalidBytes.toByteArray()));
+    }
+
+    private static void assertEquals(String message, Object expected, Object actual) {
+        if (expected == null ? actual != null : !expected.equals(actual)) {
+            throw new AssertionError(message + ": expected " + expected + " but was " + actual);
+        }
+    }
+}

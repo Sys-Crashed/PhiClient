@@ -27,6 +27,7 @@ import org.dpdns.syscrashed.phiclient.gui.component.PressScaleCheck;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.TextBoundaryCheck;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.FontContextCheck;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiPageTransition;
+import org.dpdns.syscrashed.phiclient.management.account.AccountSkinCheck;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccount;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountType;
@@ -121,6 +122,7 @@ public final class PhiClientChecks {
         section("Microsoft authentication");
         checkMicrosoftAuthRaces();
         checkMicrosoftEntitlements();
+        checkAccountSkins();
 
         section("Interaction motion");
         checkPressFeedback();
@@ -515,6 +517,22 @@ public final class PhiClientChecks {
             fail("Minecraft entitlement responses use the Java item contract: "
                     + failure.getMessage());
         }
+    }
+
+    private static void checkAccountSkins() throws Exception {
+        try {
+            AccountSkinCheck.run();
+            check("Microsoft account skin heads use the official texture contract", true);
+        } catch (Throwable failure) {
+            fail("Microsoft account skin heads use the official texture contract: "
+                    + failure.getMessage());
+        }
+
+        String accountScene = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/"
+                + "screen/title/scene/AccountScene.java");
+        check("Microsoft account rows draw skin heads instead of the M mark",
+                accountScene.contains("manager.skinHeadFile(account)")
+                        && !accountScene.contains("drawTextCentered(\"M\""));
     }
 
     private static void writeAccountConfig(File file, PhiAccount current,

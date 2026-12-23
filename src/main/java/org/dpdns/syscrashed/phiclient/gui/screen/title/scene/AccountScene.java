@@ -1,5 +1,6 @@
 package org.dpdns.syscrashed.phiclient.gui.screen.title.scene;
 
+import java.io.File;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -179,6 +180,9 @@ public final class AccountScene extends PhiTitleScene {
 
     /** Edge length of the icon of the add button. */
     private static final float ADD_ICON_SIZE = 14.0F;
+
+    /** Maximum edge used when the cached 8x8 skin head is uploaded through file-image caching. */
+    private static final int SKIN_HEAD_IMAGE_EDGE = 64;
 
     /** Distance between the input row and the add button. */
     private static final float ADD_GAP = 6.0F;
@@ -631,14 +635,14 @@ public final class AccountScene extends PhiTitleScene {
 
             int iconColor = isCurrent ? PhiTheme.textPrimary() : PhiTheme.textSecondary();
 
-            float iconCenterX = rowLeft + ICON_INSET + ICON_SIZE * 0.5F;
+            float iconLeft = rowLeft + ICON_INSET;
+            float iconTop = rowTop + (ROW_HEIGHT - ICON_SIZE) * 0.5F;
+            float iconCenterX = iconLeft + ICON_SIZE * 0.5F;
             if (account.type() == PhiAccountType.OFFLINE) {
                 PhiIcons.OFFLINE.draw(nvg, iconCenterX, rowTop + ROW_HEIGHT * 0.5F,
                         ICON_SIZE, PhiTheme.withAlpha(iconColor, fade));
             } else {
-                nvg.drawTextCentered("M", iconCenterX,
-                        rowTop + (ROW_HEIGHT - 11.0F) * 0.5F,
-                        PhiTheme.withAlpha(iconColor, fade), 11.0F, Fonts.REGULAR);
+                this.drawMicrosoftHead(nvg, manager, account, iconLeft, iconTop, fade);
             }
 
             String statusKey = isCurrent && account.type() == PhiAccountType.MICROSOFT
@@ -674,6 +678,28 @@ public final class AccountScene extends PhiTitleScene {
         }
 
         nvg.restore();
+    }
+
+    private void drawMicrosoftHead(NanoVGManager nvg, PhiAccountManager manager,
+                                   PhiAccount account, float left, float top, float fade) {
+        File cached = manager.skinHeadFile(account);
+        if (cached != null) {
+            int image = nvg.getFileImage(cached, SKIN_HEAD_IMAGE_EDGE);
+            if (image != 0) {
+                nvg.drawImage(image, left, top, ICON_SIZE, ICON_SIZE, fade);
+                return;
+            }
+        }
+
+        // A neutral head silhouette is the offline/loading fallback; Microsoft rows never show "M".
+        nvg.drawRoundedRect(left, top, ICON_SIZE, ICON_SIZE, 3.0F,
+                PhiTheme.withAlpha(PhiTheme.level4(), fade));
+        int silhouette = PhiTheme.withAlpha(PhiTheme.textSecondary(), fade);
+        float headSize = ICON_SIZE * 0.42F;
+        nvg.drawRoundedRect(left + (ICON_SIZE - headSize) * 0.5F,
+                top + ICON_SIZE * 0.14F, headSize, headSize, headSize * 0.25F, silhouette);
+        nvg.drawRoundedRect(left + ICON_SIZE * 0.18F, top + ICON_SIZE * 0.66F,
+                ICON_SIZE * 0.64F, ICON_SIZE * 0.20F, ICON_SIZE * 0.10F, silhouette);
     }
 
     /**
