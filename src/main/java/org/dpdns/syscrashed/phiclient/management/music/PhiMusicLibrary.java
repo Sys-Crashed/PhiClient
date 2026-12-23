@@ -3,9 +3,11 @@ package org.dpdns.syscrashed.phiclient.management.music;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -15,7 +17,9 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 
+import org.dpdns.syscrashed.phiclient.management.music.codec.PhiAudioDecoder;
 import org.dpdns.syscrashed.phiclient.management.music.codec.PhiTrackMetadata;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 import org.dpdns.syscrashed.phiclient.utils.PhiConstants;
@@ -38,6 +42,9 @@ public final class PhiMusicLibrary {
     /** How often the music folder is checked for changes (in milliseconds). */
     public static final long RESCAN_INTERVAL = PhiConstants.MUSIC_RESCAN_INTERVAL_MS;
 
+    /** Maximum directory depth scanned below the music root. */
+    private static final int MAX_SCAN_DEPTH = 8;
+
     private final File musicFolder;
 
     /** All tracks of the library, keyed by their stable identifier (insertion order = sort order). */
@@ -59,6 +66,8 @@ public final class PhiMusicLibrary {
 
     /** Bumped on every change that may affect the effective track list. */
     private long revision;
+
+    private boolean probeShutdown;
 
     /**
      * Creates the library for the given music folder and makes sure the folder exists.
@@ -85,6 +94,16 @@ public final class PhiMusicLibrary {
      */
     public long getRevision() {
         return this.revision;
+    }
+
+    /**
+     * Stops the background metadata executor. Safe to call more than once.
+     */
+    public synchronized void shutdown() {
+        if (!this.probeShutdown) {
+            this.probeShutdown = true;
+            this.probeExecutor.shutdownNow();
+        }
     }
 
     /**
@@ -264,7 +283,7 @@ public final class PhiMusicLibrary {
      * @return the identifiers of the favorite tracks.
      */
     public Set<String> getFavorites() {
-        return this.favorites;
+        return Collections.unmodifiableSet(new LinkedHashSet<String>(this.favorites));
     }
 
     /**
@@ -480,31 +499,69 @@ public final class PhiMusicLibrary {
      */
     private List<File> listAudioFiles() {
         List<File> files = new ArrayList<File>();
+        Set<String> visited = new HashSet<String>();
+        String rootPath = canonicalPath(this.musicFolder);
+        if (rootPath != null) {
+            visited.add(rootPath);
+        }
         File[] children = this.musicFolder.listFiles();
         if (children == null) {
             return files;
         }
         for (File child : children) {
-            if (child.isFile() && !isCoverFile(child)) {
+            if (isSymbolicLink(child)) {
+                continue;
+            }
+            if (child.isFile() && !isCoverFile(child)
+                    && PhiAudioDecoder.isSupportedFile(child)) {
                 files.add(child);
             } else if (child.isDirectory() && !child.getName().startsWith(".")) {
-                collectAudioFiles(child, files);
+                collectAudioFiles(child, files, 1, visited);
             }
         }
         return files;
     }
 
-    private void collectAudioFiles(File folder, List<File> files) {
+    private void collectAudioFiles(File folder, List<File> files, int depth,
+                                   Set<String> visited) {
+        if (depth > MAX_SCAN_DEPTH) {
+            return;
+        }
+        String canonical = canonicalPath(folder);
+        if (canonical == null || !visited.add(canonical)) {
+            return;
+        }
         File[] children = folder.listFiles();
         if (children == null) {
             return;
         }
         for (File child : children) {
-            if (child.isFile() && !isCoverFile(child)) {
-                files.add(child);
-            } else if (child.isDirectory() && !child.getName().startsWith(".")) {
-                collectAudioFiles(child, files);
+            if (isSymbolicLink(child)) {
+                continue;
             }
+            if (child.isFile() && !isCoverFile(child)
+                    && PhiAudioDecoder.isSupportedFile(child)) {
+                files.add(child);
+            } else if (child.isDirectory() && !child.getName().startsWith(".")
+                    && depth < MAX_SCAN_DEPTH) {
+                collectAudioFiles(child, files, depth + 1, visited);
+            }
+        }
+    }
+
+    private static boolean isSymbolicLink(File file) {
+        try {
+            return Files.isSymbolicLink(file.toPath());
+        } catch (RuntimeException exception) {
+            return true;
+        }
+    }
+
+    private static String canonicalPath(File file) {
+        try {
+            return file.getCanonicalPath();
+        } catch (IOException exception) {
+            return null;
         }
     }
 
@@ -517,21 +574,29 @@ public final class PhiMusicLibrary {
      * Queues an ffprobe run for a newly discovered track.
      */
     private void enqueueProbe(final PhiTrack track, final File file) {
-        this.probeExecutor.execute(new Runnable() {
-            @Override
-            public void run() {
-                PhiTrackMetadata metadata;
-                try {
-                    metadata = PhiTrackMetadata.probe(file);
-                } catch (Throwable t) {
-                    metadata = null;
+        if (this.probeShutdown) {
+            return;
+        }
+        try {
+            this.probeExecutor.execute(new Runnable() {
+                @Override
+                public void run() {
+                    PhiTrackMetadata metadata;
+                    try {
+                        metadata = PhiTrackMetadata.probe(file);
+                    } catch (Throwable t) {
+                        metadata = null;
+                    }
+                    if (metadata == null) {
+                        return;
+                    }
+                    PhiMusicLibrary.this.pendingMetadata.add(
+                            new MetadataJob(track.getId(), metadata));
                 }
-                if (metadata == null) {
-                    return;
-                }
-                PhiMusicLibrary.this.pendingMetadata.add(new MetadataJob(track.getId(), metadata));
-            }
-        });
+            });
+        } catch (RejectedExecutionException ignored) {
+            // The client is shutting down.
+        }
     }
 
     /**

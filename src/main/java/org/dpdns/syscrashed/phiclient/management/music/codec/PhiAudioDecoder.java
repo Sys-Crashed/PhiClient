@@ -591,7 +591,8 @@ public final class PhiAudioDecoder {
 
     /**
      * Decides whether a file can be decoded at all: either through the native Java runtime formats
-     * (WAV, AU, AIFF) or through FFmpeg (any format it understands).
+     * (WAV, AU, AIFF), the pure-Java OGG fallback, or a known audio extension when FFmpeg is
+     * available.
      *
      * @param file the candidate file.
      * @return true when the file could be played by the decoder.
@@ -615,7 +616,20 @@ public final class PhiAudioDecoder {
         if ("ogg".equals(extension) || "oga".equals(extension)) {
             return true;
         }
-        return isFfmpegAvailableStatic();
+        return isKnownFfmpegAudioExtension(extension) && isFfmpegAvailableStatic();
+    }
+
+    private static boolean isKnownFfmpegAudioExtension(String extension) {
+        return "mp3".equals(extension)
+                || "flac".equals(extension)
+                || "m4a".equals(extension)
+                || "m4b".equals(extension)
+                || "aac".equals(extension)
+                || "wma".equals(extension)
+                || "opus".equals(extension)
+                || "wv".equals(extension)
+                || "ape".equals(extension)
+                || "mka".equals(extension);
     }
 
     /**

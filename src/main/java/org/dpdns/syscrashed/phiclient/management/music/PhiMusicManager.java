@@ -186,6 +186,7 @@ public final class PhiMusicManager {
     public void stopAndRelease() {
         this.player.stopAndRelease();
         saveNow();
+        this.library.shutdown();
     }
 
     /**

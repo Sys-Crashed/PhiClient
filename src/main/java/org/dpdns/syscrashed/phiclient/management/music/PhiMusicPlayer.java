@@ -110,7 +110,7 @@ public class PhiMusicPlayer {
      * @return the files of the playlist.
      */
     public List<File> getTracks() {
-        return this.tracks;
+        return Collections.unmodifiableList(new ArrayList<File>(this.tracks));
     }
 
     /**
@@ -198,11 +198,20 @@ public class PhiMusicPlayer {
 
         this.tracks.clear();
         if (files != null) {
-            this.tracks.addAll(files);
+            for (File file : files) {
+                if (isSupported(file)) {
+                    this.tracks.add(file);
+                }
+            }
         }
         this.totalFramesByFile.clear();
         if (totalFrames != null) {
-            this.totalFramesByFile.putAll(totalFrames);
+            for (File file : this.tracks) {
+                Long value = totalFrames.get(file);
+                if (value != null) {
+                    this.totalFramesByFile.put(file, value);
+                }
+            }
         }
 
         if (current != null) {

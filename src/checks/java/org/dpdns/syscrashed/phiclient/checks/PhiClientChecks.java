@@ -34,7 +34,10 @@ import org.dpdns.syscrashed.phiclient.management.module.PhiModuleConfig;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
 import org.dpdns.syscrashed.phiclient.management.music.LibraryView;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicConfig;
+import org.dpdns.syscrashed.phiclient.management.music.PhiMusicLibrary;
+import org.dpdns.syscrashed.phiclient.management.music.PhiMusicPlayer;
 import org.dpdns.syscrashed.phiclient.management.music.PhiPlaylist;
+import org.dpdns.syscrashed.phiclient.management.music.PhiTrack;
 import org.dpdns.syscrashed.phiclient.management.music.PlayMode;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileCodec;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileDocument;
@@ -93,6 +96,9 @@ public final class PhiClientChecks {
 
         section("Persistence rollback");
         checkModulePersistenceRollback();
+
+        section("Music library safety");
+        checkMusicLibrarySafety();
 
         section("Account consistency");
         checkAccountConsistency();
@@ -338,6 +344,63 @@ public final class PhiClientChecks {
         check("credential delete failure restores refresh token",
                 refusingStore.load(ids.microsoft.accountId()).getStatus()
                         == PhiCredentialStore.LoadStatus.FOUND);
+    }
+
+    private static void checkMusicLibrarySafety() throws Exception {
+        File root = Files.createTempDirectory("phiclient-check-music").toFile();
+        File music = new File(root, "music");
+        check("music fixture root is created", music.mkdir());
+        File supported = new File(music, "playable.ogg");
+        File ignored = new File(music, "notes.txt");
+        write(supported, "ogg");
+        write(ignored, "not audio");
+
+        File nested = music;
+        for (int depth = 1; depth <= 8; depth++) {
+            nested = new File(nested, "level" + depth);
+            check("music fixture depth " + depth + " is created", nested.mkdir());
+        }
+        File limitFile = new File(nested, "limit.ogg");
+        write(limitFile, "ogg");
+        File tooDeepDir = new File(nested, "level9");
+        check("music fixture depth 9 is created", tooDeepDir.mkdir());
+        File tooDeepFile = new File(tooDeepDir, "deep.ogg");
+        write(tooDeepFile, "ogg");
+
+        PhiMusicLibrary library = new PhiMusicLibrary(music);
+        library.rescanNow();
+        Set<String> names = new HashSet<String>();
+        for (PhiTrack track : library.getAllTracks()) {
+            names.add(track.getFile().getName());
+        }
+        check("music scan accepts supported audio", names.contains("playable.ogg"));
+        check("music scan rejects non-audio files", !names.contains("notes.txt"));
+        check("music scan enforces recursive depth", names.contains("limit.ogg")
+                && !names.contains("deep.ogg"));
+
+        library.setFavorite("playable.ogg", true);
+        check("music favorites view is immutable", !canAdd(library.getFavorites(), "mutated"));
+        library.shutdown();
+        library.shutdown();
+
+        PhiPlaylist playlist = new PhiPlaylist("Check");
+        playlist.addTrack("playable.ogg");
+        check("playlist tracks view is immutable",
+                !canAdd(playlist.getTracks(), "mutated"));
+
+        PhiMusicPlayer player = new PhiMusicPlayer();
+        player.replaceTracks(Arrays.asList(supported, ignored));
+        check("managed player filters unsupported files", player.getTrackCount() == 1);
+        check("player track view is immutable", !canAdd(player.getTracks(), ignored));
+    }
+
+    private static <T> boolean canAdd(java.util.Collection<T> collection, T value) {
+        try {
+            collection.add(value);
+            return true;
+        } catch (UnsupportedOperationException expected) {
+            return false;
+        }
     }
 
     private static void checkMicrosoftAuthRaces() throws Exception {

@@ -49,7 +49,7 @@ public final class PhiPlaylist {
      * @return the ordered track identifiers.
      */
     public List<String> getTracks() {
-        return this.tracks;
+        return Collections.unmodifiableList(new ArrayList<String>(this.tracks));
     }
 
     /**
