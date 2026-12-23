@@ -530,6 +530,10 @@ public final class PhiAccountManager implements PhiLifecycle {
         if (result == null) {
             return;
         }
+        if (this.authService != null
+                && this.authService.snapshot().getAttemptId() != result.getAttemptId()) {
+            return;
+        }
         if (result.getOperation() == PhiMicrosoftAuthResult.Operation.RESTORE) {
             if (result.isSuccess()) {
                 completeRestore(result);

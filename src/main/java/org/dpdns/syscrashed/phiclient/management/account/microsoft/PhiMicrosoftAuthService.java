@@ -48,6 +48,7 @@ public final class PhiMicrosoftAuthService implements PhiLifecycle {
     private volatile boolean running;
     private volatile boolean shuttingDown;
     private long attemptCounter;
+    private long completedAttemptId;
     private boolean initialized;
     private ResultListener listener;
 
@@ -89,14 +90,16 @@ public final class PhiMicrosoftAuthService implements PhiLifecycle {
 
     @Override
     public void shutdown() {
-        if (!this.initialized) {
-            return;
+        synchronized (this) {
+            if (!this.initialized) {
+                return;
+            }
+            this.initialized = false;
+            this.shuttingDown = true;
+            this.generation++;
+            this.running = false;
+            this.transport.cancel();
         }
-        this.initialized = false;
-        this.shuttingDown = true;
-        this.generation++;
-        this.running = false;
-        this.transport.cancel();
         this.executor.shutdownNow();
     }
 
@@ -157,27 +160,32 @@ public final class PhiMicrosoftAuthService implements PhiLifecycle {
 
     /** Cancels the active attempt and invalidates every late result. */
     public void cancelActive() {
-        if (!this.running) {
-            return;
+        synchronized (this) {
+            if (!this.running) {
+                return;
+            }
+            long cancelled = this.state.getAttemptId();
+            this.generation++;
+            this.running = false;
+            this.transport.cancel();
+            this.state = PhiMicrosoftAuthState.phase(cancelled,
+                    PhiMicrosoftAuthState.Phase.CANCELLED);
         }
-        long cancelled = this.state.getAttemptId();
-        this.generation++;
-        this.running = false;
-        this.transport.cancel();
-        this.state = PhiMicrosoftAuthState.phase(cancelled,
-                PhiMicrosoftAuthState.Phase.CANCELLED);
     }
 
     private long begin(PhiMicrosoftAuthState.Phase phase) {
-        if (this.running) {
-            this.transport.cancel();
+        synchronized (this) {
+            if (this.running) {
+                this.transport.cancel();
+            }
+            this.attemptCounter = Math.max(this.attemptCounter, this.generation);
+            long attemptId = ++this.attemptCounter;
+            this.generation = attemptId;
+            this.completedAttemptId = 0L;
+            this.running = true;
+            this.state = PhiMicrosoftAuthState.phase(attemptId, phase);
+            return attemptId;
         }
-        this.attemptCounter = Math.max(this.attemptCounter, this.generation);
-        long attemptId = ++this.attemptCounter;
-        this.generation = attemptId;
-        this.running = true;
-        this.state = PhiMicrosoftAuthState.phase(attemptId, phase);
-        return attemptId;
     }
 
     private void submit(Runnable runnable, PhiMicrosoftAuthResult.Operation operation,
@@ -185,7 +193,6 @@ public final class PhiMicrosoftAuthService implements PhiLifecycle {
         try {
             this.executor.execute(runnable);
         } catch (RejectedExecutionException exception) {
-            this.running = false;
             finishFailure(this.state.getAttemptId(), operation, targetAccountId,
                     PhiMicrosoftAuthError.CANCELLED, 0L);
         }
@@ -198,8 +205,7 @@ public final class PhiMicrosoftAuthService implements PhiLifecycle {
             if (!isCurrent(attemptId)) {
                 return;
             }
-            this.state = PhiMicrosoftAuthState.waiting(attemptId, code.userCode,
-                    code.verificationUri);
+            updateWaiting(attemptId, code);
 
             int interval = code.intervalSeconds;
             long deadline = System.nanoTime() + code.expiresInSeconds * 1000000000L;
@@ -283,12 +289,23 @@ public final class PhiMicrosoftAuthService implements PhiLifecycle {
         return new PhiMicrosoftAuthFlow.PhaseListener() {
             @Override
             public void onPhase(PhiMicrosoftAuthState.Phase phase) {
-                if (isCurrent(attemptId)) {
-                    PhiMicrosoftAuthService.this.state =
-                            PhiMicrosoftAuthState.phase(attemptId, phase);
-                }
+                updatePhase(attemptId, phase);
             }
         };
+    }
+
+    private synchronized void updatePhase(long attemptId, PhiMicrosoftAuthState.Phase phase) {
+        if (isCurrent(attemptId)) {
+            this.state = PhiMicrosoftAuthState.phase(attemptId, phase);
+        }
+    }
+
+    private synchronized void updateWaiting(long attemptId,
+                                            PhiMicrosoftAuthFlow.DeviceCode code) {
+        if (isCurrent(attemptId)) {
+            this.state = PhiMicrosoftAuthState.waiting(attemptId, code.userCode,
+                    code.verificationUri);
+        }
     }
 
     private boolean waitInterval(long attemptId, int seconds) {
@@ -315,21 +332,37 @@ public final class PhiMicrosoftAuthService implements PhiLifecycle {
 
     private void finishSuccess(long attemptId, PhiMicrosoftAuthResult.Operation operation,
                                String targetAccountId, PhiMicrosoftIdentity identity) {
-        this.running = false;
-        this.state = PhiMicrosoftAuthState.phase(attemptId,
-                PhiMicrosoftAuthState.Phase.SUCCEEDED);
-        deliver(PhiMicrosoftAuthResult.success(operation, attemptId, targetAccountId,
-                identity));
+        PhiMicrosoftAuthResult result;
+        synchronized (this) {
+            if (!isCurrent(attemptId) || this.completedAttemptId == attemptId) {
+                return;
+            }
+            this.completedAttemptId = attemptId;
+            this.running = false;
+            this.state = PhiMicrosoftAuthState.phase(attemptId,
+                    PhiMicrosoftAuthState.Phase.SUCCEEDED);
+            result = PhiMicrosoftAuthResult.success(operation, attemptId, targetAccountId,
+                    identity);
+        }
+        deliver(result);
     }
 
     private void finishFailure(long attemptId, PhiMicrosoftAuthResult.Operation operation,
                                String targetAccountId, PhiMicrosoftAuthError error,
                                long xerrCode) {
-        this.running = false;
-        this.state = PhiMicrosoftAuthState.failed(attemptId, error, xerrCode,
-                error != null && error.isRetryable());
-        deliver(PhiMicrosoftAuthResult.failure(operation, attemptId, targetAccountId,
-                error, xerrCode));
+        PhiMicrosoftAuthResult result;
+        synchronized (this) {
+            if (!isCurrent(attemptId) || this.completedAttemptId == attemptId) {
+                return;
+            }
+            this.completedAttemptId = attemptId;
+            this.running = false;
+            this.state = PhiMicrosoftAuthState.failed(attemptId, error, xerrCode,
+                    error != null && error.isRetryable());
+            result = PhiMicrosoftAuthResult.failure(operation, attemptId, targetAccountId,
+                    error, xerrCode);
+        }
+        deliver(result);
     }
 
     private void deliver(final PhiMicrosoftAuthResult result) {
@@ -340,6 +373,9 @@ public final class PhiMicrosoftAuthService implements PhiLifecycle {
             this.dispatcher.dispatch(new Runnable() {
                 @Override
                 public void run() {
+                    if (!isCurrent(result.getAttemptId())) {
+                        return;
+                    }
                     ResultListener currentListener = PhiMicrosoftAuthService.this.listener;
                     if (currentListener != null) {
                         currentListener.onMicrosoftAuthResult(result);

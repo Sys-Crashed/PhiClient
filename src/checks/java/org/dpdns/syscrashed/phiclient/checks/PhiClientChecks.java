@@ -27,6 +27,7 @@ import org.dpdns.syscrashed.phiclient.gui.component.PressScaleCheck;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccount;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountType;
+import org.dpdns.syscrashed.phiclient.management.account.microsoft.MicrosoftAuthServiceRaceCheck;
 import org.dpdns.syscrashed.phiclient.management.event.EventManager;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudPlacement;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleConfig;
@@ -95,6 +96,9 @@ public final class PhiClientChecks {
 
         section("Account consistency");
         checkAccountConsistency();
+
+        section("Microsoft authentication races");
+        checkMicrosoftAuthRaces();
 
         section("Interaction motion");
         checkPressFeedback();
@@ -331,6 +335,21 @@ public final class PhiClientChecks {
         check("credential delete failure restores refresh token",
                 refusingStore.load(ids.microsoft.accountId()).getStatus()
                         == PhiCredentialStore.LoadStatus.FOUND);
+    }
+
+    private static void checkMicrosoftAuthRaces() throws Exception {
+        try {
+            MicrosoftAuthServiceRaceCheck.run();
+            check("queued and cancelled Microsoft results are discarded", true);
+        } catch (Throwable failure) {
+            fail("queued and cancelled Microsoft results are discarded: "
+                    + failure.getMessage());
+        }
+
+        String accountManager = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "management/account/PhiAccountManager.java");
+        check("account manager validates successful attempt ids",
+                accountManager.contains("getAttemptId() != result.getAttemptId()"));
     }
 
     private static void writeAccountConfig(File file, PhiAccount current,

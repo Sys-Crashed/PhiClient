@@ -1,0 +1,187 @@
+package org.dpdns.syscrashed.phiclient.management.account.microsoft;
+
+import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Deterministic race checks for the Microsoft authentication worker
+ * (package {@code org.dpdns.syscrashed.phiclient.management.account.microsoft}).
+ */
+public final class MicrosoftAuthServiceRaceCheck {
+
+    private MicrosoftAuthServiceRaceCheck() {
+    }
+
+    /**
+     * Verifies that a queued old success cannot be delivered after a new attempt starts and that a
+     * cancelled blocking attempt cannot publish a late result.
+     *
+     * @throws Exception when a fixture cannot be created.
+     */
+    public static void run() throws Exception {
+        verifyQueuedOldResultIsDiscarded();
+        verifyCancelledLateResultIsDiscarded();
+    }
+
+    private static void verifyQueuedOldResultIsDiscarded() throws Exception {
+        SequencedTransport transport = new SequencedTransport();
+        appendInteractiveSuccess(transport);
+        appendInteractiveSuccess(transport);
+        QueueDispatcher dispatcher = new QueueDispatcher();
+        PhiMicrosoftAuthService service = new PhiMicrosoftAuthService(transport, dispatcher);
+        service.init();
+
+        final List<PhiMicrosoftAuthResult> delivered =
+                new ArrayList<PhiMicrosoftAuthResult>();
+        service.setResultListener(new PhiMicrosoftAuthService.ResultListener() {
+            @Override
+            public void onMicrosoftAuthResult(PhiMicrosoftAuthResult result) {
+                delivered.add(result);
+            }
+        });
+
+        long firstAttempt = service.beginInteractiveLogin(null, null);
+        Runnable firstDelivery = dispatcher.take();
+        long secondAttempt = service.beginInteractiveLogin(null, null);
+        Runnable secondDelivery = dispatcher.take();
+
+        firstDelivery.run();
+        assertEquals("stale queued result is discarded", 0, delivered.size());
+        secondDelivery.run();
+        assertEquals("current result is delivered", 1, delivered.size());
+        assertEquals("delivered result uses current attempt", secondAttempt,
+                delivered.get(0).getAttemptId());
+        if (firstAttempt == secondAttempt) {
+            throw new AssertionError("attempt ids must differ");
+        }
+        assertEquals("snapshot tracks current completion", secondAttempt,
+                service.snapshot().getAttemptId());
+        service.shutdown();
+    }
+
+    private static void verifyCancelledLateResultIsDiscarded() throws Exception {
+        BlockingTransport transport = new BlockingTransport();
+        QueueDispatcher dispatcher = new QueueDispatcher();
+        PhiMicrosoftAuthService service = new PhiMicrosoftAuthService(transport, dispatcher);
+        service.init();
+        final int[] delivered = new int[1];
+        service.setResultListener(new PhiMicrosoftAuthService.ResultListener() {
+            @Override
+            public void onMicrosoftAuthResult(PhiMicrosoftAuthResult result) {
+                delivered[0]++;
+            }
+        });
+
+        long attempt = service.beginInteractiveLogin(null, null);
+        if (!transport.started.await(2L, TimeUnit.SECONDS)) {
+            throw new AssertionError("blocking transport did not start");
+        }
+        service.cancelActive();
+        assertEquals("cancel state is visible", PhiMicrosoftAuthState.Phase.CANCELLED,
+                service.snapshot().getPhase());
+        Thread.sleep(250L);
+        assertEquals("late cancelled result is not delivered", 0, delivered[0]);
+        assertEquals("cancel keeps the cancelled attempt id", attempt,
+                service.snapshot().getAttemptId());
+        service.shutdown();
+    }
+
+    private static void appendInteractiveSuccess(SequencedTransport transport) {
+        transport.reply(200, "{\"device_code\":\"device-secret\","
+                + "\"user_code\":\"ABCD-EFGH\",\"verification_uri\":"
+                + "\"https://www.microsoft.com/link\",\"expires_in\":900,"
+                + "\"interval\":1}");
+        transport.reply(200, "{\"access_token\":\"ms-access\","
+                + "\"refresh_token\":\"refresh-token\",\"token_type\":\"Bearer\","
+                + "\"expires_in\":3600}");
+        transport.reply(200, "{\"Token\":\"xbl-token\","
+                + "\"DisplayClaims\":{\"xui\":[{\"uhs\":\"user-hash\"}]}}");
+        transport.reply(200, "{\"Token\":\"xsts-token\","
+                + "\"DisplayClaims\":{\"xui\":[{\"uhs\":\"user-hash\"}]}}");
+        transport.reply(200, "{\"access_token\":\"mc-access\","
+                + "\"token_type\":\"Bearer\",\"expires_in\":86400}");
+        transport.reply(200, "{\"canPlayMinecraft\":true,\"ownsMinecraft\":false}");
+        transport.reply(200, "{\"id\":\"0123456789abcdef0123456789abcdef\","
+                + "\"name\":\"PhiPlayer\"}");
+    }
+
+    private static void assertEquals(String message, long expected, long actual) {
+        if (expected != actual) {
+            throw new AssertionError(message + ": expected " + expected + " but was " + actual);
+        }
+    }
+
+    private static void assertEquals(String message, Object expected, Object actual) {
+        if (expected == null ? actual != null : !expected.equals(actual)) {
+            throw new AssertionError(message + ": expected " + expected + " but was " + actual);
+        }
+    }
+
+    private static final class QueueDispatcher
+            implements PhiMicrosoftAuthService.ClientDispatcher {
+        private final BlockingQueue<Runnable> queue = new LinkedBlockingQueue<Runnable>();
+
+        @Override
+        public void dispatch(Runnable runnable) {
+            this.queue.add(runnable);
+        }
+
+        private Runnable take() throws InterruptedException {
+            Runnable runnable = this.queue.poll(5L, TimeUnit.SECONDS);
+            if (runnable == null) {
+                throw new AssertionError("authentication result was not dispatched");
+            }
+            return runnable;
+        }
+    }
+
+    private static final class SequencedTransport implements PhiAuthTransport {
+        private final Deque<Response> responses = new ArrayDeque<Response>();
+
+        private void reply(int status, String body) {
+            this.responses.addLast(new Response(status, body));
+        }
+
+        @Override
+        public Response execute(Request request) throws IOException {
+            Response response = this.responses.pollFirst();
+            if (response == null) {
+                throw new IOException("unexpected authentication request");
+            }
+            return response;
+        }
+
+        @Override
+        public void cancel() {
+            // Responses are immediate; cancellation is covered by the blocking fixture.
+        }
+    }
+
+    private static final class BlockingTransport implements PhiAuthTransport {
+        private final CountDownLatch started = new CountDownLatch(1);
+        private final CountDownLatch cancelled = new CountDownLatch(1);
+
+        @Override
+        public Response execute(Request request) throws IOException {
+            this.started.countDown();
+            try {
+                this.cancelled.await(2L, TimeUnit.SECONDS);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+            }
+            throw new IOException("cancelled");
+        }
+
+        @Override
+        public void cancel() {
+            this.cancelled.countDown();
+        }
+    }
+}
