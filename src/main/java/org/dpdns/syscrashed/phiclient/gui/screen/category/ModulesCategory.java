@@ -6,12 +6,11 @@ import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
-import org.dpdns.syscrashed.phiclient.gui.nanovg.NvgScope;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleBrowserView;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleSettingsView;
+import org.dpdns.syscrashed.phiclient.gui.util.PhiPageTransition;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModule;
 import org.dpdns.syscrashed.phiclient.utils.animation.Direction;
-import org.dpdns.syscrashed.phiclient.utils.animation.EaseOutCubic;
 
 /**
  * The modules page of the PhiHub (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category}).
@@ -24,16 +23,17 @@ import org.dpdns.syscrashed.phiclient.utils.animation.EaseOutCubic;
  */
 public class ModulesCategory extends PhiCategory {
 
-    /** Duration of the horizontal browser/settings transition in milliseconds. */
-    private static final int SETTINGS_TRANSITION_MS = 338;
+    private enum ModulesPage {
+        BROWSER,
+        SETTINGS
+    }
 
     private final ModuleBrowserView browser;
     private final ModuleSettingsView settings;
-    private final EaseOutCubic settingsTransition =
-            new EaseOutCubic(SETTINGS_TRANSITION_MS, 1.0D);
+    private final PhiPageTransition<ModulesPage> settingsTransition =
+            new PhiPageTransition<ModulesPage>();
 
     private boolean settingsVisible;
-    private boolean settingsTransitionRunning;
     private String restoredBrowserModuleId;
 
     /**
@@ -88,8 +88,7 @@ public class ModulesCategory extends PhiCategory {
         this.browser.blurSearch();
         this.settings.open(module);
         this.settingsVisible = true;
-        this.settingsTransitionRunning = false;
-        this.settingsTransition.setDirection(Direction.FORWARDS);
+        this.settingsTransition.stop();
         this.restoredBrowserModuleId = moduleId;
         return true;
     }
@@ -106,7 +105,7 @@ public class ModulesCategory extends PhiCategory {
     public void draw(NanoVGManager nvg, PhiHubLayout layout, int mouseX, int mouseY, float partialTicks) {
         updateSettingsTransition();
 
-        if (!this.settingsTransitionRunning) {
+        if (!this.settingsTransition.isRunning()) {
             if (this.settingsVisible) {
                 this.settings.draw(nvg, mouseX, mouseY, partialTicks);
             } else {
@@ -115,12 +114,12 @@ public class ModulesCategory extends PhiCategory {
             return;
         }
 
-        drawSettingsTransition(nvg, layout, mouseX, mouseY, partialTicks);
+        drawSettingsTransition(nvg, layout, partialTicks);
     }
 
     @Override
     public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
-        if (this.settingsTransitionRunning) {
+        if (this.settingsTransition.isRunning()) {
             return;
         }
         if (mouseButton == 1 && isSettingsLayerActive()) {
@@ -139,7 +138,7 @@ public class ModulesCategory extends PhiCategory {
 
     @Override
     public void keyTyped(char typedChar, int keyCode) {
-        if (this.settingsTransitionRunning) {
+        if (this.settingsTransition.isRunning()) {
             return;
         }
         if (!this.settingsVisible) {
@@ -156,12 +155,12 @@ public class ModulesCategory extends PhiCategory {
             closeSettings();
             return true;
         }
-        return this.settingsTransitionRunning;
+        return this.settingsTransition.isRunning();
     }
 
     @Override
     public boolean onWheel(float notches, int mouseX, int mouseY) {
-        if (this.settingsTransitionRunning) {
+        if (this.settingsTransition.isRunning()) {
             return false;
         }
         if (this.settingsVisible) {
@@ -171,16 +170,14 @@ public class ModulesCategory extends PhiCategory {
     }
 
     private void openSettings(PhiModule module) {
-        if (module == null || this.settingsVisible || this.settingsTransitionRunning) {
+        if (module == null || this.settingsVisible || this.settingsTransition.isRunning()) {
             return;
         }
 
         this.browser.blurSearch();
         this.settings.open(module);
         this.settingsVisible = true;
-        this.settingsTransition.setDirection(Direction.FORWARDS);
-        this.settingsTransition.reset();
-        this.settingsTransitionRunning = true;
+        this.settingsTransition.start(Direction.FORWARDS);
     }
 
     private void closeSettings() {
@@ -189,66 +186,32 @@ public class ModulesCategory extends PhiCategory {
         }
 
         this.settingsVisible = false;
-        this.settingsTransition.setDirection(Direction.BACKWARDS);
-        this.settingsTransition.reset();
-        this.settingsTransitionRunning = true;
+        this.settingsTransition.start(Direction.BACKWARDS);
     }
 
     private void updateSettingsTransition() {
-        if (this.settingsTransitionRunning
-                && this.settingsTransition.isDone(this.settingsTransition.getDirection())) {
-            this.settingsTransitionRunning = false;
-        }
+        this.settingsTransition.advance();
     }
 
     private boolean isSettingsLayerActive() {
-        return this.settingsVisible || this.settingsTransitionRunning;
+        return this.settingsVisible || this.settingsTransition.isRunning();
     }
 
-    private void drawSettingsTransition(NanoVGManager nvg, PhiHubLayout layout, int mouseX,
-                                        int mouseY, float partialTicks) {
-        float padding = layout.getPadding();
-        float contentTop = layout.getHubY() + padding;
-        float contentBottom = layout.getHubY() + layout.getHubHeight() - padding;
-        float contentHeight = Math.max(0.0F, contentBottom - contentTop);
-        float contentLeft = layout.getBandInnerEdgeXAt(contentTop) + padding;
-        float contentRight = layout.getRightEdgeXAt(contentTop) - padding;
-        float contentWidth = Math.max(0.0F, contentRight - contentLeft);
-        if (contentHeight <= 0.0F || contentWidth <= 0.0F) {
-            return;
-        }
-
-        float progress = this.settingsTransition.getValueFloat();
-
-        // The pages are moving, so their static hit geometry no longer matches the pointer.
-        // Suppress hover feedback until the slide has completed. Intersect with the hub scissor
-        // so the slanted content band remains clipped to both the window and the moving page's
-        // own viewport clips.
-        nvg.save();
-        NvgScope.skewTo(nvg, contentLeft, contentTop);
-        nvg.intersectScissor(0.0F, 0.0F, contentWidth, contentHeight);
-        NvgScope.unskewFrom(nvg, contentLeft, contentTop);
-
-        boolean forwards = this.settingsTransition.getDirection() == Direction.FORWARDS;
-        float outgoingAlpha = forwards ? 1.0F - progress : progress;
-        drawTransitionPage(nvg, false, -contentWidth * progress,
-                forwards ? outgoingAlpha : 1.0F, partialTicks);
-        drawTransitionPage(nvg, true, contentWidth * (1.0F - progress),
-                forwards ? 1.0F : outgoingAlpha, partialTicks);
-        nvg.restore();
-    }
-
-    private void drawTransitionPage(NanoVGManager nvg, boolean settingsPage, float offsetX,
-                                    float alpha, float partialTicks) {
-        nvg.save();
-        nvg.translate(offsetX, 0.0F);
-        nvg.setGlobalAlpha(alpha);
-        if (settingsPage) {
-            this.settings.draw(nvg, -1, -1, partialTicks);
-        } else {
-            this.browser.draw(nvg, -1, -1, partialTicks);
-        }
-        nvg.resetGlobalAlpha();
-        nvg.restore();
+    private void drawSettingsTransition(NanoVGManager nvg, PhiHubLayout layout,
+                                        float partialTicks) {
+        ModulesPage outgoing = this.settingsVisible ? ModulesPage.BROWSER : ModulesPage.SETTINGS;
+        ModulesPage incoming = this.settingsVisible ? ModulesPage.SETTINGS : ModulesPage.BROWSER;
+        this.settingsTransition.draw(nvg, layout, outgoing, incoming,
+                new PhiPageTransition.PageDrawer<ModulesPage>() {
+                    @Override
+                    public void draw(NanoVGManager target, ModulesPage page,
+                                     float framePartialTicks) {
+                        if (page == ModulesPage.SETTINGS) {
+                            ModulesCategory.this.settings.draw(target, -1, -1, framePartialTicks);
+                        } else {
+                            ModulesCategory.this.browser.draw(target, -1, -1, framePartialTicks);
+                        }
+                    }
+                }, partialTicks);
     }
 }

@@ -20,6 +20,7 @@ import org.dpdns.syscrashed.phiclient.gui.screen.category.profile.ProfileButton;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.profile.ProfileLayout;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.profile.ProfileRenderer;
 import org.dpdns.syscrashed.phiclient.gui.util.EntranceAnimation;
+import org.dpdns.syscrashed.phiclient.gui.util.PhiPageTransition;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiOverlayMotion;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiScrollState;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
@@ -34,7 +35,6 @@ import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileOperationResu
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfilePlan;
 import org.dpdns.syscrashed.phiclient.platform.PhiProfileFileDialog;
 import org.dpdns.syscrashed.phiclient.utils.animation.Direction;
-import org.dpdns.syscrashed.phiclient.utils.animation.EaseOutCubic;
 import org.lwjgl.input.Keyboard;
 
 /**
@@ -87,7 +87,6 @@ public class ProfileCategory extends PhiCategory {
         private boolean resultDanger;
     }
 
-    private static final int TRANSITION_MS = 338;
     private static final float DIALOG_ANIMATION_MS = 260.0F;
 
     private final PhiProfileManager manager;
@@ -105,13 +104,13 @@ public class ProfileCategory extends PhiCategory {
     private final ProfileButton importCancelButton;
 
     private final PhiScrollState listScroll = new PhiScrollState();
-    private final EaseOutCubic transition = new EaseOutCubic(TRANSITION_MS, 1.0D);
+    private final PhiPageTransition<ViewSnapshot> transition =
+            new PhiPageTransition<ViewSnapshot>();
     private final List<RowActions> rowActions = new ArrayList<RowActions>();
     private final Map<String, ProfileStatus> statuses =
             new LinkedHashMap<String, ProfileStatus>();
 
     private Page page = Page.LIST;
-    private boolean transitionRunning;
     private ViewSnapshot outgoingState;
     private ViewSnapshot lastDrawnState;
     private String listSignature = "";
@@ -257,13 +256,13 @@ public class ProfileCategory extends PhiCategory {
         this.configurePageControls();
         this.advance();
 
-        if (this.transitionRunning && this.transition.isDone()) {
-            this.transitionRunning = false;
+        this.transition.advance();
+        if (!this.transition.isRunning()) {
             this.outgoingState = null;
         }
 
         ViewSnapshot current = this.captureSnapshot();
-        if (this.transitionRunning && this.outgoingState != null) {
+        if (this.transition.isRunning() && this.outgoingState != null) {
             this.drawTransition(nvg, layout, current, partialTicks);
         } else {
             this.drawPage(nvg, current, true, mouseX, mouseY, partialTicks);
@@ -340,46 +339,15 @@ public class ProfileCategory extends PhiCategory {
 
     private void drawTransition(NanoVGManager nvg, PhiHubLayout layout, ViewSnapshot incoming,
                                 float partialTicks) {
-        float padding = layout.getPadding();
-        float contentTop = layout.getHubY() + padding;
-        float contentBottom = layout.getHubY() + layout.getHubHeight() - padding;
-        float contentHeight = Math.max(0.0F, contentBottom - contentTop);
-        float contentLeft = layout.getBandInnerEdgeXAt(contentTop) + padding;
-        float contentRight = layout.getRightEdgeXAt(contentTop) - padding;
-        float contentWidth = Math.max(0.0F, contentRight - contentLeft);
-        if (contentHeight <= 0.0F || contentWidth <= 0.0F) {
-            this.drawPage(nvg, incoming, true, -1, -1, partialTicks);
-            return;
-        }
-
-        float progress = this.transition.getValueFloat();
-        nvg.save();
-        NvgScope.skewTo(nvg, contentLeft, contentTop);
-        nvg.intersectScissor(0.0F, 0.0F, contentWidth, contentHeight);
-        NvgScope.unskewFrom(nvg, contentLeft, contentTop);
-        if (this.transition.getDirection() == Direction.BACKWARDS) {
-            drawTransitionPage(nvg, this, incoming,
-                    -contentWidth * progress, 1.0F, partialTicks);
-            drawTransitionPage(nvg, this, this.outgoingState,
-                    contentWidth * (1.0F - progress), progress, partialTicks);
-        } else {
-            drawTransitionPage(nvg, this, this.outgoingState,
-                    -contentWidth * progress, 1.0F - progress, partialTicks);
-            drawTransitionPage(nvg, this, incoming,
-                    contentWidth * (1.0F - progress), 1.0F, partialTicks);
-        }
-        nvg.restore();
-    }
-
-    private static void drawTransitionPage(NanoVGManager nvg, ProfileCategory category,
-                                           ViewSnapshot state, float offsetX,
-                                           float alpha, float partialTicks) {
-        nvg.save();
-        nvg.translate(offsetX, 0.0F);
-        nvg.setGlobalAlpha(alpha);
-        category.drawPage(nvg, state, false, -1, -1, partialTicks);
-        nvg.resetGlobalAlpha();
-        nvg.restore();
+        this.transition.draw(nvg, layout, this.outgoingState, incoming,
+                new PhiPageTransition.PageDrawer<ViewSnapshot>() {
+                    @Override
+                    public void draw(NanoVGManager target, ViewSnapshot state,
+                                     float framePartialTicks) {
+                        ProfileCategory.this.drawPage(target, state, false, -1, -1,
+                                framePartialTicks);
+                    }
+                }, partialTicks);
     }
 
     private void drawListPage(NanoVGManager nvg, int mouseX, int mouseY,
@@ -514,7 +482,7 @@ public class ProfileCategory extends PhiCategory {
             }
             return;
         }
-        if (this.transitionRunning) {
+        if (this.transition.isRunning()) {
             return;
         }
         if (mouseButton == 1 && this.page != Page.LIST) {
@@ -579,7 +547,7 @@ public class ProfileCategory extends PhiCategory {
             }
             return;
         }
-        if (this.transitionRunning) {
+        if (this.transition.isRunning()) {
             return;
         }
     }
@@ -598,7 +566,7 @@ public class ProfileCategory extends PhiCategory {
             }
             return true;
         }
-        if (this.transitionRunning) {
+        if (this.transition.isRunning()) {
             return true;
         }
         if (this.page != Page.LIST) {
@@ -615,7 +583,7 @@ public class ProfileCategory extends PhiCategory {
         }
         closeDialogImmediately();
         this.page = Page.LIST;
-        this.transitionRunning = false;
+        this.transition.stop();
         this.outgoingState = null;
         this.lastDrawnState = null;
         this.pendingPlan = null;
@@ -632,7 +600,7 @@ public class ProfileCategory extends PhiCategory {
             return this.dialogVisible && this.applyDialogActive && !this.dialogReplacement
                     && this.applyOverlay.onWheel(notches, mouseX, mouseY);
         }
-        if (this.transitionRunning) {
+        if (this.transition.isRunning()) {
             return false;
         }
         if (this.page == Page.LIST && this.insideList(mouseX, mouseY)) {
@@ -651,7 +619,7 @@ public class ProfileCategory extends PhiCategory {
         PhiProfileError error = this.manager.takeImportError();
         if (plan != null) {
             this.page = Page.LIST;
-            this.transitionRunning = false;
+            this.transition.stop();
             this.outgoingState = null;
             this.lastDrawnState = null;
             this.openApplyOverlay(plan);
@@ -1002,12 +970,10 @@ public class ProfileCategory extends PhiCategory {
         }
         if (this.lastDrawnState != null) {
             this.outgoingState = this.lastDrawnState;
-            this.transition.setDirection(backwards ? Direction.BACKWARDS : Direction.FORWARDS);
-            this.transition.reset();
-            this.transitionRunning = true;
+            this.transition.start(backwards ? Direction.BACKWARDS : Direction.FORWARDS);
         } else {
             this.outgoingState = null;
-            this.transitionRunning = false;
+            this.transition.stop();
         }
         this.page = next;
     }

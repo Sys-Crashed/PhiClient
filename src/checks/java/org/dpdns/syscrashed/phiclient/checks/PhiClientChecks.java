@@ -24,6 +24,7 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.component.PressScaleCheck;
+import org.dpdns.syscrashed.phiclient.gui.util.PhiPageTransition;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccount;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountType;
@@ -55,6 +56,7 @@ import org.dpdns.syscrashed.phiclient.utils.PhiFileIntegrity;
 import org.dpdns.syscrashed.phiclient.utils.PhiProcessRunner;
 import org.dpdns.syscrashed.phiclient.utils.RasterImages;
 import org.dpdns.syscrashed.phiclient.utils.IoUtils;
+import org.dpdns.syscrashed.phiclient.utils.animation.Direction;
 
 import net.minecraft.util.Session;
 
@@ -115,6 +117,9 @@ public final class PhiClientChecks {
 
         section("UI lifecycle");
         checkHubListenerLifecycle();
+
+        section("Page transitions");
+        checkSharedPageTransition();
 
         section("NanoVG frame safety");
         checkNanoVgClipping();
@@ -511,6 +516,41 @@ public final class PhiClientChecks {
                 hub.contains("PhiI18n.addListener(this.languageListener)")
                         && hub.contains("PhiI18n.removeListener(this.languageListener)")
                         && !hub.contains("PhiI18n.addListener(new PhiI18n.LanguageListener"));
+    }
+
+    private static void checkSharedPageTransition() throws Exception {
+        PhiPageTransition<String> transition = new PhiPageTransition<String>(5);
+        check("page transition starts idle", !transition.isRunning());
+        transition.start(Direction.FORWARDS);
+        check("page transition starts running", transition.isRunning());
+        transition.stop();
+        check("page transition can stop", !transition.isRunning());
+
+        transition.start(Direction.BACKWARDS);
+        Thread.sleep(20L);
+        transition.advance();
+        check("page transition completes", !transition.isRunning());
+
+        List<String> categories = Arrays.asList(
+                "src/main/java/org/dpdns/syscrashed/phiclient/gui/screen/category/"
+                        + "ProfileCategory.java",
+                "src/main/java/org/dpdns/syscrashed/phiclient/gui/screen/category/"
+                        + "SettingsCategory.java",
+                "src/main/java/org/dpdns/syscrashed/phiclient/gui/screen/category/"
+                        + "ModulesCategory.java");
+        for (String path : categories) {
+            String source = readSource(path);
+            check(path + " uses the shared page transition",
+                    source.contains("PhiPageTransition<")
+                            && !source.contains("drawTransitionPage"));
+        }
+
+        String shared = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/util/"
+                + "PhiPageTransition.java");
+        check("shared transition owns clipping and motion",
+                shared.contains("NvgScope.skewTo")
+                        && shared.contains("nvg.intersectScissor")
+                        && shared.contains("setGlobalAlpha"));
     }
 
     private static boolean close(float left, float right) {

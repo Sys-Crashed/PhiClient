@@ -4,7 +4,6 @@ import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
-import org.dpdns.syscrashed.phiclient.gui.nanovg.NvgScope;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.settings.AppearanceSettingsView;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.settings.LanguageSettingsView;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.settings.SettingsGroup;
@@ -12,8 +11,8 @@ import org.dpdns.syscrashed.phiclient.gui.screen.category.settings.SettingsHomeV
 import org.dpdns.syscrashed.phiclient.gui.screen.category.settings.SettingsLayout;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.settings.SettingsPageView;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.settings.SettingsSubpageView;
+import org.dpdns.syscrashed.phiclient.gui.util.PhiPageTransition;
 import org.dpdns.syscrashed.phiclient.utils.animation.Direction;
-import org.dpdns.syscrashed.phiclient.utils.animation.EaseOutCubic;
 
 /**
  * The Settings page of the PhiHub
@@ -26,17 +25,14 @@ import org.dpdns.syscrashed.phiclient.utils.animation.EaseOutCubic;
  */
 public class SettingsCategory extends PhiCategory {
 
-    /** Duration of the horizontal home/subpage transition in milliseconds. */
-    private static final int TRANSITION_MS = 338;
-
     private final SettingsLayout geometry = new SettingsLayout();
     private final SettingsHomeView homeView = new SettingsHomeView();
     private final AppearanceSettingsView appearanceView;
     private final LanguageSettingsView languageView;
-    private final EaseOutCubic transition = new EaseOutCubic(TRANSITION_MS, 1.0D);
+    private final PhiPageTransition<SettingsPageView> transition =
+            new PhiPageTransition<SettingsPageView>();
 
     private SettingsGroup currentGroup;
-    private boolean transitionRunning;
     private SettingsPageView transitionTarget;
 
     /**
@@ -79,7 +75,7 @@ public class SettingsCategory extends PhiCategory {
     public void draw(NanoVGManager nvg, PhiHubLayout layout, int mouseX, int mouseY,
                      float partialTicks) {
         updateTransition();
-        if (!this.transitionRunning) {
+        if (!this.transition.isRunning()) {
             currentView().draw(nvg, mouseX, mouseY, partialTicks);
             return;
         }
@@ -88,7 +84,7 @@ public class SettingsCategory extends PhiCategory {
 
     @Override
     public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
-        if (this.transitionRunning) {
+        if (this.transition.isRunning()) {
             return;
         }
         if (mouseButton == 1 && this.currentGroup != null) {
@@ -100,7 +96,7 @@ public class SettingsCategory extends PhiCategory {
 
     @Override
     public boolean handleBack() {
-        if (this.transitionRunning) {
+        if (this.transition.isRunning()) {
             return true;
         }
         if (this.currentGroup != null) {
@@ -111,33 +107,28 @@ public class SettingsCategory extends PhiCategory {
     }
 
     private void openGroup(SettingsGroup group) {
-        if (group == null || this.currentGroup == group || this.transitionRunning) {
+        if (group == null || this.currentGroup == group || this.transition.isRunning()) {
             return;
         }
 
         this.transitionTarget = subpageFor(group);
         this.currentGroup = group;
-        this.transition.setDirection(Direction.FORWARDS);
-        this.transition.reset();
-        this.transitionRunning = true;
+        this.transition.start(Direction.FORWARDS);
     }
 
     private void closeGroup() {
-        if (this.currentGroup == null || this.transitionRunning) {
+        if (this.currentGroup == null || this.transition.isRunning()) {
             return;
         }
 
         this.transitionTarget = subpageFor(this.currentGroup);
         this.currentGroup = null;
-        this.transition.setDirection(Direction.BACKWARDS);
-        this.transition.reset();
-        this.transitionRunning = true;
+        this.transition.start(Direction.BACKWARDS);
     }
 
     private void updateTransition() {
-        if (this.transitionRunning
-                && this.transition.isDone(this.transition.getDirection())) {
-            this.transitionRunning = false;
+        this.transition.advance();
+        if (!this.transition.isRunning()) {
             this.transitionTarget = null;
         }
     }
@@ -154,42 +145,13 @@ public class SettingsCategory extends PhiCategory {
         if (this.transitionTarget == null) {
             return;
         }
-
-        float padding = layout.getPadding();
-        float contentTop = layout.getHubY() + padding;
-        float contentBottom = layout.getHubY() + layout.getHubHeight() - padding;
-        float contentHeight = Math.max(0.0F, contentBottom - contentTop);
-        float contentLeft = layout.getBandInnerEdgeXAt(contentTop) + padding;
-        float contentRight = layout.getRightEdgeXAt(contentTop) - padding;
-        float contentWidth = Math.max(0.0F, contentRight - contentLeft);
-        if (contentHeight <= 0.0F || contentWidth <= 0.0F) {
-            return;
-        }
-
-        float progress = this.transition.getValueFloat();
-
-        nvg.save();
-        NvgScope.skewTo(nvg, contentLeft, contentTop);
-        nvg.intersectScissor(0.0F, 0.0F, contentWidth, contentHeight);
-        NvgScope.unskewFrom(nvg, contentLeft, contentTop);
-
-        boolean forwards = this.transition.getDirection() == Direction.FORWARDS;
-        float outgoingAlpha = forwards ? 1.0F - progress : progress;
-        drawTransitionPage(nvg, this.homeView, -contentWidth * progress,
-                forwards ? outgoingAlpha : 1.0F, partialTicks);
-        drawTransitionPage(nvg, this.transitionTarget,
-                contentWidth * (1.0F - progress), forwards ? 1.0F : outgoingAlpha,
-                partialTicks);
-        nvg.restore();
-    }
-
-    private static void drawTransitionPage(NanoVGManager nvg, SettingsPageView page,
-                                           float offsetX, float alpha, float partialTicks) {
-        nvg.save();
-        nvg.translate(offsetX, 0.0F);
-        nvg.setGlobalAlpha(alpha);
-        page.draw(nvg, -1, -1, partialTicks);
-        nvg.resetGlobalAlpha();
-        nvg.restore();
+        this.transition.draw(nvg, layout, this.transitionTarget, currentView(),
+                new PhiPageTransition.PageDrawer<SettingsPageView>() {
+                    @Override
+                    public void draw(NanoVGManager target, SettingsPageView page,
+                                     float framePartialTicks) {
+                        page.draw(target, -1, -1, framePartialTicks);
+                    }
+                }, partialTicks);
     }
 }
