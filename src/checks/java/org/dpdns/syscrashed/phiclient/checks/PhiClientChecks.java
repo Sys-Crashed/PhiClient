@@ -997,6 +997,7 @@ public final class PhiClientChecks {
     }
 
     private static void checkHubLayout() {
+        check("complete Home geometry regression", HomeLayoutCheck.run());
         checkLayout(1920, 1080, 2);
         checkLayout(1280, 720, 2);
         checkLayout(2560, 1440, 3);
