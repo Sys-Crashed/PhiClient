@@ -21,8 +21,8 @@ import net.minecraft.client.gui.ScaledResolution;
  * active (the user deletes the file from the folder) or that cannot be decoded falls back to the
  * built-in artwork as soon as the texture cache notices it (the file stamp is verified at a low
  * frequency) instead of degrading into a black screen, and the failure is reported once per source.
- * The pixel size of the active source is decoded once (and recomputed on a switch) to compute the
- * cover crop.</p>
+ * The pixel size of the active source comes from the texture upload cache, so a user image is decoded
+ * only once; the built-in resource is decoded once to compute the same cover crop.</p>
  *
  * <p>The parallax is an exact port of Soar's {@code SimpleAnimation} at speed 16: the value moves
  * towards the raw LWJGL mouse coordinate by {@code |diff| * 0.035 * speed} per {@code 50}
@@ -63,9 +63,6 @@ public final class PhiTitleBackground {
 
     /** Scrim drawn over the artwork: rgba(8, 9, 12, 0.30). */
     private static final int SCRIM = 0x4D08090C;
-
-    /** The edge the aspect ratio of a file source is probed at (only the ratio is needed). */
-    private static final int SIZE_PROBE_EDGE = 256;
 
     /** The requested source ({@code null} = the built-in resource). */
     private File sourceFile;
@@ -230,7 +227,7 @@ public final class PhiTitleBackground {
      */
     private void drawBackdrop(NanoVGManager nvg, int image, float screenWidth, float screenHeight,
                               int scaleFactor) {
-        ensureDimensions();
+        ensureDimensions(nvg);
 
         int[] size = this.dimensions;
 
@@ -337,19 +334,20 @@ public final class PhiTitleBackground {
      * immediately (NanoVG keeps its own copy of the texture). Only the aspect matters for the cover
      * crop, so the probe decodes at a small edge instead of the full texture size.
      */
-    private void ensureDimensions() {
+    private void ensureDimensions(NanoVGManager nvg) {
         if (this.dimensions != null) {
             return;
         }
 
-        RasterImages.Raster raster;
-
-        if (this.activeFile == null) {
-            raster = RasterImages.loadPng(RESOURCE, PhiTitleBackground.class);
-        } else {
-            raster = RasterImages.loadPng(this.activeFile, SIZE_PROBE_EDGE);
+        if (this.activeFile != null) {
+            int[] cached = nvg.getFileImageSize(this.activeFile);
+            if (cached != null && cached.length >= 2) {
+                this.dimensions = new int[] { cached[0], cached[1] };
+            }
+            return;
         }
 
+        RasterImages.Raster raster = RasterImages.loadPng(RESOURCE, PhiTitleBackground.class);
         if (raster == null) {
             return;
         }

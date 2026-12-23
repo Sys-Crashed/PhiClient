@@ -1,6 +1,8 @@
 package org.dpdns.syscrashed.phiclient.checks;
 
 import java.io.File;
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.zip.CRC32;
 
 import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
@@ -41,6 +44,7 @@ import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
 import org.dpdns.syscrashed.phiclient.platform.credentials.PhiMemoryCredentialStore;
 import org.dpdns.syscrashed.phiclient.utils.PhiConfigIO;
 import org.dpdns.syscrashed.phiclient.utils.PhiProcessRunner;
+import org.dpdns.syscrashed.phiclient.utils.RasterImages;
 
 /**
  * Dependency-free regression checks for the PhiClient v0.4.0 code-quality work
@@ -81,6 +85,9 @@ public final class PhiClientChecks {
 
         section("NanoVG frame safety");
         checkNanoVgClipping();
+
+        section("Raster image limits");
+        checkRasterImageLimits();
 
         section("Profile codec");
         checkProfileCodec();
@@ -244,6 +251,52 @@ public final class PhiClientChecks {
                 finallyIndex);
         check("NanoVG frame ends on the exception path",
                 finallyIndex >= 0 && endFrameIndex > finallyIndex);
+    }
+
+    private static void checkRasterImageLimits() throws Exception {
+        File root = Files.createTempDirectory("phiclient-check-images").toFile();
+        File oversized = new File(root, "oversized.png");
+        writePngHeader(oversized, 5000, 4000);
+        check("oversized image is rejected before full decode",
+                RasterImages.loadPng(oversized, RasterImages.DEFAULT_MAX_EDGE) == null);
+
+        String rasterSource = readSource("src/main/java/org/dpdns/syscrashed/phiclient/utils/"
+                + "RasterImages.java");
+        check("image readers check source dimensions before decode",
+                rasterSource.contains("ImageIO.getImageReaders")
+                        && rasterSource.contains("DEFAULT_MAX_SOURCE_PIXELS"));
+
+        String titleBackground = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/"
+                + "screen/title/PhiTitleBackground.java");
+        check("title background reuses uploaded texture dimensions",
+                titleBackground.contains("getFileImageSize")
+                        && !titleBackground.contains("RasterImages.loadPng(this.activeFile"));
+    }
+
+    private static void writePngHeader(File file, int width, int height) throws Exception {
+        ByteArrayOutputStream chunks = new ByteArrayOutputStream();
+        DataOutputStream output = new DataOutputStream(chunks);
+        output.write(new byte[] { (byte) 137, 80, 78, 71, 13, 10, 26, 10 });
+        writeChunk(output, "IHDR", new byte[] {
+                (byte) (width >>> 24), (byte) (width >>> 16), (byte) (width >>> 8), (byte) width,
+                (byte) (height >>> 24), (byte) (height >>> 16), (byte) (height >>> 8), (byte) height,
+                8, 2, 0, 0, 0
+        });
+        writeChunk(output, "IEND", new byte[0]);
+        output.flush();
+        Files.write(file.toPath(), chunks.toByteArray());
+    }
+
+    private static void writeChunk(DataOutputStream output, String type, byte[] data)
+            throws Exception {
+        output.writeInt(data.length);
+        byte[] typeBytes = type.getBytes(StandardCharsets.US_ASCII);
+        output.write(typeBytes);
+        output.write(data);
+        CRC32 crc = new CRC32();
+        crc.update(typeBytes);
+        crc.update(data);
+        output.writeInt((int) crc.getValue());
     }
 
     private static void checkVersion() {

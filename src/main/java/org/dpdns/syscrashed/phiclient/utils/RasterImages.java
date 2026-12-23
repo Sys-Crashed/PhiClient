@@ -7,8 +7,11 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.util.Iterator;
 
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 import org.lwjgl.system.MemoryUtil;
@@ -38,6 +41,12 @@ public final class RasterImages {
      * within roughly 16 MB of texture memory; the built-in class-path artwork is not affected.
      */
     public static final int DEFAULT_MAX_EDGE = 2048;
+
+    /**
+     * Maximum source pixel count accepted before a disk image is decoded. The 4096 x 4096 bound
+     * limits peak decoding memory while still covering common 4K backgrounds.
+     */
+    public static final long DEFAULT_MAX_SOURCE_PIXELS = 4096L * 4096L;
 
     private RasterImages() {
     }
@@ -111,8 +120,31 @@ public final class RasterImages {
             return null;
         }
 
+        ImageInputStream input = null;
+        ImageReader reader = null;
         try {
-            BufferedImage image = ImageIO.read(file);
+            input = ImageIO.createImageInputStream(file);
+            if (input == null) {
+                PhiLogger.warn("Unsupported image: " + file.getAbsolutePath());
+                return null;
+            }
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
+            if (!readers.hasNext()) {
+                PhiLogger.warn("Unsupported image: " + file.getAbsolutePath());
+                return null;
+            }
+            reader = readers.next();
+            reader.setInput(input, true, true);
+            int width = reader.getWidth(0);
+            int height = reader.getHeight(0);
+            if (width <= 0 || height <= 0
+                    || (long) width * (long) height > DEFAULT_MAX_SOURCE_PIXELS) {
+                PhiLogger.warn("Refusing image with excessive dimensions " + width + "x" + height
+                        + ": " + file.getAbsolutePath());
+                return null;
+            }
+
+            BufferedImage image = reader.read(0);
             if (image == null) {
                 PhiLogger.error("Unsupported image: " + file.getAbsolutePath());
                 return null;
@@ -125,6 +157,11 @@ public final class RasterImages {
         } catch (Throwable t) {
             PhiLogger.error("Failed to decode the image " + file.getAbsolutePath(), t);
             return null;
+        } finally {
+            if (reader != null) {
+                reader.dispose();
+            }
+            IoUtils.closeQuietly(input);
         }
     }
 
