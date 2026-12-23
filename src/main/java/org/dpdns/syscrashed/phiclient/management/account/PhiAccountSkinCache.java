@@ -65,6 +65,7 @@ public final class PhiAccountSkinCache {
     private static final int HAT_X = 40;
     private static final int HAT_Y = 8;
     private static final String HEAD_SUFFIX = "-" + HEAD_IMAGE_SIZE + ".png";
+    private static final String SKIN_SUFFIX = "-skin.png";
 
     private final File directory;
     private final Object lock = new Object();
@@ -170,24 +171,26 @@ public final class PhiAccountSkinCache {
 
         String accountId = account.accountId();
         File target = headFile(accountId, hash);
+        File fullSkin = skinFile(accountId, hash);
         writeCachedUrl(accountId, normalized);
         boolean storedImmediately = headPng != null && headPng.length > 0
                 && PhiConfigIO.writeBytesAtomic(target, headPng, LOG_PREFIX);
+        boolean hasHead = target.isFile() && target.length() > 0L;
+        boolean hasFullSkin = fullSkin.isFile() && fullSkin.length() > 0L;
 
         synchronized (this.lock) {
             if (this.shutdown) {
                 return;
             }
             this.preferredUrls.put(accountId, normalized);
-            if (storedImmediately || target.isFile() && target.length() > 0L) {
+            if (storedImmediately || hasHead) {
                 this.heads.put(accountId, target);
-                if (!storedImmediately) {
-                    return;
-                }
             }
         }
         if (storedImmediately) {
             removeOlderFiles(accountId, target);
+        }
+        if ((storedImmediately || hasHead) && hasFullSkin) {
             return;
         }
         this.schedule(new Runnable() {
@@ -196,6 +199,17 @@ public final class PhiAccountSkinCache {
                 cacheFromUrl(account, normalized, hash);
             }
         });
+    }
+
+    /**
+     * Returns the cached full 64x64 (or legacy 64x32) skin paired with the current head.
+     *
+     * @param account Microsoft account.
+     * @return full skin file path, or {@code null} while the head has not been resolved.
+     */
+    File skinTextureFile(PhiAccount account) {
+        File head = head(account);
+        return head != null ? skinForHead(head) : null;
     }
 
     /**
@@ -268,11 +282,20 @@ public final class PhiAccountSkinCache {
     private void cacheFromUrl(PhiAccount account, String skinUrl, String hash) {
         String accountId = account.accountId();
         File target = headFile(accountId, hash);
-        if (!target.isFile() || target.length() == 0L) {
+        File fullSkin = skinFile(accountId, hash);
+        if (!target.isFile() || target.length() == 0L
+                || !fullSkin.isFile() || fullSkin.length() == 0L) {
             byte[] skin = readTexture(skinUrl);
             byte[] head = cropHead(skin);
-            if (head == null
-                    || !PhiConfigIO.writeBytesAtomic(target, head, LOG_PREFIX)) {
+            if (head == null) {
+                return;
+            }
+            if ((!fullSkin.isFile() || fullSkin.length() == 0L)
+                    && !PhiConfigIO.writeBytesAtomic(fullSkin, skin, LOG_PREFIX)) {
+                return;
+            }
+            if ((!target.isFile() || target.length() == 0L)
+                    && !PhiConfigIO.writeBytesAtomic(target, head, LOG_PREFIX)) {
                 return;
             }
         }
@@ -313,8 +336,10 @@ public final class PhiAccountSkinCache {
         }
 
         String prefix = accountId + "-";
+        File keepSkin = skinForHead(keep);
         for (File child : children) {
-            if (child == null || child.equals(keep) || !child.isFile()
+            if (child == null || child.equals(keep) || child.equals(keepSkin)
+                    || !child.isFile()
                     || !child.getName().startsWith(prefix)
                     || !child.getName().endsWith(".png")) {
                 continue;
@@ -477,6 +502,19 @@ public final class PhiAccountSkinCache {
 
     private File headFile(String accountId, String hash) {
         return new File(this.directory, accountId + "-" + hash + HEAD_SUFFIX);
+    }
+
+    private File skinFile(String accountId, String hash) {
+        return new File(this.directory, accountId + "-" + hash + SKIN_SUFFIX);
+    }
+
+    private File skinForHead(File head) {
+        String name = head.getName();
+        if (!name.endsWith(HEAD_SUFFIX)) {
+            return null;
+        }
+        return new File(this.directory, name.substring(0,
+                name.length() - HEAD_SUFFIX.length()) + SKIN_SUFFIX);
     }
 
     private void writeCachedUrl(String accountId, String normalizedUrl) {

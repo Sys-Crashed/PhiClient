@@ -392,12 +392,22 @@ public final class PhiClientChecks {
         PhiCredentialStore readyCredentials = new PhiMemoryCredentialStore();
         readyCredentials.store(ids.microsoft.accountId(), "refresh-token");
         writeAccountConfig(readyFile, ids.microsoft, Arrays.asList(ids.microsoft));
+        final Session[] localMicrosoftSession = new Session[1];
         PhiAccountManager ready = new PhiAccountManager(readyFile, readyCredentials, null,
-                new FixedSessionApplier(true));
+                new PhiAccountManager.SessionApplier() {
+                    @Override
+                    public boolean apply(Session session) {
+                        localMicrosoftSession[0] = session;
+                        return true;
+                    }
+                });
         ready.init();
         check("verified Microsoft account is immediately enterable",
                 ready.sessionState() == PhiAccountManager.SessionState.MICROSOFT_READY
                         && ready.canEnterGame());
+        check("local Microsoft session uses the 1.8.9 mojang session type",
+                localMicrosoftSession[0] != null
+                        && localMicrosoftSession[0].getSessionType() == Session.Type.MOJANG);
 
         File missingFile = new File(root, "microsoft-missing-credential.properties");
         writeAccountConfig(missingFile, ids.microsoft, Arrays.asList(ids.microsoft));
@@ -571,6 +581,11 @@ public final class PhiClientChecks {
                 + "component/PhiAccountHeadRenderer.java");
         String skinCache = readSource("src/main/java/org/dpdns/syscrashed/phiclient/management/"
                 + "account/PhiAccountSkinCache.java");
+        String mixinConfig = readSource("src/main/resources/mixins.phiclient.json");
+        String playerSkinMixin = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "injection/mixin/mixins/MixinAbstractClientPlayer.java");
+        String localPlayerSkin = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "gui/render/PhiLocalPlayerSkin.java");
         check("account rows and IAC draw smooth rounded skin heads",
                 accountScene.contains("PhiAccountHeadRenderer.draw(nvg, manager, account")
                         && titleScreen.contains(
@@ -580,6 +595,10 @@ public final class PhiClientChecks {
                         && skinCache.contains("Image.SCALE_SMOOTH")
                         && !accountScene.contains("drawTextCentered(\"M\"")
                         && !titleScreen.contains("drawTextCentered(\"M\""));
+        check("local Microsoft player uses the cached full skin",
+                mixinConfig.contains("\"MixinAbstractClientPlayer\"")
+                        && playerSkinMixin.contains("PhiLocalPlayerSkin.locationFor")
+                        && localPlayerSkin.contains("new DynamicTexture(image)"));
     }
 
     private static void writeAccountConfig(File file, PhiAccount current,

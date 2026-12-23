@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.dpdns.syscrashed.phiclient.PhiLifecycle;
+import org.dpdns.syscrashed.phiclient.gui.render.PhiLocalPlayerSkin;
 import org.dpdns.syscrashed.phiclient.injection.interfaces.IMixinMinecraft;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 import org.dpdns.syscrashed.phiclient.management.account.microsoft.PhiMicrosoftAuthError;
@@ -456,6 +457,14 @@ public final class PhiAccountManager implements PhiLifecycle {
         return this.skinCache.head(account);
     }
 
+    /**
+     * @param account account whose full cached skin is requested.
+     * @return cached 64x64 or 64x32 skin path, or {@code null} while unresolved.
+     */
+    public File skinTextureFile(PhiAccount account) {
+        return this.skinCache.skinTextureFile(account);
+    }
+
     /** @return true while the authentication worker is active. */
     public boolean isMicrosoftAuthBusy() {
         return this.authService != null && this.authService.isBusy();
@@ -692,8 +701,12 @@ public final class PhiAccountManager implements PhiLifecycle {
 
     private boolean applyLocalMicrosoftSession(PhiAccount account) {
         try {
-            Session session = new Session(account.name(), account.uuid(), "0", "msa");
-            return this.sessionApplier.apply(session);
+            Session session = new Session(account.name(), account.uuid(), "0", "mojang");
+            boolean applied = this.sessionApplier.apply(session);
+            if (applied) {
+                PhiLocalPlayerSkin.setTarget(java.util.UUID.fromString(account.uuid()));
+            }
+            return applied;
         } catch (Throwable throwable) {
             PhiLogger.error("PhiAccountManager - cannot install local Microsoft session");
             return false;
@@ -703,8 +716,12 @@ public final class PhiAccountManager implements PhiLifecycle {
     private boolean applyMicrosoftSession(PhiMicrosoftIdentity identity) {
         try {
             Session session = new Session(identity.name(), identity.uuid(),
-                    identity.accessToken(), "msa");
-            return this.sessionApplier.apply(session);
+                    identity.accessToken(), "mojang");
+            boolean applied = this.sessionApplier.apply(session);
+            if (applied) {
+                PhiLocalPlayerSkin.setTarget(java.util.UUID.fromString(identity.uuid()));
+            }
+            return applied;
         } catch (Throwable throwable) {
             PhiLogger.error("PhiAccountManager - cannot apply Microsoft session");
             return false;
@@ -714,7 +731,11 @@ public final class PhiAccountManager implements PhiLifecycle {
     private boolean applyOfflineSession(PhiAccount account) {
         try {
             Session session = new Session(account.name(), account.uuid(), "0", "mojang");
-            return this.sessionApplier.apply(session);
+            boolean applied = this.sessionApplier.apply(session);
+            if (applied) {
+                PhiLocalPlayerSkin.clear();
+            }
+            return applied;
         } catch (Throwable throwable) {
             PhiLogger.error("PhiAccountManager - cannot apply offline session for "
                     + account.name());
