@@ -47,8 +47,12 @@ import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileDocument;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileError;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileException;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileManifest;
+import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileManager;
+import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileOperationResult;
+import org.dpdns.syscrashed.phiclient.management.profile.PhiProfilePlan;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileSchema;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileSnapshot;
+import org.dpdns.syscrashed.phiclient.management.settings.PhiThemeConfig;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
 import org.dpdns.syscrashed.phiclient.management.title.PhiTitleBackgroundLibrary;
 import org.dpdns.syscrashed.phiclient.platform.credentials.PhiMemoryCredentialStore;
@@ -140,6 +144,9 @@ public final class PhiClientChecks {
 
         section("Profile codec");
         checkProfileCodec();
+
+        section("Profile boundaries");
+        checkProfileBoundaries();
 
         section("Account schema");
         checkAccountSchema();
@@ -790,6 +797,54 @@ public final class PhiClientChecks {
                 PhiProfileError.CLIENT_TOO_OLD);
 
         manager.shutdown();
+    }
+
+    private static void checkProfileBoundaries() throws Exception {
+        File root = Files.createTempDirectory("phiclient-check-profile-plan").toFile();
+        PhiModuleManager modules = new PhiModuleManager(new EventManager(),
+                new PhiModuleConfig(new File(root, "modules.properties")));
+        modules.init();
+        PhiUserSettings settings = new PhiUserSettings(modules,
+                new PhiThemeConfig(new File(root, "settings.properties")));
+        settings.init();
+        File profilesDir = new File(root, "profiles");
+        check("profile fixture directory is created", profilesDir.mkdir());
+        File languageFile = new File(root, "language.properties");
+        PhiProfileManager manager = new PhiProfileManager(settings, modules, profilesDir,
+                new File(root, "profiles.properties"), languageFile,
+                new PhiProfileCodec(PhiClient.VERSION));
+        manager.init();
+
+        PhiProfileOperationResult created = manager.createProfile("Stale Plan", "");
+        check("profile creation succeeds for plan fixture",
+                created.isSuccess() && created.getDocument() != null);
+        String profileId = created.getDocument().getManifest().getProfileId();
+        PhiProfilePlan plan = manager.prepareApply(profileId);
+        check("local plan carries its complete base snapshot",
+                plan.getBase().getSettings().equals(settings.snapshot())
+                        && plan.getBase().getModules().equals(
+                        captureSnapshot(modules).getModules()));
+        check("profile setting changes",
+                modules.setSettingValue("fps", "showLabel", "false"));
+        org.dpdns.syscrashed.phiclient.management.profile.PhiProfileApplicationResult stale =
+                manager.apply(plan);
+        check("stale apply plan is rejected",
+                !stale.isSuccess() && stale.getError() == PhiProfileError.INVALID_FORMAT);
+
+        String source = readSource("src/main/java/org/dpdns/syscrashed/phiclient/management/"
+                + "profile/PhiProfileManager.java");
+        check("profile apply compares the full base snapshot",
+                source.contains("!base.equals(current)"));
+        int createStart = source.indexOf("public PhiProfileOperationResult createProfile");
+        int decodeIndex = source.indexOf("decodeStored(target, encoded", createStart);
+        int writeIndex = source.indexOf("writeAtomic(target, encoded)", createStart);
+        check("profile creation validates bytes before committing the file",
+                createStart >= 0 && decodeIndex > createStart
+                        && writeIndex > decodeIndex);
+
+        manager.shutdown();
+        settings.shutdown();
+        modules.shutdown();
     }
 
     private static PhiProfileSnapshot captureSnapshot(PhiModuleManager manager) {

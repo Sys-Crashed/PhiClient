@@ -14,6 +14,7 @@ public final class PhiProfilePlan {
     private final boolean importOperation;
     private final File sourceFile;
     private final PhiProfileDocument document;
+    private final PhiProfileSnapshot base;
     private final PhiProfileSnapshot candidate;
     private final PhiProfileDiff diff;
     private final List<String> ignored;
@@ -24,6 +25,7 @@ public final class PhiProfilePlan {
      * @param importOperation whether the plan originated from an external file.
      * @param sourceFile      external source file, or {@code null} for a local Profile.
      * @param document        source document.
+     * @param base            complete live snapshot captured when planning started.
      * @param candidate       resolved complete snapshot to apply.
      * @param diff            semantic before/after diff.
      * @param ignored         ignored unknown Profile items.
@@ -31,15 +33,17 @@ public final class PhiProfilePlan {
      * @param notes           defaulted or otherwise adjusted fields from codec validation.
      */
     public PhiProfilePlan(boolean importOperation, File sourceFile,
-                          PhiProfileDocument document, PhiProfileSnapshot candidate,
+                          PhiProfileDocument document, PhiProfileSnapshot base,
+                          PhiProfileSnapshot candidate,
                           PhiProfileDiff diff, List<String> ignored,
                           List<String> preserved, List<String> notes) {
-        if (document == null || candidate == null || diff == null) {
+        if (document == null || base == null || candidate == null || diff == null) {
             throw new IllegalArgumentException("Profile plan parts must not be null.");
         }
         this.importOperation = importOperation;
         this.sourceFile = sourceFile;
         this.document = document;
+        this.base = base;
         this.candidate = candidate;
         this.diff = diff;
         this.ignored = copy(ignored);
@@ -60,6 +64,11 @@ public final class PhiProfilePlan {
     /** @return source document. */
     public PhiProfileDocument getDocument() {
         return this.document;
+    }
+
+    /** @return complete live snapshot captured when planning started. */
+    public PhiProfileSnapshot getBase() {
+        return this.base;
     }
 
     /** @return resolved complete snapshot that will be applied. */

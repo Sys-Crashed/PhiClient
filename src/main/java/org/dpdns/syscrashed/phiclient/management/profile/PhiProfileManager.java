@@ -401,6 +401,8 @@ public final class PhiProfileManager implements PhiLifecycle {
                     new PhiProfileDocument(manifest, captureCurrentSnapshot());
             byte[] encoded = this.codec.encodeBytes(document);
             File target = profileFile(manifest.getProfileId());
+            PhiProfileDocument stored = decodeStored(target, encoded,
+                    new ArrayList<String>());
             if (!writeAtomic(target, encoded)) {
                 return PhiProfileOperationResult.failure(PhiProfileError.WRITE_FAILED);
             }
@@ -413,7 +415,6 @@ public final class PhiProfileManager implements PhiLifecycle {
                 return PhiProfileOperationResult.failure(PhiProfileError.WRITE_FAILED);
             }
 
-            PhiProfileDocument stored = decodeStored(target, encoded, new ArrayList<String>());
             insertOrReplace(stored, Collections.<String>emptyList());
             return PhiProfileOperationResult.success(stored);
         } catch (PhiProfileException exception) {
@@ -449,11 +450,11 @@ public final class PhiProfileManager implements PhiLifecycle {
                     new PhiProfileDocument(renamed, existing.getSnapshot());
             byte[] encoded = this.codec.encodeBytes(candidate);
             File target = profileFile(profileId);
+            PhiProfileDocument stored = decodeStored(target, encoded,
+                    notesFor(profileId));
             if (!writeAtomic(target, encoded)) {
                 return PhiProfileOperationResult.failure(PhiProfileError.WRITE_FAILED);
             }
-            PhiProfileDocument stored = decodeStored(target, encoded,
-                    notesFor(profileId));
             insertOrReplace(stored, notesFor(profileId));
             return PhiProfileOperationResult.success(stored);
         } catch (PhiProfileException exception) {
@@ -550,7 +551,7 @@ public final class PhiProfileManager implements PhiLifecycle {
         List<String> preserved = preservedModules(current, document.getSnapshot());
         List<String> notes = notesFor(profileId);
         PhiProfileSnapshot candidate = resolve(current, document.getSnapshot());
-        return new PhiProfilePlan(false, null, document, candidate,
+        return new PhiProfilePlan(false, null, document, current, candidate,
                 PhiProfileDiff.between(current, candidate),
                 ignoredItems(notes), preserved, notes);
     }
@@ -565,7 +566,7 @@ public final class PhiProfileManager implements PhiLifecycle {
         if (!this.initialized || this.shuttingDown || this.operationRunning) {
             return PhiProfileApplicationResult.failure(PhiProfileError.OPERATION_BUSY, false);
         }
-        if (plan == null || !isCompleteAgainstCurrent(plan.getCandidate())) {
+        if (plan == null || !isCompleteAgainstCurrent(plan.getCandidate(), plan.getBase())) {
             return PhiProfileApplicationResult.failure(PhiProfileError.INVALID_FORMAT, false);
         }
 
@@ -742,7 +743,7 @@ public final class PhiProfileManager implements PhiLifecycle {
             PhiProfileDocument document = this.codec.decode(bytes, schema, notes);
             PhiProfileSnapshot candidate = resolve(base, document.getSnapshot());
             List<String> preserved = preservedModules(base, document.getSnapshot());
-            PhiProfilePlan plan = new PhiProfilePlan(true, source, document, candidate,
+            PhiProfilePlan plan = new PhiProfilePlan(true, source, document, base, candidate,
                     PhiProfileDiff.between(base, candidate), ignoredItems(notes),
                     preserved, notes);
             publish(new BackgroundCompletion(jobGeneration, OperationKind.IMPORT, null, null,
@@ -799,11 +800,15 @@ public final class PhiProfileManager implements PhiLifecycle {
         return ignored;
     }
 
-    private boolean isCompleteAgainstCurrent(PhiProfileSnapshot candidate) {
-        if (candidate == null) {
+    private boolean isCompleteAgainstCurrent(PhiProfileSnapshot candidate,
+                                             PhiProfileSnapshot base) {
+        if (candidate == null || base == null) {
             return false;
         }
         PhiProfileSnapshot current = captureCurrentSnapshot();
+        if (!base.equals(current)) {
+            return false;
+        }
         if (!candidate.getModules().keySet().equals(current.getModules().keySet())) {
             return false;
         }
