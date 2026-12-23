@@ -63,7 +63,8 @@ configurations {
 // classpath as the compiled client without adding a JUnit dependency to the offline build.
 task compileClientChecks(type: JavaCompile, dependsOn: classes) {
     source = fileTree('src/checks/java')
-    classpath = sourceSets.main.output + configurations.compile
+    classpath = sourceSets.main.output + sourceSets.main.compileClasspath +
+            configurations.compile
     destinationDir = file("$buildDir/classes/clientChecks")
     sourceCompatibility = '1.8'
     targetCompatibility = '1.8'
