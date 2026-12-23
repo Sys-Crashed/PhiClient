@@ -23,6 +23,7 @@ import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
+import org.dpdns.syscrashed.phiclient.gui.component.PressScaleCheck;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccount;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountType;
@@ -85,6 +86,9 @@ public final class PhiClientChecks {
 
         section("Configuration I/O");
         checkConfigIO();
+
+        section("Interaction motion");
+        checkPressFeedback();
 
         section("NanoVG frame safety");
         checkNanoVgClipping();
@@ -222,6 +226,23 @@ public final class PhiClientChecks {
                 + "PhiTitleBackgroundLibrary.java");
         check("runtime config readers use shared guarded I/O",
                 !configSource.contains("properties.load"));
+    }
+
+    private static void checkPressFeedback() {
+        float start = PressScaleCheck.scaleAt(0L);
+        float halfwayUp = PressScaleCheck.scaleAt(60L);
+        float peak = PressScaleCheck.scaleAt(120L);
+        float halfwayDown = PressScaleCheck.scaleAt(210L);
+        float end = PressScaleCheck.scaleAt(300L);
+        check("press feedback starts at rest", close(start, 1.0F));
+        check("press feedback rises smoothly", halfwayUp > start && halfwayUp < peak);
+        check("press feedback peaks continuously at 120ms", close(peak, 1.06F));
+        check("press feedback shrinks smoothly", halfwayDown > end && halfwayDown < peak);
+        check("press feedback returns to rest at 300ms", close(end, 1.0F));
+    }
+
+    private static boolean close(float left, float right) {
+        return Math.abs(left - right) < 0.0001F;
     }
 
     private static void checkNanoVgClipping() throws Exception {

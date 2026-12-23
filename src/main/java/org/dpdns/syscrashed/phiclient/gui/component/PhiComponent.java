@@ -178,13 +178,25 @@ public abstract class PhiComponent implements PhiRippleHost {
             return 1.0F;
         }
 
+        return pressScaleForElapsed(elapsed);
+    }
+
+    /**
+     * Evaluates the press curve at a known elapsed time so its continuity can be tested without
+     * depending on the wall clock.
+     */
+    static float pressScaleForElapsed(long elapsed) {
+        if (elapsed <= 0L || elapsed >= PRESS_TOTAL) {
+            return 1.0F;
+        }
+
         if (elapsed < PRESS_UP) {
-            float t = elapsed / PRESS_UP;
+            float t = elapsed / (float) PRESS_UP;
             return 1.0F + PRESS_AMOUNT * (float) (1.0D - Math.pow(1.0D - t, 3.0D));
         }
 
-        float t = (elapsed - PRESS_UP) / (PRESS_TOTAL - PRESS_UP);
-        return 1.0F + PRESS_AMOUNT * (float) Math.pow(t, 3.0D);
+        float t = (elapsed - PRESS_UP) / (float) (PRESS_TOTAL - PRESS_UP);
+        return 1.0F + PRESS_AMOUNT * (float) Math.pow(1.0D - t, 3.0D);
     }
 
     /**
