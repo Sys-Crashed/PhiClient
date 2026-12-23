@@ -495,9 +495,9 @@ public final class PhiClientChecks {
     private static void checkMicrosoftAuthRaces() throws Exception {
         try {
             MicrosoftAuthServiceRaceCheck.run();
-            check("queued and cancelled Microsoft results are discarded", true);
+            check("Microsoft restore skips verification and stale results are discarded", true);
         } catch (Throwable failure) {
-            fail("queued and cancelled Microsoft results are discarded: "
+            fail("Microsoft restore skips verification and stale results are discarded: "
                     + failure.getMessage());
         }
 

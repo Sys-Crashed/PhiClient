@@ -172,9 +172,13 @@ public final class PhiMicrosoftAuthFlow {
                 ? PhiMicrosoftAuthError.HTTP : PhiMicrosoftAuthError.INVALID_RESPONSE);
     }
 
-    PhiMicrosoftIdentity refresh(String refreshToken, String expectedUuid,
+    PhiMicrosoftIdentity refresh(String refreshToken, String knownName, String knownUuid,
                                  PhaseListener listener) throws PhiMicrosoftAuthException {
         requireConfigured();
+        if (knownName == null || knownName.isEmpty()
+                || PhiAccount.canonicalUuid(knownUuid) == null) {
+            throw new PhiMicrosoftAuthException(PhiMicrosoftAuthError.INVALID_RESPONSE);
+        }
         Map<String, String> form = new LinkedHashMap<String, String>();
         form.put("grant_type", "refresh_token");
         form.put("client_id", PhiMicrosoftAuthConfig.CLIENT_ID);
@@ -196,18 +200,15 @@ public final class PhiMicrosoftAuthFlow {
                     ? PhiMicrosoftAuthError.HTTP : PhiMicrosoftAuthError.INVALID_RESPONSE);
         }
         MicrosoftTokens tokens = parseTokens(response, false, refreshToken);
-        return completeTokens(tokens, expectedUuid, listener);
+        String minecraftAccessToken = exchangeMinecraftAccessToken(tokens.accessToken, listener);
+        return new PhiMicrosoftIdentity(knownName, knownUuid, minecraftAccessToken,
+                tokens.refreshToken);
     }
 
     PhiMicrosoftIdentity completeTokens(MicrosoftTokens tokens, String expectedUuid,
                                         PhaseListener listener)
             throws PhiMicrosoftAuthException {
-        notifyPhase(listener, PhiMicrosoftAuthState.Phase.EXCHANGING_XBOX);
-        XboxToken xbox = authenticateXbox(tokens.accessToken);
-        notifyPhase(listener, PhiMicrosoftAuthState.Phase.EXCHANGING_XSTS);
-        XboxToken xsts = authorizeXsts(xbox.token);
-        notifyPhase(listener, PhiMicrosoftAuthState.Phase.EXCHANGING_MINECRAFT);
-        String minecraftAccessToken = loginMinecraft(xsts.token, xsts.userHash);
+        String minecraftAccessToken = exchangeMinecraftAccessToken(tokens.accessToken, listener);
         notifyPhase(listener, PhiMicrosoftAuthState.Phase.VERIFYING_ENTITLEMENT);
         verifyEntitlement(minecraftAccessToken);
         notifyPhase(listener, PhiMicrosoftAuthState.Phase.LOADING_PROFILE);
@@ -217,6 +218,17 @@ public final class PhiMicrosoftAuthFlow {
         }
         return new PhiMicrosoftIdentity(profile.name, profile.uuid,
                 minecraftAccessToken, tokens.refreshToken);
+    }
+
+    private String exchangeMinecraftAccessToken(String microsoftAccessToken,
+                                                PhaseListener listener)
+            throws PhiMicrosoftAuthException {
+        notifyPhase(listener, PhiMicrosoftAuthState.Phase.EXCHANGING_XBOX);
+        XboxToken xbox = authenticateXbox(microsoftAccessToken);
+        notifyPhase(listener, PhiMicrosoftAuthState.Phase.EXCHANGING_XSTS);
+        XboxToken xsts = authorizeXsts(xbox.token);
+        notifyPhase(listener, PhiMicrosoftAuthState.Phase.EXCHANGING_MINECRAFT);
+        return loginMinecraft(xsts.token, xsts.userHash);
     }
 
     private XboxToken authenticateXbox(String microsoftAccessToken)

@@ -143,16 +143,18 @@ public final class PhiMicrosoftAuthService implements PhiLifecycle {
      * Starts a non-interactive startup/switch restore using a stored refresh token.
      *
      * @param accountId    existing Microsoft account id.
+     * @param knownName    already verified Minecraft profile name.
      * @param expectedUuid expected Minecraft UUID.
      * @param refreshToken stored refresh token.
      * @return new attempt id.
      */
-    public long beginRestore(String accountId, String expectedUuid, String refreshToken) {
+    public long beginRestore(String accountId, String knownName, String expectedUuid,
+                             String refreshToken) {
         long attemptId = begin(PhiMicrosoftAuthState.Phase.RESTORING);
         submit(new Runnable() {
             @Override
             public void run() {
-                runRestore(attemptId, accountId, expectedUuid, refreshToken);
+                runRestore(attemptId, accountId, knownName, expectedUuid, refreshToken);
             }
         }, PhiMicrosoftAuthResult.Operation.RESTORE, accountId);
         return attemptId;
@@ -262,11 +264,11 @@ public final class PhiMicrosoftAuthService implements PhiLifecycle {
         }
     }
 
-    private void runRestore(long attemptId, String accountId, String expectedUuid,
-                            String refreshToken) {
+    private void runRestore(long attemptId, String accountId, String knownName,
+                            String expectedUuid, String refreshToken) {
         try {
-            PhiMicrosoftIdentity identity = this.flow.refresh(refreshToken, expectedUuid,
-                    phaseListener(attemptId));
+            PhiMicrosoftIdentity identity = this.flow.refresh(refreshToken, knownName,
+                    expectedUuid, phaseListener(attemptId));
             if (!isCurrent(attemptId)) {
                 return;
             }

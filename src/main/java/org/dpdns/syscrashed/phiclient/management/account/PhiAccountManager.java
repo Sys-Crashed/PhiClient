@@ -517,7 +517,9 @@ public final class PhiAccountManager implements PhiLifecycle {
             this.sessionState = SessionState.MICROSOFT_RELOGIN_REQUIRED;
             return;
         }
-        this.authService.beginRestore(account.accountId(), account.uuid(),
+        // The persisted Microsoft account record is created only after a complete verification;
+        // later switches refresh the online session without repeating entitlement/profile checks.
+        this.authService.beginRestore(account.accountId(), account.name(), account.uuid(),
                 loaded.getRefreshToken());
     }
 

@@ -28,6 +28,7 @@ public final class MicrosoftAuthServiceRaceCheck {
     public static void run() throws Exception {
         verifyQueuedOldResultIsDiscarded();
         verifyCancelledLateResultIsDiscarded();
+        verifyRestoreSkipsVerification();
     }
 
     private static void verifyQueuedOldResultIsDiscarded() throws Exception {
@@ -96,6 +97,40 @@ public final class MicrosoftAuthServiceRaceCheck {
         service.shutdown();
     }
 
+    private static void verifyRestoreSkipsVerification() throws Exception {
+        SequencedTransport transport = new SequencedTransport();
+        appendRestoreSuccess(transport);
+        QueueDispatcher dispatcher = new QueueDispatcher();
+        PhiMicrosoftAuthService service = new PhiMicrosoftAuthService(transport, dispatcher);
+        service.init();
+
+        final List<PhiMicrosoftAuthResult> delivered =
+                new ArrayList<PhiMicrosoftAuthResult>();
+        service.setResultListener(new PhiMicrosoftAuthService.ResultListener() {
+            @Override
+            public void onMicrosoftAuthResult(PhiMicrosoftAuthResult result) {
+                delivered.add(result);
+            }
+        });
+
+        service.beginRestore("account-id", "PhiPlayer",
+                "01234567-89ab-cdef-0123-456789abcdef", "refresh-token");
+        dispatcher.take().run();
+
+        assertEquals("restore result is delivered", 1, delivered.size());
+        PhiMicrosoftAuthResult result = delivered.get(0);
+        if (!result.isSuccess()) {
+            throw new AssertionError("restore must succeed using only session refresh");
+        }
+        assertEquals("restore keeps the verified name", "PhiPlayer",
+                result.getIdentity().name());
+        assertEquals("restore keeps the verified UUID",
+                "01234567-89ab-cdef-0123-456789abcdef", result.getIdentity().uuid());
+        assertEquals("restore performs no entitlement or profile request", 0,
+                transport.remaining());
+        service.shutdown();
+    }
+
     private static void appendInteractiveSuccess(SequencedTransport transport) {
         transport.reply(200, "{\"device_code\":\"device-secret\","
                 + "\"user_code\":\"ABCD-EFGH\",\"verification_uri\":"
@@ -115,6 +150,18 @@ public final class MicrosoftAuthServiceRaceCheck {
                 + "{\"name\":\"product_minecraft\",\"signature\":\"product-license\"}]}");
         transport.reply(200, "{\"id\":\"0123456789abcdef0123456789abcdef\","
                 + "\"name\":\"PhiPlayer\"}");
+    }
+
+    private static void appendRestoreSuccess(SequencedTransport transport) {
+        transport.reply(200, "{\"access_token\":\"ms-access\","
+                + "\"refresh_token\":\"refresh-token\",\"token_type\":\"Bearer\","
+                + "\"expires_in\":3600}");
+        transport.reply(200, "{\"Token\":\"xbl-token\","
+                + "\"DisplayClaims\":{\"xui\":[{\"uhs\":\"user-hash\"}]}}");
+        transport.reply(200, "{\"Token\":\"xsts-token\","
+                + "\"DisplayClaims\":{\"xui\":[{\"uhs\":\"user-hash\"}]}}");
+        transport.reply(200, "{\"access_token\":\"mc-access\","
+                + "\"token_type\":\"Bearer\",\"expires_in\":86400}");
     }
 
     private static void assertEquals(String message, long expected, long actual) {
@@ -152,6 +199,10 @@ public final class MicrosoftAuthServiceRaceCheck {
 
         private void reply(int status, String body) {
             this.responses.addLast(new Response(status, body));
+        }
+
+        private int remaining() {
+            return this.responses.size();
         }
 
         @Override
