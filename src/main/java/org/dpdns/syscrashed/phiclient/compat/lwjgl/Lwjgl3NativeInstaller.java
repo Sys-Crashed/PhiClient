@@ -1,13 +1,11 @@
 package org.dpdns.syscrashed.phiclient.compat.lwjgl;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.io.OutputStream;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 import org.dpdns.syscrashed.phiclient.utils.IoUtils;
-import org.dpdns.syscrashed.phiclient.utils.PhiConstants;
+import org.dpdns.syscrashed.phiclient.utils.PhiFileIntegrity;
 
 /**
  * LWJGL 3 native library installer - resolves the "same-name lwjgl.dll" conflict with LWJGL 2
@@ -39,6 +37,8 @@ import org.dpdns.syscrashed.phiclient.utils.PhiConstants;
  */
 public final class Lwjgl3NativeInstaller {
 
+    private static final int MAX_NATIVE_BYTES = 64 * 1024 * 1024;
+
     private static boolean installed;
 
     private Lwjgl3NativeInstaller() {
@@ -61,27 +61,38 @@ public final class Lwjgl3NativeInstaller {
                 return;
             }
 
-            File directory = new File(System.getProperty("java.io.tmpdir"), "phiclient-lwjgl3-natives");
-            if (!directory.exists() && !directory.mkdirs()) {
-                PhiLogger.warn("Cannot create LWJGL 3 natives directory: " + directory);
-                return;
+            byte[][] payloads = new byte[resources.length][];
+            for (int index = 0; index < resources.length; index++) {
+                payloads[index] = readResource(resources[index]);
+                if (payloads[index] == null) {
+                    PhiLogger.warn("LWJGL 3 native not found or unreadable on classpath: "
+                            + resources[index]);
+                    return;
+                }
             }
 
+            String digest = PhiFileIntegrity.combinedSha256Hex(resources, payloads);
+            File root = new File(new File(System.getProperty("java.io.tmpdir"),
+                    "phiclient-lwjgl3-natives"), digest.substring(0, 16));
+
             boolean ok = true;
-            for (String resource : resources) {
-                ok &= extract(resource, directory);
+            for (int index = 0; index < resources.length; index++) {
+                String fileName = resources[index].substring(
+                        resources[index].lastIndexOf('/') + 1);
+                ok &= PhiFileIntegrity.installVerified(new File(root, fileName),
+                        payloads[index], "[LWJGL3] ");
             }
 
             if (!ok) {
-                PhiLogger.warn("Failed to extract all LWJGL 3 natives.");
+                PhiLogger.warn("Failed to install verified LWJGL 3 natives.");
                 return;
             }
 
             String path = System.getProperty("java.library.path", "");
             System.setProperty("java.library.path",
-                    directory.getAbsolutePath() + (path.isEmpty() ? "" : File.pathSeparator + path));
+                    root.getAbsolutePath() + (path.isEmpty() ? "" : File.pathSeparator + path));
 
-            PhiLogger.info("LWJGL 3 natives installed at " + directory.getAbsolutePath());
+            PhiLogger.info("LWJGL 3 natives installed at " + root.getAbsolutePath());
         } catch (Throwable t) {
             PhiLogger.error("Failed to install LWJGL 3 natives", t);
         }
@@ -118,46 +129,19 @@ public final class Lwjgl3NativeInstaller {
         return null;
     }
 
-    /**
-     * Extracts a native library from the classpath (natives jar) into the temp directory.
-     *
-     * @param resource  the in-jar resource path of the native.
-     * @param directory the target directory.
-     * @return true if the native is present (extracted or already cached).
-     */
-    private static boolean extract(String resource, File directory) {
-        String fileName = resource.substring(resource.lastIndexOf('/') + 1);
-        File target = new File(directory, fileName);
-
-        if (target.exists() && target.length() > 0) {
-            return true;
-        }
-
-        InputStream in = null;
-        OutputStream out = null;
+    private static byte[] readResource(String resource) {
+        InputStream input = null;
         try {
-            in = Lwjgl3NativeInstaller.class.getResourceAsStream("/" + resource);
-            if (in == null) {
-                in = ClassLoader.getSystemResourceAsStream(resource);
+            input = Lwjgl3NativeInstaller.class.getResourceAsStream("/" + resource);
+            if (input == null) {
+                input = ClassLoader.getSystemResourceAsStream(resource);
             }
-            if (in == null) {
-                PhiLogger.warn("LWJGL 3 native not found on classpath: " + resource);
-                return false;
+            if (input == null) {
+                return null;
             }
-
-            out = new FileOutputStream(target);
-            byte[] buffer = new byte[PhiConstants.BUFFER_SIZE];
-            int read;
-            while ((read = in.read(buffer)) > 0) {
-                out.write(buffer, 0, read);
-            }
-            return true;
-        } catch (Exception e) {
-            PhiLogger.error("Failed to extract LWJGL 3 native: " + resource, e);
-            return false;
+            return IoUtils.readAllBytes(input, MAX_NATIVE_BYTES);
         } finally {
-            IoUtils.closeQuietly(in);
-            IoUtils.closeQuietly(out);
+            IoUtils.closeQuietly(input);
         }
     }
 }

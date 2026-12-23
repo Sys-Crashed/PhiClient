@@ -1,9 +1,7 @@
 package org.dpdns.syscrashed.phiclient.compat.optifine;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.URL;
 import java.net.URLClassLoader;
 
@@ -11,7 +9,7 @@ import net.minecraft.launchwrapper.LaunchClassLoader;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 import org.dpdns.syscrashed.phiclient.utils.IoUtils;
-import org.dpdns.syscrashed.phiclient.utils.PhiConstants;
+import org.dpdns.syscrashed.phiclient.utils.PhiFileIntegrity;
 
 /**
  * Extracts the OptiFine jar bundled inside the PhiClient jar and mounts it as a <strong>jar file</strong>
@@ -52,6 +50,7 @@ public final class OptiFineProvisioner {
     private static final String RESOURCE_DIR = "/assets/phiclient/optifine/";
     private static final String RESOURCE_NAME = "OptiFine_1.8.9_HD_U_M5.jar";
     private static final String CACHE_NAME = "OptiFine_1.8.9_HD_U_M5.jar";
+    private static final int MAX_JAR_BYTES = 64 * 1024 * 1024;
 
     private OptiFineProvisioner() {
     }
@@ -80,16 +79,23 @@ public final class OptiFineProvisioner {
             return null;
         }
 
-        File target = new File(new File(System.getProperty("user.home"), ".phiclient/optifine"), CACHE_NAME);
         try {
-            if (!target.isFile()) {
-                File parent = target.getParentFile();
-                if (parent != null) {
-                    parent.mkdirs();
-                }
-                copy(stream, target);
-                PhiLogger.info("Extracted embedded OptiFine to " + target.getAbsolutePath());
+            byte[] bytes = IoUtils.readAllBytes(stream, MAX_JAR_BYTES);
+            if (bytes == null) {
+                PhiLogger.error("Embedded OptiFine jar is unreadable or exceeds "
+                        + MAX_JAR_BYTES + " bytes.");
+                return null;
             }
+
+            String digest = PhiFileIntegrity.sha256Hex(bytes);
+            File cacheRoot = new File(System.getProperty("user.home"), ".phiclient/optifine");
+            File target = new File(new File(cacheRoot, digest.substring(0, 16)), CACHE_NAME);
+            if (!PhiFileIntegrity.installVerified(target, bytes, "[OptiFine] ")) {
+                PhiLogger.error("Could not install a verified OptiFine jar at "
+                        + target.getAbsolutePath());
+                return null;
+            }
+            PhiLogger.info("Verified embedded OptiFine at " + target.getAbsolutePath());
 
             // Parent loader visible -> optifine.* loads from it -> CodeSource is a file: jar path.
             addToSystemClassPath(target);
@@ -153,16 +159,4 @@ public final class OptiFineProvisioner {
         addUrl.invoke(classLoader, url);
     }
 
-    private static void copy(InputStream stream, File target) throws Exception {
-        OutputStream out = new FileOutputStream(target);
-        try {
-            byte[] buffer = new byte[PhiConstants.BUFFER_SIZE];
-            int read;
-            while ((read = stream.read(buffer)) > 0) {
-                out.write(buffer, 0, read);
-            }
-        } finally {
-            IoUtils.closeQuietly(out);
-        }
-    }
 }

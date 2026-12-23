@@ -1,6 +1,7 @@
 package org.dpdns.syscrashed.phiclient.utils;
 
 import java.io.Closeable;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -35,6 +36,35 @@ public final class IoUtils {
             } catch (Exception ignored) {
                 // best effort
             }
+        }
+    }
+
+    /**
+     * Reads an input stream completely while enforcing a hard byte limit.
+     *
+     * @param input the stream to read.
+     * @param limit maximum accepted bytes.
+     * @return the bytes, or {@code null} when the stream is missing, unreadable or too large.
+     */
+    public static byte[] readAllBytes(InputStream input, int limit) {
+        if (input == null || limit < 0) {
+            return null;
+        }
+        try {
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int total = 0;
+            int read;
+            while ((read = input.read(buffer)) >= 0) {
+                total += read;
+                if (total > limit) {
+                    return null;
+                }
+                output.write(buffer, 0, read);
+            }
+            return output.toByteArray();
+        } catch (IOException exception) {
+            return null;
         }
     }
 

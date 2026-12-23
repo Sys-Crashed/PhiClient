@@ -1,6 +1,7 @@
 package org.dpdns.syscrashed.phiclient.checks;
 
 import java.io.File;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -43,8 +44,10 @@ import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileSnapshot;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
 import org.dpdns.syscrashed.phiclient.platform.credentials.PhiMemoryCredentialStore;
 import org.dpdns.syscrashed.phiclient.utils.PhiConfigIO;
+import org.dpdns.syscrashed.phiclient.utils.PhiFileIntegrity;
 import org.dpdns.syscrashed.phiclient.utils.PhiProcessRunner;
 import org.dpdns.syscrashed.phiclient.utils.RasterImages;
+import org.dpdns.syscrashed.phiclient.utils.IoUtils;
 
 /**
  * Dependency-free regression checks for the PhiClient v0.4.0 code-quality work
@@ -88,6 +91,9 @@ public final class PhiClientChecks {
 
         section("Raster image limits");
         checkRasterImageLimits();
+
+        section("Bundled resource integrity");
+        checkBundledResourceIntegrity();
 
         section("Profile codec");
         checkProfileCodec();
@@ -297,6 +303,35 @@ public final class PhiClientChecks {
         crc.update(typeBytes);
         crc.update(data);
         output.writeInt((int) crc.getValue());
+    }
+
+    private static void checkBundledResourceIntegrity() throws Exception {
+        File root = Files.createTempDirectory("phiclient-check-integrity").toFile();
+        File target = new File(root, "native.bin");
+        byte[] trusted = "trusted-native".getBytes(StandardCharsets.UTF_8);
+        check("verified installer creates cache entry",
+                PhiFileIntegrity.installVerified(target, trusted, "[Checks] ")
+                        && Arrays.equals(trusted, Files.readAllBytes(target.toPath())));
+
+        byte[] replacement = "forged!-native".getBytes(StandardCharsets.UTF_8);
+        Files.write(target.toPath(), replacement);
+        check("tampered cache entry is replaced, not trusted",
+                PhiFileIntegrity.installVerified(target, trusted, "[Checks] ")
+                        && Arrays.equals(trusted, Files.readAllBytes(target.toPath())));
+
+        byte[] larger = new byte[16];
+        check("bounded stream reader enforces its limit",
+                IoUtils.readAllBytes(new ByteArrayInputStream(larger), 15) == null);
+
+        String optifine = readSource("src/main/java/org/dpdns/syscrashed/phiclient/compat/"
+                + "optifine/OptiFineProvisioner.java");
+        String lwjgl = readSource("src/main/java/org/dpdns/syscrashed/phiclient/compat/"
+                + "lwjgl/Lwjgl3NativeInstaller.java");
+        check("bundled native resources use verified installation",
+                optifine.contains("PhiFileIntegrity.installVerified")
+                        && lwjgl.contains("PhiFileIntegrity.installVerified")
+                        && !optifine.contains("new FileOutputStream")
+                        && !lwjgl.contains("new FileOutputStream"));
     }
 
     private static void checkVersion() {
