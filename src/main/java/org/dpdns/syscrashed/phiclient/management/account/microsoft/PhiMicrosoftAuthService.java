@@ -7,6 +7,7 @@ import java.util.concurrent.ThreadFactory;
 
 import org.dpdns.syscrashed.phiclient.PhiLifecycle;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+import org.dpdns.syscrashed.phiclient.management.account.PhiAccountSkinCache;
 
 import net.minecraft.client.Minecraft;
 
@@ -30,9 +31,15 @@ public final class PhiMicrosoftAuthService implements PhiLifecycle {
         void dispatch(Runnable runnable);
     }
 
+    /** Downloads and renders the account head on the authentication worker. */
+    interface SkinHeadLoader {
+        byte[] load(String skinUrl);
+    }
+
     private final PhiMicrosoftAuthFlow flow;
     private final PhiAuthTransport transport;
     private final ClientDispatcher dispatcher;
+    private final SkinHeadLoader skinHeadLoader;
     private final ExecutorService executor = Executors.newSingleThreadExecutor(
             new ThreadFactory() {
                 @Override
@@ -56,7 +63,12 @@ public final class PhiMicrosoftAuthService implements PhiLifecycle {
      * Creates the production service with the bounded HTTPS transport and Minecraft task queue.
      */
     public PhiMicrosoftAuthService() {
-        this(new PhiHttpAuthTransport(), null);
+        this(new PhiHttpAuthTransport(), null, new SkinHeadLoader() {
+            @Override
+            public byte[] load(String skinUrl) {
+                return PhiAccountSkinCache.downloadHeadImage(skinUrl);
+            }
+        });
     }
 
     /**
@@ -66,11 +78,17 @@ public final class PhiMicrosoftAuthService implements PhiLifecycle {
      * @param dispatcher client-thread dispatcher, or {@code null} for Minecraft's task queue.
      */
     PhiMicrosoftAuthService(PhiAuthTransport transport, ClientDispatcher dispatcher) {
+        this(transport, dispatcher, null);
+    }
+
+    private PhiMicrosoftAuthService(PhiAuthTransport transport, ClientDispatcher dispatcher,
+                                    SkinHeadLoader skinHeadLoader) {
         if (transport == null) {
             throw new IllegalArgumentException("Authentication transport must not be null.");
         }
         this.transport = transport;
         this.flow = new PhiMicrosoftAuthFlow(transport);
+        this.skinHeadLoader = skinHeadLoader;
         this.dispatcher = dispatcher != null ? dispatcher : new ClientDispatcher() {
             @Override
             public void dispatch(Runnable runnable) {
@@ -246,6 +264,14 @@ public final class PhiMicrosoftAuthService implements PhiLifecycle {
 
             PhiMicrosoftIdentity identity = this.flow.completeTokens(tokens, expectedUuid,
                     phaseListener(attemptId));
+            if (identity.skinUrl() != null && this.skinHeadLoader != null) {
+                try {
+                    identity = identity.withSkinHead(
+                            this.skinHeadLoader.load(identity.skinUrl()));
+                } catch (RuntimeException ignored) {
+                    // Login stays successful; the skin cache retries from the saved URL later.
+                }
+            }
             if (!isCurrent(attemptId)) {
                 return;
             }

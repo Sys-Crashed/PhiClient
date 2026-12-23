@@ -1,6 +1,7 @@
 package org.dpdns.syscrashed.phiclient.management.account.microsoft;
 
 import java.io.IOException;
+import java.net.SocketTimeoutException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -29,6 +30,7 @@ public final class MicrosoftAuthServiceRaceCheck {
         verifyQueuedOldResultIsDiscarded();
         verifyCancelledLateResultIsDiscarded();
         verifyRestoreSkipsVerification();
+        verifyDeviceCodeTimeoutRetries();
     }
 
     private static void verifyQueuedOldResultIsDiscarded() throws Exception {
@@ -136,6 +138,16 @@ public final class MicrosoftAuthServiceRaceCheck {
         service.shutdown();
     }
 
+    private static void verifyDeviceCodeTimeoutRetries() throws Exception {
+        TimeoutThenDeviceCodeTransport transport = new TimeoutThenDeviceCodeTransport();
+        PhiMicrosoftAuthFlow flow = new PhiMicrosoftAuthFlow(transport);
+        PhiMicrosoftAuthFlow.DeviceCode code = flow.requestDeviceCode();
+
+        assertEquals("retry returns the device user code", "ABCD-EFGH", code.userCode);
+        assertEquals("device-code timeout is retried once automatically", 2,
+                transport.calls);
+    }
+
     private static void appendInteractiveSuccess(SequencedTransport transport) {
         transport.reply(200, "{\"device_code\":\"device-secret\","
                 + "\"user_code\":\"ABCD-EFGH\",\"verification_uri\":"
@@ -225,6 +237,28 @@ public final class MicrosoftAuthServiceRaceCheck {
         @Override
         public void cancel() {
             // Responses are immediate; cancellation is covered by the blocking fixture.
+        }
+    }
+
+    private static final class TimeoutThenDeviceCodeTransport implements PhiAuthTransport {
+
+        private int calls;
+
+        @Override
+        public Response execute(Request request) throws IOException {
+            this.calls++;
+            if (this.calls == 1) {
+                throw new SocketTimeoutException("fixture cold connection");
+            }
+            return new Response(200, "{\"device_code\":\"device-secret\","
+                    + "\"user_code\":\"ABCD-EFGH\",\"verification_uri\":"
+                    + "\"https://www.microsoft.com/link\",\"expires_in\":900,"
+                    + "\"interval\":5}");
+        }
+
+        @Override
+        public void cancel() {
+            // Immediate fixture; cancellation is not part of this check.
         }
     }
 

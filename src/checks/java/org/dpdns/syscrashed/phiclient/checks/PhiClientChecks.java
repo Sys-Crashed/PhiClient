@@ -569,12 +569,15 @@ public final class PhiClientChecks {
                 + "screen/GuiPhiTitleScreen.java");
         String headRenderer = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/"
                 + "component/PhiAccountHeadRenderer.java");
-        check("account rows and IAC draw exact rounded skin heads",
+        String skinCache = readSource("src/main/java/org/dpdns/syscrashed/phiclient/management/"
+                + "account/PhiAccountSkinCache.java");
+        check("account rows and IAC draw smooth rounded skin heads",
                 accountScene.contains("PhiAccountHeadRenderer.draw(nvg, manager, account")
                         && titleScreen.contains(
                         "PhiAccountHeadRenderer.draw(nvg, accountManager, selected")
-                        && headRenderer.contains("getFileImage(cached, SIZE)")
+                        && headRenderer.contains("getFileImage(cached, SOURCE_SIZE)")
                         && headRenderer.contains("drawImageRegion(")
+                        && skinCache.contains("Image.SCALE_SMOOTH")
                         && !accountScene.contains("drawTextCentered(\"M\"")
                         && !titleScreen.contains("drawTextCentered(\"M\""));
     }

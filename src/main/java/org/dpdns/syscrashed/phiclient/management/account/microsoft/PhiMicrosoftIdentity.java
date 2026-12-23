@@ -11,6 +11,7 @@ public final class PhiMicrosoftIdentity {
     private final String accessToken;
     private final String refreshToken;
     private final String skinUrl;
+    private final byte[] skinHeadPng;
 
     /**
      * @param name         Minecraft profile name.
@@ -18,14 +19,16 @@ public final class PhiMicrosoftIdentity {
      * @param accessToken  Minecraft access token.
      * @param refreshToken Microsoft refresh token.
      * @param skinUrl      normalized active skin URL, or {@code null}.
+     * @param skinHeadPng  prepared 128x128 head PNG, or {@code null}.
      */
     public PhiMicrosoftIdentity(String name, String uuid, String accessToken,
-                                String refreshToken, String skinUrl) {
+                                String refreshToken, String skinUrl, byte[] skinHeadPng) {
         this.name = name;
         this.uuid = uuid;
         this.accessToken = accessToken;
         this.refreshToken = refreshToken;
         this.skinUrl = skinUrl;
+        this.skinHeadPng = skinHeadPng;
     }
 
     /** @return Minecraft profile name. */
@@ -51,6 +54,20 @@ public final class PhiMicrosoftIdentity {
     /** @return normalized active skin URL, or {@code null} when not resolved. */
     public String skinUrl() {
         return this.skinUrl;
+    }
+
+    /** @return prepared 128x128 head PNG, or {@code null}. */
+    public byte[] skinHeadPng() {
+        return this.skinHeadPng;
+    }
+
+    /**
+     * @param headPng prepared head PNG.
+     * @return copy of this identity with the prepared image attached.
+     */
+    public PhiMicrosoftIdentity withSkinHead(byte[] headPng) {
+        return new PhiMicrosoftIdentity(this.name, this.uuid, this.accessToken,
+                this.refreshToken, this.skinUrl, headPng);
     }
 
     @Override

@@ -630,7 +630,7 @@ public final class PhiAccountManager implements PhiLifecycle {
         this.sessionState = SessionState.MICROSOFT_READY;
         this.lastMicrosoftError = null;
         if (identity.skinUrl() != null) {
-            this.skinCache.remember(account, identity.skinUrl());
+            this.skinCache.remember(account, identity.skinUrl(), identity.skinHeadPng());
         }
         PhiLogger.info("PhiAccountManager - Microsoft account ready: " + account.name());
     }

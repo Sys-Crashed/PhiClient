@@ -90,6 +90,7 @@ public final class PhiMicrosoftAuthFlow {
     private static final String DEVICE_GRANT =
             "urn:ietf:params:oauth:grant-type:device_code";
     private static final int MAX_TOKEN_LENGTH = 16384;
+    private static final int IDEMPOTENT_ATTEMPTS = 2;
 
     private final PhiAuthTransport transport;
 
@@ -108,7 +109,7 @@ public final class PhiMicrosoftAuthFlow {
         Map<String, String> form = new LinkedHashMap<String, String>();
         form.put("client_id", PhiMicrosoftAuthConfig.CLIENT_ID);
         form.put("scope", PhiMicrosoftAuthConfig.SCOPE);
-        PhiAuthTransport.Response response = send(new PhiAuthTransport.Request(
+        PhiAuthTransport.Response response = sendRetryable(new PhiAuthTransport.Request(
                 "POST", PhiMicrosoftAuthConfig.DEVICE_CODE_URL, form(form), FORM_TYPE,
                 PhiMicrosoftAuthConfig.MAX_RESPONSE_BYTES,
                 Collections.<String, String>emptyMap()));
@@ -203,7 +204,7 @@ public final class PhiMicrosoftAuthFlow {
         MicrosoftTokens tokens = parseTokens(response, false, refreshToken);
         String minecraftAccessToken = exchangeMinecraftAccessToken(tokens.accessToken, listener);
         return new PhiMicrosoftIdentity(knownName, knownUuid, minecraftAccessToken,
-                tokens.refreshToken, null);
+                tokens.refreshToken, null, null);
     }
 
     PhiMicrosoftIdentity completeTokens(MicrosoftTokens tokens, String expectedUuid,
@@ -218,7 +219,7 @@ public final class PhiMicrosoftAuthFlow {
             throw new PhiMicrosoftAuthException(PhiMicrosoftAuthError.ACCOUNT_MISMATCH);
         }
         return new PhiMicrosoftIdentity(profile.name, profile.uuid,
-                minecraftAccessToken, tokens.refreshToken, profile.skinUrl);
+                minecraftAccessToken, tokens.refreshToken, profile.skinUrl, null);
     }
 
     private String exchangeMinecraftAccessToken(String microsoftAccessToken,
@@ -308,7 +309,7 @@ public final class PhiMicrosoftAuthFlow {
         String url = PhiMicrosoftAuthConfig.ENTITLEMENTS_URL + "?requestId="
                 + UUID.randomUUID().toString();
         Map<String, String> headers = bearerHeaders(accessToken);
-        PhiAuthTransport.Response response = send(new PhiAuthTransport.Request(
+        PhiAuthTransport.Response response = sendRetryable(new PhiAuthTransport.Request(
                 "GET", url, null, null, PhiMicrosoftAuthConfig.MAX_RESPONSE_BYTES,
                 headers));
         PhiMicrosoftAuthError error = validateEntitlementResponse(response.getStatus(),
@@ -367,7 +368,7 @@ public final class PhiMicrosoftAuthFlow {
     }
 
     private Profile loadProfile(String accessToken) throws PhiMicrosoftAuthException {
-        PhiAuthTransport.Response response = send(new PhiAuthTransport.Request(
+        PhiAuthTransport.Response response = sendRetryable(new PhiAuthTransport.Request(
                 "GET", PhiMicrosoftAuthConfig.PROFILE_URL, null, null,
                 PhiMicrosoftAuthConfig.MAX_PROFILE_RESPONSE_BYTES,
                 bearerHeaders(accessToken)));
@@ -449,28 +450,48 @@ public final class PhiMicrosoftAuthFlow {
             throws PhiMicrosoftAuthException {
         Map<String, String> headers = new LinkedHashMap<String, String>();
         headers.put("x-xbl-contract-version", "1");
-        return send(new PhiAuthTransport.Request("POST", url, body, JSON_TYPE,
+        return sendRetryable(new PhiAuthTransport.Request("POST", url, body, JSON_TYPE,
                 PhiMicrosoftAuthConfig.MAX_RESPONSE_BYTES, headers));
+    }
+
+    private PhiAuthTransport.Response sendRetryable(PhiAuthTransport.Request request)
+            throws PhiMicrosoftAuthException {
+        return send(request, IDEMPOTENT_ATTEMPTS);
     }
 
     private PhiAuthTransport.Response send(PhiAuthTransport.Request request)
             throws PhiMicrosoftAuthException {
-        try {
-            PhiAuthTransport.Response response = this.transport.execute(request);
-            if (response == null) {
+        return send(request, 1);
+    }
+
+    private PhiAuthTransport.Response send(PhiAuthTransport.Request request, int attempts)
+            throws PhiMicrosoftAuthException {
+        for (int attempt = 0; attempt < attempts; attempt++) {
+            try {
+                PhiAuthTransport.Response response = this.transport.execute(request);
+                if (response == null) {
+                    throw new PhiMicrosoftAuthException(
+                            PhiMicrosoftAuthError.INVALID_RESPONSE);
+                }
+                return response;
+            } catch (PhiAuthTransport.OversizedResponseException exception) {
                 throw new PhiMicrosoftAuthException(
                         PhiMicrosoftAuthError.INVALID_RESPONSE);
+            } catch (SocketTimeoutException exception) {
+                if (attempt + 1 < attempts) {
+                    continue;
+                }
+                throw new PhiMicrosoftAuthException(PhiMicrosoftAuthError.TIMEOUT);
+            } catch (SSLException exception) {
+                throw new PhiMicrosoftAuthException(PhiMicrosoftAuthError.TLS);
+            } catch (IOException exception) {
+                if (attempt + 1 < attempts) {
+                    continue;
+                }
+                throw new PhiMicrosoftAuthException(PhiMicrosoftAuthError.NETWORK);
             }
-            return response;
-        } catch (PhiAuthTransport.OversizedResponseException exception) {
-            throw new PhiMicrosoftAuthException(PhiMicrosoftAuthError.INVALID_RESPONSE);
-        } catch (SocketTimeoutException exception) {
-            throw new PhiMicrosoftAuthException(PhiMicrosoftAuthError.TIMEOUT);
-        } catch (SSLException exception) {
-            throw new PhiMicrosoftAuthException(PhiMicrosoftAuthError.TLS);
-        } catch (IOException exception) {
-            throw new PhiMicrosoftAuthException(PhiMicrosoftAuthError.NETWORK);
         }
+        throw new PhiMicrosoftAuthException(PhiMicrosoftAuthError.NETWORK);
     }
 
     private static Map<String, String> bearerHeaders(String accessToken) {

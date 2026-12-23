@@ -65,10 +65,10 @@ public final class PhiMicrosoftAuthConfig {
                     "api.minecraftservices.com")));
 
     /** Connection timeout in milliseconds. */
-    public static final int CONNECT_TIMEOUT_MS = 10000;
+    public static final int CONNECT_TIMEOUT_MS = 20000;
 
     /** Read timeout in milliseconds. */
-    public static final int READ_TIMEOUT_MS = 15000;
+    public static final int READ_TIMEOUT_MS = 30000;
 
     /** Maximum response body for token, Xbox, XSTS and Minecraft requests. */
     public static final int MAX_RESPONSE_BYTES = 64 * 1024;

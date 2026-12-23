@@ -1,5 +1,7 @@
 package org.dpdns.syscrashed.phiclient.management.account;
 
+import java.awt.Graphics2D;
+import java.awt.Image;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -39,14 +41,15 @@ import com.google.gson.JsonParser;
  * {@code org.dpdns.syscrashed.phiclient.management.account}).
  *
  * <p>The cache resolves the current skin through Mojang's public session profile, downloads only the
- * official texture host, rasterizes the front face and hat overlay at the exact 14x14 account-row
- * display size, and stores it under {@code PhiClient/cache/account-skins/}. Network work runs on
- * one daemon worker; drawing only asks for the cached file and never blocks on the network.</p>
+ * official texture host, rasterizes the front face and hat overlay into a smooth 128x128 PNG in the
+ * same shape SoarClient uses, and stores it under {@code PhiClient/cache/account-skins/}. Network
+ * work runs on one daemon worker; drawing only asks for the cached file and never blocks on the
+ * network.</p>
  */
 public final class PhiAccountSkinCache {
 
-    /** Pixel edge of the cached head, matching the account-row and IAC icon slots. */
-    public static final int HEAD_IMAGE_SIZE = 14;
+    /** Pixel edge of the smooth cached head, matching SoarClient's face resource. */
+    public static final int HEAD_IMAGE_SIZE = 128;
 
     private static final String PROFILE_URL =
             "https://sessionserver.mojang.com/session/minecraft/profile/";
@@ -143,6 +146,18 @@ public final class PhiAccountSkinCache {
      * @param skinUrl normalized active skin URL, or {@code null}.
      */
     void remember(PhiAccount account, String skinUrl) {
+        this.remember(account, skinUrl, null);
+    }
+
+    /**
+     * Remembers the verified profile's active skin URL and optionally stores an already prepared
+     * head image.
+     *
+     * @param account     Microsoft account.
+     * @param skinUrl     normalized active skin URL, or {@code null}.
+     * @param headPng     prepared 128x128 head PNG, or {@code null} to download in the background.
+     */
+    void remember(PhiAccount account, String skinUrl, byte[] headPng) {
         if (account == null || account.type() != PhiAccountType.MICROSOFT
                 || !isSafeAccountId(account.accountId())) {
             return;
@@ -156,16 +171,24 @@ public final class PhiAccountSkinCache {
         String accountId = account.accountId();
         File target = headFile(accountId, hash);
         writeCachedUrl(accountId, normalized);
+        boolean storedImmediately = headPng != null && headPng.length > 0
+                && PhiConfigIO.writeBytesAtomic(target, headPng, LOG_PREFIX);
 
         synchronized (this.lock) {
             if (this.shutdown) {
                 return;
             }
             this.preferredUrls.put(accountId, normalized);
-            if (target.isFile() && target.length() > 0L) {
+            if (storedImmediately || target.isFile() && target.length() > 0L) {
                 this.heads.put(accountId, target);
-                return;
+                if (!storedImmediately) {
+                    return;
+                }
             }
+        }
+        if (storedImmediately) {
+            removeOlderFiles(accountId, target);
+            return;
         }
         this.schedule(new Runnable() {
             @Override
@@ -173,6 +196,21 @@ public final class PhiAccountSkinCache {
                 cacheFromUrl(account, normalized, hash);
             }
         });
+    }
+
+    /**
+     * Downloads one official skin and renders its 128x128 head. Intended only for a background
+     * authentication worker before the account is committed.
+     *
+     * @param skinUrl official skin URL.
+     * @return prepared PNG bytes, or {@code null} when unavailable.
+     */
+    public static byte[] downloadHeadImage(String skinUrl) {
+        String normalized = PhiMinecraftSkinUrl.normalize(skinUrl);
+        if (normalized == null) {
+            return null;
+        }
+        return cropHead(readTexture(normalized));
     }
 
     /** Stops the background worker. Safe to call more than once. */
@@ -350,7 +388,7 @@ public final class PhiAccountSkinCache {
     }
 
     /**
-     * Rasterizes the front face and the modern hat overlay into one exact 14x14 PNG.
+     * Rasterizes the front face and the modern hat overlay into one smooth 128x128 PNG.
      *
      * @param skinBytes bounded official skin PNG.
      * @return head PNG, or {@code null} for an invalid image.
@@ -361,20 +399,29 @@ public final class PhiAccountSkinCache {
             return null;
         }
 
+        BufferedImage face = new BufferedImage(FACE_SIZE, FACE_SIZE,
+                BufferedImage.TYPE_INT_ARGB);
+        Graphics2D faceGraphics = face.createGraphics();
+        try {
+            faceGraphics.drawImage(skin.getSubimage(FACE_X, FACE_Y, FACE_SIZE, FACE_SIZE),
+                    0, 0, null);
+            if (skin.getHeight() >= 64) {
+                faceGraphics.drawImage(skin.getSubimage(HAT_X, HAT_Y, FACE_SIZE, FACE_SIZE),
+                        0, 0, null);
+            }
+        } finally {
+            faceGraphics.dispose();
+        }
+
+        Image scaled = face.getScaledInstance(HEAD_IMAGE_SIZE, HEAD_IMAGE_SIZE,
+                Image.SCALE_SMOOTH);
         BufferedImage head = new BufferedImage(HEAD_IMAGE_SIZE, HEAD_IMAGE_SIZE,
                 BufferedImage.TYPE_INT_ARGB);
-        boolean modernSkin = skin.getHeight() >= 64;
-        for (int y = 0; y < HEAD_IMAGE_SIZE; y++) {
-            int sourceY = y * FACE_SIZE / HEAD_IMAGE_SIZE;
-            int hatY = HAT_Y + sourceY;
-            for (int x = 0; x < HEAD_IMAGE_SIZE; x++) {
-                int sourceX = x * FACE_SIZE / HEAD_IMAGE_SIZE;
-                int pixel = skin.getRGB(FACE_X + sourceX, FACE_Y + sourceY);
-                if (modernSkin) {
-                    pixel = compositeOver(pixel, skin.getRGB(HAT_X + sourceX, hatY));
-                }
-                head.setRGB(x, y, pixel);
-            }
+        Graphics2D headGraphics = head.createGraphics();
+        try {
+            headGraphics.drawImage(scaled, 0, 0, null);
+        } finally {
+            headGraphics.dispose();
         }
 
         ByteArrayOutputStream output = new ByteArrayOutputStream();
@@ -386,31 +433,6 @@ public final class PhiAccountSkinCache {
         } catch (IOException exception) {
             return null;
         }
-    }
-
-    private static int compositeOver(int base, int top) {
-        int topAlpha = (top >>> 24) & 0xFF;
-        if (topAlpha == 0) {
-            return base;
-        }
-        if (topAlpha == 255) {
-            return top;
-        }
-
-        int baseAlpha = (base >>> 24) & 0xFF;
-        int inverse = 255 - topAlpha;
-        int outAlpha = topAlpha + baseAlpha * inverse / 255;
-        if (outAlpha == 0) {
-            return 0;
-        }
-
-        int red = (((top >> 16) & 0xFF) * topAlpha
-                + ((base >> 16) & 0xFF) * baseAlpha * inverse / 255) / outAlpha;
-        int green = (((top >> 8) & 0xFF) * topAlpha
-                + ((base >> 8) & 0xFF) * baseAlpha * inverse / 255) / outAlpha;
-        int blue = ((top & 0xFF) * topAlpha
-                + (base & 0xFF) * baseAlpha * inverse / 255) / outAlpha;
-        return (outAlpha << 24) | (red << 16) | (green << 8) | blue;
     }
 
     private static BufferedImage decodeSkin(byte[] bytes) {

@@ -65,14 +65,14 @@ public final class AccountSkinCheck {
         ImageIO.write(skin, "png", skinBytes);
         byte[] headBytes = PhiAccountSkinCache.cropHead(skinBytes.toByteArray());
         BufferedImage head = ImageIO.read(new ByteArrayInputStream(headBytes));
-        assertEquals("cropped head matches the exact icon width",
+        assertEquals("cropped head matches SoarClient's face resource width",
                 PhiAccountSkinCache.HEAD_IMAGE_SIZE, head.getWidth());
-        assertEquals("cropped head matches the exact icon height",
+        assertEquals("cropped head matches SoarClient's face resource height",
                 PhiAccountSkinCache.HEAD_IMAGE_SIZE, head.getHeight());
-        assertEquals("hat overlay covers the matching face pixel", blue, head.getRGB(0, 0));
-        assertEquals("base face remains visible", green, head.getRGB(2, 2));
-        assertEquals("account rows and IAC share the exact 14 pixel slot",
-                14, PhiAccountSkinCache.HEAD_IMAGE_SIZE);
+        assertEquals("hat overlay covers the matching face pixel", blue, head.getRGB(8, 8));
+        assertEquals("base face remains visible", green, head.getRGB(48, 48));
+        assertEquals("cached smooth face matches SoarClient's 128 pixel resource",
+                128, PhiAccountSkinCache.HEAD_IMAGE_SIZE);
 
         BufferedImage invalid = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
         ByteArrayOutputStream invalidBytes = new ByteArrayOutputStream();
