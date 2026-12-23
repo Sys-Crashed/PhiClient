@@ -232,11 +232,6 @@ public final class PhiAccountManager implements PhiLifecycle {
         return this.applied;
     }
 
-    /** @return backward-compatible alias used by existing title-screen code. */
-    public boolean isOfflineApplied() {
-        return this.applied;
-    }
-
     /** @return current runtime session state. */
     public SessionState sessionState() {
         return this.sessionState;

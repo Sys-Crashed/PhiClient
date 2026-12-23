@@ -1,6 +1,8 @@
 package org.dpdns.syscrashed.phiclient;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.dpdns.syscrashed.phiclient.compat.lwjgl.Lwjgl3NativeInstaller;
@@ -207,8 +209,6 @@ public final class PhiClient {
         // World-side render helpers: entity occlusion queries are serviced once per frame.
         eventManager.register(PhiEntityCulling.get());
 
-        // TODO: mount the remaining managers here (EventManager is ready, just register listeners).
-
         PhiLogger.info(NAME + " initialized successfully.");
     }
 
@@ -221,9 +221,11 @@ public final class PhiClient {
         }
         running = false;
 
-        for (PhiLifecycle service : services.values()) {
-            service.shutdown();
+        List<PhiLifecycle> registered = new ArrayList<PhiLifecycle>(services.values());
+        for (int index = registered.size() - 1; index >= 0; index--) {
+            registered.get(index).shutdown();
         }
+        services.clear();
 
         // Music: release the decoder process and the audio line (tick-driven stop only covers the
         // main menu, this is the net for a shutdown that skips it). Guarded so a shutdown that

@@ -141,6 +141,9 @@ public final class PhiClientChecks {
         section("Render state and performance config");
         checkRenderStateAndPerformanceConfig();
 
+        section("Lifecycle cleanup");
+        checkLifecycleCleanup();
+
         section("NanoVG frame safety");
         checkNanoVgClipping();
 
@@ -640,6 +643,19 @@ public final class PhiClientChecks {
                         && culling.contains("GL11.GL_COLOR_WRITEMASK")
                         && culling.contains("GlStateManager.depthMask(depthMask)")
                         && culling.contains("GlStateManager.colorMask(redMask"));
+    }
+
+    private static void checkLifecycleCleanup() throws Exception {
+        String client = readSource("src/main/java/org/dpdns/syscrashed/phiclient/PhiClient.java");
+        String accounts = readSource("src/main/java/org/dpdns/syscrashed/phiclient/management/"
+                + "account/PhiAccountManager.java");
+        check("client lifecycle shuts services down in reverse order",
+                client.contains("registered.size() - 1")
+                        && client.contains("registered.get(index).shutdown()")
+                        && client.contains("services.clear()"));
+        check("client startup has no stale TODO", !client.contains("TODO"));
+        check("unused offline alias is removed",
+                !accounts.contains("isOfflineApplied"));
     }
 
     private static boolean close(float left, float right) {
