@@ -132,7 +132,7 @@ public class PhiMusicTabBar extends PhiComponent {
         float gap = 6.0F * this.uiScale;
 
         nvg.save();
-        nvg.scissor(this.x, this.y - 1.0F, this.width + this.height, this.height + 2.0F);
+        nvg.intersectScissor(this.x, this.y - 1.0F, this.width + this.height, this.height + 2.0F);
 
         float cursor = this.x;
         for (Tab tab : this.tabs) {

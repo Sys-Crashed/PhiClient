@@ -597,6 +597,7 @@ public final class AccountScene extends PhiTitleScene {
 
         // The list is clipped to its band, so a partly scrolled row can never spill over the input
         // row or the rounded corners of the panel.
+        nvg.save();
         nvg.intersectScissor(this.panelLeft(), listTop, this.panelWidth(), this.listHeight());
 
         for (int i = 0; i < accounts.size(); i++) {
@@ -665,7 +666,7 @@ public final class AccountScene extends PhiTitleScene {
             }
         }
 
-        nvg.resetScissor();
+        nvg.restore();
     }
 
     /**

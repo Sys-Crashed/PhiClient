@@ -79,6 +79,9 @@ public final class PhiClientChecks {
         section("Configuration I/O");
         checkConfigIO();
 
+        section("NanoVG frame safety");
+        checkNanoVgClipping();
+
         section("Profile codec");
         checkProfileCodec();
 
@@ -206,6 +209,41 @@ public final class PhiClientChecks {
                 + "PhiTitleBackgroundLibrary.java");
         check("runtime config readers use shared guarded I/O",
                 !configSource.contains("properties.load"));
+    }
+
+    private static void checkNanoVgClipping() throws Exception {
+        List<String> nestedClippers = Arrays.asList(
+                "src/main/java/org/dpdns/syscrashed/phiclient/gui/component/PhiSongList.java",
+                "src/main/java/org/dpdns/syscrashed/phiclient/gui/component/PhiChangeLogPanel.java",
+                "src/main/java/org/dpdns/syscrashed/phiclient/gui/component/PhiMusicTabBar.java",
+                "src/main/java/org/dpdns/syscrashed/phiclient/gui/component/PhiPlaylistOverlay.java");
+        for (String path : nestedClippers) {
+            String source = readSource(path);
+            check(path + " intersects the parent scissor",
+                    source.contains("nvg.intersectScissor(")
+                            && !source.contains("nvg.scissor("));
+        }
+
+        String account = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/screen/"
+                + "title/scene/AccountScene.java");
+        String background = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/screen/"
+                + "title/PhiBackgroundPanel.java");
+        check("account list restores the previous clip",
+                account.contains("nvg.save()")
+                        && account.contains("nvg.intersectScissor(")
+                        && !account.contains("nvg.resetScissor()"));
+        check("background list restores the previous clip",
+                background.contains("nvg.save()")
+                        && background.contains("nvg.intersectScissor(")
+                        && !background.contains("nvg.resetScissor()"));
+
+        String lifecycle = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/"
+                + "nanovg/NvgContextLifecycle.java");
+        int finallyIndex = lifecycle.indexOf("} finally {");
+        int endFrameIndex = lifecycle.indexOf("NanoVG.nvgEndFrame(this.context)",
+                finallyIndex);
+        check("NanoVG frame ends on the exception path",
+                finallyIndex >= 0 && endFrameIndex > finallyIndex);
     }
 
     private static void checkVersion() {

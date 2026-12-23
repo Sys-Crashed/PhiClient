@@ -128,7 +128,7 @@ public class PhiSongList extends PhiComponent implements PhiScrollable {
         // to the right edge. The row therefore leans SLOPE * rowHeight further to the right on the
         // top and further to the left on the bottom, so the clip starts that much before the band
         // and ends that much after it - otherwise a row would be cut off on the slanted sides.
-        nvg.scissor(-PhiSkew.offset(this.rowHeight) - 1.0F, 0.0F,
+        nvg.intersectScissor(-PhiSkew.offset(this.rowHeight) - 1.0F, 0.0F,
                 this.width + PhiSkew.offset(this.rowHeight) * 2.0F + 2.0F, this.height);
         NvgScope.popSkewed(nvg, this.x, this.y);
 

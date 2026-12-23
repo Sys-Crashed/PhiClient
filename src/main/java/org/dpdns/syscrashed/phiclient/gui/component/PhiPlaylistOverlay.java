@@ -316,7 +316,7 @@ public class PhiPlaylistOverlay extends PhiComponent implements PhiScrollable {
         float clipRight = PhiSkew.rightEdgeAt(this.x, this.width, this.y, this.height,
                 this.hitTest.listTop()) + PhiSkew.offset(this.hitTest.rowHeight()) - padding + 1.0F;
         nvg.save();
-        nvg.scissor(clipLeft, this.hitTest.listTop(), clipRight - clipLeft,
+        nvg.intersectScissor(clipLeft, this.hitTest.listTop(), clipRight - clipLeft,
                 Math.max(0.0F, this.hitTest.listBottom() - this.hitTest.listTop()));
 
         if (this.state.rows().isEmpty()) {

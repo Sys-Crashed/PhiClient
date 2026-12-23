@@ -348,6 +348,7 @@ public final class PhiBackgroundPanel {
 
         // The list is clipped to the band between the top of the panel and the buttons, so a
         // partly scrolled entry can never spill over the buttons or the rounded corners.
+        nvg.save();
         nvg.intersectScissor(panelX, listTop, PANEL_WIDTH, viewport);
 
         for (int i = 0; i < entries.size(); i++) {
@@ -395,7 +396,7 @@ public final class PhiBackgroundPanel {
                     NAME_SIZE, Fonts.REGULAR);
         }
 
-        nvg.resetScissor();
+        nvg.restore();
     }
 
     /**

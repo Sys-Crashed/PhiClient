@@ -177,7 +177,7 @@ public class PhiChangeLogPanel extends PhiScrollableTextPanel {
         float listHeight = this.height - (listTop - this.y);
 
         NvgScope.skewTo(nvg, this.x + shapeOffset, this.y);
-        nvg.scissor(0.0F, listTop - this.y, this.width, listHeight);
+        nvg.intersectScissor(0.0F, listTop - this.y, this.width, listHeight);
         NvgScope.unskewFrom(nvg, this.x + shapeOffset, this.y);
 
         float cursor = listTop - offset;

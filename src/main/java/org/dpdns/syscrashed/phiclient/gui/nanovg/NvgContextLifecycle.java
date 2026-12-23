@@ -229,8 +229,10 @@ public final class NvgContextLifecycle {
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushClientAttrib(GL_CLIENT_ALL_ATTRIB_BITS);
 
+        boolean frameBegun = false;
         try {
             NanoVG.nvgBeginFrame(this.context, this.mc.displayWidth, this.mc.displayHeight, 1.0F);
+            frameBegun = true;
 
             if (scale) {
                 NanoVG.nvgScale(this.context, sr.getScaleFactor(), sr.getScaleFactor());
@@ -241,11 +243,16 @@ public final class NvgContextLifecycle {
             // MC may have alpha test enabled; NanoVG's GL2 backend does not disable it, and without doing so
             // alpha-tested shapes would be discarded.
             GL11.glDisable(GL11.GL_ALPHA_TEST);
-
-            NanoVG.nvgEndFrame(this.context);
         } catch (Throwable t) {
             PhiLogger.error("Failed to draw NanoVG frame", t);
         } finally {
+            if (frameBegun) {
+                try {
+                    NanoVG.nvgEndFrame(this.context);
+                } catch (Throwable endFailure) {
+                    PhiLogger.error("Failed to end NanoVG frame after a draw failure", endFailure);
+                }
+            }
             GL20.glUseProgram(previousProgram);
             GL13.glActiveTexture(previousActiveTexture);
             GL11.glPopClientAttrib();
