@@ -1,13 +1,11 @@
 package org.dpdns.syscrashed.phiclient.management.music.codec;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.dpdns.syscrashed.phiclient.utils.PhiProcessRunner;
 import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
 /**
@@ -37,6 +35,9 @@ public final class PhiTrackMetadata {
 
     /** The upper bound of the ffprobe stdout accepted by {@link #probe(File)}. */
     private static final int PROBE_LIMIT_BYTES = 262144;
+
+    /** The hard time limit for one ffprobe process. */
+    private static final long PROBE_TIMEOUT_MS = 5000L;
 
     private static final String PROBE_COMMAND = "ffprobe";
 
@@ -93,9 +94,10 @@ public final class PhiTrackMetadata {
             ProcessBuilder builder = new ProcessBuilder(command);
             builder.directory(resolveWorkingDirectory());
             process = builder.start();
-            byte[] output = readAll(process.getInputStream(), PROBE_LIMIT_BYTES);
-            int exit = waitQuietly(process);
-            if (exit != 0 || output.length == 0) {
+            PhiProcessRunner.Result result = PhiProcessRunner.run(process, PROBE_TIMEOUT_MS,
+                    PROBE_LIMIT_BYTES);
+            byte[] output = result.getOutput();
+            if (!result.isSuccessful() || output.length == 0) {
                 return null;
             }
             return parse(new String(output, StandardCharsets.UTF_8));
@@ -206,38 +208,4 @@ public final class PhiTrackMetadata {
         return new PhiTrackMetadata(title, artist, duration);
     }
 
-    /**
-     * Reads a stream fully up to a byte limit.
-     *
-     * @param stream the stream to read.
-     * @param limit  the maximum number of bytes to accept.
-     * @return the read bytes.
-     */
-    private static byte[] readAll(InputStream stream, int limit) throws IOException {
-        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-        byte[] chunk = new byte[4096];
-        int total = 0;
-        int read;
-        while (total < limit && (read = stream.read(chunk)) >= 0) {
-            int remaining = limit - total;
-            buffer.write(chunk, 0, Math.min(read, remaining));
-            total += Math.min(read, remaining);
-        }
-        return buffer.toByteArray();
-    }
-
-    /**
-     * Waits for a process to exit without propagating an interrupt.
-     *
-     * @param process the process to wait for.
-     * @return the exit code, or {@code -1} when the wait fails.
-     */
-    private static int waitQuietly(Process process) {
-        try {
-            return process.waitFor();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return -1;
-        }
-    }
 }

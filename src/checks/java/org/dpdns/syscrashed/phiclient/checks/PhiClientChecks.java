@@ -35,6 +35,7 @@ import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileSchema;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileSnapshot;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
 import org.dpdns.syscrashed.phiclient.platform.credentials.PhiMemoryCredentialStore;
+import org.dpdns.syscrashed.phiclient.utils.PhiProcessRunner;
 
 /**
  * Dependency-free regression checks for the PhiClient v0.4.0 code-quality work
@@ -58,9 +59,17 @@ public final class PhiClientChecks {
      * @throws Exception when a temporary check workspace cannot be created.
      */
     public static void main(String[] args) throws Exception {
+        if (args.length > 0) {
+            runProcessFixture(args[0]);
+            return;
+        }
+
         section("Version and localization");
         checkVersion();
         checkLanguages();
+
+        section("External process boundary");
+        checkProcessRunner();
 
         section("Profile codec");
         checkProfileCodec();
@@ -81,6 +90,55 @@ public final class PhiClientChecks {
             System.out.println("  - " + failure);
         }
         System.exit(1);
+    }
+
+    private static void runProcessFixture(String mode) throws Exception {
+        if ("--sleep".equals(mode)) {
+            Thread.sleep(10000L);
+        } else if ("--noisy".equals(mode)) {
+            byte[] block = new byte[1024];
+            Arrays.fill(block, (byte) 'x');
+            for (int i = 0; i < 64; i++) {
+                System.out.write(block);
+                System.err.write(block);
+            }
+            System.out.flush();
+            System.err.flush();
+        }
+    }
+
+    private static void checkProcessRunner() throws Exception {
+        String executable = new File(System.getProperty("java.home"),
+                "bin/java" + (System.getProperty("os.name").toLowerCase().contains("windows")
+                        ? ".exe" : "")).getAbsolutePath();
+        String classpath = System.getProperty("java.class.path");
+
+        Process sleeping = new ProcessBuilder(executable, "-cp", classpath,
+                PhiClientChecks.class.getName(), "--sleep").start();
+        long started = System.currentTimeMillis();
+        PhiProcessRunner.Result timeout = PhiProcessRunner.run(sleeping, 150L, 1024);
+        check("external process timeout is enforced", timeout.isTimedOut()
+                && timeout.getExitCode() == -1);
+        check("timed-out process is terminated promptly",
+                System.currentTimeMillis() - started < 3000L);
+
+        Process noisy = new ProcessBuilder(executable, "-cp", classpath,
+                PhiClientChecks.class.getName(), "--noisy").start();
+        PhiProcessRunner.Result bounded = PhiProcessRunner.run(noisy, 5000L, 1024);
+        check("external process output is drained", bounded.isSuccessful());
+        check("external process output is capped",
+                bounded.getOutput().length == 1024);
+
+        String decoder = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "management/music/codec/PhiAudioDecoder.java");
+        String metadata = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "management/music/codec/PhiTrackMetadata.java");
+        check("audio open/seek has no synchronous ffprobe",
+                !decoder.contains("readTotalFrames")
+                        && !decoder.contains("PhiTrackMetadata.probe"));
+        check("track metadata uses bounded process runner",
+                metadata.contains("PhiProcessRunner.run")
+                        && !metadata.contains("process.waitFor()"));
     }
 
     private static void checkVersion() {
@@ -304,6 +362,11 @@ public final class PhiClientChecks {
         String configured = System.getProperty("phiclient.projectDir");
         return configured != null ? Paths.get(configured).toAbsolutePath()
                 : Paths.get("").toAbsolutePath();
+    }
+
+    private static String readSource(String relativePath) throws Exception {
+        return new String(Files.readAllBytes(projectRoot().resolve(relativePath)),
+                StandardCharsets.UTF_8);
     }
 
     private static void section(String name) {

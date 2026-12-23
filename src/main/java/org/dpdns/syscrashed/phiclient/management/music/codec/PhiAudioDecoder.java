@@ -19,6 +19,7 @@ import javax.sound.sampled.SourceDataLine;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 import org.dpdns.syscrashed.phiclient.utils.PhiConstants;
 import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
+import org.dpdns.syscrashed.phiclient.utils.PhiProcessRunner;
 
 /**
  * Decodes audio files to PCM with an external FFmpeg process and plays the PCM through a
@@ -121,12 +122,26 @@ public final class PhiAudioDecoder {
      * @return true when the file is now playing.
      */
     public boolean open(File file, long startFrame) {
+        return open(file, startFrame, 0L);
+    }
+
+    /**
+     * Opens a file with a duration hint supplied by the background music library. The hint removes
+     * the need to run a synchronous ffprobe process on the client thread when playback starts.
+     *
+     * @param file              the audio file to play.
+     * @param startFrame        the frame to start at (0-based).
+     * @param totalFramesHint   the known total frame count, or {@code 0} when unknown.
+     * @return true when the file is now playing.
+     */
+    public boolean open(File file, long startFrame, long totalFramesHint) {
         close();
         if (file == null || !file.isFile()) {
             return false;
         }
         this.trackFile = file;
         this.positionFrames = Math.max(0L, startFrame);
+        this.totalFrames = Math.max(0L, totalFramesHint);
         this.ended = false;
         this.closed = false;
 
@@ -165,7 +180,8 @@ public final class PhiAudioDecoder {
             return;
         }
         // Restart the ffmpeg stream at the target position.
-        open(this.trackFile, target);
+        long knownTotalFrames = this.totalFrames;
+        open(this.trackFile, target, knownTotalFrames);
     }
 
     /**
@@ -337,7 +353,6 @@ public final class PhiAudioDecoder {
         this.clipMode = false;
         this.ended = false;
         newLine.start();
-        this.totalFrames = readTotalFrames(file);
         applyVolume();
 
         startDrainThread(newProcess);
@@ -547,17 +562,6 @@ public final class PhiAudioDecoder {
     }
 
     /**
-     * Reads the total frames of the current file from its duration (ffprobe).
-     */
-    private long readTotalFrames(File file) {
-        PhiTrackMetadata metadata = PhiTrackMetadata.probe(file);
-        if (metadata != null && metadata.durationSeconds > 0.0D) {
-            return Math.round(metadata.durationSeconds * SAMPLE_RATE);
-        }
-        return 0L;
-    }
-
-    /**
      * @param file an audio file.
      * @return true when the Java runtime itself can decode the file (WAV, AU, AIFF).
      */
@@ -643,10 +647,9 @@ public final class PhiAudioDecoder {
             ProcessBuilder builder = new ProcessBuilder(command);
             builder.redirectErrorStream(true);
             process = builder.start();
-            if (!waitQuietly(process, SHUTDOWN_TIMEOUT_MS)) {
-                return false;
-            }
-            return process.exitValue() == 0;
+            PhiProcessRunner.Result result = PhiProcessRunner.run(process,
+                    SHUTDOWN_TIMEOUT_MS, 8192);
+            return result.isSuccessful();
         } catch (IOException e) {
             PhiLogger.warn("PhiAudioDecoder - ffmpeg not found, playback falls back to native formats and OGG (JOrbis)");
             return false;

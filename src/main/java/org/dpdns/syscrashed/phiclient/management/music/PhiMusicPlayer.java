@@ -4,7 +4,9 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import org.dpdns.syscrashed.phiclient.management.music.codec.PhiAudioDecoder;
@@ -49,6 +51,9 @@ public class PhiMusicPlayer {
     private final File musicFolder;
 
     private final List<File> tracks = new ArrayList<File>();
+
+    /** Background-probed frame counts keyed by the exact files in {@link #tracks}. */
+    private final Map<File, Long> totalFramesByFile = new HashMap<File, Long>();
 
     private final PhiAudioDecoder decoder = new PhiAudioDecoder();
 
@@ -153,6 +158,7 @@ public class PhiMusicPlayer {
 
         this.tracks.clear();
         this.tracks.addAll(found);
+        this.totalFramesByFile.clear();
 
         if (this.index >= this.tracks.size()) {
             this.index = this.tracks.size() - 1;
@@ -176,6 +182,16 @@ public class PhiMusicPlayer {
      * @param files the new track list.
      */
     public void replaceTracks(List<File> files) {
+        replaceTracks(files, Collections.<File, Long>emptyMap());
+    }
+
+    /**
+     * Replaces the track list together with duration hints probed by the background library.
+     *
+     * @param files        the new track list.
+     * @param totalFrames frame counts keyed by file, never {@code null}.
+     */
+    public void replaceTracks(List<File> files, Map<File, Long> totalFrames) {
         this.managed = true;
 
         File current = getCurrentTrack();
@@ -183,6 +199,10 @@ public class PhiMusicPlayer {
         this.tracks.clear();
         if (files != null) {
             this.tracks.addAll(files);
+        }
+        this.totalFramesByFile.clear();
+        if (totalFrames != null) {
+            this.totalFramesByFile.putAll(totalFrames);
         }
 
         if (current != null) {
@@ -395,7 +415,9 @@ public class PhiMusicPlayer {
             return;
         }
 
-        if (this.decoder.open(track, 0L)) {
+        Long totalFrames = this.totalFramesByFile.get(track);
+        long hint = totalFrames != null ? totalFrames.longValue() : 0L;
+        if (this.decoder.open(track, 0L, hint)) {
             this.decoder.setVolume(this.volume);
             this.playing = true;
             muteGameMusic();

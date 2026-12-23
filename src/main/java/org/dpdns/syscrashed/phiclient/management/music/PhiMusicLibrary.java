@@ -218,11 +218,16 @@ public final class PhiMusicLibrary {
      */
     public void drainMetadata() {
         MetadataJob job;
+        boolean changed = false;
         while ((job = this.pendingMetadata.poll()) != null) {
             PhiTrack track = this.tracksById.get(job.trackId);
             if (track != null) {
                 track.applyMetadata(job.metadata);
+                changed = true;
             }
+        }
+        if (changed) {
+            this.revision++;
         }
     }
 

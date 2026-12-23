@@ -1,9 +1,13 @@
 package org.dpdns.syscrashed.phiclient.management.music;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicImporter.ImportResult;
+import org.dpdns.syscrashed.phiclient.management.music.codec.PhiAudioDecoder;
 import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
 /**
@@ -169,8 +173,8 @@ public final class PhiMusicManager {
         if (this.importer.consumePendingImport()) {
             this.library.rescanNow();
         }
-        syncTrackList(false);
         this.library.drainMetadata();
+        syncTrackList(false);
         this.player.update();
         saveIfDirty();
     }
@@ -611,7 +615,18 @@ public final class PhiMusicManager {
             return;
         }
         this.syncedRevision = revision;
-        this.player.replaceTracks(this.library.getEffectiveFiles(this.playingView, this.playingPlaylistName));
+        List<PhiTrack> tracks = this.library.getEffectiveTracks(this.playingView,
+                this.playingPlaylistName);
+        List<File> files = new ArrayList<File>(tracks.size());
+        Map<File, Long> totalFrames = new LinkedHashMap<File, Long>();
+        for (PhiTrack track : tracks) {
+            files.add(track.getFile());
+            if (track.getDurationSeconds() > 0.0D) {
+                totalFrames.put(track.getFile(), Long.valueOf(Math.round(
+                        track.getDurationSeconds() * PhiAudioDecoder.SAMPLE_RATE)));
+            }
+        }
+        this.player.replaceTracks(files, totalFrames);
     }
 
     /**
