@@ -600,6 +600,14 @@ public final class PhiClientChecks {
         check("external texture wrappers use a bounded typed cache",
                 shapes.contains("IMAGE_CACHE_LIMIT")
                         && shapes.contains("glTexture + \"|\" + width + \"|\" + height"));
+
+        String accountScene = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/"
+                + "screen/title/scene/AccountScene.java");
+        check("Microsoft authentication errors wrap without truncation",
+                accountScene.contains("PhiTextWrap.wrap(nvg, text, AUTH_ERROR_SIZE,"
+                        + " Fonts.REGULAR, width)")
+                        && !accountScene.contains("FittedText.draw(nvg, this"
+                        + ".microsoftErrorText("));
     }
 
     private static void checkImeSafety() throws Exception {

@@ -15,6 +15,7 @@ import org.dpdns.syscrashed.phiclient.gui.screen.title.PhiTitleScene;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 import org.dpdns.syscrashed.phiclient.gui.util.HoverTint;
+import org.dpdns.syscrashed.phiclient.gui.util.PhiTextWrap;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiScrollState;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccount;
@@ -154,6 +155,12 @@ public final class AccountScene extends PhiTitleScene {
 
     /** Gap between the verification progress bar and the following body text. */
     private static final float AUTH_BODY_GAP = 6.0F;
+
+    /** Size of a Microsoft authentication error. */
+    private static final float AUTH_ERROR_SIZE = 10.0F;
+
+    /** Distance between wrapped lines of a Microsoft authentication error. */
+    private static final float AUTH_ERROR_LINE_HEIGHT = 13.0F;
 
     /** Duration of one smooth verification progress transition. */
     private static final int AUTH_PROGRESS_DURATION_MS = 700;
@@ -839,10 +846,8 @@ public final class AccountScene extends PhiTitleScene {
         }
 
         if (state.getPhase() == PhiMicrosoftAuthState.Phase.FAILED) {
-            FittedText.draw(nvg, this.microsoftErrorText(state.getError(),
-                            state.getXerrCode()), contentLeft, bodyTop,
-                    contentWidth, PhiTheme.withAlpha(PhiTheme.danger(), fade), 10.0F,
-                    Fonts.REGULAR);
+            this.drawMicrosoftError(nvg, this.microsoftErrorText(state.getError(),
+                    state.getXerrCode()), contentLeft, bodyTop, contentWidth, fade);
             boolean retryHover = state.isRetryable()
                     && this.contains(contentLeft, retryTop, contentWidth,
                     AUTH_BUTTON_HEIGHT, mouseX, mouseY);
@@ -873,6 +878,17 @@ public final class AccountScene extends PhiTitleScene {
         this.authRetryHover = 0.0F;
         this.drawAuthButton(nvg, contentLeft, cancelTop, contentWidth,
                 "title.account.microsoft.cancel", this.authCancelHover, fade, false);
+    }
+
+    private void drawMicrosoftError(NanoVGManager nvg, String text, float left, float top,
+                                    float width, float fade) {
+        List<String> lines = PhiTextWrap.wrap(nvg, text, AUTH_ERROR_SIZE, Fonts.REGULAR, width);
+        int color = PhiTheme.withAlpha(PhiTheme.danger(), fade);
+        for (int lineIndex = 0; lineIndex < lines.size(); lineIndex++) {
+            nvg.drawText(lines.get(lineIndex), left,
+                    top + lineIndex * AUTH_ERROR_LINE_HEIGHT, color,
+                    AUTH_ERROR_SIZE, Fonts.REGULAR);
+        }
     }
 
     private void drawAuthProgress(NanoVGManager nvg, float left, float top, float width,
