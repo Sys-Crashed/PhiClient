@@ -532,11 +532,12 @@ public final class NvgShapeRenderer implements NvgScope.State {
      * @return the NanoVG image handle (0 on failure).
      */
     public int getSvgImage(String resourcePath, float size, int tint) {
-        // Only the rgb of the tint is baked into the texture: a caller that fades a color in would
-        // otherwise create one texture per frame and keep all of them. The opacity is applied when
-        // the image is drawn.
-        int rgb = tint | 0xFF000000;
-        String key = resourcePath + "-" + (int) size + "-" + rgb;
+        // Theme and hover colors are interpolated every frame. Quantize both the baked RGB and the
+        // rasterization size so a continuous animation uses a bounded number of textures; opacity is
+        // still applied at draw time.
+        int cacheSize = Math.max(1, Math.round(size));
+        int rgb = quantizeSvgTint(tint);
+        String key = resourcePath + "-" + cacheSize + "-" + rgb;
 
         Integer cached = this.svgCache.get(key);
         if (cached != null) {
@@ -553,15 +554,19 @@ public final class NvgShapeRenderer implements NvgScope.State {
             return 0;
         }
 
-        float scale = size / Math.max(1.0F, Math.max(parsed.width(), parsed.height()));
+        float scale = cacheSize / Math.max(1.0F, Math.max(parsed.width(), parsed.height()));
         int width = Math.max(1, (int) (parsed.width() * scale));
         int height = Math.max(1, (int) (parsed.height() * scale));
 
         ByteBuffer pixels = MemoryUtil.memAlloc(width * height * 4);
         int image = 0;
+        long rasterizer = 0L;
 
         try {
-            long rasterizer = NanoSVG.nsvgCreateRasterizer();
+            rasterizer = NanoSVG.nsvgCreateRasterizer();
+            if (rasterizer == 0L) {
+                throw new IllegalStateException("NanoSVG rasterizer could not be created");
+            }
             NanoSVG.nsvgRasterize(rasterizer, parsed, 0.0F, 0.0F, scale, pixels, width, height, width * 4);
 
             tint(pixels, width, height, rgb);
@@ -571,6 +576,9 @@ public final class NvgShapeRenderer implements NvgScope.State {
             PhiLogger.error("Failed to rasterize the SVG " + resourcePath, t);
             image = 0;
         } finally {
+            if (rasterizer != 0L) {
+                NanoSVG.nsvgDeleteRasterizer(rasterizer);
+            }
             MemoryUtil.memFree(pixels);
             NanoSVG.nsvgDelete(parsed);
         }
@@ -580,6 +588,21 @@ public final class NvgShapeRenderer implements NvgScope.State {
         }
 
         return image;
+    }
+
+    /**
+     * Quantizes the RGB channels of an interpolated icon color to a five-bit cache key. Alpha is not
+     * baked into the texture and is applied by the image pattern when the icon is drawn.
+     */
+    private static int quantizeSvgTint(int tint) {
+        int red = quantizeChannel((tint >> 16) & 0xFF);
+        int green = quantizeChannel((tint >> 8) & 0xFF);
+        int blue = quantizeChannel(tint & 0xFF);
+        return 0xFF000000 | (red << 16) | (green << 8) | blue;
+    }
+
+    private static int quantizeChannel(int value) {
+        return Math.min(255, ((value + 4) >>> 3) << 3);
     }
 
     /**
