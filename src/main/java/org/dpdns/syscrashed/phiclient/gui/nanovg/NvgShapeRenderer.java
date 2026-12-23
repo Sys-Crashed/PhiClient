@@ -58,8 +58,23 @@ public final class NvgShapeRenderer implements NvgScope.State {
     /** Reused paint for image patterns (kept alive and never freed, see {@link #drawImageRegion}). */
     private NVGPaint scratchImagePaint;
 
-    /** The NanoVG images that were created from OpenGL textures, keyed by their texture id. */
-    private final java.util.Map<Integer, Integer> imageCache = new java.util.HashMap<Integer, Integer>();
+    /** Bound on wrappers created around live OpenGL textures (for example player skins). */
+    private static final int IMAGE_CACHE_LIMIT = 64;
+
+    /**
+     * Bounded LRU of NanoVG images created from OpenGL textures, keyed by texture id and dimensions.
+     */
+    private final java.util.Map<String, Integer> imageCache =
+            new java.util.LinkedHashMap<String, Integer>(32, 0.75F, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<String, Integer> eldest) {
+                    if (size() > IMAGE_CACHE_LIMIT) {
+                        NvgShapeRenderer.this.deleteImage(eldest.getValue().intValue());
+                        return true;
+                    }
+                    return false;
+                }
+            };
 
     /** Bounded LRU of NanoVG images rasterized from SVG resources. */
     private static final int SVG_CACHE_LIMIT = 512;
@@ -458,8 +473,9 @@ public final class NvgShapeRenderer implements NvgScope.State {
     }
 
     /**
-     * Returns the NanoVG image of an OpenGL texture and creates it on the first request. The images
-     * are cached until the NanoVG context is destroyed.
+     * Returns the NanoVG image of an OpenGL texture and creates it on the first request. The bounded
+     * cache is keyed by texture id and dimensions, so a reused texture id or flipped draw cannot
+     * inherit the wrong wrapper.
      *
      * @param glTexture the OpenGL texture id.
      * @param width     the width of the texture.
@@ -471,14 +487,15 @@ public final class NvgShapeRenderer implements NvgScope.State {
             return 0;
         }
 
-        Integer cached = this.imageCache.get(glTexture);
+        String key = glTexture + "|" + width + "|" + height;
+        Integer cached = this.imageCache.get(key);
         if (cached != null) {
             return cached;
         }
 
         int image = createImageFromHandle(glTexture, width, height);
         if (image != 0) {
-            this.imageCache.put(glTexture, image);
+            this.imageCache.put(key, image);
         }
 
         return image;

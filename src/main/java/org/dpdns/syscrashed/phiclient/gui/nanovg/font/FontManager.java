@@ -26,7 +26,10 @@ public final class FontManager {
      * Keeps the raw font data of the CJK fallback alive: NanoVG borrows the memory
      * ({@code freeData = false}) and never copies it.
      */
-    private static ByteBuffer cjkFallbackBuffer;
+    private ByteBuffer cjkFallbackBuffer;
+
+    /** The NanoVG context the current font flags and buffers belong to. */
+    private long registeredContext;
 
     /**
      * Registers all known fonts into the given NanoVG context.
@@ -38,11 +41,29 @@ public final class FontManager {
      * @param context the NanoVG context handle (as returned by {@code nvgCreate}).
      */
     public void init(long context) {
+        prepareContext(context);
         for (Font font : Fonts.getFonts()) {
             load(context, font);
         }
 
         registerCjkFallback(context);
+    }
+
+    /**
+     * Resets per-context registration flags when NanoVG destroys and recreates its context.
+     *
+     * @param context the new context handle.
+     */
+    void prepareContext(long context) {
+        if (this.registeredContext == context) {
+            return;
+        }
+        for (Font font : Fonts.getFonts()) {
+            font.setLoaded(false);
+            font.setBuffer(null);
+        }
+        this.cjkFallbackBuffer = null;
+        this.registeredContext = context;
     }
 
     /**
@@ -86,7 +107,7 @@ public final class FontManager {
      * @param context the NanoVG context handle.
      */
     private void registerCjkFallback(long context) {
-        if (cjkFallbackBuffer != null) {
+        if (this.cjkFallbackBuffer != null) {
             return;
         }
 
@@ -115,7 +136,7 @@ public final class FontManager {
         }
 
         // Keep the buffer alive: NanoVG only borrows the memory.
-        cjkFallbackBuffer = buffer;
+        this.cjkFallbackBuffer = buffer;
 
         NanoVG.nvgAddFallbackFontId(context, baseId, fallbackId);
         PhiLogger.info("PhiI18n - CJK fallback font registered: " + fontFile.getName() + " (id=" + fallbackId + ")");

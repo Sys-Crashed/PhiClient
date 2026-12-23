@@ -279,23 +279,19 @@ public final class NvgTextRenderer {
     }
 
     /**
-     * Moves the cut index down to the closest safe boundary: the substring must not end inside a
-     * surrogate pair and must not start with a combining mark (which would lose its base character).
+     * Moves the cut index down to the closest safe boundary: the retained substring must not end
+     * with the high half of a surrogate pair.
      *
      * @param text the full text.
      * @param cut  the candidate cut index.
      * @return a safe cut index ({@code 0} when nothing qualifies).
      */
-    private static int codepointBoundary(String text, int cut) {
-        int index = cut;
-        while (index > 0) {
-            char current = text.charAt(index);
-            boolean lowSurrogate = Character.isLowSurrogate(current);
-            boolean combining = Character.getType(current) == Character.NON_SPACING_MARK
-                    || Character.getType(current) == Character.COMBINING_SPACING_MARK;
-            if (!lowSurrogate && !combining) {
-                break;
-            }
+    static int codepointBoundary(String text, int cut) {
+        if (text == null || cut <= 0) {
+            return 0;
+        }
+        int index = Math.min(cut, text.length());
+        while (index > 0 && Character.isHighSurrogate(text.charAt(index - 1))) {
             index--;
         }
         return index;

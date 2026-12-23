@@ -24,6 +24,8 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.component.PressScaleCheck;
+import org.dpdns.syscrashed.phiclient.gui.nanovg.TextBoundaryCheck;
+import org.dpdns.syscrashed.phiclient.gui.nanovg.font.FontContextCheck;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiPageTransition;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccount;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
@@ -120,6 +122,9 @@ public final class PhiClientChecks {
 
         section("Page transitions");
         checkSharedPageTransition();
+
+        section("Fonts, text and textures");
+        checkFontsAndText();
 
         section("NanoVG frame safety");
         checkNanoVgClipping();
@@ -551,6 +556,17 @@ public final class PhiClientChecks {
                 shared.contains("NvgScope.skewTo")
                         && shared.contains("nvg.intersectScissor")
                         && shared.contains("setGlobalAlpha"));
+    }
+
+    private static void checkFontsAndText() throws Exception {
+        check("font registration follows the active NanoVG context", FontContextCheck.run());
+        check("text truncation keeps UTF-16 boundaries safe", TextBoundaryCheck.run());
+
+        String shapes = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/nanovg/"
+                + "NvgShapeRenderer.java");
+        check("external texture wrappers use a bounded typed cache",
+                shapes.contains("IMAGE_CACHE_LIMIT")
+                        && shapes.contains("glTexture + \"|\" + width + \"|\" + height"));
     }
 
     private static boolean close(float left, float right) {
