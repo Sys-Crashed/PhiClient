@@ -387,6 +387,27 @@ public final class PhiClientChecks {
         check("credential delete failure restores refresh token",
                 refusingStore.load(ids.microsoft.accountId()).getStatus()
                         == PhiCredentialStore.LoadStatus.FOUND);
+
+        File readyFile = new File(root, "microsoft-ready.properties");
+        PhiCredentialStore readyCredentials = new PhiMemoryCredentialStore();
+        readyCredentials.store(ids.microsoft.accountId(), "refresh-token");
+        writeAccountConfig(readyFile, ids.microsoft, Arrays.asList(ids.microsoft));
+        PhiAccountManager ready = new PhiAccountManager(readyFile, readyCredentials, null,
+                new FixedSessionApplier(true));
+        ready.init();
+        check("verified Microsoft account is immediately enterable",
+                ready.sessionState() == PhiAccountManager.SessionState.MICROSOFT_READY
+                        && ready.canEnterGame());
+
+        File missingFile = new File(root, "microsoft-missing-credential.properties");
+        writeAccountConfig(missingFile, ids.microsoft, Arrays.asList(ids.microsoft));
+        PhiAccountManager missing = new PhiAccountManager(missingFile,
+                new PhiMemoryCredentialStore(), null, new FixedSessionApplier(true));
+        missing.init();
+        check("missing Microsoft credential requires sign-in",
+                missing.sessionState()
+                        == PhiAccountManager.SessionState.MICROSOFT_RELOGIN_REQUIRED
+                        && !missing.canEnterGame());
     }
 
     private static void checkMusicLibrarySafety() throws Exception {

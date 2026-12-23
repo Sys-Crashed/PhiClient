@@ -508,7 +508,7 @@ public final class PhiAccountManager implements PhiLifecycle {
         }
         if (this.sessionState == SessionState.MICROSOFT_TEMPORARY_FAILURE) {
             restoreMicrosoft(this.current);
-            return this.sessionState == SessionState.MICROSOFT_RESTORING;
+            return this.isMicrosoftAuthBusy();
         }
         return false;
     }
@@ -522,8 +522,7 @@ public final class PhiAccountManager implements PhiLifecycle {
 
     private void restoreMicrosoft(PhiAccount account) {
         this.lastMicrosoftError = null;
-        this.sessionState = SessionState.MICROSOFT_RESTORING;
-        if (this.authService == null || account == null) {
+        if (account == null) {
             this.sessionState = SessionState.MICROSOFT_RELOGIN_REQUIRED;
             return;
         }
@@ -534,8 +533,15 @@ public final class PhiAccountManager implements PhiLifecycle {
             this.sessionState = SessionState.MICROSOFT_RELOGIN_REQUIRED;
             return;
         }
-        // The persisted Microsoft account record is created only after a complete verification;
-        // later switches refresh the online session without repeating entitlement/profile checks.
+
+        // A persisted Microsoft record has already passed verification, so the title screen must
+        // not wait on the network before allowing play. Apply a local identity immediately and let
+        // the online token arrive in the background.
+        this.sessionState = this.applyLocalMicrosoftSession(account)
+                ? SessionState.MICROSOFT_READY : SessionState.MICROSOFT_TEMPORARY_FAILURE;
+        if (this.authService == null) {
+            return;
+        }
         this.authService.beginRestore(account.accountId(), account.name(), account.uuid(),
                 loaded.getRefreshToken());
     }
@@ -638,7 +644,6 @@ public final class PhiAccountManager implements PhiLifecycle {
         PhiMicrosoftIdentity identity = result.getIdentity();
         if (identity == null) {
             this.lastMicrosoftError = PhiMicrosoftAuthError.INVALID_RESPONSE;
-            this.sessionState = SessionState.MICROSOFT_TEMPORARY_FAILURE;
             return;
         }
 
@@ -654,7 +659,6 @@ public final class PhiAccountManager implements PhiLifecycle {
             replaceIn(candidateAccounts, account);
             if (!writeCandidate(candidateAccounts, account, true)) {
                 this.lastMicrosoftError = PhiMicrosoftAuthError.ACCOUNT_WRITE_FAILED;
-                this.sessionState = SessionState.MICROSOFT_TEMPORARY_FAILURE;
                 return;
             }
             this.accounts.clear();
@@ -664,7 +668,6 @@ public final class PhiAccountManager implements PhiLifecycle {
 
         if (!applyMicrosoftSession(identity)) {
             this.lastMicrosoftError = PhiMicrosoftAuthError.INVALID_RESPONSE;
-            this.sessionState = SessionState.MICROSOFT_TEMPORARY_FAILURE;
             return;
         }
         this.sessionState = SessionState.MICROSOFT_READY;
@@ -682,8 +685,18 @@ public final class PhiAccountManager implements PhiLifecycle {
         if (error != null && error.shouldRevokeCredential()) {
             this.credentialStore.delete(this.current.accountId());
             this.sessionState = SessionState.MICROSOFT_RELOGIN_REQUIRED;
-        } else {
+        } else if (this.sessionState != SessionState.MICROSOFT_READY) {
             this.sessionState = SessionState.MICROSOFT_TEMPORARY_FAILURE;
+        }
+    }
+
+    private boolean applyLocalMicrosoftSession(PhiAccount account) {
+        try {
+            Session session = new Session(account.name(), account.uuid(), "0", "msa");
+            return this.sessionApplier.apply(session);
+        } catch (Throwable throwable) {
+            PhiLogger.error("PhiAccountManager - cannot install local Microsoft session");
+            return false;
         }
     }
 
