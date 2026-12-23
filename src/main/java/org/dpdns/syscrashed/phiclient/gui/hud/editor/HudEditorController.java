@@ -554,8 +554,10 @@ public final class HudEditorController {
         if (hudId == null || desired == null) {
             return false;
         }
-        this.modules.updateHudPlacement(hudId, desired.getCenterX(), desired.getCenterY(),
-                desired.getScale());
+        if (this.modules.updateHudPlacement(hudId, desired.getCenterX(), desired.getCenterY(),
+                desired.getScale())) {
+            return true;
+        }
         PhiHudPlacement authoritative = this.modules.getHudPlacement(hudId);
         return authoritative != null
                 && Math.abs(authoritative.getCenterX() - desired.getCenterX()) < 0.0001F

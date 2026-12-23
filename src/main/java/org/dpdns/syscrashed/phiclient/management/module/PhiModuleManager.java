@@ -481,6 +481,7 @@ public final class PhiModuleManager implements PhiLifecycle {
             return true;
         }
 
+        boolean previous = module.isEnabled();
         if (enabled) {
             if (!activate(module)) {
                 return false;
@@ -490,7 +491,18 @@ public final class PhiModuleManager implements PhiLifecycle {
         }
 
         refreshSnapshot();
-        this.config.save(this.snapshot);
+        if (!this.config.save(this.snapshot)) {
+            if (previous) {
+                if (!activate(module)) {
+                    PhiLogger.error(LOG_PREFIX + "failed to restore enabled state of '"
+                            + module.getId() + "' after a save failure");
+                }
+            } else {
+                deactivate(module);
+            }
+            refreshSnapshot();
+            return false;
+        }
         return true;
     }
 
@@ -501,7 +513,7 @@ public final class PhiModuleManager implements PhiLifecycle {
      * @param moduleId     the module identifier.
      * @param settingKey   the setting key.
      * @param encodedValue the new encoded value.
-     * @return true when the value changed.
+     * @return true when the value changed and was persisted.
      */
     public boolean setSettingValue(String moduleId, String settingKey, String encodedValue) {
         if (!this.acceptingChanges) {
@@ -513,6 +525,7 @@ public final class PhiModuleManager implements PhiLifecycle {
             return false;
         }
 
+        String previous = setting.encode();
         PhiSetting.UpdateResult result;
         try {
             result = setting.applyEncoded(encodedValue);
@@ -533,7 +546,11 @@ public final class PhiModuleManager implements PhiLifecycle {
 
         notifySettingChanged(module, setting);
         refreshSnapshot();
-        this.config.save(this.snapshot);
+        if (!this.config.save(this.snapshot)) {
+            restoreSetting(module, setting, previous);
+            refreshSnapshot();
+            return false;
+        }
         return true;
     }
 
@@ -551,6 +568,11 @@ public final class PhiModuleManager implements PhiLifecycle {
         PhiModule module = getModule(moduleId);
         if (module == null) {
             return false;
+        }
+
+        Map<String, String> previous = new LinkedHashMap<String, String>();
+        for (PhiSetting<?> setting : module.getSettings()) {
+            previous.put(setting.getKey(), setting.encode());
         }
 
         boolean changed = false;
@@ -571,7 +593,13 @@ public final class PhiModuleManager implements PhiLifecycle {
 
         if (changed) {
             refreshSnapshot();
-            this.config.save(this.snapshot);
+            if (!this.config.save(this.snapshot)) {
+                for (PhiSetting<?> setting : module.getSettings()) {
+                    restoreSetting(module, setting, previous.get(setting.getKey()));
+                }
+                refreshSnapshot();
+                return false;
+            }
         }
         return changed;
     }
@@ -605,7 +633,11 @@ public final class PhiModuleManager implements PhiLifecycle {
 
         this.hudPlacements.put(hudId, updated);
         refreshSnapshot();
-        this.config.save(this.snapshot);
+        if (!this.config.save(this.snapshot)) {
+            this.hudPlacements.put(hudId, current);
+            refreshSnapshot();
+            return false;
+        }
         return true;
     }
 
@@ -631,7 +663,11 @@ public final class PhiModuleManager implements PhiLifecycle {
 
         this.hudPlacements.put(hudId, updated);
         refreshSnapshot();
-        this.config.save(this.snapshot);
+        if (!this.config.save(this.snapshot)) {
+            this.hudPlacements.put(hudId, current);
+            refreshSnapshot();
+            return false;
+        }
         return true;
     }
 
@@ -672,6 +708,19 @@ public final class PhiModuleManager implements PhiLifecycle {
         register(new CpsModule());
         register(new FullbrightModule());
         register(new KeyStrokeModule());
+    }
+
+    private void restoreSetting(PhiModule module, PhiSetting<?> setting, String previous) {
+        if (previous == null) {
+            return;
+        }
+        try {
+            setting.applyEncoded(previous);
+            notifySettingChanged(module, setting);
+        } catch (Throwable failure) {
+            PhiLogger.error(LOG_PREFIX + "failed to restore setting '" + module.getId() + "."
+                    + setting.getKey() + "' after a save failure", failure);
+        }
     }
 
     /**

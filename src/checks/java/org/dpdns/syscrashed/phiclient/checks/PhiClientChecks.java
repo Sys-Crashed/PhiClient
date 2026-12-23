@@ -87,6 +87,9 @@ public final class PhiClientChecks {
         section("Configuration I/O");
         checkConfigIO();
 
+        section("Persistence rollback");
+        checkModulePersistenceRollback();
+
         section("Interaction motion");
         checkPressFeedback();
 
@@ -226,6 +229,46 @@ public final class PhiClientChecks {
                 + "PhiTitleBackgroundLibrary.java");
         check("runtime config readers use shared guarded I/O",
                 !configSource.contains("properties.load"));
+    }
+
+    private static void checkModulePersistenceRollback() throws Exception {
+        File root = Files.createTempDirectory("phiclient-check-modules").toFile();
+        File blocked = new File(root, "blocked-modules");
+        check("blocked module path is created", blocked.mkdir());
+
+        PhiModuleManager manager = new PhiModuleManager(new EventManager(),
+                new PhiModuleConfig(blocked));
+        manager.init();
+        org.dpdns.syscrashed.phiclient.management.module.PhiModule fps =
+                manager.getModule("fps");
+        check("failed enable is rolled back",
+                !manager.setEnabled(fps, true) && !fps.isEnabled());
+        check("failed setting write is rolled back",
+                !manager.setSettingValue("fps", "showLabel", "false")
+                        && "true".equals(manager.getSetting("fps", "showLabel").encode()));
+        PhiHudPlacement before = manager.getHudPlacement("fps");
+        check("failed HUD placement write is rolled back",
+                !manager.updateHudPlacement("fps", 0.25F, 0.25F, 1.2F)
+                        && before.equals(manager.getHudPlacement("fps")));
+        manager.shutdown();
+
+        File configFile = new File(root, "modules.properties");
+        PhiModuleManager resetManager = new PhiModuleManager(new EventManager(),
+                new PhiModuleConfig(configFile));
+        resetManager.init();
+        check("module setting initially persists",
+                resetManager.setSettingValue("fps", "showLabel", "false"));
+        Files.deleteIfExists(configFile.toPath());
+        check("blocked reset path is created", configFile.mkdir());
+        check("failed reset is rolled back",
+                !resetManager.resetSettings("fps")
+                        && "false".equals(resetManager.getSetting("fps", "showLabel").encode()));
+        resetManager.shutdown();
+
+        String editor = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/"
+                + "editor/HudEditorController.java");
+        check("HUD editor propagates the persistence result",
+                editor.contains("if (this.modules.updateHudPlacement("));
     }
 
     private static void checkPressFeedback() {
