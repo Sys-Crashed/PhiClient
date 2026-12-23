@@ -691,15 +691,10 @@ public final class AccountScene extends PhiTitleScene {
             }
         }
 
-        // A neutral head silhouette is the offline/loading fallback; Microsoft rows never show "M".
+        // Keep the icon slot quiet until the real head is cached; Microsoft rows never show "M" or
+        // a synthetic person glyph.
         nvg.drawRoundedRect(left, top, ICON_SIZE, ICON_SIZE, 3.0F,
                 PhiTheme.withAlpha(PhiTheme.level4(), fade));
-        int silhouette = PhiTheme.withAlpha(PhiTheme.textSecondary(), fade);
-        float headSize = ICON_SIZE * 0.42F;
-        nvg.drawRoundedRect(left + (ICON_SIZE - headSize) * 0.5F,
-                top + ICON_SIZE * 0.14F, headSize, headSize, headSize * 0.25F, silhouette);
-        nvg.drawRoundedRect(left + ICON_SIZE * 0.18F, top + ICON_SIZE * 0.66F,
-                ICON_SIZE * 0.64F, ICON_SIZE * 0.20F, ICON_SIZE * 0.10F, silhouette);
     }
 
     /**
