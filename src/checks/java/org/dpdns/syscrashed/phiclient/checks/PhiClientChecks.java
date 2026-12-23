@@ -44,11 +44,14 @@ import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileSchema;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileSnapshot;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
 import org.dpdns.syscrashed.phiclient.platform.credentials.PhiMemoryCredentialStore;
+import org.dpdns.syscrashed.phiclient.platform.credentials.PhiCredentialStore;
 import org.dpdns.syscrashed.phiclient.utils.PhiConfigIO;
 import org.dpdns.syscrashed.phiclient.utils.PhiFileIntegrity;
 import org.dpdns.syscrashed.phiclient.utils.PhiProcessRunner;
 import org.dpdns.syscrashed.phiclient.utils.RasterImages;
 import org.dpdns.syscrashed.phiclient.utils.IoUtils;
+
+import net.minecraft.util.Session;
 
 /**
  * Dependency-free regression checks for the PhiClient v0.4.0 code-quality work
@@ -89,6 +92,9 @@ public final class PhiClientChecks {
 
         section("Persistence rollback");
         checkModulePersistenceRollback();
+
+        section("Account consistency");
+        checkAccountConsistency();
 
         section("Interaction motion");
         checkPressFeedback();
@@ -269,6 +275,79 @@ public final class PhiClientChecks {
                 + "editor/HudEditorController.java");
         check("HUD editor propagates the persistence result",
                 editor.contains("if (this.modules.updateHudPlacement("));
+    }
+
+    private static void checkAccountConsistency() throws Exception {
+        File root = Files.createTempDirectory("phiclient-check-accounts").toFile();
+        PhiAccount offline = PhiAccount.offline("NoSession");
+        File failedSessionFile = new File(root, "offline-failed.properties");
+        writeAccountConfig(failedSessionFile, offline, Arrays.asList(offline));
+        PhiAccountManager failedSession = new PhiAccountManager(failedSessionFile,
+                new PhiMemoryCredentialStore(), null, new FixedSessionApplier(false));
+        failedSession.init();
+        check("offline session failure has explicit state",
+                failedSession.sessionState()
+                        == PhiAccountManager.SessionState.OFFLINE_SESSION_FAILED);
+        check("offline session failure blocks game entry", !failedSession.canEnterGame());
+
+        File createFailedFile = new File(root, "create-failed.properties");
+        PhiAccountManager createFailed = new PhiAccountManager(createFailedFile,
+                new PhiMemoryCredentialStore(), null, new FixedSessionApplier(false));
+        createFailed.init();
+        check("offline creation with failed session is not enterable",
+                createFailed.create("Created") == null
+                        && createFailed.sessionState()
+                        == PhiAccountManager.SessionState.OFFLINE_SESSION_FAILED
+                        && !createFailed.canEnterGame());
+
+        UUIDHolder ids = new UUIDHolder();
+        File blockedFile = new File(root, "blocked-delete.properties");
+        PhiCredentialStore blockedCredentials = new PhiMemoryCredentialStore();
+        blockedCredentials.store(ids.microsoft.accountId(), "refresh-token");
+        writeAccountConfig(blockedFile, offline, Arrays.asList(offline, ids.microsoft));
+        PhiAccountManager blocked = new PhiAccountManager(blockedFile, blockedCredentials, null,
+                new FixedSessionApplier(true));
+        blocked.init();
+        Files.deleteIfExists(blockedFile.toPath());
+        check("blocked account path is created", blockedFile.mkdir());
+        check("config write failure leaves account and credential",
+                !blocked.delete(ids.microsoft)
+                        && blocked.accounts().contains(ids.microsoft)
+                        && blockedCredentials.load(ids.microsoft.accountId()).getStatus()
+                        == PhiCredentialStore.LoadStatus.FOUND);
+
+        File rollbackFile = new File(root, "credential-delete-failed.properties");
+        RefusingDeleteCredentialStore refusingStore = new RefusingDeleteCredentialStore();
+        refusingStore.store(ids.microsoft.accountId(), "refresh-token");
+        writeAccountConfig(rollbackFile, offline, Arrays.asList(offline, ids.microsoft));
+        PhiAccountManager rollback = new PhiAccountManager(rollbackFile, refusingStore, null,
+                new FixedSessionApplier(true));
+        rollback.init();
+        check("credential delete failure rolls back public record",
+                !rollback.delete(ids.microsoft)
+                        && rollback.accounts().contains(ids.microsoft)
+                        && readProperties(rollbackFile).getProperty("id.1", "")
+                        .equals(ids.microsoft.accountId()));
+        check("credential delete failure restores refresh token",
+                refusingStore.load(ids.microsoft.accountId()).getStatus()
+                        == PhiCredentialStore.LoadStatus.FOUND);
+    }
+
+    private static void writeAccountConfig(File file, PhiAccount current,
+                                           List<PhiAccount> accounts) {
+        Properties properties = new Properties();
+        properties.setProperty("version", "2");
+        properties.setProperty("count", String.valueOf(accounts.size()));
+        properties.setProperty("applied", "true");
+        properties.setProperty("current", current.accountId());
+        for (int index = 0; index < accounts.size(); index++) {
+            PhiAccount account = accounts.get(index);
+            properties.setProperty("id." + index, account.accountId());
+            properties.setProperty("name." + index, account.name());
+            properties.setProperty("uuid." + index, account.uuid());
+            properties.setProperty("type." + index, account.type().key());
+        }
+        PhiConfigIO.saveProperties(file, properties, "check accounts", "[Checks] ");
     }
 
     private static void checkPressFeedback() {
@@ -642,5 +721,48 @@ public final class PhiClientChecks {
     private static void fail(String name) {
         FAILURES.add(name);
         System.out.println("FAIL  " + name);
+    }
+
+    private static final class UUIDHolder {
+        private final PhiAccount microsoft = PhiAccount.microsoft("Microsoft",
+                "01234567-89ab-cdef-0123-456789abcdef");
+    }
+
+    private static final class FixedSessionApplier
+            implements PhiAccountManager.SessionApplier {
+        private final boolean accepted;
+
+        private FixedSessionApplier(boolean accepted) {
+            this.accepted = accepted;
+        }
+
+        @Override
+        public boolean apply(Session session) {
+            return this.accepted;
+        }
+    }
+
+    private static final class RefusingDeleteCredentialStore implements PhiCredentialStore {
+        private final PhiMemoryCredentialStore delegate = new PhiMemoryCredentialStore();
+
+        @Override
+        public LoadResult load(String accountId) {
+            return this.delegate.load(accountId);
+        }
+
+        @Override
+        public StoreStatus store(String accountId, String refreshToken) {
+            return this.delegate.store(accountId, refreshToken);
+        }
+
+        @Override
+        public boolean delete(String accountId) {
+            return false;
+        }
+
+        @Override
+        public boolean isPersistent() {
+            return this.delegate.isPersistent();
+        }
     }
 }

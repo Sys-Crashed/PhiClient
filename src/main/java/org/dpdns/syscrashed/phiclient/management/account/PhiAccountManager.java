@@ -58,6 +58,7 @@ public final class PhiAccountManager implements PhiLifecycle {
     /** Runtime session state of the selected account. */
     public enum SessionState {
         OFFLINE_READY,
+        OFFLINE_SESSION_FAILED,
         MICROSOFT_RESTORING,
         MICROSOFT_READY,
         MICROSOFT_TEMPORARY_FAILURE,
@@ -203,8 +204,8 @@ public final class PhiAccountManager implements PhiLifecycle {
 
         if (this.applied && this.current != null) {
             if (this.current.type() == PhiAccountType.OFFLINE) {
-                applyOfflineSession(this.current);
-                this.sessionState = SessionState.OFFLINE_READY;
+                this.sessionState = applyOfflineSession(this.current)
+                        ? SessionState.OFFLINE_READY : SessionState.OFFLINE_SESSION_FAILED;
             } else {
                 restoreMicrosoft(this.current);
             }
@@ -247,7 +248,8 @@ public final class PhiAccountManager implements PhiLifecycle {
             return false;
         }
         return this.current.type() == PhiAccountType.OFFLINE
-                || this.sessionState == SessionState.MICROSOFT_READY;
+                ? this.sessionState == SessionState.OFFLINE_READY
+                : this.sessionState == SessionState.MICROSOFT_READY;
     }
 
     /** @return stable config error translation key, or {@code null}. */
@@ -317,8 +319,8 @@ public final class PhiAccountManager implements PhiLifecycle {
         this.current = candidate;
         this.applied = true;
         if (candidate.type() == PhiAccountType.OFFLINE) {
-            applyOfflineSession(candidate);
-            this.sessionState = SessionState.OFFLINE_READY;
+            this.sessionState = applyOfflineSession(candidate)
+                    ? SessionState.OFFLINE_READY : SessionState.OFFLINE_SESSION_FAILED;
         } else {
             restoreMicrosoft(candidate);
         }
@@ -352,13 +354,15 @@ public final class PhiAccountManager implements PhiLifecycle {
         this.accounts.addAll(candidateAccounts);
         this.current = account;
         this.applied = true;
-        applyOfflineSession(account);
-        this.sessionState = SessionState.OFFLINE_READY;
+        this.sessionState = applyOfflineSession(account)
+                ? SessionState.OFFLINE_READY : SessionState.OFFLINE_SESSION_FAILED;
         return null;
     }
 
     /**
-     * Deletes a non-current account. Microsoft credentials are removed before the public record.
+     * Deletes a non-current account. The public record is committed before its optional Microsoft
+     * credential is removed, so a configuration write failure cannot strand the account without its
+     * secret. A credential deletion failure restores both the secret and the public record.
      *
      * @param account account in this manager's list.
      * @return true when deleted.
@@ -369,15 +373,33 @@ public final class PhiAccountManager implements PhiLifecycle {
             return false;
         }
 
-        if (account.type() == PhiAccountType.MICROSOFT
-                && !this.credentialStore.delete(account.accountId())) {
-            return false;
+        PhiCredentialStore.LoadResult credential = null;
+        if (account.type() == PhiAccountType.MICROSOFT) {
+            credential = this.credentialStore.load(account.accountId());
         }
 
         List<PhiAccount> candidateAccounts = new ArrayList<PhiAccount>(this.accounts);
         candidateAccounts.remove(account);
         if (!writeCandidate(candidateAccounts, this.current, this.applied)) {
             this.configErrorKey = ERROR_CONFIG_WRITE;
+            return false;
+        }
+
+        if (account.type() == PhiAccountType.MICROSOFT
+                && !this.credentialStore.delete(account.accountId())) {
+            if (credential != null
+                    && credential.getStatus() == PhiCredentialStore.LoadStatus.FOUND
+                    && credential.getRefreshToken() != null) {
+                PhiCredentialStore.StoreStatus restored = this.credentialStore.store(
+                        account.accountId(), credential.getRefreshToken());
+                this.credentialPersistenceDegraded =
+                        restored != PhiCredentialStore.StoreStatus.PERSISTED;
+            }
+            if (!writeCandidate(this.accounts, this.current, this.applied)) {
+                this.configErrorKey = ERROR_CONFIG_WRITE;
+                PhiLogger.error("PhiAccountManager - could not roll back the public account record "
+                        + "after credential deletion failed");
+            }
             return false;
         }
 
@@ -655,14 +677,14 @@ public final class PhiAccountManager implements PhiLifecycle {
         }
     }
 
-    private Session applyOfflineSession(PhiAccount account) {
+    private boolean applyOfflineSession(PhiAccount account) {
         try {
             Session session = new Session(account.name(), account.uuid(), "0", "mojang");
-            return this.sessionApplier.apply(session) ? session : null;
+            return this.sessionApplier.apply(session);
         } catch (Throwable throwable) {
             PhiLogger.error("PhiAccountManager - cannot apply offline session for "
                     + account.name());
-            return null;
+            return false;
         }
     }
 
