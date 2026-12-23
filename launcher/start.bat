@@ -44,29 +44,12 @@ if not defined JAVA_PATH (
 :: made when the process creates its OpenGL context, so this must happen before the launch below.
 call :configureGpuPreference
 
-:: Java launch parameters. Keep experimental JIT/accessor flags disabled: the legacy
-:: LWJGL/OpenGL stack runs inside the same JVM and those flags are not validated with it.
+:: Keep the launcher aligned with the Gradle runRelease JVM. Unbenchmarked GC/CodeCache
+:: tuning and certificate-validation bypasses are intentionally omitted here.
 set LAUNCH_ARGS=
 set LAUNCH_ARGS=%LAUNCH_ARGS% -Xmx%MEMORY%G
 set LAUNCH_ARGS=%LAUNCH_ARGS% -Xms%MEMORY%G
 set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:+DisableExplicitGC
-set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:+UseConcMarkSweepGC
-set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:+UseParNewGC
-set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:+UseNUMA
-set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:+CMSParallelRemarkEnabled
-set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:MaxTenuringThreshold=15
-set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:MaxGCPauseMillis=30
-set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:GCPauseIntervalMillis=150
-set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:-UseGCOverheadLimit
-set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:+UseBiasedLocking
-set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:SurvivorRatio=8
-set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:TargetSurvivorRatio=90
-set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:+UseCompressedOops
-set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:ReservedCodeCacheSize=2048m
-set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:+UseCodeCacheFlushing
-set LAUNCH_ARGS=%LAUNCH_ARGS% -XX:SoftRefLRUPolicyMSPerMB=10000
-set LAUNCH_ARGS=%LAUNCH_ARGS% -Dfml.ignorePatchDiscrepancies=true
-set LAUNCH_ARGS=%LAUNCH_ARGS% -Dfml.ignoreInvalidMinecraftCertificates=true
 set LAUNCH_ARGS=%LAUNCH_ARGS% -Djava.library.path="%CD%\natives"
 
 :: Build classpath

@@ -656,6 +656,18 @@ public final class PhiClientChecks {
         check("client startup has no stale TODO", !client.contains("TODO"));
         check("unused offline alias is removed",
                 !accounts.contains("isOfflineApplied"));
+
+        String launcher = readSource("launcher/start.bat");
+        check("launcher keeps only the validated JVM baseline",
+                launcher.contains("-Xmx%MEMORY%G")
+                        && launcher.contains("-Djava.library.path=")
+                        && !launcher.contains("UseConcMarkSweepGC")
+                        && !launcher.contains("UseGCOverheadLimit")
+                        && !launcher.contains("ReservedCodeCacheSize")
+                        && !launcher.contains("ignoreInvalidMinecraftCertificates"));
+        check("launcher bootstrap session remains an explicit placeholder",
+                launcher.contains("set ACCESS_TOKEN=0")
+                        && launcher.contains("--accessToken %ACCESS_TOKEN%"));
     }
 
     private static boolean close(float left, float right) {
