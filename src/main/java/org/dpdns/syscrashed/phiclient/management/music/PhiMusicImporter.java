@@ -14,6 +14,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 import org.dpdns.syscrashed.phiclient.management.music.codec.PhiAudioDecoder;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+import org.dpdns.syscrashed.phiclient.platform.PhiFileDialogResult;
 import org.dpdns.syscrashed.phiclient.platform.UrlOpener;
 
 /**
@@ -155,9 +156,9 @@ public final class PhiMusicImporter {
             }
             if (picked.isEmpty()) {
                 // Older JDKs only expose the single file.
-                Object single = dialogClass.getMethod("getFile").invoke(dialog);
-                if (single instanceof File) {
-                    picked.add((File) single);
+                File single = PhiFileDialogResult.singleFile(dialog);
+                if (single != null) {
+                    picked.add(single);
                 }
             }
             if (picked.isEmpty()) {

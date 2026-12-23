@@ -21,6 +21,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadFactory;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+import org.dpdns.syscrashed.phiclient.platform.PhiFileDialogResult;
 import org.dpdns.syscrashed.phiclient.platform.UrlOpener;
 import org.dpdns.syscrashed.phiclient.utils.PhiConfigIO;
 import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
@@ -457,10 +458,9 @@ public final class PhiTitleBackgroundLibrary {
 
             if (picked.isEmpty()) {
                 // Older JDKs only expose the single file.
-                Object single = dialogClass.getMethod("getFile").invoke(dialog);
-
-                if (single instanceof File) {
-                    picked.add((File) single);
+                File single = PhiFileDialogResult.singleFile(dialog);
+                if (single != null) {
+                    picked.add(single);
                 }
             }
 

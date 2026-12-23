@@ -57,6 +57,7 @@ import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
 import org.dpdns.syscrashed.phiclient.management.title.PhiTitleBackgroundLibrary;
 import org.dpdns.syscrashed.phiclient.platform.credentials.PhiMemoryCredentialStore;
 import org.dpdns.syscrashed.phiclient.platform.credentials.PhiCredentialStore;
+import org.dpdns.syscrashed.phiclient.platform.PhiFileDialogResult;
 import org.dpdns.syscrashed.phiclient.utils.PhiConfigIO;
 import org.dpdns.syscrashed.phiclient.utils.PhiFileIntegrity;
 import org.dpdns.syscrashed.phiclient.utils.PhiProcessRunner;
@@ -132,6 +133,9 @@ public final class PhiClientChecks {
 
         section("IME safety");
         checkImeSafety();
+
+        section("Native file dialog fallback");
+        checkFileDialogFallback();
 
         section("NanoVG frame safety");
         checkNanoVgClipping();
@@ -595,6 +599,32 @@ public final class PhiClientChecks {
                         && !bridge.contains("new Memory(Math.max"));
     }
 
+    private static void checkFileDialogFallback() throws Exception {
+        File root = Files.createTempDirectory("phiclient-check-dialog").toFile();
+        File relative = PhiFileDialogResult.singleFile(
+                new FakeFileDialog(root.getAbsolutePath(), "song.ogg"));
+        File absolute = PhiFileDialogResult.singleFile(
+                new FakeFileDialog(root.getAbsolutePath(), new File(root, "absolute.ogg")
+                        .getAbsolutePath()));
+        check("single file dialog joins its directory",
+                new File(root, "song.ogg").equals(relative));
+        check("single file dialog preserves absolute names",
+                new File(root, "absolute.ogg").equals(absolute));
+        check("single file dialog treats empty selection as cancel",
+                PhiFileDialogResult.singleFile(new FakeFileDialog(root.getAbsolutePath(), ""))
+                        == null);
+
+        String importer = readSource("src/main/java/org/dpdns/syscrashed/phiclient/management/"
+                + "music/PhiMusicImporter.java");
+        String library = readSource("src/main/java/org/dpdns/syscrashed/phiclient/management/"
+                + "title/PhiTitleBackgroundLibrary.java");
+        check("music and background import use the String fallback",
+                importer.contains("PhiFileDialogResult.singleFile")
+                        && library.contains("PhiFileDialogResult.singleFile")
+                        && !importer.contains("single instanceof File")
+                        && !library.contains("single instanceof File"));
+    }
+
     private static boolean close(float left, float right) {
         return Math.abs(left - right) < 0.0001F;
     }
@@ -1043,6 +1073,24 @@ public final class PhiClientChecks {
         @Override
         public boolean isPersistent() {
             return this.delegate.isPersistent();
+        }
+    }
+
+    public static final class FakeFileDialog {
+        private final String directory;
+        private final String file;
+
+        private FakeFileDialog(String directory, String file) {
+            this.directory = directory;
+            this.file = file;
+        }
+
+        public String getDirectory() {
+            return this.directory;
+        }
+
+        public String getFile() {
+            return this.file;
         }
     }
 }
