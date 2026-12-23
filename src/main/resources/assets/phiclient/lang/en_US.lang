@@ -169,12 +169,12 @@ changelog.type.fixed=Fixed
 changelog.type.improved=Improved
 changelog.type.changed=Changed
 changelog.type.removed=Removed
-changelog.entry.1=Added Microsoft device-code sign-in with Credential Manager restore and title-screen verification gating
-changelog.entry.2=Added named Profiles that capture appearance, language, module settings and HUD placement
-changelog.entry.3=Added validated .phiprofile export and import with semantic diff previews
-changelog.entry.4=Added transactional Profile apply with rollback and modal create, rename and apply dialogs
-changelog.entry.5=Redesigned Settings with grouped Appearance and Language pages and persistent Dark/Light theme previews
-changelog.entry.6=Unified category headers and modal transitions, improved input placeholders and polished the HUD Editor empty state
+changelog.entry.1=Freed SVG rasterizers and bounded render caches to prevent native memory growth
+changelog.entry.2=Added timeouts and background scanning for media probes and title backgrounds
+changelog.entry.3=Centralized atomic config writes with corruption fallback and bounded list counts
+changelog.entry.4=Hardened account, Profile and bundled-resource transactions with rollback
+changelog.entry.5=Filtered music library scans and cached Profile and Music refreshes
+changelog.entry.6=Unified page transitions and hardened font, text, IME and lifecycle handling
 
 # Tips (exactly 8 entries)
 tips.1=Support the development - the donation link is coming soon.
