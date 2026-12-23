@@ -73,6 +73,19 @@ public final class AccountSkinCheck {
         assertEquals("base face remains visible", green, head.getRGB(48, 48));
         assertEquals("cached 3D head includes the 9x9 outer layer",
                 144, PhiAccountSkinCache.HEAD_IMAGE_SIZE);
+        assertEquals("visible 3D layer disables rounded corners", false,
+                PhiAccountSkinCache.isRoundedHead(headBytes));
+
+        for (int y = 8; y < 16; y++) {
+            for (int x = 40; x < 48; x++) {
+                skin.setRGB(x, y, 0x00000000);
+            }
+        }
+        ByteArrayOutputStream flatSkinBytes = new ByteArrayOutputStream();
+        ImageIO.write(skin, "png", flatSkinBytes);
+        byte[] flatHeadBytes = PhiAccountSkinCache.cropHead(flatSkinBytes.toByteArray());
+        assertEquals("flat skin keeps rounded corners", true,
+                PhiAccountSkinCache.isRoundedHead(flatHeadBytes));
 
         BufferedImage invalid = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
         ByteArrayOutputStream invalidBytes = new ByteArrayOutputStream();

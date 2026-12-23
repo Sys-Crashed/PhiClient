@@ -57,6 +57,7 @@ public final class PhiAccountSkinCache {
     private static final int READ_TIMEOUT_MS = 15000;
     private static final int MAX_PROFILE_BYTES = 64 * 1024;
     private static final int MAX_SKIN_BYTES = 64 * 1024;
+    private static final int MAX_HEAD_CACHE_BYTES = 256 * 1024;
     private static final int MAX_TEXTURE_VALUE_LENGTH = 16 * 1024;
     private static final int FACE_SIZE = 8;
     private static final int FACE_X = 8;
@@ -71,6 +72,7 @@ public final class PhiAccountSkinCache {
     private final File directory;
     private final Object lock = new Object();
     private final Map<String, File> heads = new HashMap<String, File>();
+    private final Map<String, Boolean> roundedHeads = new HashMap<String, Boolean>();
     private final Map<String, String> preferredUrls = new HashMap<String, String>();
     private final Set<String> scanned = new HashSet<String>();
     private final Set<String> requested = new HashSet<String>();
@@ -178,6 +180,7 @@ public final class PhiAccountSkinCache {
                 && PhiConfigIO.writeBytesAtomic(target, headPng, LOG_PREFIX);
         boolean hasHead = target.isFile() && target.length() > 0L;
         boolean hasFullSkin = fullSkin.isFile() && fullSkin.length() > 0L;
+        Boolean rounded = headPng != null ? isRoundedHead(headPng) : null;
 
         synchronized (this.lock) {
             if (this.shutdown) {
@@ -186,6 +189,9 @@ public final class PhiAccountSkinCache {
             this.preferredUrls.put(accountId, normalized);
             if (storedImmediately || hasHead) {
                 this.heads.put(accountId, target);
+                if (rounded != null) {
+                    this.roundedHeads.put(accountId, rounded);
+                }
             }
         }
         if (storedImmediately) {
@@ -211,6 +217,31 @@ public final class PhiAccountSkinCache {
     File skinTextureFile(PhiAccount account) {
         File head = head(account);
         return head != null ? skinForHead(head) : null;
+    }
+
+    /**
+     * @param account Microsoft account.
+     * @return true when the base face keeps rounded corners; false for a visible 3D head layer.
+     */
+    boolean isRoundedHead(PhiAccount account) {
+        if (account == null || account.type() != PhiAccountType.MICROSOFT
+                || !isSafeAccountId(account.accountId())) {
+            return true;
+        }
+        String accountId = account.accountId();
+        synchronized (this.lock) {
+            Boolean cached = this.roundedHeads.get(accountId);
+            if (cached != null) {
+                return cached.booleanValue();
+            }
+        }
+
+        File head = head(account);
+        boolean rounded = head == null || isRoundedHead(fileBytes(head));
+        synchronized (this.lock) {
+            this.roundedHeads.put(accountId, Boolean.valueOf(rounded));
+        }
+        return rounded;
     }
 
     /**
@@ -298,6 +329,10 @@ public final class PhiAccountSkinCache {
             if ((!target.isFile() || target.length() == 0L)
                     && !PhiConfigIO.writeBytesAtomic(target, head, LOG_PREFIX)) {
                 return;
+            }
+            synchronized (this.lock) {
+                this.roundedHeads.put(accountId,
+                        Boolean.valueOf(isRoundedHead(head)));
             }
         }
 
@@ -460,6 +495,51 @@ public final class PhiAccountSkinCache {
             graphics.dispose();
         }
         return result;
+    }
+
+    /**
+     * Detects whether the cached 3D head has visible pixels in the inflated outer border.
+     *
+     * @param head rendered cached head.
+     * @return true when the outer layer makes the silhouette non-square.
+     */
+    static boolean hasVisibleHeadOutline(BufferedImage head) {
+        if (head == null || head.getWidth() != HEAD_IMAGE_SIZE
+                || head.getHeight() != HEAD_IMAGE_SIZE) {
+            return false;
+        }
+        for (int y = 0; y < HEAD_IMAGE_SIZE; y++) {
+            for (int x = 0; x < HEAD_IMAGE_SIZE; x++) {
+                if (x >= OUTER_MARGIN && x < HEAD_IMAGE_SIZE - OUTER_MARGIN
+                        && y >= OUTER_MARGIN && y < HEAD_IMAGE_SIZE - OUTER_MARGIN) {
+                    continue;
+                }
+                if (((head.getRGB(x, y) >>> 24) & 0xFF) != 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    static boolean isRoundedHead(byte[] png) {
+        return !hasVisibleHeadOutline(decodePng(png));
+    }
+
+    private static byte[] fileBytes(File file) {
+        return file != null
+                ? PhiConfigIO.readBytesBounded(file, MAX_HEAD_CACHE_BYTES) : null;
+    }
+
+    private static BufferedImage decodePng(byte[] bytes) {
+        if (bytes == null || bytes.length == 0) {
+            return null;
+        }
+        try {
+            return ImageIO.read(new ByteArrayInputStream(bytes));
+        } catch (IOException exception) {
+            return null;
+        }
     }
 
     private static BufferedImage decodeSkin(byte[] bytes) {

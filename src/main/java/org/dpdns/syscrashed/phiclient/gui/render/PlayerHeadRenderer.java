@@ -89,16 +89,20 @@ public final class PlayerHeadRenderer {
             return false;
         }
 
+        boolean outerLayer = PhiLocalPlayerSkin.hasOuterLayer();
+        float effectiveRadius = outerLayer ? 0.0F : radius;
+
         // The portrait is a plain square - the skin is not sheared like the rest of the interface.
-        nvg.drawImageRegion(image, x, y, size, size, radius,
+        nvg.drawImageRegion(image, x, y, size, size, effectiveRadius,
                 FACE_X, FACE_Y, FACE_SIZE, FACE_SIZE, SKIN_SIZE, SKIN_SIZE, 1.0F);
 
         // The head's outer layer is inflated by 0.5 skin pixels on every side. In the orthographic
         // face view that becomes a 9x9 layer over the 8x8 base, with only its visible pixels forming
         // the outline around the square face.
         float border = size / 16.0F;
+        float outerRadius = effectiveRadius > 0.0F ? effectiveRadius + border : 0.0F;
         nvg.drawImageRegion(image, x - border, y - border,
-                size + border * 2.0F, size + border * 2.0F, radius + border,
+                size + border * 2.0F, size + border * 2.0F, outerRadius,
                 HAT_X, HAT_Y, FACE_SIZE, FACE_SIZE, SKIN_SIZE, SKIN_SIZE, 1.0F);
 
         return true;

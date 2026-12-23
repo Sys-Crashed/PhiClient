@@ -465,6 +465,14 @@ public final class PhiAccountManager implements PhiLifecycle {
         return this.skinCache.skinTextureFile(account);
     }
 
+    /**
+     * @param account Microsoft account.
+     * @return true for a flat face with rounded corners, false when a visible 3D layer is present.
+     */
+    public boolean isSkinHeadRounded(PhiAccount account) {
+        return this.skinCache.isRoundedHead(account);
+    }
+
     /** @return true while the authentication worker is active. */
     public boolean isMicrosoftAuthBusy() {
         return this.authService != null && this.authService.isBusy();

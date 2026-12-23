@@ -603,9 +603,14 @@ public final class PhiClientChecks {
                         && localPlayerSkin.contains("new DynamicTexture(image)"));
         check("Home player avatar renders the inflated outer skin layer",
                 homeHeadRenderer.contains("HAT_X")
-                        && homeHeadRenderer.contains("radius + border")
+                        && homeHeadRenderer.contains("PhiLocalPlayerSkin.hasOuterLayer()")
+                        && homeHeadRenderer.contains("effectiveRadius + border")
                         && headRenderer.contains("OUTER_SIZE = 16")
                         && headRenderer.contains("radius + 1.0F"));
+        check("3D skins disable avatar rounding",
+                homeHeadRenderer.contains("outerLayer ? 0.0F : radius")
+                        && headRenderer.contains("manager.isSkinHeadRounded(account)")
+                        && headRenderer.contains("roundedSkin ? radius + 1.0F : 0.0F"));
     }
 
     private static void writeAccountConfig(File file, PhiAccount current,

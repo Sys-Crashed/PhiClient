@@ -44,8 +44,9 @@ public final class PhiAccountHeadRenderer {
         if (cached != null) {
             int image = nvg.getFileImage(cached, SOURCE_SIZE);
             if (image != 0) {
+                boolean roundedSkin = manager.isSkinHeadRounded(account);
                 nvg.drawImageRegion(image, x - 1.0F, y - 1.0F, OUTER_SIZE, OUTER_SIZE,
-                        radius + 1.0F,
+                        roundedSkin ? radius + 1.0F : 0.0F,
                         0.0F, 0.0F, SOURCE_SIZE, SOURCE_SIZE,
                         SOURCE_SIZE, SOURCE_SIZE, alpha);
                 return;

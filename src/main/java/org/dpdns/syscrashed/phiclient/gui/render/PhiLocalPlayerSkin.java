@@ -34,6 +34,9 @@ public final class PhiLocalPlayerSkin {
     private static UUID targetUuid;
     private static String loadedStamp;
     private static boolean loaded;
+    private static String outerStamp;
+    private static boolean outerLoaded;
+    private static boolean outerLayer;
 
     private PhiLocalPlayerSkin() {
     }
@@ -69,16 +72,7 @@ public final class PhiLocalPlayerSkin {
             return null;
         }
 
-        PhiClient client = PhiClient.getInstance();
-        PhiAccountManager manager = client != null
-                ? client.getService(PhiAccountManager.class) : null;
-        PhiAccount current = manager != null ? manager.current() : null;
-        if (current == null || current.type() != PhiAccountType.MICROSOFT
-                || !current.uuid().equalsIgnoreCase(playerUuid.toString())) {
-            return null;
-        }
-
-        File file = manager.skinTextureFile(current);
+        File file = resolveFile(playerUuid);
         if (file == null || !file.isFile()) {
             return null;
         }
@@ -113,6 +107,64 @@ public final class PhiLocalPlayerSkin {
         return LOCATION;
     }
 
+    /**
+     * @return true when the selected skin has visible pixels in the head's outer hat layer.
+     */
+    public static boolean hasOuterLayer() {
+        File file = resolveFile(targetUuid);
+        if (file == null || !file.isFile()) {
+            return false;
+        }
+        String stamp = file.lastModified() + "|" + file.length();
+        if (outerLoaded && stamp.equals(outerStamp)) {
+            return outerLayer;
+        }
+
+        BufferedImage image;
+        try {
+            image = ImageIO.read(file);
+        } catch (IOException exception) {
+            return false;
+        }
+        if (image == null) {
+            return false;
+        }
+
+        outerLayer = hasVisibleHatLayer(image);
+        outerStamp = stamp;
+        outerLoaded = true;
+        return outerLayer;
+    }
+
+    private static File resolveFile(UUID playerUuid) {
+        if (targetUuid == null || playerUuid == null || !targetUuid.equals(playerUuid)) {
+            return null;
+        }
+        PhiClient client = PhiClient.getInstance();
+        PhiAccountManager manager = client != null
+                ? client.getService(PhiAccountManager.class) : null;
+        PhiAccount current = manager != null ? manager.current() : null;
+        if (current == null || current.type() != PhiAccountType.MICROSOFT
+                || !current.uuid().equalsIgnoreCase(playerUuid.toString())) {
+            return null;
+        }
+        return manager.skinTextureFile(current);
+    }
+
+    private static boolean hasVisibleHatLayer(BufferedImage image) {
+        if (image.getWidth() < 64 || image.getHeight() < 32) {
+            return false;
+        }
+        for (int y = 8; y < 16; y++) {
+            for (int x = 40; x < 48; x++) {
+                if (((image.getRGB(x, y) >>> 24) & 0xFF) != 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private static void clearLoadedTexture() {
         Minecraft minecraft = Minecraft.getMinecraft();
         if (loaded && minecraft != null
@@ -121,5 +173,7 @@ public final class PhiLocalPlayerSkin {
         }
         loaded = false;
         loadedStamp = null;
+        outerLoaded = false;
+        outerStamp = null;
     }
 }
