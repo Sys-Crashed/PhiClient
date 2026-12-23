@@ -224,11 +224,20 @@ public final class PhiPerformanceConfig {
         return this.entityOcclusionCulling;
     }
 
-    private static boolean parseBoolean(Properties properties, String key, boolean fallback) {
+    static boolean parseBoolean(Properties properties, String key, boolean fallback) {
         String raw = properties.getProperty(key);
         if (raw == null) {
             return fallback;
         }
-        return "true".equalsIgnoreCase(raw.trim());
+        String normalized = raw.trim();
+        if ("true".equalsIgnoreCase(normalized)) {
+            return true;
+        }
+        if ("false".equalsIgnoreCase(normalized)) {
+            return false;
+        }
+        PhiLogger.warn("[Performance] invalid boolean for " + key + "='" + raw
+                + "'; using default " + fallback + ".");
+        return fallback;
     }
 }

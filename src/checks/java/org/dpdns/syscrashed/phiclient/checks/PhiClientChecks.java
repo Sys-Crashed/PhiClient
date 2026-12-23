@@ -54,6 +54,7 @@ import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileSchema;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileSnapshot;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiThemeConfig;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
+import org.dpdns.syscrashed.phiclient.management.settings.PerformanceBooleanCheck;
 import org.dpdns.syscrashed.phiclient.management.title.PhiTitleBackgroundLibrary;
 import org.dpdns.syscrashed.phiclient.platform.credentials.PhiMemoryCredentialStore;
 import org.dpdns.syscrashed.phiclient.platform.credentials.PhiCredentialStore;
@@ -136,6 +137,9 @@ public final class PhiClientChecks {
 
         section("Native file dialog fallback");
         checkFileDialogFallback();
+
+        section("Render state and performance config");
+        checkRenderStateAndPerformanceConfig();
 
         section("NanoVG frame safety");
         checkNanoVgClipping();
@@ -623,6 +627,19 @@ public final class PhiClientChecks {
                         && library.contains("PhiFileDialogResult.singleFile")
                         && !importer.contains("single instanceof File")
                         && !library.contains("single instanceof File"));
+    }
+
+    private static void checkRenderStateAndPerformanceConfig() throws Exception {
+        check("performance booleans reject malformed text", PerformanceBooleanCheck.run());
+        String culling = readSource("src/main/java/org/dpdns/syscrashed/phiclient/management/"
+                + "render/PhiEntityCulling.java");
+        check("entity culling restores prior GL state",
+                culling.contains("GL11.glIsEnabled(GL11.GL_ALPHA_TEST)")
+                        && culling.contains("GL11.glIsEnabled(GL11.GL_CULL_FACE)")
+                        && culling.contains("GL11.GL_DEPTH_WRITEMASK")
+                        && culling.contains("GL11.GL_COLOR_WRITEMASK")
+                        && culling.contains("GlStateManager.depthMask(depthMask)")
+                        && culling.contains("GlStateManager.colorMask(redMask"));
     }
 
     private static boolean close(float left, float right) {

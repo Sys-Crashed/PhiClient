@@ -1,5 +1,6 @@
 package org.dpdns.syscrashed.phiclient.management.render;
 
+import java.nio.ByteBuffer;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -11,6 +12,7 @@ import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 import org.dpdns.syscrashed.phiclient.management.event.EventTarget;
 import org.dpdns.syscrashed.phiclient.management.event.impl.EventTick;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiPerformanceConfig;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL33;
@@ -43,6 +45,9 @@ import net.minecraft.util.AxisAlignedBB;
  * so the map cannot grow without bound.</p>
  */
 public final class PhiEntityCulling {
+
+    /** Reused render-thread buffer for the four GL color-write mask booleans. */
+    private static final ByteBuffer COLOR_MASK_BUFFER = BufferUtils.createByteBuffer(4);
 
     /** Distance above which a living entity is culled without a query. */
     private static final double MAX_DISTANCE = 45.0D;
@@ -308,6 +313,16 @@ public final class PhiEntityCulling {
      * @param box the camera-space box.
      */
     private static void drawSelectionBoundingBox(AxisAlignedBB box) {
+        boolean alphaEnabled = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
+        boolean cullEnabled = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+        boolean depthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+        COLOR_MASK_BUFFER.clear();
+        GL11.glGetBoolean(GL11.GL_COLOR_WRITEMASK, COLOR_MASK_BUFFER);
+        boolean redMask = COLOR_MASK_BUFFER.get(0) != 0;
+        boolean greenMask = COLOR_MASK_BUFFER.get(1) != 0;
+        boolean blueMask = COLOR_MASK_BUFFER.get(2) != 0;
+        boolean alphaMask = COLOR_MASK_BUFFER.get(3) != 0;
+
         GlStateManager.disableAlpha();
         GlStateManager.disableCull();
         GlStateManager.depthMask(false);
@@ -336,10 +351,18 @@ public final class PhiEntityCulling {
             renderer.pos(box.maxX, box.minY, box.minZ).endVertex();
             tessellator.draw();
         } finally {
-            GlStateManager.depthMask(true);
-            GlStateManager.colorMask(true, true, true, true);
-            GlStateManager.enableAlpha();
-            GlStateManager.enableCull();
+            GlStateManager.depthMask(depthMask);
+            GlStateManager.colorMask(redMask, greenMask, blueMask, alphaMask);
+            if (alphaEnabled) {
+                GlStateManager.enableAlpha();
+            } else {
+                GlStateManager.disableAlpha();
+            }
+            if (cullEnabled) {
+                GlStateManager.enableCull();
+            } else {
+                GlStateManager.disableCull();
+            }
         }
     }
 
