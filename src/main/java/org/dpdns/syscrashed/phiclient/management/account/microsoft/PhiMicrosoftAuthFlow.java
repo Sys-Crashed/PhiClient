@@ -280,7 +280,8 @@ public final class PhiMicrosoftAuthFlow {
     private String loginMinecraft(String xstsToken, String userHash)
             throws PhiMicrosoftAuthException {
         JsonObject body = new JsonObject();
-        body.addProperty("identityToken", "XBL3.0 x=" + userHash + ";" + xstsToken);
+        body.addProperty("xtoken", "XBL3.0 x=" + userHash + ";" + xstsToken);
+        body.addProperty("platform", "PC_LAUNCHER");
         PhiAuthTransport.Response response = sendJson(
                 PhiMicrosoftAuthConfig.MINECRAFT_LOGIN_URL, body.toString());
         if (response.getStatus() == 403) {

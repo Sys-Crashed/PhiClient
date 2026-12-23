@@ -41,12 +41,9 @@ public final class PhiMicrosoftAuthConfig {
     public static final String XSTS_URL =
             "https://xsts.auth.xboxlive.com/xsts/authorize";
 
-    /**
-     * Minecraft Services login endpoint. M0 allowlist testing must confirm this single contract;
-     * the client never switches to a second endpoint silently.
-     */
+    /** Current Minecraft Services PC-launcher login endpoint. */
     public static final String MINECRAFT_LOGIN_URL =
-            "https://api.minecraftservices.com/authentication/login_with_xbox";
+            "https://api.minecraftservices.com/launcher/login";
 
     /** Minecraft entitlement endpoint. */
     public static final String ENTITLEMENTS_URL =

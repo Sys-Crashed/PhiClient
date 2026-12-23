@@ -135,6 +135,13 @@ public final class MicrosoftAuthServiceRaceCheck {
                 "01234567-89ab-cdef-0123-456789abcdef", result.getIdentity().uuid());
         assertEquals("restore performs no entitlement or profile request", 0,
                 transport.remaining());
+        assertEquals("restore uses the current PC launcher login endpoint", true,
+                transport.requests.get(3).getUrl().endsWith("/launcher/login"));
+        assertEquals("restore sends the PC launcher login shape", true,
+                transport.requests.get(3).getBody().contains(
+                        "\"xtoken\":\"XBL3.0 x=user-hash;xsts-token\"")
+                        && transport.requests.get(3).getBody().contains(
+                        "\"platform\":\"PC_LAUNCHER\""));
         service.shutdown();
     }
 
@@ -216,6 +223,7 @@ public final class MicrosoftAuthServiceRaceCheck {
 
     private static final class SequencedTransport implements PhiAuthTransport {
         private final Deque<Response> responses = new ArrayDeque<Response>();
+        private final List<Request> requests = new ArrayList<Request>();
 
         private void reply(int status, String body) {
             this.responses.addLast(new Response(status, body));
@@ -227,6 +235,7 @@ public final class MicrosoftAuthServiceRaceCheck {
 
         @Override
         public Response execute(Request request) throws IOException {
+            this.requests.add(request);
             Response response = this.responses.pollFirst();
             if (response == null) {
                 throw new IOException("unexpected authentication request");
