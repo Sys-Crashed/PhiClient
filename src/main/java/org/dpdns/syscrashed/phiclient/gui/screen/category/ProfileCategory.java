@@ -1139,11 +1139,9 @@ public class ProfileCategory extends PhiCategory {
             return;
         }
         this.lastStatusRefresh = now;
+        Map<String, ProfileStatus> refreshed = this.manager.statuses();
         this.statuses.clear();
-        for (PhiProfileDocument profile : this.manager.profiles()) {
-            String id = profile.getManifest().getProfileId();
-            this.statuses.put(id, this.manager.statusOf(id));
-        }
+        this.statuses.putAll(refreshed);
     }
 
     private void advance() {

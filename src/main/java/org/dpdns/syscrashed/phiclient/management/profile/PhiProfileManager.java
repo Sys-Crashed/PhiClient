@@ -235,6 +235,28 @@ public final class PhiProfileManager implements PhiLifecycle {
     }
 
     /**
+     * Computes the status of every loaded Profile from one live snapshot. This keeps periodic list
+     * refreshes linear in Profile count without capturing the global settings/module state once per
+     * row.
+     *
+     * @return current statuses keyed by Profile id.
+     */
+    public Map<String, ProfileStatus> statuses() {
+        Map<String, ProfileStatus> result = new LinkedHashMap<String, ProfileStatus>();
+        PhiProfileSnapshot current = captureCurrentSnapshot();
+        for (PhiProfileDocument profile : this.profiles) {
+            String id = profile.getManifest().getProfileId();
+            ProfileStatus status = ProfileStatus.NONE;
+            if (this.activeId != null && this.activeId.equals(id)) {
+                status = profile.getSnapshot().equals(current)
+                        ? ProfileStatus.ACTIVE : ProfileStatus.MODIFIED;
+            }
+            result.put(id, status);
+        }
+        return result;
+    }
+
+    /**
      * Starts a background scan of the Profile directory.
      *
      * @return true when the scan was started.

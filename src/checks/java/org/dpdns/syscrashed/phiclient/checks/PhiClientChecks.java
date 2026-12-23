@@ -47,6 +47,7 @@ import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileManifest;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileSchema;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileSnapshot;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
+import org.dpdns.syscrashed.phiclient.management.title.PhiTitleBackgroundLibrary;
 import org.dpdns.syscrashed.phiclient.platform.credentials.PhiMemoryCredentialStore;
 import org.dpdns.syscrashed.phiclient.platform.credentials.PhiCredentialStore;
 import org.dpdns.syscrashed.phiclient.utils.PhiConfigIO;
@@ -99,6 +100,9 @@ public final class PhiClientChecks {
 
         section("Music library safety");
         checkMusicLibrarySafety();
+
+        section("Render-thread work");
+        checkRenderThreadWork();
 
         section("Account consistency");
         checkAccountConsistency();
@@ -392,6 +396,58 @@ public final class PhiClientChecks {
         player.replaceTracks(Arrays.asList(supported, ignored));
         check("managed player filters unsupported files", player.getTrackCount() == 1);
         check("player track view is immutable", !canAdd(player.getTracks(), ignored));
+    }
+
+    private static void checkRenderThreadWork() throws Exception {
+        File root = Files.createTempDirectory("phiclient-check-backgrounds").toFile();
+        File backgrounds = new File(root, "backgrounds");
+        check("background fixture root is created", backgrounds.mkdir());
+        File config = new File(root, "title.properties");
+        PhiTitleBackgroundLibrary library = new PhiTitleBackgroundLibrary(backgrounds, config);
+        library.load();
+
+        File added = new File(backgrounds, "new.png");
+        write(added, "png");
+        List<File> changed = new ArrayList<File>();
+        long deadline = System.currentTimeMillis() + 3000L;
+        while (changed.isEmpty() && System.currentTimeMillis() < deadline) {
+            changed = library.poll();
+            if (changed.isEmpty()) {
+                Thread.sleep(50L);
+            }
+        }
+        check("background polling discovers external changes",
+                changed.contains(added) && library.entries().size() == 2);
+        library.shutdown();
+        library.shutdown();
+
+        String pollSource = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "management/title/PhiTitleBackgroundLibrary.java");
+        check("background polling scans on the executor",
+                pollSource.contains("scanExecutor.submit")
+                        && pollSource.contains("applySnapshot(latest)"));
+
+        String mapper = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/screen/"
+                + "category/music/MusicStateMapper.java");
+        int cacheKeyCall = mapper.indexOf("cacheKey()");
+        int visibleCall = mapper.indexOf("visibleTracks()", cacheKeyCall);
+        check("Music card rebuild is gated by cache key",
+                cacheKeyCall >= 0 && visibleCall > cacheKeyCall
+                        && mapper.contains("getLibrary().getRevision()"));
+
+        String profileCategory = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "gui/screen/category/ProfileCategory.java");
+        String profileManager = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "management/profile/PhiProfileManager.java");
+        check("Profile statuses use one live snapshot",
+                profileCategory.contains("this.manager.statuses()")
+                        && !profileCategory.contains("this.manager.statusOf(")
+                        && profileManager.contains("public Map<String, ProfileStatus> statuses()"));
+
+        String titleScreen = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/"
+                + "screen/GuiPhiTitleScreen.java");
+        check("title screen stops the background scanner on close",
+                titleScreen.contains("this.library.shutdown()"));
     }
 
     private static <T> boolean canAdd(java.util.Collection<T> collection, T value) {

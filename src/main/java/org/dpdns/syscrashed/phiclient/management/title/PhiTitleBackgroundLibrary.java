@@ -13,6 +13,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadFactory;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 import org.dpdns.syscrashed.phiclient.platform.UrlOpener;
@@ -84,9 +90,48 @@ public final class PhiTitleBackgroundLibrary {
     /** The time of the last folder check in milliseconds. */
     private long lastPollAt;
 
+    /** Single background scanner used by {@link #poll()}. */
+    private final ExecutorService scanExecutor = Executors.newSingleThreadExecutor(
+            new ThreadFactory() {
+                @Override
+                public Thread newThread(Runnable runnable) {
+                    Thread thread = new Thread(runnable, "PhiTitleBackgroundScan");
+                    thread.setDaemon(true);
+                    return thread;
+                }
+            });
+
+    /** Snapshot job currently running on {@link #scanExecutor}, or {@code null}. */
+    private Future<Map<String, String>> pendingScan;
+
+    private boolean shutdown;
+
     public PhiTitleBackgroundLibrary() {
-        this.backgroundsDir = PhiPaths.backgroundsDir();
-        this.configFile = PhiPaths.configFile(CONFIG_FILE);
+        this(PhiPaths.backgroundsDir(), PhiPaths.configFile(CONFIG_FILE));
+    }
+
+    /**
+     * Creates a library for explicit directories, primarily for isolated validation.
+     *
+     * @param backgroundsDir the directory containing user background images.
+     * @param configFile     the persisted selection file.
+     */
+    public PhiTitleBackgroundLibrary(File backgroundsDir, File configFile) {
+        if (backgroundsDir == null || configFile == null) {
+            throw new IllegalArgumentException("Background library files must not be null.");
+        }
+        this.backgroundsDir = backgroundsDir.getAbsoluteFile();
+        this.configFile = configFile.getAbsoluteFile();
+    }
+
+    /** Stops the background scanner. Safe to call more than once. */
+    public void shutdown() {
+        if (this.shutdown) {
+            return;
+        }
+        this.shutdown = true;
+        this.pendingScan = null;
+        this.scanExecutor.shutdownNow();
     }
 
     /**
@@ -155,9 +200,7 @@ public final class PhiTitleBackgroundLibrary {
      * exists.
      */
     public void rescan() {
-        rebuild();
-        this.folderState.clear();
-        this.folderState.putAll(scanFolder());
+        applySnapshot(scanFolder());
     }
 
     /**
@@ -174,13 +217,38 @@ public final class PhiTitleBackgroundLibrary {
     public List<File> poll() {
         long now = System.currentTimeMillis();
 
-        if (now - this.lastPollAt < POLL_INTERVAL_MS) {
+        if (this.shutdown || now - this.lastPollAt < POLL_INTERVAL_MS) {
             return Collections.emptyList();
         }
 
-        this.lastPollAt = now;
+        if (this.pendingScan == null) {
+            this.lastPollAt = now;
+            try {
+                this.pendingScan = this.scanExecutor.submit(
+                        new Callable<Map<String, String>>() {
+                            @Override
+                            public Map<String, String> call() {
+                                return scanFolder();
+                            }
+                        });
+            } catch (RejectedExecutionException ignored) {
+                return Collections.emptyList();
+            }
+            return Collections.emptyList();
+        }
+        if (!this.pendingScan.isDone()) {
+            return Collections.emptyList();
+        }
 
-        Map<String, String> latest = scanFolder();
+        Map<String, String> latest;
+        try {
+            latest = this.pendingScan.get();
+        } catch (Exception exception) {
+            this.pendingScan = null;
+            PhiLogger.warn("PhiTitleBackgroundLibrary - background scan failed");
+            return Collections.emptyList();
+        }
+        this.pendingScan = null;
 
         if (latest.equals(this.folderState)) {
             return Collections.emptyList();
@@ -188,7 +256,7 @@ public final class PhiTitleBackgroundLibrary {
 
         Map<String, String> before = new HashMap<String, String>(this.folderState);
         String selectedBefore = current().key();
-        rescan();
+        applySnapshot(latest);
 
         if (!selectedBefore.equals(current().key())) {
             writePersisted(current().key());
@@ -252,33 +320,21 @@ public final class PhiTitleBackgroundLibrary {
         return file.length() + "|" + file.lastModified();
     }
 
-    /**
-     * Rebuilds the entry list from the folder, keeping the current selection when it still exists.
-     */
-    private void rebuild() {
+    private void applySnapshot(Map<String, String> snapshot) {
+        List<File> files = new ArrayList<File>();
+        for (String path : snapshot.keySet()) {
+            files.add(new File(path));
+        }
+        rebuild(files);
+        this.folderState.clear();
+        this.folderState.putAll(snapshot);
+    }
+
+    private void rebuild(List<File> files) {
         String selectedKey = this.currentEntry == null ? BUILTIN : this.currentEntry.key();
 
         this.entries.clear();
         this.entries.add(new Entry(true, BUILTIN, null));
-
-        if (!this.backgroundsDir.isDirectory()) {
-            this.currentEntry = builtinEntry();
-            return;
-        }
-
-        List<File> files = new ArrayList<File>();
-        File[] children = this.backgroundsDir.listFiles();
-
-        if (children == null) {
-            this.currentEntry = builtinEntry();
-            return;
-        }
-
-        for (File child : children) {
-            if (child.isFile() && hasSupportedExtension(child)) {
-                files.add(child);
-            }
-        }
 
         Collections.sort(files, new Comparator<File>() {
             @Override

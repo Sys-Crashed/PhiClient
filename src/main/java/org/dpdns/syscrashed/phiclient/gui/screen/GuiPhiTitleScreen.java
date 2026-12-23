@@ -588,6 +588,12 @@ public class GuiPhiTitleScreen extends GuiScreen {
      * @throws IOException never thrown, kept for the signature of the base class.
      */
     @Override
+    public void onGuiClosed() {
+        this.library.shutdown();
+        super.onGuiClosed();
+    }
+
+    @Override
     public void handleInput() throws IOException {
         if (Mouse.isCreated()) {
             int scaledWidth = (int) getScaledWidth();

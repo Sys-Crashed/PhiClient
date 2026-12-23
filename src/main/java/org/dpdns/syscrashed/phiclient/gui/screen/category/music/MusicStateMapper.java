@@ -7,6 +7,7 @@ import java.util.Locale;
 
 import org.dpdns.syscrashed.phiclient.gui.component.PhiSongCard;
 import org.dpdns.syscrashed.phiclient.gui.component.PhiSongList;
+import org.dpdns.syscrashed.phiclient.management.music.LibraryView;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicLibrary;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicManager;
 import org.dpdns.syscrashed.phiclient.management.music.PhiTrack;
@@ -29,8 +30,8 @@ public final class MusicStateMapper {
     /** The current search filter. */
     private String searchText = "";
 
-    /** The signature of the visible track list (the cards are rebuilt only when it changes). */
-    private String cardsSignature = "";
+    /** The cache key of the visible track list (the cards rebuild only when it changes). */
+    private String cardsSignature;
 
     /** The cached rows, keyed by the track id. */
     private final List<PhiSongCard> cards = new ArrayList<PhiSongCard>();
@@ -56,6 +57,10 @@ public final class MusicStateMapper {
      * @param uiScale  the design scale factor of the interface.
      */
     public void bind(PhiSongList songList, float uiScale) {
+        if (this.songList != songList || Float.floatToIntBits(this.uiScale)
+                != Float.floatToIntBits(uiScale)) {
+            invalidate();
+        }
         this.songList = songList;
         this.uiScale = uiScale;
     }
@@ -64,6 +69,9 @@ public final class MusicStateMapper {
      * @param actionListener the listener that receives the actions of a row.
      */
     public void setActionListener(PhiSongCard.ActionListener actionListener) {
+        if (this.actionListener != actionListener) {
+            invalidate();
+        }
         this.actionListener = actionListener;
     }
 
@@ -99,7 +107,7 @@ public final class MusicStateMapper {
      * Forces the rows to be rebuilt in the next pass (the list was replaced by a new layout).
      */
     public void invalidate() {
-        this.cardsSignature = "";
+        this.cardsSignature = null;
     }
 
     /**
@@ -110,17 +118,13 @@ public final class MusicStateMapper {
             return;
         }
 
-        List<PhiTrack> visible = visibleTracks();
-        StringBuilder signature = new StringBuilder();
-        for (PhiTrack track : visible) {
-            signature.append(track.getId()).append(';');
-        }
-        String current = signature.toString();
+        String current = cacheKey();
         if (current.equals(this.cardsSignature)) {
             return;
         }
         this.cardsSignature = current;
 
+        List<PhiTrack> visible = visibleTracks();
         this.cards.clear();
         float width = this.songList.getWidth();
         for (PhiTrack track : visible) {
@@ -131,6 +135,18 @@ public final class MusicStateMapper {
             this.cards.add(card);
         }
         this.songList.setCards(this.cards);
+    }
+
+    private String cacheKey() {
+        LibraryView view = this.manager.getView();
+        String playlist = this.manager.getPlaylistName();
+        return this.manager.getLibrary().getRevision()
+                + "\u0000" + (view != null ? view.name() : "")
+                + "\u0000" + (playlist != null ? playlist : "")
+                + "\u0000" + this.searchText
+                + "\u0000" + this.songList.getX()
+                + "\u0000" + this.songList.getWidth()
+                + "\u0000" + this.uiScale;
     }
 
     /**
