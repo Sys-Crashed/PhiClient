@@ -12,6 +12,7 @@ import java.util.UUID;
 import javax.net.ssl.SSLException;
 
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccount;
+import org.dpdns.syscrashed.phiclient.management.account.PhiMinecraftSkinUrl;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -202,7 +203,7 @@ public final class PhiMicrosoftAuthFlow {
         MicrosoftTokens tokens = parseTokens(response, false, refreshToken);
         String minecraftAccessToken = exchangeMinecraftAccessToken(tokens.accessToken, listener);
         return new PhiMicrosoftIdentity(knownName, knownUuid, minecraftAccessToken,
-                tokens.refreshToken);
+                tokens.refreshToken, null);
     }
 
     PhiMicrosoftIdentity completeTokens(MicrosoftTokens tokens, String expectedUuid,
@@ -217,7 +218,7 @@ public final class PhiMicrosoftAuthFlow {
             throw new PhiMicrosoftAuthException(PhiMicrosoftAuthError.ACCOUNT_MISMATCH);
         }
         return new PhiMicrosoftIdentity(profile.name, profile.uuid,
-                minecraftAccessToken, tokens.refreshToken);
+                minecraftAccessToken, tokens.refreshToken, profile.skinUrl);
     }
 
     private String exchangeMinecraftAccessToken(String microsoftAccessToken,
@@ -387,7 +388,40 @@ public final class PhiMicrosoftAuthFlow {
         if (uuid == null || !isValidProfileName(name)) {
             throw new PhiMicrosoftAuthException(PhiMicrosoftAuthError.INVALID_RESPONSE);
         }
-        return new Profile(name, uuid);
+        return new Profile(name, uuid, activeSkinUrl(json));
+    }
+
+    private static String activeSkinUrl(JsonObject profile) {
+        JsonElement skinsElement = profile.get("skins");
+        if (skinsElement == null || !skinsElement.isJsonArray()) {
+            return null;
+        }
+
+        String fallback = null;
+        for (JsonElement element : skinsElement.getAsJsonArray()) {
+            if (element == null || !element.isJsonObject()) {
+                continue;
+            }
+            JsonObject skin = element.getAsJsonObject();
+            JsonElement urlElement = skin.get("url");
+            if (urlElement == null || !urlElement.isJsonPrimitive()
+                    || !urlElement.getAsJsonPrimitive().isString()) {
+                continue;
+            }
+            String url = PhiMinecraftSkinUrl.normalize(urlElement.getAsString());
+            if (url == null) {
+                continue;
+            }
+            JsonElement state = skin.get("state");
+            if (state != null && state.isJsonPrimitive()
+                    && "ACTIVE".equalsIgnoreCase(state.getAsString())) {
+                return url;
+            }
+            if (fallback == null) {
+                fallback = url;
+            }
+        }
+        return fallback;
     }
 
     private MicrosoftTokens parseTokens(PhiAuthTransport.Response response,
@@ -650,10 +684,12 @@ public final class PhiMicrosoftAuthFlow {
 
         private final String name;
         private final String uuid;
+        private final String skinUrl;
 
-        private Profile(String name, String uuid) {
+        private Profile(String name, String uuid, String skinUrl) {
             this.name = name;
             this.uuid = uuid;
+            this.skinUrl = skinUrl;
         }
     }
 }

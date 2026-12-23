@@ -62,6 +62,11 @@ public final class MicrosoftAuthServiceRaceCheck {
         if (!delivered.get(0).isSuccess()) {
             throw new AssertionError("interactive fixture must complete successfully");
         }
+        assertEquals("interactive fixture captures the active skin URL",
+                "https://textures.minecraft.net/texture/"
+                        + "0123456789abcdef0123456789abcdef"
+                        + "0123456789abcdef0123456789abcdef",
+                delivered.get(0).getIdentity().skinUrl());
         if (firstAttempt == secondAttempt) {
             throw new AssertionError("attempt ids must differ");
         }
@@ -149,7 +154,10 @@ public final class MicrosoftAuthServiceRaceCheck {
                 + "\"name\":\"game_minecraft\",\"signature\":\"java-license\"},"
                 + "{\"name\":\"product_minecraft\",\"signature\":\"product-license\"}]}");
         transport.reply(200, "{\"id\":\"0123456789abcdef0123456789abcdef\","
-                + "\"name\":\"PhiPlayer\"}");
+                + "\"name\":\"PhiPlayer\",\"skins\":[{\"state\":\"ACTIVE\","
+                + "\"url\":\"http://textures.minecraft.net/texture/"
+                + "0123456789abcdef0123456789abcdef"
+                + "0123456789abcdef0123456789abcdef\"}]}");
     }
 
     private static void appendRestoreSuccess(SequencedTransport transport) {

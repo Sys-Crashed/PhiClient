@@ -10,19 +10,22 @@ public final class PhiMicrosoftIdentity {
     private final String uuid;
     private final String accessToken;
     private final String refreshToken;
+    private final String skinUrl;
 
     /**
      * @param name         Minecraft profile name.
      * @param uuid         canonical Minecraft UUID.
      * @param accessToken  Minecraft access token.
      * @param refreshToken Microsoft refresh token.
+     * @param skinUrl      normalized active skin URL, or {@code null}.
      */
     public PhiMicrosoftIdentity(String name, String uuid, String accessToken,
-                                String refreshToken) {
+                                String refreshToken, String skinUrl) {
         this.name = name;
         this.uuid = uuid;
         this.accessToken = accessToken;
         this.refreshToken = refreshToken;
+        this.skinUrl = skinUrl;
     }
 
     /** @return Minecraft profile name. */
@@ -43,6 +46,11 @@ public final class PhiMicrosoftIdentity {
     /** @return Microsoft refresh token. */
     public String refreshToken() {
         return this.refreshToken;
+    }
+
+    /** @return normalized active skin URL, or {@code null} when not resolved. */
+    public String skinUrl() {
+        return this.skinUrl;
     }
 
     @Override

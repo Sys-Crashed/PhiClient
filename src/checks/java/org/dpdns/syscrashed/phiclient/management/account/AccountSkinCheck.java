@@ -34,6 +34,9 @@ public final class AccountSkinCheck {
         assertEquals("official skin URL is normalized to HTTPS",
                 "https://textures.minecraft.net/texture/" + hash,
                 PhiAccountSkinCache.parseSkinUrl(profile));
+        assertEquals("skin hash is extracted from the normalized URL",
+                hash, PhiMinecraftSkinUrl.hash(
+                        "https://textures.minecraft.net/texture/" + hash));
         String untrustedTextures = textures.replace(
                 "textures.minecraft.net", "example.com");
         String untrustedProfile = "{\"properties\":[{\"name\":\"textures\",\"value\":\""

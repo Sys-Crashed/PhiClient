@@ -9,7 +9,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
-import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -17,7 +16,6 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -51,7 +49,6 @@ final class PhiAccountSkinCache {
 
     private static final String PROFILE_URL =
             "https://sessionserver.mojang.com/session/minecraft/profile/";
-    private static final String TEXTURE_ORIGIN = "https://textures.minecraft.net";
     private static final String LOG_PREFIX = "PhiAccountSkinCache - ";
     private static final int CONNECT_TIMEOUT_MS = 10000;
     private static final int READ_TIMEOUT_MS = 15000;
@@ -67,6 +64,7 @@ final class PhiAccountSkinCache {
     private final File directory;
     private final Object lock = new Object();
     private final Map<String, File> heads = new HashMap<String, File>();
+    private final Map<String, String> preferredUrls = new HashMap<String, String>();
     private final Set<String> scanned = new HashSet<String>();
     private final Set<String> requested = new HashSet<String>();
     private final ExecutorService executor = Executors.newSingleThreadExecutor(
@@ -125,9 +123,54 @@ final class PhiAccountSkinCache {
         }
 
         if (schedule) {
-            this.schedule(account);
+            this.schedule(new Runnable() {
+                @Override
+                public void run() {
+                    load(account);
+                }
+            });
         }
         return cached != null && cached.isFile() ? cached : null;
+    }
+
+    /**
+     * Remembers the verified profile's active skin URL and caches its head without another profile
+     * request.
+     *
+     * @param account Microsoft account.
+     * @param skinUrl normalized active skin URL, or {@code null}.
+     */
+    void remember(PhiAccount account, String skinUrl) {
+        if (account == null || account.type() != PhiAccountType.MICROSOFT
+                || !isSafeAccountId(account.accountId())) {
+            return;
+        }
+        String normalized = PhiMinecraftSkinUrl.normalize(skinUrl);
+        String hash = PhiMinecraftSkinUrl.hash(normalized);
+        if (hash == null) {
+            return;
+        }
+
+        String accountId = account.accountId();
+        File target = new File(this.directory, accountId + "-" + hash + ".png");
+        writeCachedUrl(accountId, normalized);
+
+        synchronized (this.lock) {
+            if (this.shutdown) {
+                return;
+            }
+            this.preferredUrls.put(accountId, normalized);
+            if (target.isFile() && target.length() > 0L) {
+                this.heads.put(accountId, target);
+                return;
+            }
+        }
+        this.schedule(new Runnable() {
+            @Override
+            public void run() {
+                cacheFromUrl(account, normalized, hash);
+            }
+        });
     }
 
     /** Stops the background worker. Safe to call more than once. */
@@ -141,22 +184,31 @@ final class PhiAccountSkinCache {
         this.executor.shutdownNow();
     }
 
-    private void schedule(final PhiAccount account) {
+    private void schedule(final Runnable runnable) {
         try {
-            this.executor.execute(new Runnable() {
-                @Override
-                public void run() {
-                    load(account);
-                }
-            });
+            this.executor.execute(runnable);
         } catch (RejectedExecutionException ignored) {
-            synchronized (this.lock) {
-                this.requested.remove(account.accountId());
-            }
+            // Shutdown closes the executor; a rejected refresh is harmless.
         }
     }
 
     private void load(PhiAccount account) {
+        String accountId = account.accountId();
+        String knownUrl;
+        synchronized (this.lock) {
+            knownUrl = this.preferredUrls.get(accountId);
+        }
+        if (knownUrl == null) {
+            knownUrl = readCachedUrl(accountId);
+        }
+        if (knownUrl != null) {
+            String knownHash = PhiMinecraftSkinUrl.hash(knownUrl);
+            if (knownHash != null) {
+                cacheFromUrl(account, knownUrl, knownHash);
+                return;
+            }
+        }
+
         String compactUuid = account.uuid().replace("-", "");
         byte[] profileBody = readRemote(PROFILE_URL + compactUuid,
                 MAX_PROFILE_BYTES, "application/json", "sessionserver.mojang.com");
@@ -165,12 +217,17 @@ final class PhiAccountSkinCache {
         }
 
         String skinUrl = parseSkinUrl(new String(profileBody, StandardCharsets.UTF_8));
-        String hash = skinHash(skinUrl);
+        String hash = PhiMinecraftSkinUrl.hash(skinUrl);
         if (hash == null) {
             return;
         }
+        writeCachedUrl(accountId, skinUrl);
+        cacheFromUrl(account, skinUrl, hash);
+    }
 
-        File target = new File(this.directory, account.accountId() + "-" + hash + ".png");
+    private void cacheFromUrl(PhiAccount account, String skinUrl, String hash) {
+        String accountId = account.accountId();
+        File target = new File(this.directory, accountId + "-" + hash + ".png");
         if (!target.isFile() || target.length() == 0L) {
             byte[] skin = readRemote(skinUrl, MAX_SKIN_BYTES, "image/png",
                     "textures.minecraft.net");
@@ -185,9 +242,9 @@ final class PhiAccountSkinCache {
             if (this.shutdown) {
                 return;
             }
-            this.heads.put(account.accountId(), target);
+            this.heads.put(accountId, target);
         }
-        removeOlderFiles(account.accountId(), target);
+        removeOlderFiles(accountId, target);
     }
 
     private File findNewest(String accountId) {
@@ -285,7 +342,7 @@ final class PhiAccountSkinCache {
             if (urlElement == null || !urlElement.isJsonPrimitive()) {
                 return null;
             }
-            return normalizeTextureUrl(urlElement.getAsString());
+            return PhiMinecraftSkinUrl.normalize(urlElement.getAsString());
         } catch (RuntimeException exception) {
             return null;
         }
@@ -366,37 +423,22 @@ final class PhiAccountSkinCache {
         }
     }
 
-    private static String normalizeTextureUrl(String raw) {
-        try {
-            URI uri = URI.create(raw);
-            String scheme = uri.getScheme() != null
-                    ? uri.getScheme().toLowerCase(Locale.ROOT) : "";
-            String host = uri.getHost() != null
-                    ? uri.getHost().toLowerCase(Locale.ROOT) : "";
-            String path = uri.getPath() != null ? uri.getPath() : "";
-            if (!("http".equals(scheme) || "https".equals(scheme))
-                    || uri.getUserInfo() != null || uri.getPort() != -1
-                    || !"textures.minecraft.net".equals(host)
-                    || uri.getRawQuery() != null || uri.getRawFragment() != null
-                    || !path.matches("/texture/[0-9a-fA-F]{32,128}")) {
-                return null;
-            }
-            return TEXTURE_ORIGIN + path;
-        } catch (IllegalArgumentException exception) {
-            return null;
-        }
+    private File urlFile(String accountId) {
+        return new File(this.directory, accountId + ".url");
     }
 
-    private static String skinHash(String normalizedUrl) {
-        if (normalizedUrl == null) {
+    private void writeCachedUrl(String accountId, String normalizedUrl) {
+        PhiConfigIO.writeBytesAtomic(urlFile(accountId),
+                normalizedUrl.getBytes(StandardCharsets.UTF_8), LOG_PREFIX);
+    }
+
+    private String readCachedUrl(String accountId) {
+        byte[] bytes = PhiConfigIO.readBytesBounded(urlFile(accountId), 512);
+        if (bytes == null) {
             return null;
         }
-        int slash = normalizedUrl.lastIndexOf('/');
-        String hash = slash >= 0 ? normalizedUrl.substring(slash + 1) : "";
-        if (!hash.matches("[0-9a-fA-F]{32,128}")) {
-            return null;
-        }
-        return hash.toLowerCase(Locale.ROOT);
+        return PhiMinecraftSkinUrl.normalize(
+                new String(bytes, StandardCharsets.UTF_8).trim());
     }
 
     private static byte[] readRemote(String url, int maxBytes, String accept, String host) {
