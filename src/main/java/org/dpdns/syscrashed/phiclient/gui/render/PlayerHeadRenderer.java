@@ -1,6 +1,12 @@
 package org.dpdns.syscrashed.phiclient.gui.render;
 
+import java.io.File;
+
+import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
+import org.dpdns.syscrashed.phiclient.management.account.PhiAccount;
+import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
+import org.dpdns.syscrashed.phiclient.management.account.PhiAccountSkinCache;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.ITextureObject;
@@ -9,9 +15,10 @@ import net.minecraft.util.ResourceLocation;
 /**
  * Renders the head of the player (package {@code org.dpdns.syscrashed.phiclient.gui.render}).
  *
- * <p>The head is not copied into a bitmap: the skin texture of Minecraft is referenced directly by a
- * NanoVG image, so the current skin of the player is always shown. Only the front of the head (the
- * 8x8 pixels at {@code (8, 8)} of the 64x64 skin) is used.</p>
+ * <p>A Microsoft account first uses its pre-cropped 144x144 head cache. That standalone texture has
+ * no neighbouring atlas pixels, so linear filtering cannot bleed the next skin row into the inflated
+ * outer edge. While the cache is unavailable, the renderer references Minecraft's live 64x64 skin
+ * texture directly and reads only the head's front region.</p>
  *
  * <p>The head is drawn into a <b>square</b> that is not sheared: the portrait of the player is the one
  * element of the interface that keeps the upright shape of the skin, so the head of the skin is not
@@ -78,6 +85,10 @@ public final class PlayerHeadRenderer {
      * @return true if the head was drawn, false when the skin is not available.
      */
     public boolean drawHead(NanoVGManager nvg, float x, float y, float size, float radius) {
+        if (drawCachedHead(nvg, x, y, size, radius)) {
+            return true;
+        }
+
         int glTexture = getSkinTextureId();
         if (glTexture == 0) {
             return false;
@@ -105,6 +116,44 @@ public final class PlayerHeadRenderer {
                 size + border * 2.0F, size + border * 2.0F, outerRadius,
                 HAT_X, HAT_Y, FACE_SIZE, FACE_SIZE, SKIN_SIZE, SKIN_SIZE, 1.0F);
 
+        return true;
+    }
+
+    /**
+     * Draws the pre-cropped Microsoft head texture when it is available.
+     *
+     * <p>The cached 144x144 image contains the 128x128 base face with an 8-pixel inflated border on
+     * every side. Sampling it as one standalone image avoids reading skin pixels that happen to be
+     * adjacent to the 8x8 hat region inside the 64x64 atlas.</p>
+     *
+     * @param nvg    the NanoVG drawing context.
+     * @param x      the left x of the base head.
+     * @param y      the top y of the base head.
+     * @param size   the edge length of the base head.
+     * @param radius the corner radius of a flat head.
+     * @return true when the cached head was drawn.
+     */
+    private boolean drawCachedHead(NanoVGManager nvg, float x, float y, float size, float radius) {
+        PhiClient client = PhiClient.getInstance();
+        PhiAccountManager manager = client != null
+                ? client.getService(PhiAccountManager.class) : null;
+        PhiAccount account = manager != null ? manager.current() : null;
+        File cached = manager != null && account != null ? manager.skinHeadFile(account) : null;
+        if (cached == null) {
+            return false;
+        }
+
+        int image = nvg.getFileImage(cached, PhiAccountSkinCache.HEAD_IMAGE_SIZE);
+        if (image == 0) {
+            return false;
+        }
+
+        float border = size / 16.0F;
+        float outerSize = size + border * 2.0F;
+        float outerRadius = manager.isSkinHeadRounded(account) ? radius + border : 0.0F;
+        float sourceSize = PhiAccountSkinCache.HEAD_IMAGE_SIZE;
+        nvg.drawImageRegion(image, x - border, y - border, outerSize, outerSize, outerRadius,
+                0.0F, 0.0F, sourceSize, sourceSize, sourceSize, sourceSize, 1.0F);
         return true;
     }
 }

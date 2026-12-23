@@ -92,6 +92,33 @@ public final class AccountSkinCheck {
         ImageIO.write(invalid, "png", invalidBytes);
         assertEquals("non-skin dimensions are rejected", null,
                 PhiAccountSkinCache.cropHead(invalidBytes.toByteArray()));
+
+        BufferedImage isolated = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 8; y < 16; y++) {
+            for (int x = 8; x < 16; x++) {
+                isolated.setRGB(x, y, green);
+            }
+        }
+        // The row directly below the hat region belongs to another face of the atlas. It must not
+        // bleed into the transparent outer margin of the cached head.
+        for (int x = 40; x < 48; x++) {
+            isolated.setRGB(x, 16, 0xFFFFFFFF);
+        }
+        ByteArrayOutputStream isolatedBytes = new ByteArrayOutputStream();
+        ImageIO.write(isolated, "png", isolatedBytes);
+        BufferedImage isolatedHead = ImageIO.read(new ByteArrayInputStream(
+                PhiAccountSkinCache.cropHead(isolatedBytes.toByteArray())));
+        boolean cleanOuterMargin = true;
+        for (int y = 0; y < isolatedHead.getHeight(); y++) {
+            for (int x = 0; x < isolatedHead.getWidth(); x++) {
+                boolean insideBase = x >= 8 && x < PhiAccountSkinCache.HEAD_IMAGE_SIZE - 8
+                        && y >= 8 && y < PhiAccountSkinCache.HEAD_IMAGE_SIZE - 8;
+                if (!insideBase && ((isolatedHead.getRGB(x, y) >>> 24) & 0xFF) != 0) {
+                    cleanOuterMargin = false;
+                }
+            }
+        }
+        assertEquals("cached 3D head excludes adjacent atlas rows", true, cleanOuterMargin);
     }
 
     private static void assertEquals(String message, Object expected, Object actual) {

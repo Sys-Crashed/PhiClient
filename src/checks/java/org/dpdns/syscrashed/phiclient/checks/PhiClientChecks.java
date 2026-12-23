@@ -608,6 +608,11 @@ public final class PhiClientChecks {
                         && homeHeadRenderer.contains("effectiveRadius + border")
                         && headRenderer.contains("OUTER_SIZE = 16")
                         && headRenderer.contains("radius + 1.0F"));
+        check("Home Microsoft avatar uses the standalone cropped head",
+                homeHeadRenderer.contains("manager.skinHeadFile(account)")
+                        && homeHeadRenderer.contains(
+                        "nvg.getFileImage(cached, PhiAccountSkinCache.HEAD_IMAGE_SIZE)")
+                        && homeHeadRenderer.contains("manager.isSkinHeadRounded(account)"));
         check("3D skins disable avatar rounding",
                 homeHeadRenderer.contains("outerLayer ? 0.0F : radius")
                         && headRenderer.contains("manager.isSkinHeadRounded(account)")
