@@ -180,6 +180,7 @@ changelog.entry.9=将 Microsoft refresh token 持久化到 Windows Credential Ma
 changelog.entry.10=在标题 IAC 与账号列表加入平滑 Microsoft 皮肤头像，并支持外扩 3D 帽子层及 3D 皮肤无圆角
 changelog.entry.11=在本地存档加载缓存的完整 Microsoft 皮肤，修复 1.8.9 会话兼容并避开旧 HTTP 皮肤超时
 changelog.entry.12=扩充便携检查套件，覆盖 Home 布局、账号生命周期、凭据持久化与 Microsoft 协议回归
+changelog.entry.13=改进中文、日文与英文混排换行，保持英文单词完整并应用标点与小假名的行首、行尾禁则
 
 # Tips (exactly 8 entries)
 tips.1=支持开发 - 赞助链接即将上线。

@@ -181,6 +181,7 @@ changelog.entry.9=Persisted Microsoft refresh tokens in Windows Credential Manag
 changelog.entry.10=Added smooth Microsoft skin heads to the title IAC and account list, including inflated 3D hat layers and square corners for 3D skins
 changelog.entry.11=Loaded cached full Microsoft skins in local worlds, fixed 1.8.9 session compatibility and avoided legacy HTTP skin timeouts
 changelog.entry.12=Expanded portable client checks with Home layout, account lifecycle, credential persistence and Microsoft protocol regressions
+changelog.entry.13=Improved mixed Chinese, Japanese and English wrapping by preserving Latin words and applying punctuation and small-kana line-start and line-end rules
 
 # Tips (exactly 8 entries)
 tips.1=Support the development - the donation link is coming soon.

@@ -39,6 +39,7 @@ public final class PhiChangeLogManager {
         this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.ADDED, "changelog.entry.10"));
         this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.FIXED, "changelog.entry.11"));
         this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.IMPROVED, "changelog.entry.12"));
+        this.changeLogs.add(new PhiChangeLog(PhiChangeLogType.IMPROVED, "changelog.entry.13"));
 
 //        // Placeholder entries: they make the list long enough to check the scrolling of the panel.
 //        for (int i = 1; i <= 100; i++) {

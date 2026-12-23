@@ -180,6 +180,7 @@ changelog.entry.9=Microsoft refresh token を Windows Credential Manager に保�
 changelog.entry.10=タイトル IAC とアカウント一覧に滑らかな Microsoft スキンヘッドを追加し、外側へ広がる 3D レイヤーと 3D スキンの角丸無効化に対応
 changelog.entry.11=ローカルワールドでキャッシュ済みの完全な Microsoft スキンを読み込み、1.8.9 のセッション互換と旧 HTTP スキンタイムアウトを修正
 changelog.entry.12=Home レイアウト、アカウントライフサイクル、資格情報保存、Microsoft プロトコル回帰を含む移植可能な検査スイートを拡充
+changelog.entry.13=中国語・日本語・英語混在時の自動改行を改善し、英単語を保ちながら句読点と小書き仮名の行頭・行末禁則を適用
 
 # Tips (exactly 8 entries)
 tips.1=開発をサポートしてください - 寄付リンクは近日公開です。
