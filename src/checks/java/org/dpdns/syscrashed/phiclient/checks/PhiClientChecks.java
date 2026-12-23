@@ -26,6 +26,10 @@ import org.dpdns.syscrashed.phiclient.management.event.EventManager;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudPlacement;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleConfig;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
+import org.dpdns.syscrashed.phiclient.management.music.LibraryView;
+import org.dpdns.syscrashed.phiclient.management.music.PhiMusicConfig;
+import org.dpdns.syscrashed.phiclient.management.music.PhiPlaylist;
+import org.dpdns.syscrashed.phiclient.management.music.PlayMode;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileCodec;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileDocument;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileError;
@@ -35,6 +39,7 @@ import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileSchema;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileSnapshot;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
 import org.dpdns.syscrashed.phiclient.platform.credentials.PhiMemoryCredentialStore;
+import org.dpdns.syscrashed.phiclient.utils.PhiConfigIO;
 import org.dpdns.syscrashed.phiclient.utils.PhiProcessRunner;
 
 /**
@@ -70,6 +75,9 @@ public final class PhiClientChecks {
 
         section("External process boundary");
         checkProcessRunner();
+
+        section("Configuration I/O");
+        checkConfigIO();
 
         section("Profile codec");
         checkProfileCodec();
@@ -139,6 +147,65 @@ public final class PhiClientChecks {
         check("track metadata uses bounded process runner",
                 metadata.contains("PhiProcessRunner.run")
                         && !metadata.contains("process.waitFor()"));
+    }
+
+    private static void checkConfigIO() throws Exception {
+        File root = Files.createTempDirectory("phiclient-check-config").toFile();
+        File malformed = new File(root, "malformed.properties");
+        write(malformed, "bad=\\u12ZZ\n");
+        check("malformed Unicode escape falls back without throwing",
+                PhiConfigIO.readPropertiesOrNull(malformed, "[Checks] ") == null);
+
+        File atomic = new File(root, "atomic.bin");
+        byte[] first = "first".getBytes(StandardCharsets.UTF_8);
+        byte[] second = "second".getBytes(StandardCharsets.UTF_8);
+        check("atomic byte write creates target",
+                PhiConfigIO.writeBytesAtomic(atomic, first, "[Checks] ")
+                        && Arrays.equals(first, Files.readAllBytes(atomic.toPath())));
+        check("atomic byte write replaces target",
+                PhiConfigIO.writeBytesAtomic(atomic, second, "[Checks] ")
+                        && Arrays.equals(second, Files.readAllBytes(atomic.toPath())));
+
+        File musicFile = new File(root, "music.properties");
+        PhiMusicConfig music = new PhiMusicConfig(musicFile);
+        String escapedId = "folder/a;b%25.mp3";
+        Set<String> favorites = new LinkedHashSet<String>();
+        favorites.add(escapedId);
+        PhiPlaylist playlist = new PhiPlaylist("Escaped");
+        playlist.addTrack(escapedId);
+        music.save(80, PlayMode.SINGLE_LOOP, LibraryView.PLAYLIST, "Escaped", favorites,
+                Arrays.asList(playlist), escapedId);
+        PhiMusicConfig.State musicState = music.load();
+        check("music config round-trips semicolon and percent identifiers",
+                musicState.favorites.contains(escapedId)
+                        && musicState.playlists.size() == 1
+                        && musicState.playlists.get(0).getTracks().contains(escapedId));
+
+        File overLimitFile = new File(root, "music-over-limit.properties");
+        Properties overLimit = new Properties();
+        overLimit.setProperty("music.playlist.count", "1025");
+        PhiConfigIO.saveProperties(overLimitFile, overLimit, null, "[Checks] ");
+        check("forged playlist count is ignored",
+                new PhiMusicConfig(overLimitFile).load().playlists.isEmpty());
+
+        File accounts = new File(root, "accounts-over-limit.properties");
+        write(accounts, "version=2\ncount=5000\napplied=true\nname.0=Ignored\n");
+        PhiAccountManager accountManager = new PhiAccountManager(accounts,
+                new PhiMemoryCredentialStore());
+        accountManager.init();
+        check("forged account count is ignored", accountManager.accounts().isEmpty());
+        accountManager.shutdown();
+
+        String configSource = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "management/settings/PhiPerformanceConfig.java")
+                + readSource("src/main/java/org/dpdns/syscrashed/phiclient/management/perf/"
+                + "PhiPerfProbe.java")
+                + readSource("src/main/java/org/dpdns/syscrashed/phiclient/management/music/"
+                + "PhiMusicConfig.java")
+                + readSource("src/main/java/org/dpdns/syscrashed/phiclient/management/title/"
+                + "PhiTitleBackgroundLibrary.java");
+        check("runtime config readers use shared guarded I/O",
+                !configSource.contains("properties.load"));
     }
 
     private static void checkVersion() {

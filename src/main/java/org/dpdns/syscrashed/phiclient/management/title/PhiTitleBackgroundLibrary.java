@@ -1,15 +1,8 @@
 package org.dpdns.syscrashed.phiclient.management.title;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
-import java.io.Reader;
-import java.io.Writer;
 import java.lang.reflect.Constructor;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
@@ -23,7 +16,7 @@ import java.util.Properties;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 import org.dpdns.syscrashed.phiclient.platform.UrlOpener;
-import org.dpdns.syscrashed.phiclient.utils.IoUtils;
+import org.dpdns.syscrashed.phiclient.utils.PhiConfigIO;
 import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
 /**
@@ -549,17 +542,10 @@ public final class PhiTitleBackgroundLibrary {
             return BUILTIN;
         }
 
-        Properties properties = new Properties();
-        Reader reader = null;
-
-        try {
-            reader = new InputStreamReader(new FileInputStream(this.configFile), StandardCharsets.UTF_8);
-            properties.load(reader);
-        } catch (IOException e) {
-            PhiLogger.warn("PhiTitleBackgroundLibrary - cannot read " + this.configFile.getName());
+        Properties properties = PhiConfigIO.readPropertiesOrNull(this.configFile,
+                "PhiTitleBackgroundLibrary - ");
+        if (properties == null) {
             return BUILTIN;
-        } finally {
-            IoUtils.closeQuietly(reader);
         }
 
         String value = properties.getProperty(KEY_BACKGROUND, BUILTIN);
@@ -580,22 +566,8 @@ public final class PhiTitleBackgroundLibrary {
         Properties properties = new Properties();
         properties.setProperty(KEY_BACKGROUND, key);
 
-        File parent = this.configFile.getParentFile();
-
-        if (parent != null && !parent.exists()) {
-            parent.mkdirs();
-        }
-
-        Writer writer = null;
-
-        try {
-            writer = new OutputStreamWriter(new FileOutputStream(this.configFile), StandardCharsets.UTF_8);
-            properties.store(writer, null);
-        } catch (IOException e) {
-            PhiLogger.error("PhiTitleBackgroundLibrary - cannot write " + this.configFile.getName());
-        } finally {
-            IoUtils.closeQuietly(writer);
-        }
+        PhiConfigIO.saveProperties(this.configFile, properties, null,
+                "PhiTitleBackgroundLibrary - ");
     }
 
     /**

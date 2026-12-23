@@ -1,16 +1,10 @@
 package org.dpdns.syscrashed.phiclient.management.profile;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.Reader;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -31,6 +25,7 @@ import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
 import org.dpdns.syscrashed.phiclient.management.profile.section.PhiProfileModulesSection;
 import org.dpdns.syscrashed.phiclient.management.profile.section.PhiProfileSettingsSection;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
+import org.dpdns.syscrashed.phiclient.utils.PhiConfigIO;
 import org.dpdns.syscrashed.phiclient.utils.IoUtils;
 import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
@@ -926,12 +921,12 @@ public final class PhiProfileManager implements PhiLifecycle {
         if (!this.metadataFile.isFile()) {
             return null;
         }
-        Properties properties = new Properties();
-        Reader reader = null;
         try {
-            reader = new InputStreamReader(new FileInputStream(this.metadataFile),
-                    StandardCharsets.UTF_8);
-            properties.load(reader);
+            Properties properties = PhiConfigIO.readPropertiesOrNull(this.metadataFile,
+                    LOG_PREFIX);
+            if (properties == null) {
+                return null;
+            }
             String rawId = properties.getProperty(KEY_ACTIVE);
             if (rawId == null || rawId.trim().isEmpty()) {
                 return null;
@@ -940,8 +935,6 @@ public final class PhiProfileManager implements PhiLifecycle {
         } catch (Exception exception) {
             PhiLogger.warn(LOG_PREFIX + "could not read profiles.properties; active id reset");
             return null;
-        } finally {
-            IoUtils.closeQuietly(reader);
         }
     }
 
@@ -992,39 +985,7 @@ public final class PhiProfileManager implements PhiLifecycle {
     }
 
     private static boolean writeAtomic(File target, byte[] bytes) {
-        if (target == null || bytes == null) {
-            return false;
-        }
-        Path destination = target.getAbsoluteFile().toPath();
-        Path parent = destination.getParent();
-        Path temporary = null;
-        try {
-            if (parent != null) {
-                Files.createDirectories(parent);
-                temporary = Files.createTempFile(parent, target.getName() + ".", ".tmp");
-            } else {
-                temporary = Files.createTempFile(target.getName() + ".", ".tmp");
-            }
-            Files.write(temporary, bytes);
-            try {
-                Files.move(temporary, destination, StandardCopyOption.ATOMIC_MOVE,
-                        StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException exception) {
-                Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING);
-            }
-            temporary = null;
-            return true;
-        } catch (IOException exception) {
-            return false;
-        } finally {
-            if (temporary != null) {
-                try {
-                    Files.deleteIfExists(temporary);
-                } catch (IOException ignored) {
-                    // Best effort cleanup; the original target remains intact.
-                }
-            }
-        }
+        return PhiConfigIO.writeBytesAtomic(target, bytes, LOG_PREFIX);
     }
 
     private static void deleteQuietly(File file) {

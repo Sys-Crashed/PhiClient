@@ -1,12 +1,9 @@
 package org.dpdns.syscrashed.phiclient.management.perf;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
-import java.io.Reader;
 import java.io.Writer;
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
@@ -28,6 +25,7 @@ import org.dpdns.syscrashed.phiclient.PhiLifecycle;
 import org.dpdns.syscrashed.phiclient.compat.optifine.OptiFineCompat;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiPerformanceConfig;
+import org.dpdns.syscrashed.phiclient.utils.PhiConfigIO;
 import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 import org.lwjgl.opengl.Display;
 
@@ -150,11 +148,8 @@ public final class PhiPerfProbe implements PhiLifecycle {
             return;
         }
 
-        Properties properties = new Properties();
-        try (Reader reader = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {
-            properties.load(reader);
-        } catch (IOException exception) {
-            PhiLogger.warn("[PerfProbe] could not read perf.properties: " + exception.getMessage());
+        Properties properties = PhiConfigIO.readPropertiesOrNull(file, "[PerfProbe] ");
+        if (properties == null) {
             return;
         }
 

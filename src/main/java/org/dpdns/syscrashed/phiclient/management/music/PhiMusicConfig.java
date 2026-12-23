@@ -1,14 +1,6 @@
 package org.dpdns.syscrashed.phiclient.management.music;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
-import java.io.Reader;
-import java.io.Writer;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -16,7 +8,7 @@ import java.util.Properties;
 import java.util.Set;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
-import org.dpdns.syscrashed.phiclient.utils.IoUtils;
+import org.dpdns.syscrashed.phiclient.utils.PhiConfigIO;
 import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
 /**
@@ -31,8 +23,14 @@ import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
  */
 public final class PhiMusicConfig {
 
-    /** Separator between track identifiers inside a property value. */
+    /** Legacy separator between track identifiers inside a property value. */
     private static final String SEPARATOR = ";";
+
+    /** Prefix used by the escaped identifier encoding written by current versions. */
+    private static final String ENCODED_PREFIX = "v2:";
+
+    /** Upper bound protecting startup from a forged playlist count. */
+    private static final int MAX_PLAYLIST_COUNT = 1024;
 
     private final File configFile;
 
@@ -41,7 +39,19 @@ public final class PhiMusicConfig {
      * directory (the directory convention lives in {@link PhiPaths}).
      */
     public PhiMusicConfig() {
-        this.configFile = PhiPaths.configFile("music.properties");
+        this(PhiPaths.configFile("music.properties"));
+    }
+
+    /**
+     * Creates a config access for an explicit file. Primarily used by isolated validation.
+     *
+     * @param configFile the properties file.
+     */
+    public PhiMusicConfig(File configFile) {
+        if (configFile == null) {
+            throw new IllegalArgumentException("Music config file must not be null.");
+        }
+        this.configFile = configFile.getAbsoluteFile();
     }
 
     /**
@@ -82,16 +92,10 @@ public final class PhiMusicConfig {
             return state;
         }
 
-        Properties properties = new Properties();
-        Reader reader = null;
-        try {
-            reader = new InputStreamReader(new FileInputStream(this.configFile), StandardCharsets.UTF_8);
-            properties.load(reader);
-        } catch (IOException e) {
-            PhiLogger.warn("PhiMusicConfig - cannot read " + this.configFile.getName());
+        Properties properties = PhiConfigIO.readPropertiesOrNull(this.configFile,
+                "PhiMusicConfig - ");
+        if (properties == null) {
             return state;
-        } finally {
-            IoUtils.closeQuietly(reader);
         }
 
         state.volume = parseInt(properties.getProperty("music.volume"), state.volume);
@@ -124,28 +128,17 @@ public final class PhiMusicConfig {
         properties.setProperty("music.view", view != null ? view.name() : LibraryView.ALL.name());
         properties.setProperty("music.playlistname", playlistName != null ? playlistName : "");
         properties.setProperty("music.lasttrack", lastTrackId != null ? lastTrackId : "");
-        properties.setProperty("music.favorites", join(favorites));
+        properties.setProperty("music.favorites", encodeIds(favorites));
         properties.setProperty("music.playlist.count", String.valueOf(playlists.size()));
         for (int i = 0; i < playlists.size(); i++) {
             PhiPlaylist playlist = playlists.get(i);
             properties.setProperty("music.playlist." + i + ".name", playlist.getName());
-            properties.setProperty("music.playlist." + i + ".tracks", join(playlist.getTracks()));
+            properties.setProperty("music.playlist." + i + ".tracks",
+                    encodeIds(playlist.getTracks()));
         }
 
-        File parent = this.configFile.getParentFile();
-        if (parent != null && !parent.exists()) {
-            parent.mkdirs();
-        }
-
-        Writer writer = null;
-        try {
-            writer = new OutputStreamWriter(new FileOutputStream(this.configFile), StandardCharsets.UTF_8);
-            properties.store(writer, null);
-        } catch (IOException e) {
-            PhiLogger.error("PhiMusicConfig - cannot write " + this.configFile.getName());
-        } finally {
-            IoUtils.closeQuietly(writer);
-        }
+        PhiConfigIO.saveProperties(this.configFile, properties, "PhiClient music settings",
+                "PhiMusicConfig - ");
     }
 
     /**
@@ -153,12 +146,7 @@ public final class PhiMusicConfig {
      */
     private void readFavorites(Properties properties, Set<String> target) {
         String value = properties.getProperty("music.favorites", "");
-        for (String id : value.split("\\Q" + SEPARATOR + "\\E")) {
-            String trimmed = id.trim();
-            if (!trimmed.isEmpty()) {
-                target.add(trimmed);
-            }
-        }
+        target.addAll(decodeIds(value));
     }
 
     /**
@@ -166,6 +154,11 @@ public final class PhiMusicConfig {
      */
     private void readPlaylists(Properties properties, List<PhiPlaylist> target) {
         int count = parseInt(properties.getProperty("music.playlist.count"), 0);
+        if (count < 0 || count > MAX_PLAYLIST_COUNT) {
+            PhiLogger.warn("PhiMusicConfig - invalid playlist count " + count
+                    + "; ignoring playlist entries");
+            return;
+        }
         for (int i = 0; i < count; i++) {
             String name = properties.getProperty("music.playlist." + i + ".name", "");
             if (name.isEmpty()) {
@@ -173,28 +166,77 @@ public final class PhiMusicConfig {
             }
             PhiPlaylist playlist = new PhiPlaylist(name);
             String value = properties.getProperty("music.playlist." + i + ".tracks", "");
-            for (String id : value.split("\\Q" + SEPARATOR + "\\E")) {
-                String trimmed = id.trim();
-                if (!trimmed.isEmpty()) {
-                    playlist.addTrack(trimmed);
-                }
+            for (String id : decodeIds(value)) {
+                playlist.addTrack(id);
             }
             target.add(playlist);
         }
     }
 
     /**
-     * Joins identifiers with the separator.
+     * Escapes identifiers and joins them with the separator. The version prefix distinguishes the
+     * new format from legacy unescaped values.
      */
-    private static String join(Iterable<String> ids) {
-        StringBuilder builder = new StringBuilder();
+    private static String encodeIds(Iterable<String> ids) {
+        StringBuilder builder = new StringBuilder(ENCODED_PREFIX);
+        boolean first = true;
         for (String id : ids) {
-            if (builder.length() > 0) {
+            if (!first) {
                 builder.append(SEPARATOR);
             }
-            builder.append(id);
+            first = false;
+            builder.append(escapeId(id));
         }
         return builder.toString();
+    }
+
+    private static String escapeId(String id) {
+        if (id == null) {
+            return "";
+        }
+        return id.replace("%", "%25").replace(SEPARATOR, "%3B");
+    }
+
+    /**
+     * Decodes either the escaped v2 format or the legacy semicolon-separated format.
+     */
+    private static List<String> decodeIds(String value) {
+        List<String> result = new ArrayList<String>();
+        if (value == null || value.isEmpty()) {
+            return result;
+        }
+        boolean encoded = value.startsWith(ENCODED_PREFIX);
+        String payload = encoded ? value.substring(ENCODED_PREFIX.length()) : value;
+        String[] parts = payload.split(SEPARATOR, -1);
+        for (String part : parts) {
+            String id = encoded ? unescapeId(part) : part.trim();
+            if (!id.isEmpty()) {
+                result.add(id);
+            }
+        }
+        return result;
+    }
+
+    private static String unescapeId(String value) {
+        StringBuilder result = new StringBuilder(value.length());
+        for (int index = 0; index < value.length(); index++) {
+            char current = value.charAt(index);
+            if (current == '%' && index + 2 < value.length()) {
+                String code = value.substring(index + 1, index + 3);
+                if ("25".equals(code)) {
+                    result.append('%');
+                    index += 2;
+                    continue;
+                }
+                if ("3B".equalsIgnoreCase(code)) {
+                    result.append(';');
+                    index += 2;
+                    continue;
+                }
+            }
+            result.append(current);
+        }
+        return result.toString();
     }
 
     private static int parseInt(String value, int fallback) {

@@ -1,16 +1,6 @@
 package org.dpdns.syscrashed.phiclient.management.module;
 
-import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.Reader;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -19,7 +9,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
-import org.dpdns.syscrashed.phiclient.utils.IoUtils;
+import org.dpdns.syscrashed.phiclient.utils.PhiConfigIO;
 import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
 /**
@@ -41,7 +31,6 @@ public final class PhiModuleConfig {
     public static final String KEY_SCHEMA_VERSION = "schemaVersion";
 
     private static final String LOG_PREFIX = "[Modules] ";
-    private static final String TEMP_SUFFIX = ".tmp";
     private static final String STORE_COMMENT = "PhiClient modules configuration";
 
     private final File configFile;
@@ -173,21 +162,9 @@ public final class PhiModuleConfig {
             return snapshot;
         }
 
-        Properties properties = new Properties();
-        Reader reader = null;
-        try {
-            reader = new InputStreamReader(new FileInputStream(this.configFile), StandardCharsets.UTF_8);
-            properties.load(reader);
-        } catch (IOException exception) {
-            PhiLogger.warn(LOG_PREFIX + "could not read " + this.configFile.getName()
-                    + "; using defaults: " + exception.getMessage());
+        Properties properties = PhiConfigIO.readPropertiesOrNull(this.configFile, LOG_PREFIX);
+        if (properties == null) {
             return snapshot;
-        } catch (IllegalArgumentException exception) {
-            PhiLogger.warn(LOG_PREFIX + "malformed " + this.configFile.getName()
-                    + "; using defaults: " + exception.getMessage());
-            return snapshot;
-        } finally {
-            IoUtils.closeQuietly(reader);
         }
 
         snapshot = decode(properties);
@@ -212,51 +189,7 @@ public final class PhiModuleConfig {
         normalizeSchemaVersion(stored);
         Properties properties = encode(stored);
 
-        Path target = this.configFile.toPath();
-        Path parent = target.getParent();
-        Path temporary = null;
-        try {
-            if (parent != null) {
-                Files.createDirectories(parent);
-                temporary = Files.createTempFile(parent, this.configFile.getName() + ".", TEMP_SUFFIX);
-            } else {
-                temporary = Files.createTempFile(this.configFile.getName() + ".", TEMP_SUFFIX);
-            }
-
-            BufferedWriter writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8);
-            try {
-                properties.store(writer, STORE_COMMENT);
-            } finally {
-                writer.close();
-            }
-
-            try {
-                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE,
-                        StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException exception) {
-                PhiLogger.warn(LOG_PREFIX + "atomic replace is not supported for "
-                        + this.configFile.getName() + "; falling back to a standard move.");
-                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
-            }
-            temporary = null;
-            return true;
-        } catch (IOException exception) {
-            PhiLogger.error(LOG_PREFIX + "could not write " + this.configFile.getName()
-                    + ": " + exception.getMessage());
-            return false;
-        } catch (RuntimeException exception) {
-            PhiLogger.error(LOG_PREFIX + "could not write " + this.configFile.getName()
-                    + ": " + exception.getMessage());
-            return false;
-        } finally {
-            if (temporary != null) {
-                try {
-                    Files.deleteIfExists(temporary);
-                } catch (IOException ignored) {
-                    // Best effort cleanup; the original config file remains intact.
-                }
-            }
-        }
+        return PhiConfigIO.saveProperties(this.configFile, properties, STORE_COMMENT, LOG_PREFIX);
     }
 
     private static Snapshot decode(Properties properties) {

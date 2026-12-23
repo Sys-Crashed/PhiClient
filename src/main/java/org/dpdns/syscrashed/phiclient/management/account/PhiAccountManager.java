@@ -1,15 +1,6 @@
 package org.dpdns.syscrashed.phiclient.management.account;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.Reader;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -28,7 +19,7 @@ import org.dpdns.syscrashed.phiclient.management.account.microsoft.PhiMicrosoftA
 import org.dpdns.syscrashed.phiclient.management.account.microsoft.PhiMicrosoftIdentity;
 import org.dpdns.syscrashed.phiclient.platform.credentials.PhiCredentialStore;
 import org.dpdns.syscrashed.phiclient.platform.credentials.PhiWindowsCredentialStore;
-import org.dpdns.syscrashed.phiclient.utils.IoUtils;
+import org.dpdns.syscrashed.phiclient.utils.PhiConfigIO;
 import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
 import net.minecraft.client.Minecraft;
@@ -84,6 +75,9 @@ public final class PhiAccountManager implements PhiLifecycle {
     private static final String KEY_CURRENT = "current";
     private static final String KEY_APPLIED = "applied";
     private static final String KEY_ID = "id.";
+
+    /** Upper bound protecting startup from a forged account count. */
+    private static final int MAX_ACCOUNT_COUNT = 4096;
     private static final String KEY_NAME = "name.";
     private static final String KEY_UUID = "uuid.";
     private static final String KEY_TYPE = "type.";
@@ -688,22 +682,11 @@ public final class PhiAccountManager implements PhiLifecycle {
             return SCHEMA_VERSION;
         }
 
-        Properties properties = new Properties();
-        Reader reader = null;
-        try {
-            reader = new InputStreamReader(new FileInputStream(this.configFile),
-                    StandardCharsets.UTF_8);
-            properties.load(reader);
-        } catch (IOException exception) {
-            PhiLogger.warn("PhiAccountManager - cannot read accounts.properties");
+        Properties properties = PhiConfigIO.readPropertiesOrNull(this.configFile,
+                "PhiAccountManager - ");
+        if (properties == null) {
             this.configErrorKey = ERROR_CONFIG_WRITE;
             return -1;
-        } catch (IllegalArgumentException exception) {
-            PhiLogger.warn("PhiAccountManager - malformed accounts.properties");
-            this.configErrorKey = ERROR_CONFIG_WRITE;
-            return -1;
-        } finally {
-            IoUtils.closeQuietly(reader);
         }
 
         int version = parseVersion(properties.getProperty(KEY_VERSION));
@@ -801,44 +784,12 @@ public final class PhiAccountManager implements PhiLifecycle {
             properties.setProperty(KEY_TYPE + index, account.type().key());
         }
 
-        Path target = this.configFile.toPath();
-        Path parent = target.getParent();
-        Path temporary = null;
-        try {
-            if (parent != null) {
-                Files.createDirectories(parent);
-                temporary = Files.createTempFile(parent, this.configFile.getName() + ".",
-                        ".tmp");
-            } else {
-                temporary = Files.createTempFile(this.configFile.getName() + ".", ".tmp");
-            }
-            java.io.Writer writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8);
-            try {
-                properties.store(writer, "PhiClient public accounts - no credentials");
-            } finally {
-                writer.close();
-            }
-            try {
-                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE,
-                        StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException exception) {
-                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
-            }
-            temporary = null;
-            this.configErrorKey = null;
-            return true;
-        } catch (IOException exception) {
-            PhiLogger.error("PhiAccountManager - cannot write accounts.properties");
+        if (!PhiConfigIO.saveProperties(this.configFile, properties,
+                "PhiClient public accounts - no credentials", "PhiAccountManager - ")) {
             return false;
-        } finally {
-            if (temporary != null) {
-                try {
-                    Files.deleteIfExists(temporary);
-                } catch (IOException ignored) {
-                    // Keep the previous file intact.
-                }
-            }
         }
+        this.configErrorKey = null;
+        return true;
     }
 
     private static int parseVersion(String raw) {
@@ -852,7 +803,15 @@ public final class PhiAccountManager implements PhiLifecycle {
     private static int parseCount(String raw) {
         try {
             int count = raw != null ? Integer.parseInt(raw.trim()) : 0;
-            return Math.max(0, count);
+            if (count < 0) {
+                return 0;
+            }
+            if (count > MAX_ACCOUNT_COUNT) {
+                PhiLogger.warn("PhiAccountManager - invalid account count " + count
+                        + "; ignoring account entries");
+                return 0;
+            }
+            return count;
         } catch (NumberFormatException exception) {
             return 0;
         }

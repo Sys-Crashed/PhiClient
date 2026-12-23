@@ -1,19 +1,11 @@
 package org.dpdns.syscrashed.phiclient.management.settings;
 
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
 import java.io.File;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Properties;
 
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
-import org.dpdns.syscrashed.phiclient.utils.IoUtils;
+import org.dpdns.syscrashed.phiclient.utils.PhiConfigIO;
 import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
 /**
@@ -38,7 +30,6 @@ public final class PhiThemeConfig {
     public static final String KEY_THEME = "appearance.theme";
 
     private static final String LOG_PREFIX = "[Settings] ";
-    private static final String TEMP_SUFFIX = ".tmp";
     private static final String STORE_COMMENT = "PhiClient user settings";
 
     private final File configFile;
@@ -80,21 +71,9 @@ public final class PhiThemeConfig {
             return PhiTheme.Mode.LIGHT;
         }
 
-        Properties properties = new Properties();
-        BufferedReader reader = null;
-        try {
-            reader = Files.newBufferedReader(this.configFile.toPath(), StandardCharsets.UTF_8);
-            properties.load(reader);
-        } catch (IOException exception) {
-            PhiLogger.warn(LOG_PREFIX + "could not read " + this.configFile.getName()
-                    + "; falling back to light: " + exception.getMessage());
+        Properties properties = PhiConfigIO.readPropertiesOrNull(this.configFile, LOG_PREFIX);
+        if (properties == null) {
             return PhiTheme.Mode.LIGHT;
-        } catch (IllegalArgumentException exception) {
-            PhiLogger.warn(LOG_PREFIX + "malformed " + this.configFile.getName()
-                    + "; falling back to light: " + exception.getMessage());
-            return PhiTheme.Mode.LIGHT;
-        } finally {
-            IoUtils.closeQuietly(reader);
         }
 
         if (!isSupportedSchema(properties)) {
@@ -130,75 +109,16 @@ public final class PhiThemeConfig {
         properties.setProperty(KEY_SCHEMA_VERSION, String.valueOf(CURRENT_SCHEMA_VERSION));
         properties.setProperty(KEY_THEME, mode.getId());
 
-        Path target = this.configFile.toPath();
-        Path parent = target.getParent();
-        Path temporary = null;
-        try {
-            if (parent != null) {
-                Files.createDirectories(parent);
-                temporary = Files.createTempFile(parent, this.configFile.getName() + ".", TEMP_SUFFIX);
-            } else {
-                temporary = Files.createTempFile(this.configFile.getName() + ".", TEMP_SUFFIX);
-            }
-
-            BufferedWriter writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8);
-            try {
-                properties.store(writer, STORE_COMMENT);
-            } finally {
-                writer.close();
-            }
-
-            try {
-                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE,
-                        StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException exception) {
-                PhiLogger.warn(LOG_PREFIX + "atomic replace is not supported for "
-                        + this.configFile.getName() + "; falling back to a standard move.");
-                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
-            }
-            temporary = null;
-            return true;
-        } catch (IOException exception) {
-            PhiLogger.error(LOG_PREFIX + "could not write " + this.configFile.getName()
-                    + ": " + exception.getMessage());
-            return false;
-        } catch (RuntimeException exception) {
-            PhiLogger.error(LOG_PREFIX + "could not write " + this.configFile.getName()
-                    + ": " + exception.getMessage());
-            return false;
-        } finally {
-            if (temporary != null) {
-                try {
-                    Files.deleteIfExists(temporary);
-                } catch (IOException ignored) {
-                    // Best effort cleanup; the original settings file remains intact.
-                }
-            }
-        }
+        return PhiConfigIO.saveProperties(this.configFile, properties, STORE_COMMENT, LOG_PREFIX);
     }
 
     private Properties readExistingProperties() {
-        Properties properties = new Properties();
         if (!this.configFile.isFile()) {
-            return properties;
+            return new Properties();
         }
 
-        BufferedReader reader = null;
-        try {
-            reader = Files.newBufferedReader(this.configFile.toPath(), StandardCharsets.UTF_8);
-            properties.load(reader);
-        } catch (IOException exception) {
-            PhiLogger.warn(LOG_PREFIX + "could not read existing " + this.configFile.getName()
-                    + " before saving: " + exception.getMessage());
-            return new Properties();
-        } catch (IllegalArgumentException exception) {
-            PhiLogger.warn(LOG_PREFIX + "malformed existing " + this.configFile.getName()
-                    + " before saving: " + exception.getMessage());
-            return new Properties();
-        } finally {
-            IoUtils.closeQuietly(reader);
-        }
-        return properties;
+        Properties properties = PhiConfigIO.readPropertiesOrNull(this.configFile, LOG_PREFIX);
+        return properties != null ? properties : new Properties();
     }
 
     private static boolean isSupportedSchema(Properties properties) {

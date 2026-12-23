@@ -1,18 +1,10 @@
 package org.dpdns.syscrashed.phiclient.management.settings;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
-import java.io.Reader;
-import java.io.Writer;
-import java.nio.charset.StandardCharsets;
 import java.util.Properties;
 
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
-import org.dpdns.syscrashed.phiclient.utils.IoUtils;
+import org.dpdns.syscrashed.phiclient.utils.PhiConfigIO;
 import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
 import net.minecraft.client.Minecraft;
@@ -112,17 +104,10 @@ public final class PhiPerformanceConfig {
             return;
         }
 
-        Properties properties = new Properties();
-        Reader reader = null;
-        try {
-            reader = new InputStreamReader(new FileInputStream(this.configFile), StandardCharsets.UTF_8);
-            properties.load(reader);
-        } catch (IOException exception) {
-            PhiLogger.warn("[Performance] could not read " + this.configFile.getName()
-                    + ": " + exception.getMessage());
+        Properties properties = PhiConfigIO.readPropertiesOrNull(this.configFile,
+                "[Performance] ");
+        if (properties == null) {
             return;
-        } finally {
-            IoUtils.closeQuietly(reader);
         }
 
         this.disableGlErrorChecking = parseBoolean(properties, KEY_DISABLE_GL_ERROR_CHECKING,
@@ -153,21 +138,7 @@ public final class PhiPerformanceConfig {
         properties.setProperty(KEY_CHUNK_UPDATE_DELAY, String.valueOf(this.chunkUpdateDelay));
         properties.setProperty(KEY_ENTITY_OCCLUSION_CULLING, String.valueOf(this.entityOcclusionCulling));
 
-        File parent = this.configFile.getParentFile();
-        if (parent != null && !parent.exists()) {
-            parent.mkdirs();
-        }
-
-        Writer writer = null;
-        try {
-            writer = new OutputStreamWriter(new FileOutputStream(this.configFile), StandardCharsets.UTF_8);
-            properties.store(writer, null);
-        } catch (IOException exception) {
-            PhiLogger.error("[Performance] could not write " + this.configFile.getName()
-                    + ": " + exception.getMessage());
-        } finally {
-            IoUtils.closeQuietly(writer);
-        }
+        PhiConfigIO.saveProperties(this.configFile, properties, null, "[Performance] ");
     }
 
     /**
