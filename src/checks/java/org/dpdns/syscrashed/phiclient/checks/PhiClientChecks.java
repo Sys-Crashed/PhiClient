@@ -31,6 +31,7 @@ import org.dpdns.syscrashed.phiclient.management.account.PhiAccount;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountType;
 import org.dpdns.syscrashed.phiclient.management.account.microsoft.MicrosoftAuthServiceRaceCheck;
+import org.dpdns.syscrashed.phiclient.management.account.microsoft.MicrosoftEntitlementCheck;
 import org.dpdns.syscrashed.phiclient.management.event.EventManager;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudPlacement;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleConfig;
@@ -117,8 +118,9 @@ public final class PhiClientChecks {
         section("Account consistency");
         checkAccountConsistency();
 
-        section("Microsoft authentication races");
+        section("Microsoft authentication");
         checkMicrosoftAuthRaces();
+        checkMicrosoftEntitlements();
 
         section("Interaction motion");
         checkPressFeedback();
@@ -503,6 +505,16 @@ public final class PhiClientChecks {
                 + "management/account/PhiAccountManager.java");
         check("account manager validates successful attempt ids",
                 accountManager.contains("getAttemptId() != result.getAttemptId()"));
+    }
+
+    private static void checkMicrosoftEntitlements() {
+        try {
+            MicrosoftEntitlementCheck.run();
+            check("Minecraft entitlement responses use the Java item contract", true);
+        } catch (Throwable failure) {
+            fail("Minecraft entitlement responses use the Java item contract: "
+                    + failure.getMessage());
+        }
     }
 
     private static void writeAccountConfig(File file, PhiAccount current,

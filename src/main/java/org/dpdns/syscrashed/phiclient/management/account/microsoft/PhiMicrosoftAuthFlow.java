@@ -298,22 +298,59 @@ public final class PhiMicrosoftAuthFlow {
         PhiAuthTransport.Response response = send(new PhiAuthTransport.Request(
                 "GET", url, null, null, PhiMicrosoftAuthConfig.MAX_RESPONSE_BYTES,
                 headers));
-        if (response.getStatus() == 403) {
-            throw new PhiMicrosoftAuthException(
-                    PhiMicrosoftAuthError.MINECRAFT_APP_NOT_APPROVED);
+        PhiMicrosoftAuthError error = validateEntitlementResponse(response.getStatus(),
+                response.getBody());
+        if (error != null) {
+            throw new PhiMicrosoftAuthException(error);
         }
-        if (response.getStatus() != 200) {
-            throw new PhiMicrosoftAuthException(response.getStatus() >= 500
-                    ? PhiMicrosoftAuthError.MINECRAFT_AUTH_FAILED
-                    : PhiMicrosoftAuthError.NO_ENTITLEMENT);
+    }
+
+    /**
+     * Evaluates one bounded Minecraft entitlement response.
+     *
+     * @param status HTTP status.
+     * @param body   response body.
+     * @return {@code null} when the account owns Java Edition, otherwise a stable failure.
+     */
+    static PhiMicrosoftAuthError validateEntitlementResponse(int status, String body) {
+        if (status == 204) {
+            return PhiMicrosoftAuthError.NO_ENTITLEMENT;
         }
-        JsonObject json = parseObject(response.getBody());
-        JsonElement canPlay = json.get("canPlayMinecraft");
-        if (canPlay == null || !canPlay.isJsonPrimitive()
-                || !canPlay.getAsJsonPrimitive().isBoolean()
-                || !canPlay.getAsBoolean()) {
-            throw new PhiMicrosoftAuthException(PhiMicrosoftAuthError.NO_ENTITLEMENT);
+        if (status == 401 || status == 403 || status == 429 || status >= 500) {
+            return PhiMicrosoftAuthError.MINECRAFT_AUTH_FAILED;
         }
+        if (status != 200) {
+            return PhiMicrosoftAuthError.INVALID_RESPONSE;
+        }
+        try {
+            JsonObject json = parseObject(body);
+            return ownsJavaEdition(json)
+                    ? null : PhiMicrosoftAuthError.NO_ENTITLEMENT;
+        } catch (PhiMicrosoftAuthException exception) {
+            return exception.getError();
+        }
+    }
+
+    private static boolean ownsJavaEdition(JsonObject json)
+            throws PhiMicrosoftAuthException {
+        JsonElement itemsElement = json.get("items");
+        if (itemsElement == null || !itemsElement.isJsonArray()) {
+            throw new PhiMicrosoftAuthException(PhiMicrosoftAuthError.INVALID_RESPONSE);
+        }
+
+        boolean ownsJava = false;
+        JsonArray items = itemsElement.getAsJsonArray();
+        for (JsonElement element : items) {
+            if (element == null || !element.isJsonObject()) {
+                throw new PhiMicrosoftAuthException(
+                        PhiMicrosoftAuthError.INVALID_RESPONSE);
+            }
+            String name = string(element.getAsJsonObject(), "name", 128, true);
+            if ("game_minecraft".equals(name) || "product_minecraft".equals(name)) {
+                ownsJava = true;
+            }
+        }
+        return ownsJava;
     }
 
     private Profile loadProfile(String accessToken) throws PhiMicrosoftAuthException {

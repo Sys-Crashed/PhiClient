@@ -58,6 +58,9 @@ public final class MicrosoftAuthServiceRaceCheck {
         assertEquals("current result is delivered", 1, delivered.size());
         assertEquals("delivered result uses current attempt", secondAttempt,
                 delivered.get(0).getAttemptId());
+        if (!delivered.get(0).isSuccess()) {
+            throw new AssertionError("interactive fixture must complete successfully");
+        }
         if (firstAttempt == secondAttempt) {
             throw new AssertionError("attempt ids must differ");
         }
@@ -107,7 +110,9 @@ public final class MicrosoftAuthServiceRaceCheck {
                 + "\"DisplayClaims\":{\"xui\":[{\"uhs\":\"user-hash\"}]}}");
         transport.reply(200, "{\"access_token\":\"mc-access\","
                 + "\"token_type\":\"Bearer\",\"expires_in\":86400}");
-        transport.reply(200, "{\"canPlayMinecraft\":true,\"ownsMinecraft\":false}");
+        transport.reply(200, "{\"items\":[{"
+                + "\"name\":\"game_minecraft\",\"signature\":\"java-license\"},"
+                + "{\"name\":\"product_minecraft\",\"signature\":\"product-license\"}]}");
         transport.reply(200, "{\"id\":\"0123456789abcdef0123456789abcdef\","
                 + "\"name\":\"PhiPlayer\"}");
     }
