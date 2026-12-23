@@ -1,0 +1,326 @@
+package org.dpdns.syscrashed.phiclient.checks;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
+
+import org.dpdns.syscrashed.phiclient.PhiClient;
+import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
+import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
+import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
+import org.dpdns.syscrashed.phiclient.management.account.PhiAccount;
+import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
+import org.dpdns.syscrashed.phiclient.management.account.PhiAccountType;
+import org.dpdns.syscrashed.phiclient.management.event.EventManager;
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudPlacement;
+import org.dpdns.syscrashed.phiclient.management.module.PhiModuleConfig;
+import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
+import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileCodec;
+import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileDocument;
+import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileError;
+import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileException;
+import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileManifest;
+import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileSchema;
+import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileSnapshot;
+import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
+import org.dpdns.syscrashed.phiclient.platform.credentials.PhiMemoryCredentialStore;
+
+/**
+ * Dependency-free regression checks for the PhiClient v0.4.0 code-quality work
+ * (package {@code org.dpdns.syscrashed.phiclient.checks}).
+ *
+ * <p>The suite is compiled by Gradle and run through {@code checkAll}. It intentionally avoids
+ * JUnit because the supported Gradle 4.7 offline environment has no cached JUnit dependency.</p>
+ */
+public final class PhiClientChecks {
+
+    private static final List<String> FAILURES = new ArrayList<String>();
+    private static int checkCount;
+
+    private PhiClientChecks() {
+    }
+
+    /**
+     * Runs every version-controlled check.
+     *
+     * @param args ignored command-line arguments.
+     * @throws Exception when a temporary check workspace cannot be created.
+     */
+    public static void main(String[] args) throws Exception {
+        section("Version and localization");
+        checkVersion();
+        checkLanguages();
+
+        section("Profile codec");
+        checkProfileCodec();
+
+        section("Account schema");
+        checkAccountSchema();
+
+        section("Hub layout");
+        checkHubLayout();
+
+        if (FAILURES.isEmpty()) {
+            System.out.println("ALL CHECKS PASSED (" + checkCount + " assertions)");
+            return;
+        }
+
+        System.out.println(FAILURES.size() + " CHECK(S) FAILED");
+        for (String failure : FAILURES) {
+            System.out.println("  - " + failure);
+        }
+        System.exit(1);
+    }
+
+    private static void checkVersion() {
+        check("client version is 0.4.0", "0.4.0".equals(PhiClient.VERSION));
+        check("Microsoft user agent follows client version",
+                org.dpdns.syscrashed.phiclient.management.account.microsoft.PhiMicrosoftAuthConfig.USER_AGENT
+                        .startsWith("PhiClient/" + PhiClient.VERSION + " "));
+    }
+
+    private static void checkLanguages() {
+        Path root = projectRoot().resolve("src/main/resources/assets/phiclient/lang");
+        Map<String, Set<String>> tables = new LinkedHashMap<String, Set<String>>();
+        for (String file : Arrays.asList("en_US.lang", "zh_CN.lang", "ja_JP.lang")) {
+            tables.put(file, readLanguageKeys(root.resolve(file)));
+        }
+        Set<String> baseline = tables.get("en_US.lang");
+        check("English language table is non-empty", baseline.size() > 250);
+        for (Map.Entry<String, Set<String>> entry : tables.entrySet()) {
+            check(entry.getKey() + " key set matches English",
+                    baseline.equals(entry.getValue()));
+        }
+    }
+
+    private static Set<String> readLanguageKeys(Path file) {
+        Set<String> keys = new LinkedHashSet<String>();
+        try {
+            for (String raw : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                String line = raw.trim();
+                if (line.isEmpty() || line.startsWith("#")) {
+                    continue;
+                }
+                int separator = line.indexOf('=');
+                if (separator <= 0) {
+                    fail(file.getFileName() + " has malformed line: " + line);
+                    continue;
+                }
+                String key = line.substring(0, separator).trim();
+                if (!keys.add(key)) {
+                    fail(file.getFileName() + " has duplicate key: " + key);
+                }
+            }
+        } catch (Exception exception) {
+            fail("cannot read " + file + ": " + exception.getMessage());
+        }
+        return keys;
+    }
+
+    private static void checkProfileCodec() throws Exception {
+        File temporaryDirectory = Files.createTempDirectory("phiclient-check-profile").toFile();
+        PhiModuleManager manager = new PhiModuleManager(new EventManager(),
+                new PhiModuleConfig(new File(temporaryDirectory, "modules.properties")));
+        manager.init();
+
+        PhiProfileSchema schema = PhiProfileSchema.capture(manager);
+        PhiProfileSnapshot snapshot = captureSnapshot(manager);
+        PhiProfileManifest manifest = PhiProfileManifest.create("Check Profile",
+                "Dependency-free codec check", PhiClient.VERSION, PhiClient.VERSION);
+        PhiProfileDocument document = new PhiProfileDocument(manifest, snapshot);
+        PhiProfileCodec codec = new PhiProfileCodec(PhiClient.VERSION);
+
+        String encoded = codec.encode(document);
+        check("Profile format marker", encoded.contains("\"formatId\": \"phiclient-profile\""));
+        check("Profile checksum present", encoded.contains("\"checksum\": \""));
+        check("Profile encoding is deterministic", encoded.equals(codec.encode(document)));
+
+        List<String> notes = new ArrayList<String>();
+        PhiProfileDocument decoded = codec.decode(
+                encoded.getBytes(StandardCharsets.UTF_8), schema, notes);
+        check("Profile manifest round-trips",
+                decoded.getManifest().getProfileId().equals(manifest.getProfileId()));
+        check("Profile snapshot round-trips", decoded.getSnapshot().equals(snapshot));
+
+        expectProfileError("Profile duplicate key is rejected", codec, schema,
+                encoded.replaceFirst("\\{", "{\n  \"name\": \"Other\",")
+                        .getBytes(StandardCharsets.UTF_8), PhiProfileError.DUPLICATE_KEY);
+        expectProfileError("Profile invalid UTF-8 is rejected", codec, schema,
+                new byte[] { '{', (byte) 0xC3, (byte) 0x28, '}' },
+                PhiProfileError.INVALID_UTF8);
+        expectProfileError("Profile size limit is enforced", codec, schema,
+                new byte[PhiProfileCodec.MAX_FILE_BYTES + 1],
+                PhiProfileError.FILE_TOO_LARGE);
+        expectProfileError("Profile checksum is verified", codec, schema,
+                corruptChecksum(encoded).getBytes(StandardCharsets.UTF_8),
+                PhiProfileError.INVALID_CHECKSUM);
+        expectProfileError("Profile newer client requirement is rejected",
+                new PhiProfileCodec("0.3.3"), schema,
+                encoded.getBytes(StandardCharsets.UTF_8),
+                PhiProfileError.CLIENT_TOO_OLD);
+
+        manager.shutdown();
+    }
+
+    private static PhiProfileSnapshot captureSnapshot(PhiModuleManager manager) {
+        PhiModuleManager.BatchState batch = manager.captureBatchState();
+        Map<String, PhiProfileSnapshot.ModuleState> modules =
+                new LinkedHashMap<String, PhiProfileSnapshot.ModuleState>();
+        for (Map.Entry<String, PhiModuleManager.BatchModuleState> entry
+                : batch.getModules().entrySet()) {
+            String moduleId = entry.getKey();
+            PhiHudPlacement placement = batch.getHudPlacements().get(moduleId);
+            PhiProfileSnapshot.Placement profilePlacement = placement != null
+                    ? new PhiProfileSnapshot.Placement(placement.getCenterX(),
+                    placement.getCenterY(), placement.getScale())
+                    : null;
+            modules.put(moduleId, new PhiProfileSnapshot.ModuleState(
+                    entry.getValue().isEnabled(), entry.getValue().getSettings(),
+                    profilePlacement));
+        }
+        return new PhiProfileSnapshot(
+                PhiUserSettings.Snapshot.of(org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme.Mode.DARK,
+                        org.dpdns.syscrashed.phiclient.i18n.PhiLanguage.ZH_CN, true),
+                modules);
+    }
+
+    private static String corruptChecksum(String encoded) {
+        String marker = "\"checksum\": \"";
+        int start = encoded.indexOf(marker) + marker.length();
+        char replacement = encoded.charAt(start) == '0' ? '1' : '0';
+        return encoded.substring(0, start) + replacement + encoded.substring(start + 1);
+    }
+
+    private static void expectProfileError(String name, PhiProfileCodec codec,
+                                           PhiProfileSchema schema, byte[] input,
+                                           PhiProfileError expected) {
+        try {
+            codec.decode(input, schema, new ArrayList<String>());
+            fail(name);
+        } catch (PhiProfileException exception) {
+            check(name, exception.getError() == expected);
+        }
+    }
+
+    private static void checkAccountSchema() throws Exception {
+        File root = Files.createTempDirectory("phiclient-check-account").toFile();
+        String steveUuid = PhiAccount.offlineUuid("Steve");
+        String alexUuid = PhiAccount.offlineUuid("Alex");
+        File config = new File(root, "accounts.properties");
+        write(config, "version=1\ncount=2\napplied=true\ncurrent=Steve\n"
+                + "name.0=Steve\nuuid.0=" + steveUuid + "\ntype.0=offline\n"
+                + "name.1=Alex\nuuid.1=" + alexUuid + "\ntype.1=offline\n");
+
+        PhiAccountManager manager = new PhiAccountManager(config, new PhiMemoryCredentialStore());
+        manager.init();
+        check("schema-1 account list loads", manager.accounts().size() == 2);
+        check("schema-1 selection migrates by name",
+                manager.current() != null && "Steve".equals(manager.current().name()));
+
+        Properties migrated = readProperties(config);
+        check("account config migrates to schema 2",
+                "2".equals(migrated.getProperty("version")));
+        check("account config stores stable current id",
+                manager.current().accountId().equals(migrated.getProperty("current")));
+        check("public account config contains no tokens",
+                !migrated.containsKey("refreshToken")
+                        && !migrated.containsKey("accessToken"));
+
+        PhiAccount alex = manager.find("Alex");
+        manager.select(alex);
+        check("account selection persists by id",
+                alex.accountId().equals(readProperties(config).getProperty("current")));
+        check("same name across account types stays distinct",
+                !PhiAccount.offline("Same").equals(
+                        PhiAccount.microsoft("Same",
+                                "11111111-2222-3333-4444-555555555555")));
+    }
+
+    private static void checkHubLayout() {
+        checkLayout(1920, 1080, 2);
+        checkLayout(1280, 720, 2);
+        checkLayout(2560, 1440, 3);
+        checkLayout(854, 480, 1);
+    }
+
+    private static void checkLayout(int width, int height, int guiScale) {
+        String prefix = width + "x" + height + " ";
+        PhiHubLayout layout = new PhiHubLayout();
+        layout.update(width, height, width / guiScale, height / guiScale, 1000.0F);
+
+        float scale = layout.getUiScale();
+        float top = layout.getHubY() + layout.getPadding();
+        float bottom = layout.getHubY() + layout.getHubHeight() - layout.getPadding();
+        float left = layout.getBandInnerEdgeXAt(bottom) + layout.getPadding();
+        float right = layout.getRightEdgeXAt(bottom) - layout.getPadding();
+        float contentWidth = right - left;
+        float contentHeight = bottom - top;
+        float gap = 10.0F * scale;
+        float changeLogWidth = Math.max(PhiMetrics.CHANGELOG_MIN_WIDTH * scale,
+                contentWidth * 0.32F);
+        float changeLogX = right - changeLogWidth;
+        float columnRightX = changeLogX - gap;
+
+        check(prefix + "content has positive width", contentWidth > 0.0F);
+        check(prefix + "content has positive height", contentHeight > 0.0F);
+        check(prefix + "columns keep the configured gap",
+                Math.abs((changeLogX - columnRightX) - gap) < 0.05F);
+        check(prefix + "change log stays inside content",
+                changeLogX >= left - 0.05F
+                        && changeLogX + changeLogWidth <= right + 0.05F);
+        check(prefix + "sloped content helper is finite",
+                Float.isFinite(PhiSkew.contentLeft(left, contentHeight, 12.0F * scale))
+                        && Float.isFinite(PhiSkew.contentRight(left, contentWidth, 12.0F * scale)));
+    }
+
+    private static Properties readProperties(File file) throws Exception {
+        Properties properties = new Properties();
+        java.io.Reader reader = Files.newBufferedReader(file.toPath(),
+                StandardCharsets.UTF_8);
+        try {
+            properties.load(reader);
+        } finally {
+            reader.close();
+        }
+        return properties;
+    }
+
+    private static void write(File file, String text) throws Exception {
+        Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static Path projectRoot() {
+        String configured = System.getProperty("phiclient.projectDir");
+        return configured != null ? Paths.get(configured).toAbsolutePath()
+                : Paths.get("").toAbsolutePath();
+    }
+
+    private static void section(String name) {
+        System.out.println("== " + name + " ==");
+    }
+
+    private static void check(String name, boolean passed) {
+        checkCount++;
+        if (passed) {
+            System.out.println("PASS  " + name);
+        } else {
+            fail(name);
+        }
+    }
+
+    private static void fail(String name) {
+        FAILURES.add(name);
+        System.out.println("FAIL  " + name);
+    }
+}

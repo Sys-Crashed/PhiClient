@@ -59,6 +59,27 @@ configurations {
     compile.extendsFrom(embed)
 }
 
+// Version-controlled, dependency-free client checks. They run with the same Java 8 and Minecraft
+// classpath as the compiled client without adding a JUnit dependency to the offline build.
+task compileClientChecks(type: JavaCompile, dependsOn: classes) {
+    source = fileTree('src/checks/java')
+    classpath = sourceSets.main.output + configurations.compile
+    destinationDir = file("$buildDir/classes/clientChecks")
+    sourceCompatibility = '1.8'
+    targetCompatibility = '1.8'
+    options.encoding = 'UTF-8'
+    options.compilerArgs = ['-proc:none']
+}
+
+task checkAll(type: JavaExec, dependsOn: compileClientChecks) {
+    classpath = files(compileClientChecks.destinationDir) + sourceSets.main.output +
+            sourceSets.main.compileClasspath + configurations.runtime
+    main = 'org.dpdns.syscrashed.phiclient.checks.PhiClientChecks'
+    jvmArgs = ['-Dphiclient.projectDir=' + projectDir.absolutePath]
+}
+
+check.dependsOn checkAll
+
 dependencies {
     embed('org.spongepowered:mixin:0.7.11-SNAPSHOT') {
         exclude module: 'launchwrapper'

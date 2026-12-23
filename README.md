@@ -64,7 +64,8 @@ PhiClient 是一个基于 **Minecraft 1.8.9** 的自定义客户端：替换原�
 - **JDK 8（必须）**：Gradle 4.7、ForgeGradle 2.1 与 LaunchWrapper 1.11 在 Java 9+ 下无法运行。
 - Windows（发布包启动脚本是 Windows 批处理）。
 
-仓库的 `gradle.properties` 中 `org.gradle.java.home` 指向了开发机的 JDK 8 路径；换机器后请先改成你本机的 JDK 8 目录。
+构建前请确保 `JAVA_HOME` 指向 JDK 8，或在用户级 `~/.gradle/gradle.properties` 中配置
+`org.gradle.java.home`。仓库不再保存机器相关的绝对 JDK 路径。
 
 ### IDE 初始化
 
@@ -81,6 +82,7 @@ PhiClient 是一个基于 **Minecraft 1.8.9** 的自定义客户端：替换原�
 | 命令 | 用途 |
 | --- | --- |
 | `.\gradlew.bat build --offline` | 编译并生成重混淆后的 `build/libs/PhiClient-Release.jar` |
+| `.\gradlew.bat checkAll --offline` | 运行版本控制的客户端回归检查并输出英文结果 |
 | `.\gradlew.bat makeRelease` | 组装自启动发布包到 `build/release/PhiClient/` |
 | `.\gradlew.bat packageRelease` | 打包为 `build/release/PhiClient-v0.4.0-windows-64x.zip` |
 | `.\gradlew.bat runClient` | 开发环境启动（SRG 名，仅调试用） |
