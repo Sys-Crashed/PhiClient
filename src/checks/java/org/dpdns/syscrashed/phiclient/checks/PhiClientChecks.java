@@ -598,6 +598,13 @@ public final class PhiClientChecks {
                         && skinCache.contains("Image.SCALE_SMOOTH")
                         && !accountScene.contains("drawTextCentered(\"M\"")
                         && !titleScreen.contains("drawTextCentered(\"M\""));
+        check("title IAC uses the offline mark when no account is selected",
+                titleScreen.contains(
+                        "if (selected == null || selected.type() == PhiAccountType.OFFLINE)")
+                        && titleScreen.contains(
+                        "PhiIcons.OFFLINE.draw(nvg, accountIconX, accountIconY, ACCOUNT_ICON_SIZE")
+                        && !titleScreen.contains(
+                        "getRasterImage(\"/assets/phiclient/images/phi_logo.png\")"));
         check("local Microsoft player uses the cached full skin",
                 mixinConfig.contains("\"MixinAbstractClientPlayer\"")
                         && playerSkinMixin.contains("PhiLocalPlayerSkin.locationFor")

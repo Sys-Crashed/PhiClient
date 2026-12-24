@@ -73,7 +73,7 @@ public class GuiPhiTitleScreen extends GuiScreen {
     private static final float ACCOUNT_MARGIN = 6.0F;
 
     /** Edge length of the icon inside the account placeholder. */
-    private static final float ACCOUNT_LOGO_SIZE = 14.0F;
+    private static final float ACCOUNT_ICON_SIZE = 14.0F;
 
     /** Fill of the close button and of the account placeholder: rgba(230, 230, 230, 0.35). */
     private static final int OVERLAY_FILL = 0x59E6E6E6;
@@ -449,15 +449,8 @@ public class GuiPhiTitleScreen extends GuiScreen {
                 PhiClient.getInstance().getService(PhiAccountManager.class);
         PhiAccount selected = accountManager != null && accountManager.isApplied()
                         ? accountManager.current() : null;
-        if (selected == null) {
-            int logo = nvg.getRasterImage("/assets/phiclient/images/phi_logo.png");
-            if (logo != 0) {
-                nvg.drawImage(logo, accountIconX - ACCOUNT_LOGO_SIZE * 0.5F,
-                        accountIconY - ACCOUNT_LOGO_SIZE * 0.5F,
-                        ACCOUNT_LOGO_SIZE, ACCOUNT_LOGO_SIZE, 1.0F);
-            }
-        } else if (selected.type() == PhiAccountType.OFFLINE) {
-            PhiIcons.OFFLINE.draw(nvg, accountIconX, accountIconY, ACCOUNT_LOGO_SIZE,
+        if (selected == null || selected.type() == PhiAccountType.OFFLINE) {
+            PhiIcons.OFFLINE.draw(nvg, accountIconX, accountIconY, ACCOUNT_ICON_SIZE,
                     accountIconColor);
         } else {
             PhiAccountHeadRenderer.draw(nvg, accountManager, selected,
