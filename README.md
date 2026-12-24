@@ -11,7 +11,7 @@
 PhiClient 是一个基于 **Minecraft 1.8.9** 的自定义客户端：替换原版启动画面与主菜单，并提供游戏内中心 Hub（主题、音乐、ChangeLog、快捷操作等）。它不是 Forge mod，无需安装 Forge 或 OptiFine——发布包已自带 Java 8 运行时与 OptiFine，**解压双击 `start.bat` 即可游玩**。
 
 - 项目仓库：<https://github.com/Sys-Crashed/PhiClient>
-- 当前版本：`PhiClient v0.4.0 for Minecraft 1.8.9`
+- 当前版本：`PhiClient v0.4.1 for Minecraft 1.8.9`
 
 ## 主要功能
 
@@ -31,7 +31,7 @@ PhiClient 是一个基于 **Minecraft 1.8.9** 的自定义客户端：替换原�
 
 ## 快速开始（玩家）
 
-1. 从仓库的 [Releases](https://github.com/Sys-Crashed/PhiClient/releases) 下载 `PhiClient-v0.4.0-windows-64x.zip`。
+1. 从仓库的 [Releases](https://github.com/Sys-Crashed/PhiClient/releases) 下载 `PhiClient-v0.4.1-windows-64x.zip`。
 2. 解压到任意目录（`start.bat` 与 `java/`、`minecraft/`、`libraries/` 等需保持同级）。
 3. 双击 `start.bat`。
 
@@ -84,7 +84,7 @@ PhiClient 是一个基于 **Minecraft 1.8.9** 的自定义客户端：替换原�
 | `.\gradlew.bat build --offline` | 编译并生成重混淆后的 `build/libs/PhiClient-Release.jar` |
 | `.\gradlew.bat checkAll --offline` | 运行版本控制的客户端回归检查并输出英文结果 |
 | `.\gradlew.bat makeRelease` | 组装自启动发布包到 `build/release/PhiClient/` |
-| `.\gradlew.bat packageRelease` | 打包为 `build/release/PhiClient-v0.4.0-windows-64x.zip` |
+| `.\gradlew.bat packageRelease` | 打包为 `build/release/PhiClient-v0.4.1-windows-64x.zip` |
 | `.\gradlew.bat runClient` | 开发环境启动（SRG 名，仅调试用） |
 | `.\gradlew.bat runRelease` | 用真实混淆客户端 + OptiFine 启动，验证发布效果 |
 
