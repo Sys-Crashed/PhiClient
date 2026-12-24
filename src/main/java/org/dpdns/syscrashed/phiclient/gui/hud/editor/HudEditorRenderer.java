@@ -17,11 +17,12 @@ import org.dpdns.syscrashed.phiclient.management.hud.PhiHudShape;
  * (package {@code org.dpdns.syscrashed.phiclient.gui.hud.editor}).
  *
  * <p>The view draws the compact editor chrome directly over the screen that {@code GuiHudEditor}
- * has already blurred. The enabled HUD elements use the same shared renderers as the in-game
- * overlay and keep their real viewport coordinates, with selection feedback, centre guides, snap
- * guides and the empty state layered above them using the shared modal entrance. Selection outlines
- * fade between HUD elements at Soar speed 14, while selection information follows the selected
- * element instead of occupying fixed top or bottom bars.</p>
+ * has already blurred and drawn its isolated GUI-GL previews. The NanoVG HUD elements use the same
+ * shared renderers as the in-game overlay and keep their real viewport coordinates, with selection
+ * feedback, centre guides, snap guides and the empty state layered above every HUD channel using
+ * the shared modal entrance. Selection outlines fade between HUD elements at Soar speed 14, while
+ * selection information follows the selected element instead of occupying fixed top or bottom
+ * bars.</p>
  */
 public final class HudEditorRenderer {
 

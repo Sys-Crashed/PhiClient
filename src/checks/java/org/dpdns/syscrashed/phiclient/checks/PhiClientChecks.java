@@ -24,6 +24,8 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.component.PressScaleCheck;
+import org.dpdns.syscrashed.phiclient.gui.hud.PhiHudGlRenderer;
+import org.dpdns.syscrashed.phiclient.gui.hud.PhiHudRendererRegistry;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.TextBoundaryCheck;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.FontContextCheck;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiPageTransition;
@@ -35,9 +37,13 @@ import org.dpdns.syscrashed.phiclient.management.account.PhiAccountType;
 import org.dpdns.syscrashed.phiclient.management.account.microsoft.MicrosoftAuthServiceRaceCheck;
 import org.dpdns.syscrashed.phiclient.management.account.microsoft.MicrosoftEntitlementCheck;
 import org.dpdns.syscrashed.phiclient.management.event.EventManager;
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudCatalog;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudPlacement;
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudShape;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleConfig;
+import org.dpdns.syscrashed.phiclient.management.module.PhiModuleCategory;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
+import org.dpdns.syscrashed.phiclient.management.module.impl.ArmorStatusModule;
 import org.dpdns.syscrashed.phiclient.management.music.LibraryView;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicConfig;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicLibrary;
@@ -111,6 +117,9 @@ public final class PhiClientChecks {
 
         section("Persistence rollback");
         checkModulePersistenceRollback();
+
+        section("HUD integration");
+        checkHudIntegration();
 
         section("Music library safety");
         checkMusicLibrarySafety();
@@ -332,6 +341,127 @@ public final class PhiClientChecks {
                 + "editor/HudEditorController.java");
         check("HUD editor propagates the persistence result",
                 editor.contains("if (this.modules.updateHudPlacement("));
+    }
+
+    private static void checkHudIntegration() throws Exception {
+        File root = Files.createTempDirectory("phiclient-check-hud").toFile();
+        PhiModuleManager modules = new PhiModuleManager(new EventManager(),
+                new PhiModuleConfig(new File(root, "modules.properties")));
+        modules.init();
+
+        org.dpdns.syscrashed.phiclient.management.module.PhiModule registered =
+                modules.getModule(ArmorStatusModule.ID);
+        check("armor status module is registered", registered instanceof ArmorStatusModule);
+        check("armor status belongs to the HUD category",
+                registered != null && registered.getCategory() == PhiModuleCategory.HUD);
+        check("armor status starts disabled", registered != null && !registered.isEnabled());
+
+        ArmorStatusModule armorModule = (ArmorStatusModule) registered;
+        check("armor status defaults to horizontal layout", !armorModule.isVertical());
+        check("armor status hides durability by default", !armorModule.isShowDurability());
+
+        PhiHudCatalog.Entry entry = PhiHudCatalog.findById(ArmorStatusModule.ID);
+        check("armor status has a HUD catalog entry", entry != null
+                && ArmorStatusModule.ID.equals(entry.getModuleId()));
+        check("armor status uses the rectangle HUD shape",
+                entry != null && entry.getShape() == PhiHudShape.RECTANGLE);
+        check("armor status defaults to the lower-right placement", entry != null
+                && Math.abs(entry.getDefaultCenterX() - 0.91F) < 0.0001F
+                && Math.abs(entry.getDefaultCenterY() - 0.88F) < 0.0001F);
+        check("armor status leads the HUD draw order",
+                !PhiHudCatalog.getEntries().isEmpty()
+                        && ArmorStatusModule.ID.equals(
+                        PhiHudCatalog.getEntries().get(0).getId()));
+
+        PhiHudRendererRegistry renderers = new PhiHudRendererRegistry();
+        renderers.registerBuiltIns(modules);
+        PhiHudGlRenderer glRenderer = renderers.getGlRenderer(ArmorStatusModule.ID);
+        check("armor status registers a GUI-GL renderer", glRenderer != null);
+        check("armor status does not register a NanoVG renderer",
+                renderers.getRenderer(ArmorStatusModule.ID) == null);
+
+        PhiHudGlRenderer.Size horizontal = glRenderer != null ? glRenderer.measure() : null;
+        check("armor status horizontal geometry is 64 by 16", horizontal != null
+                && Math.abs(horizontal.getWidth() - 64.0F) < 0.0001F
+                && Math.abs(horizontal.getHeight() - 16.0F) < 0.0001F);
+
+        check("armor status vertical setting persists",
+                modules.setSettingValue(ArmorStatusModule.ID,
+                        ArmorStatusModule.SETTING_VERTICAL, "true"));
+        PhiHudGlRenderer.Size vertical = glRenderer != null ? glRenderer.measure() : null;
+        check("armor status vertical geometry is 16 by 64", vertical != null
+                && Math.abs(vertical.getWidth() - 16.0F) < 0.0001F
+                && Math.abs(vertical.getHeight() - 64.0F) < 0.0001F);
+        modules.shutdown();
+
+        String runtime = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/"
+                + "PhiHudRuntime.java");
+        int glPassIndex = runtime.indexOf("this.glPass.draw(");
+        int nvgReturnIndex = runtime.indexOf("if (!hasVisibleNanoVgHud)");
+        int nvgFrameIndex = runtime.indexOf("nvg.setupAndDraw(");
+        check("HUD runtime requests at most one NanoVG frame",
+                occurrences(runtime, "nvg.setupAndDraw(") == 1);
+        check("HUD runtime draws the GUI-GL pass before NanoVG",
+                glPassIndex >= 0 && nvgReturnIndex > glPassIndex
+                        && nvgFrameIndex > nvgReturnIndex);
+        check("HUD runtime uses one GUI-GL pass",
+                occurrences(runtime, "this.glPass.draw(") == 1);
+        check("armor-only HUD returns before requesting NanoVG",
+                nvgReturnIndex >= 0
+                        && runtime.indexOf("getNanoVGManager()") > nvgReturnIndex);
+
+        String editorScreen = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/"
+                + "screen/GuiHudEditor.java");
+        int editorBlurIndex = editorScreen.indexOf("gui.getBlurRenderer().render(");
+        int editorGlIndex = editorScreen.indexOf("this.glRenderer.draw(");
+        int editorNvgIndex = editorScreen.indexOf("nvg.setupAndDraw(");
+        check("HUD editor orders blur, GUI-GL preview and one NanoVG frame",
+                editorBlurIndex >= 0 && editorGlIndex > editorBlurIndex
+                        && editorNvgIndex > editorGlIndex
+                        && occurrences(editorScreen, "nvg.setupAndDraw(") == 1);
+
+        String glPass = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/"
+                + "PhiHudGlPass.java");
+        check("GUI-GL HUD pass saves and restores GL attributes",
+                glPass.contains("glPushAttrib(GL11.GL_ALL_ATTRIB_BITS)")
+                        && glPass.contains("glPushClientAttrib(")
+                        && glPass.contains("glPopClientAttrib()")
+                        && glPass.contains("glPopAttrib()"));
+        check("GUI-GL HUD pass preserves matrices and RenderItem.zLevel",
+                glPass.contains("glPushMatrix()")
+                        && glPass.contains("glPopMatrix()")
+                        && glPass.contains("savedZLevel")
+                        && glPass.contains("getRenderItem().zLevel")
+                        && glPass.contains("GL20.glUseProgram(previousProgram)")
+                        && glPass.contains("GlStateManager.setActiveTexture(previousActiveTexture)"));
+        check("GUI-GL HUD pass resynchronizes cached lighting, depth and blend state",
+                glPass.contains("StateSnapshot.capture()")
+                        && glPass.contains("snapshot.restore()")
+                        && glPass.contains("GlStateManager.enableLighting()")
+                        && glPass.contains("GlStateManager.enableDepth()")
+                        && glPass.contains("GlStateManager.tryBlendFuncSeparate("));
+
+        List<String> nanoVgHudSources = Arrays.asList(
+                "src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/FpsHudRenderer.java",
+                "src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/CpsHudRenderer.java",
+                "src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/KeyStrokeHudRenderer.java",
+                "src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/editor/HudEditorRenderer.java");
+        boolean renderItemIsolated = true;
+        for (String path : nanoVgHudSources) {
+            String source = readSource(path);
+            if (source.contains("RenderItem") || source.contains("renderItemAndEffectIntoGUI")
+                    || source.contains("renderItemOverlayIntoGUI")) {
+                renderItemIsolated = false;
+            }
+        }
+        check("RenderItem is absent from the NanoVG HUD renderer chain", renderItemIsolated);
+
+        String editorRenderer = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/"
+                + "editor/HudEditorRenderer.java");
+        int itemDrawIndex = editorRenderer.indexOf("item.renderer.draw(");
+        int selectionIndex = editorRenderer.indexOf("drawSelection(nvg, geometry, controller, items)");
+        check("HUD editor selection layer draws after the HUD items",
+                itemDrawIndex >= 0 && selectionIndex > itemDrawIndex);
     }
 
     private static void checkAccountConsistency() throws Exception {
@@ -1195,6 +1325,19 @@ public final class PhiClientChecks {
     private static String readSource(String relativePath) throws Exception {
         return new String(Files.readAllBytes(projectRoot().resolve(relativePath)),
                 StandardCharsets.UTF_8);
+    }
+
+    private static int occurrences(String source, String needle) {
+        if (source == null || needle == null || needle.isEmpty()) {
+            return 0;
+        }
+        int count = 0;
+        int index = 0;
+        while ((index = source.indexOf(needle, index)) >= 0) {
+            count++;
+            index += needle.length();
+        }
+        return count;
     }
 
     private static void section(String name) {

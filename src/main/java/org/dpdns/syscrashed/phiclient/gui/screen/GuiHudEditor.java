@@ -5,6 +5,7 @@ import java.io.IOException;
 import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.PhiGuiManager;
 import org.dpdns.syscrashed.phiclient.gui.hud.editor.HudEditorController;
+import org.dpdns.syscrashed.phiclient.gui.hud.editor.HudEditorGlRenderer;
 import org.dpdns.syscrashed.phiclient.gui.hud.editor.HudEditorRenderer;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
@@ -21,11 +22,12 @@ import net.minecraft.client.settings.KeyBinding;
  * Fullscreen HUD editing screen (package
  * {@code org.dpdns.syscrashed.phiclient.gui.screen}).
  *
- * <p>The screen mirrors SoarClient's HUD editing mode: PhiHub is gone, the game frame behind the
- * editor is blurred once, and the enabled HUD elements are drawn directly at their real viewport
- * coordinates. The same shared HUD renderers used by the in-game overlay are reused here. Escape
- * cancels an active drag first and otherwise returns to PhiHub. Arrow keys and WASD nudge the
- * selected HUD by one viewport pixel per key event.</p>
+ * <p>PhiHub is gone and the game frame behind the editor is blurred once. The frame order is
+ * background blur, one isolated GUI-GL preview pass for item-based HUD elements, then one NanoVG
+ * frame for the remaining HUD elements and the editor selection layer. The same shared renderers
+ * used by the in-game overlay are reused here. Escape cancels an active drag first and otherwise
+ * returns to PhiHub. Arrow keys and WASD nudge the selected HUD by one viewport pixel per key
+ * event.</p>
  */
 public final class GuiHudEditor extends GuiScreen {
 
@@ -35,6 +37,7 @@ public final class GuiHudEditor extends GuiScreen {
 
     private final Minecraft mc = Minecraft.getMinecraft();
     private final HudEditorController controller;
+    private final HudEditorGlRenderer glRenderer = new HudEditorGlRenderer();
     private final HudEditorRenderer renderer = new HudEditorRenderer();
 
     /**
@@ -66,6 +69,9 @@ public final class GuiHudEditor extends GuiScreen {
 
         PhiGuiManager gui = PhiClient.getInstance().getGuiManager();
         gui.getBlurRenderer().render(partialTicks, BLUR_RADIUS);
+
+        this.controller.beforeGlFrame(mouseX, mouseY);
+        this.glRenderer.draw(this.controller, this.width, this.height);
 
         NanoVGManager nvg = gui.getNanoVGManager();
         if (!nvg.ensureReady()) {

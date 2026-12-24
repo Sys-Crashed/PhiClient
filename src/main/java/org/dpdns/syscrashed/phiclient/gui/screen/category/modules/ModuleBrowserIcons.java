@@ -38,6 +38,9 @@ public final class ModuleBrowserIcons {
         if ("keystroke".equals(id)) {
             return PhiIcons.KEYBOARD;
         }
+        if ("armor-status".equals(id)) {
+            return PhiIcons.ARMOR;
+        }
         return PhiIcons.MODULES;
     }
 }

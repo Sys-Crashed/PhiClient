@@ -55,6 +55,9 @@ public enum PhiIcons implements PhiIcon {
     /** KeyStroke module - SoarClient v8.0 {@code Icon.KEYBOARD} in Material Symbols Rounded. */
     KEYBOARD("icon-keystroke.svg"),
 
+    /** Armor Status module - Soar {@code Icon.SHIELD}. */
+    ARMOR("icon-armor.svg"),
+
     /** Back - Soar {@code Icon.BACK}. */
     BACK("icon-back.svg"),
 

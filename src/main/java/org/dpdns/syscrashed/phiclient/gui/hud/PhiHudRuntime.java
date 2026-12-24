@@ -24,14 +24,15 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
 
 /**
- * Dispatches enabled HUD elements in one NanoVG frame (package
+ * Dispatches enabled HUD elements through isolated rendering channels (package
  * {@code org.dpdns.syscrashed.phiclient.gui.hud}).
  *
- * <p>The runtime listens to {@link EventRenderOverlay} for the whole session. With no visible HUD
- * it returns without opening NanoVG; with one or more elements it opens exactly one frame, applies
- * each element's normalized placement and isolates renderer failures so one broken element cannot
- * affect the others or the main loop. While PhiHub or the fullscreen HUD editor owns the screen,
- * the real overlay is suppressed so the editor can draw the shared renderers exactly once.</p>
+ * <p>The runtime listens to {@link EventRenderOverlay} for the whole session. GUI-GL elements run in
+ * one isolated {@link PhiHudGlPass}; NanoVG elements then share at most one NanoVG frame. A
+ * GUI-GL-only HUD returns before touching NanoVG, so it opens zero NanoVG frames. Each element uses
+ * its normalized placement and renderer failures are isolated so one broken element cannot affect
+ * the others or the main loop. While PhiHub or the fullscreen HUD editor owns the screen, the real
+ * overlay is suppressed so the editor can draw the shared renderers exactly once.</p>
  */
 public final class PhiHudRuntime implements PhiLifecycle {
 
@@ -42,6 +43,7 @@ public final class PhiHudRuntime implements PhiLifecycle {
     private final PhiModuleManager modules;
     private final PhiGuiManager guiManager;
     private final PhiHudRendererRegistry renderers;
+    private final PhiHudGlPass glPass = new PhiHudGlPass();
     private final List<Binding> bindings = new ArrayList<Binding>();
     private final Set<String> failedBindings = new HashSet<String>();
 
@@ -95,15 +97,20 @@ public final class PhiHudRuntime implements PhiLifecycle {
             return;
         }
 
-        boolean hasVisibleHud = false;
+        boolean hasVisibleGlHud = false;
+        boolean hasVisibleNanoVgHud = false;
         for (Binding binding : this.bindings) {
             if (!this.failedBindings.contains(binding.entry.getId())
                     && binding.module.isEnabled()) {
-                hasVisibleHud = true;
-                break;
+                if (binding.glRenderer != null) {
+                    hasVisibleGlHud = true;
+                }
+                if (binding.renderer != null) {
+                    hasVisibleNanoVgHud = true;
+                }
             }
         }
-        if (!hasVisibleHud) {
+        if (!hasVisibleGlHud && !hasVisibleNanoVgHud) {
             return;
         }
 
@@ -114,13 +121,27 @@ public final class PhiHudRuntime implements PhiLifecycle {
             return;
         }
 
-        final NanoVGManager nvg = this.guiManager.getNanoVGManager();
         final PhiHudRenderContext context = new PhiHudRenderContext(
                 this.modules.isHudRoundedCorners(), false);
+
+        if (hasVisibleGlHud) {
+            this.glPass.draw(viewportWidth, viewportHeight, new Runnable() {
+                @Override
+                public void run() {
+                    PhiHudRuntime.this.drawVisibleGl(viewportWidth, viewportHeight, context);
+                }
+            });
+        }
+
+        if (!hasVisibleNanoVgHud) {
+            return;
+        }
+
+        final NanoVGManager nvg = this.guiManager.getNanoVGManager();
         nvg.setupAndDraw(new Runnable() {
             @Override
             public void run() {
-                PhiHudRuntime.this.drawVisible(nvg, viewportWidth, viewportHeight, context);
+                PhiHudRuntime.this.drawVisibleNanoVg(nvg, viewportWidth, viewportHeight, context);
             }
         }, true);
     }
@@ -128,18 +149,20 @@ public final class PhiHudRuntime implements PhiLifecycle {
     private void registerBuiltInRenderers() {
         for (PhiHudCatalog.Entry entry : PhiHudCatalog.getEntries()) {
             PhiHudRenderer renderer = this.renderers.getRenderer(entry.getId());
-            if (renderer == null) {
+            PhiHudGlRenderer glRenderer = this.renderers.getGlRenderer(entry.getId());
+            if (renderer == null && glRenderer == null) {
                 PhiLogger.warn(LOG_PREFIX + "renderer for HUD '" + entry.getId()
                         + "' is unavailable.");
                 continue;
             }
-            this.addRenderer(entry.getId(), renderer);
+            this.addRenderer(entry.getId(), renderer, glRenderer);
         }
     }
 
-    private void addRenderer(String hudId, PhiHudRenderer renderer) {
+    private void addRenderer(String hudId, PhiHudRenderer renderer,
+            PhiHudGlRenderer glRenderer) {
         PhiHudCatalog.Entry entry = PhiHudCatalog.findById(hudId);
-        if (entry == null || renderer == null) {
+        if (entry == null || (renderer == null && glRenderer == null)) {
             PhiLogger.warn(LOG_PREFIX + "cannot register renderer for unknown HUD id '" + hudId + "'.");
             return;
         }
@@ -150,7 +173,7 @@ public final class PhiHudRuntime implements PhiLifecycle {
                     + "': module '" + entry.getModuleId() + "' is missing.");
             return;
         }
-        this.bindings.add(new Binding(entry, module, renderer));
+        this.bindings.add(new Binding(entry, module, renderer, glRenderer));
     }
 
     private boolean canRender() {
@@ -163,11 +186,43 @@ public final class PhiHudRuntime implements PhiLifecycle {
                 && !(this.mc.currentScreen instanceof GuiHudEditor);
     }
 
-    private void drawVisible(NanoVGManager nvg, float viewportWidth, float viewportHeight,
+    private void drawVisibleGl(float viewportWidth, float viewportHeight,
             PhiHudRenderContext context) {
         for (Binding binding : this.bindings) {
             String hudId = binding.entry.getId();
-            if (this.failedBindings.contains(hudId) || !binding.module.isEnabled()) {
+            if (binding.glRenderer == null || this.failedBindings.contains(hudId)
+                    || !binding.module.isEnabled()) {
+                continue;
+            }
+
+            PhiHudPlacement placement = this.modules.getHudPlacement(hudId);
+            if (placement == null) {
+                this.failBinding(binding, new IllegalStateException("HUD placement is missing."));
+                continue;
+            }
+
+            try {
+                PhiHudGlRenderer.Size size = binding.glRenderer.measure();
+                if (size == null || size.getWidth() <= 0.0F || size.getHeight() <= 0.0F) {
+                    throw new IllegalStateException("Renderer returned an invalid measured size.");
+                }
+
+                PhiHudPlacement.Layout layout = placement.layout(viewportWidth, viewportHeight,
+                        size.getWidth(), size.getHeight(), viewportScale(viewportWidth));
+                binding.glRenderer.draw(layout.getX(), layout.getY(), layout.getWidth(),
+                        layout.getHeight(), layout.getScale(), context);
+            } catch (Throwable failure) {
+                this.failBinding(binding, failure);
+            }
+        }
+    }
+
+    private void drawVisibleNanoVg(NanoVGManager nvg, float viewportWidth, float viewportHeight,
+            PhiHudRenderContext context) {
+        for (Binding binding : this.bindings) {
+            String hudId = binding.entry.getId();
+            if (binding.renderer == null || this.failedBindings.contains(hudId)
+                    || !binding.module.isEnabled()) {
                 continue;
             }
 
@@ -231,11 +286,14 @@ public final class PhiHudRuntime implements PhiLifecycle {
         private final PhiHudCatalog.Entry entry;
         private final PhiModule module;
         private final PhiHudRenderer renderer;
+        private final PhiHudGlRenderer glRenderer;
 
-        private Binding(PhiHudCatalog.Entry entry, PhiModule module, PhiHudRenderer renderer) {
+        private Binding(PhiHudCatalog.Entry entry, PhiModule module, PhiHudRenderer renderer,
+                PhiHudGlRenderer glRenderer) {
             this.entry = entry;
             this.module = module;
             this.renderer = renderer;
+            this.glRenderer = glRenderer;
         }
     }
 }
