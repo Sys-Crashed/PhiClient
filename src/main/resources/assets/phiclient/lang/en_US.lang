@@ -169,19 +169,7 @@ changelog.type.fixed=Fixed
 changelog.type.improved=Improved
 changelog.type.changed=Changed
 changelog.type.removed=Removed
-changelog.entry.1=Freed SVG rasterizers and bounded render, text and image caches to prevent native memory growth
-changelog.entry.2=Moved media probes, title background scans and periodic UI refreshes off the client thread with bounded timeouts
-changelog.entry.3=Unified atomic persistence, corruption fallback, list limits and rollback for accounts, Profiles and bundled resources
-changelog.entry.4=Hardened NanoVG clip and frame cleanup, font contexts, Unicode text boundaries, IME focus and native buffer reuse
-changelog.entry.5=Filtered music library scans, cached Profile and Music state, and fixed single-file dialog fallback
-changelog.entry.6=Unified page transitions, made press feedback continuous, and cleaned up Hub listeners, lifecycle order and launcher JVM flags
-changelog.entry.7=Added Microsoft device-code sign-in with PhiClient's public Client ID and official PC-launcher authentication
-changelog.entry.8=Fixed Minecraft entitlement parsing, current PC-launcher login, cold-connection retries and complete wrapped error messages
-changelog.entry.9=Persisted Microsoft refresh tokens in Windows Credential Manager and made verified accounts restore and switch without blocking or re-verifying
-changelog.entry.10=Added smooth Microsoft skin heads to the title IAC and account list, including inflated 3D hat layers and square corners for 3D skins
-changelog.entry.11=Loaded cached full Microsoft skins in local worlds, fixed 1.8.9 session compatibility and avoided legacy HTTP skin timeouts
-changelog.entry.12=Expanded portable client checks with Home layout, account lifecycle, credential persistence and Microsoft protocol regressions
-changelog.entry.13=Improved mixed Chinese, Japanese and English wrapping by preserving Latin words and applying punctuation and small-kana line-start and line-end rules
+changelog.entry.1=Fixed known bugs
 
 # Tips (exactly 8 entries)
 tips.1=Support the development - the donation link is coming soon.

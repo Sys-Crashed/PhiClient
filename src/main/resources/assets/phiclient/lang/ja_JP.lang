@@ -168,19 +168,7 @@ changelog.type.fixed=修正
 changelog.type.improved=改善
 changelog.type.changed=変更
 changelog.type.removed=削除
-changelog.entry.1=SVG ラスタライザーを解放し、レンダー・テキスト・画像キャッシュを制限してネイティブメモリの増加を防止
-changelog.entry.2=メディア探索、タイトル背景スキャン、定期的な UI 更新をタイムアウト付きでバックグラウンド実行
-changelog.entry.3=原子的な保存、破損時フォールバック、件数上限、アカウント・Profile・同梱リソースのロールバックを統一
-changelog.entry.4=NanoVG のクリップと例外終了、フォントコンテキスト、Unicode テキスト境界、IME フォーカスとネイティブバッファ再利用を強化
-changelog.entry.5=音楽ライブラリのスキャンを絞り込み、Profile と Music の状態をキャッシュし、単一ファイルダイアログのフォールバックを修正
-changelog.entry.6=ページ遷移を統一し、押下フィードバックを連続的な動きに改善、Hub リスナー、ライフサイクル順序、ランチャー JVM 設定を整理
-changelog.entry.7=PhiClient 独自の公開 Client ID と公式 PC ランチャー認証を使った Microsoft デバイスコードサインインを追加
-changelog.entry.8=Minecraft の権利解析、現行 PC ランチャーログイン、初回接続リトライ、折り返しエラー表示を修正
-changelog.entry.9=Microsoft refresh token を Windows Credential Manager に保存し、確認済みアカウントをブロックや再確認なしで復元・切替
-changelog.entry.10=タイトル IAC とアカウント一覧に滑らかな Microsoft スキンヘッドを追加し、外側へ広がる 3D レイヤーと 3D スキンの角丸無効化に対応
-changelog.entry.11=ローカルワールドでキャッシュ済みの完全な Microsoft スキンを読み込み、1.8.9 のセッション互換と旧 HTTP スキンタイムアウトを修正
-changelog.entry.12=Home レイアウト、アカウントライフサイクル、資格情報保存、Microsoft プロトコル回帰を含む移植可能な検査スイートを拡充
-changelog.entry.13=中国語・日本語・英語混在時の自動改行を改善し、英単語を保ちながら句読点と小書き仮名の行頭・行末禁則を適用
+changelog.entry.1=既知の不具合を修正
 
 # Tips (exactly 8 entries)
 tips.1=開発をサポートしてください - 寄付リンクは近日公開です。

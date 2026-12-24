@@ -168,19 +168,7 @@ changelog.type.fixed=修复
 changelog.type.improved=改进
 changelog.type.changed=变更
 changelog.type.removed=移除
-changelog.entry.1=释放 SVG 光栅化器并限制渲染、文本与图片缓存，避免原生内存持续增长
-changelog.entry.2=将媒体探测、标题背景扫描和周期性 UI 刷新移至后台并设置超时上限
-changelog.entry.3=统一原子持久化、损坏回退、列表上限及账号、Profile 与内置资源的事务回滚
-changelog.entry.4=加固 NanoVG 裁剪与异常帧清理、字体上下文、Unicode 文本边界、IME 焦点与原生缓冲区复用
-changelog.entry.5=过滤音乐库扫描、缓存 Profile 与 Music 状态，并修复单文件选择框回退
-changelog.entry.6=统一页面转场、将按压反馈改为连续曲线，并清理 Hub 监听器、生命周期顺序与启动器 JVM 参数
-changelog.entry.7=新增使用 PhiClient 自有公开 Client ID 与官方 PC 启动器认证的 Microsoft 设备代码登录
-changelog.entry.8=修复 Minecraft 权益解析、当前 PC 启动器登录端点、冷连接重试与完整换行错误提示
-changelog.entry.9=将 Microsoft refresh token 持久化到 Windows Credential Manager，并让已验证账号无阻塞恢复、切换且不重复验证
-changelog.entry.10=在标题 IAC 与账号列表加入平滑 Microsoft 皮肤头像，并支持外扩 3D 帽子层及 3D 皮肤无圆角
-changelog.entry.11=在本地存档加载缓存的完整 Microsoft 皮肤，修复 1.8.9 会话兼容并避开旧 HTTP 皮肤超时
-changelog.entry.12=扩充便携检查套件，覆盖 Home 布局、账号生命周期、凭据持久化与 Microsoft 协议回归
-changelog.entry.13=改进中文、日文与英文混排换行，保持英文单词完整并应用标点与小假名的行首、行尾禁则
+changelog.entry.1=修复了已知bug
 
 # Tips (exactly 8 entries)
 tips.1=支持开发 - 赞助链接即将上线。
