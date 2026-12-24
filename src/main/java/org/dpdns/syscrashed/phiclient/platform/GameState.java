@@ -4,6 +4,7 @@ import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.util.BlockPos;
 import net.minecraft.world.storage.WorldInfo;
 
@@ -105,15 +106,26 @@ public final class GameState implements GameStateProvider {
     public String getServerAddress() {
         Minecraft mc = Minecraft.getMinecraft();
 
-        if (mc.isSingleplayer()) {
-            return "Singleplayer";
-        }
-
-        if (mc.getCurrentServerData() == null || mc.getCurrentServerData().serverIP == null) {
+        if (mc == null) {
             return UNKNOWN;
         }
 
-        return mc.getCurrentServerData().serverIP;
+        if (isSingleplayer()) {
+            return "Singleplayer";
+        }
+
+        ServerData serverData = mc.getCurrentServerData();
+        if (serverData == null || serverData.serverIP == null) {
+            return UNKNOWN;
+        }
+
+        return serverData.serverIP;
+    }
+
+    @Override
+    public boolean isSingleplayer() {
+        Minecraft mc = Minecraft.getMinecraft();
+        return mc != null && mc.theWorld != null && mc.isSingleplayer();
     }
 
     @Override

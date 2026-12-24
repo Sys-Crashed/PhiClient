@@ -58,6 +58,9 @@ public enum PhiIcons implements PhiIcon {
     /** Armor Status module - Soar {@code Icon.SHIELD}. */
     ARMOR("icon-armor.svg"),
 
+    /** Server IP module - Soar {@code Icon.SERVER}. */
+    SERVER("icon-server.svg"),
+
     /** Back - Soar {@code Icon.BACK}. */
     BACK("icon-back.svg"),
 

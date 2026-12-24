@@ -33,9 +33,19 @@ public final class PhiHudGlPass {
     private static final int GL_RESCALE_NORMAL = 0x803A;
     private static final float GUI_Z_TRANSLATION = -2000.0F;
 
-    private static final ByteBuffer COLOR_MASK_BUFFER = BufferUtils.createByteBuffer(4);
-    private static final FloatBuffer ALPHA_REFERENCE_BUFFER = BufferUtils.createFloatBuffer(1);
-    private static final FloatBuffer CURRENT_COLOR_BUFFER = BufferUtils.createFloatBuffer(4);
+    /**
+     * LWJGL 2's generated {@code glGetFloat}/{@code glGetBoolean}/{@code glGetInteger} array
+     * overloads unconditionally call {@code BufferChecks.checkBuffer(buffer, 16)}, regardless of
+     * the queried pname or how many values the driver writes back. Every buffer passed to those
+     * overloads must therefore have at least 16 elements.
+     */
+    private static final int GL_GET_BUFFER_SIZE = 16;
+    private static final ByteBuffer COLOR_MASK_BUFFER =
+            BufferUtils.createByteBuffer(GL_GET_BUFFER_SIZE);
+    private static final FloatBuffer ALPHA_REFERENCE_BUFFER =
+            BufferUtils.createFloatBuffer(GL_GET_BUFFER_SIZE);
+    private static final FloatBuffer CURRENT_COLOR_BUFFER =
+            BufferUtils.createFloatBuffer(GL_GET_BUFFER_SIZE);
 
     private final Minecraft mc = Minecraft.getMinecraft();
 

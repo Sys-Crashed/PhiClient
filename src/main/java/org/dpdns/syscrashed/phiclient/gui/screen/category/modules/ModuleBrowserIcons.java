@@ -41,6 +41,9 @@ public final class ModuleBrowserIcons {
         if ("armor-status".equals(id)) {
             return PhiIcons.ARMOR;
         }
+        if ("server-ip".equals(id)) {
+            return PhiIcons.SERVER;
+        }
         return PhiIcons.MODULES;
     }
 }

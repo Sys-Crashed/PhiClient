@@ -8,6 +8,7 @@ import org.dpdns.syscrashed.phiclient.management.module.impl.ArmorStatusModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.CpsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.FpsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.KeyStrokeModule;
+import org.dpdns.syscrashed.phiclient.management.module.impl.ServerIpModule;
 
 /**
  * Fixed catalog of editable HUD elements and their owning modules (package
@@ -24,6 +25,8 @@ public final class PhiHudCatalog {
                     0.91F, 0.88F),
             new Entry(FpsModule.ID, FpsModule.ID, PhiHudShape.SKEWED, 0.08F, 0.08F),
             new Entry(CpsModule.ID, CpsModule.ID, PhiHudShape.SKEWED, 0.92F, 0.08F),
+            new Entry(ServerIpModule.ID, ServerIpModule.ID, PhiHudShape.SKEWED,
+                    0.50F, 0.18F),
             new Entry(KeyStrokeModule.ID, KeyStrokeModule.ID, PhiHudShape.RECTANGLE,
                     0.10F, 0.86F)
     ));

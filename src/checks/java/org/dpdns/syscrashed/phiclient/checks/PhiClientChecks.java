@@ -4,6 +4,8 @@ import java.io.File;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
+import java.lang.reflect.Field;
+import java.nio.Buffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -24,10 +26,14 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.component.PressScaleCheck;
+import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
+import org.dpdns.syscrashed.phiclient.gui.hud.ServerIpHudCheck;
 import org.dpdns.syscrashed.phiclient.gui.hud.PhiHudGlRenderer;
 import org.dpdns.syscrashed.phiclient.gui.hud.PhiHudRendererRegistry;
+import org.dpdns.syscrashed.phiclient.gui.hud.editor.HudEditorDragCheck;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.TextBoundaryCheck;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.FontContextCheck;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleBrowserIcons;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiPageTransition;
 import org.dpdns.syscrashed.phiclient.gui.util.TextWrapCheck;
 import org.dpdns.syscrashed.phiclient.management.account.AccountSkinCheck;
@@ -44,6 +50,7 @@ import org.dpdns.syscrashed.phiclient.management.module.PhiModuleConfig;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleCategory;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
 import org.dpdns.syscrashed.phiclient.management.module.impl.ArmorStatusModule;
+import org.dpdns.syscrashed.phiclient.management.module.impl.ServerIpModule;
 import org.dpdns.syscrashed.phiclient.management.music.LibraryView;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicConfig;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicLibrary;
@@ -75,6 +82,7 @@ import org.dpdns.syscrashed.phiclient.utils.PhiProcessRunner;
 import org.dpdns.syscrashed.phiclient.utils.RasterImages;
 import org.dpdns.syscrashed.phiclient.utils.IoUtils;
 import org.dpdns.syscrashed.phiclient.utils.animation.Direction;
+import org.lwjgl.BufferChecks;
 
 import net.minecraft.util.Session;
 
@@ -345,8 +353,9 @@ public final class PhiClientChecks {
 
     private static void checkHudIntegration() throws Exception {
         File root = Files.createTempDirectory("phiclient-check-hud").toFile();
+        File modulesFile = new File(root, "modules.properties");
         PhiModuleManager modules = new PhiModuleManager(new EventManager(),
-                new PhiModuleConfig(new File(root, "modules.properties")));
+                new PhiModuleConfig(modulesFile));
         modules.init();
 
         org.dpdns.syscrashed.phiclient.management.module.PhiModule registered =
@@ -392,6 +401,104 @@ public final class PhiClientChecks {
         check("armor status vertical geometry is 16 by 64", vertical != null
                 && Math.abs(vertical.getWidth() - 16.0F) < 0.0001F
                 && Math.abs(vertical.getHeight() - 64.0F) < 0.0001F);
+
+        org.dpdns.syscrashed.phiclient.management.module.PhiModule registeredServerIp =
+                modules.getModule(ServerIpModule.ID);
+        check("server ip module is registered", registeredServerIp instanceof ServerIpModule);
+        check("server ip belongs to the HUD category", registeredServerIp != null
+                && registeredServerIp.getCategory() == PhiModuleCategory.HUD);
+        check("server ip starts disabled", registeredServerIp != null
+                && !registeredServerIp.isEnabled());
+
+        ServerIpModule serverIpModule = (ServerIpModule) registeredServerIp;
+        check("server ip shows its icon by default", serverIpModule != null
+                && serverIpModule.isShowIcon());
+
+        PhiHudCatalog.Entry serverIpEntry = PhiHudCatalog.findById(ServerIpModule.ID);
+        check("server ip has a HUD catalog entry", serverIpEntry != null
+                && ServerIpModule.ID.equals(serverIpEntry.getModuleId()));
+        check("server ip uses the skewed HUD shape", serverIpEntry != null
+                && serverIpEntry.getShape() == PhiHudShape.SKEWED);
+        check("server ip defaults to the upper-centre placement", serverIpEntry != null
+                && Math.abs(serverIpEntry.getDefaultCenterX() - 0.50F) < 0.0001F
+                && Math.abs(serverIpEntry.getDefaultCenterY() - 0.18F) < 0.0001F);
+
+        int cpsIndex = -1;
+        int serverIpIndex = -1;
+        int keyStrokeIndex = -1;
+        List<PhiHudCatalog.Entry> entries = PhiHudCatalog.getEntries();
+        for (int index = 0; index < entries.size(); index++) {
+            String id = entries.get(index).getId();
+            if ("cps".equals(id)) {
+                cpsIndex = index;
+            } else if (ServerIpModule.ID.equals(id)) {
+                serverIpIndex = index;
+            } else if ("keystroke".equals(id)) {
+                keyStrokeIndex = index;
+            }
+        }
+        check("server ip sits between CPS and KeyStroke in HUD draw order",
+                cpsIndex >= 0 && serverIpIndex > cpsIndex && keyStrokeIndex > serverIpIndex);
+
+        check("server ip registers a NanoVG renderer",
+                renderers.getRenderer(ServerIpModule.ID) != null);
+        check("server ip does not register a GUI-GL renderer",
+                renderers.getGlRenderer(ServerIpModule.ID) == null);
+        check("server ip maps to the server icon",
+                serverIpModule != null
+                        && ModuleBrowserIcons.iconFor(serverIpModule) == PhiIcons.SERVER);
+        check("server icon resource is bundled",
+                Files.isRegularFile(projectRoot().resolve(
+                        "src/main/resources/assets/phiclient/images/icon-server.svg")));
+
+        Set<String> englishKeys = readLanguageKeys(projectRoot().resolve(
+                "src/main/resources/assets/phiclient/lang/en_US.lang"));
+        check("server ip language keys are defined",
+                englishKeys.contains("module.server-ip.name")
+                        && englishKeys.contains("module.server-ip.description")
+                        && englishKeys.contains("setting.server-ip.showIcon.name")
+                        && englishKeys.contains("setting.server-ip.showIcon.description"));
+
+        check("server ip formats singleplayer with the localized label",
+                "单人游戏".equals(ServerIpHudCheck.formatAddress(true, "Singleplayer",
+                        "单人游戏")));
+        check("server ip preserves online address and port",
+                "play.example.com:25565".equals(ServerIpHudCheck.formatAddress(false,
+                        "play.example.com:25565", "单人游戏")));
+        check("server ip treats an online address named Singleplayer literally",
+                "Singleplayer".equals(ServerIpHudCheck.formatAddress(false, "Singleplayer",
+                        "单人游戏")));
+        check("server ip uses the placeholder for missing server data",
+                "-".equals(ServerIpHudCheck.formatAddress(false, null, "单人游戏"))
+                        && "-".equals(ServerIpHudCheck.formatAddress(false, "", "单人游戏"))
+                        && "-".equals(ServerIpHudCheck.formatAddress(false, "-", "单人游戏")));
+
+        PhiHudPlacement serverIpPlacement = modules.getHudPlacement(ServerIpModule.ID);
+        check("server ip placement is available to the HUD editor", serverIpPlacement != null
+                && Math.abs(serverIpPlacement.getCenterX() - 0.50F) < 0.0001F
+                && Math.abs(serverIpPlacement.getCenterY() - 0.18F) < 0.0001F
+                && Math.abs(serverIpPlacement.getScale() - 1.0F) < 0.0001F);
+        check("server ip icon setting persists", modules.setSettingValue(ServerIpModule.ID,
+                ServerIpModule.SETTING_SHOW_ICON, "false")
+                && serverIpModule != null && !serverIpModule.isShowIcon());
+        check("server ip HUD placement persists",
+                modules.updateHudPlacement(ServerIpModule.ID, 0.50F, 0.25F, 1.2F));
+
+        PhiModuleManager reloaded = new PhiModuleManager(new EventManager(),
+                new PhiModuleConfig(modulesFile));
+        reloaded.init();
+        org.dpdns.syscrashed.phiclient.management.module.PhiModule reloadedServerIp =
+                reloaded.getModule(ServerIpModule.ID);
+        PhiHudPlacement reloadedPlacement = reloaded.getHudPlacement(ServerIpModule.ID);
+        check("server ip settings and placement survive reload",
+                reloadedServerIp instanceof ServerIpModule
+                        && !((ServerIpModule) reloadedServerIp).isShowIcon()
+                        && !reloadedServerIp.isEnabled()
+                        && reloadedPlacement != null
+                        && Math.abs(reloadedPlacement.getCenterX() - 0.50F) < 0.0001F
+                        && Math.abs(reloadedPlacement.getCenterY() - 0.25F) < 0.0001F
+                        && Math.abs(reloadedPlacement.getScale() - 1.2F) < 0.0001F);
+        reloaded.shutdown();
         modules.shutdown();
 
         String runtime = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/"
@@ -440,10 +547,17 @@ public final class PhiClientChecks {
                         && glPass.contains("GlStateManager.enableLighting()")
                         && glPass.contains("GlStateManager.enableDepth()")
                         && glPass.contains("GlStateManager.tryBlendFuncSeparate("));
+        checkGlGetBufferCapacity("org.dpdns.syscrashed.phiclient.gui.hud.PhiHudGlPass",
+                "ALPHA_REFERENCE_BUFFER");
+        checkGlGetBufferCapacity("org.dpdns.syscrashed.phiclient.gui.hud.PhiHudGlPass",
+                "CURRENT_COLOR_BUFFER");
+        checkGlGetBufferCapacity("org.dpdns.syscrashed.phiclient.gui.hud.PhiHudGlPass",
+                "COLOR_MASK_BUFFER");
 
         List<String> nanoVgHudSources = Arrays.asList(
                 "src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/FpsHudRenderer.java",
                 "src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/CpsHudRenderer.java",
+                "src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/ServerIpHudRenderer.java",
                 "src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/KeyStrokeHudRenderer.java",
                 "src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/editor/HudEditorRenderer.java");
         boolean renderItemIsolated = true;
@@ -455,6 +569,21 @@ public final class PhiClientChecks {
             }
         }
         check("RenderItem is absent from the NanoVG HUD renderer chain", renderItemIsolated);
+
+        String serverIpRenderer = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "gui/hud/ServerIpHudRenderer.java");
+        check("server ip HUD caches address, language and connection state",
+                serverIpRenderer.contains("cachedServerAddress")
+                        && serverIpRenderer.contains("cachedLanguage")
+                        && serverIpRenderer.contains("cachedSingleplayer")
+                        && serverIpRenderer.contains("PhiI18n.get(\"server.singleplayer\")"));
+        check("server ip HUD reads only platform game state",
+                !serverIpRenderer.contains("net.minecraft")
+                        && serverIpRenderer.contains("GameState.get()"));
+        check("HUD editor NanoVG drag survives the GUI-GL preview pass",
+                HudEditorDragCheck.nanoVgDragSurvivesGlPreviewPass());
+        check("HUD editor GUI-GL drag survives the preview pass",
+                HudEditorDragCheck.guiGlDragSurvivesPreviewPass());
 
         String editorRenderer = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/"
                 + "editor/HudEditorRenderer.java");
@@ -909,10 +1038,17 @@ public final class PhiClientChecks {
                         && culling.contains("GL11.GL_COLOR_WRITEMASK")
                         && culling.contains("GlStateManager.depthMask(depthMask)")
                         && culling.contains("GlStateManager.colorMask(redMask"));
+        checkGlGetBufferCapacity(
+                "org.dpdns.syscrashed.phiclient.management.render.PhiEntityCulling",
+                "COLOR_MASK_BUFFER");
     }
 
     private static void checkLifecycleCleanup() throws Exception {
         String client = readSource("src/main/java/org/dpdns/syscrashed/phiclient/PhiClient.java");
+        String tweaker = readSource("src/main/java/org/dpdns/syscrashed/phiclient/injection/"
+                + "mixin/PhiTweaker.java");
+        String logger = readSource("src/main/java/org/dpdns/syscrashed/phiclient/logger/"
+                + "PhiLogger.java");
         String accounts = readSource("src/main/java/org/dpdns/syscrashed/phiclient/management/"
                 + "account/PhiAccountManager.java");
         check("client lifecycle shuts services down in reverse order",
@@ -934,6 +1070,38 @@ public final class PhiClientChecks {
         check("launcher bootstrap session remains an explicit placeholder",
                 launcher.contains("set ACCESS_TOKEN=0")
                         && launcher.contains("--accessToken %ACCESS_TOKEN%"));
+        check("PhiLogger routes in-game output through Minecraft's Log4j logger",
+                logger.contains("LogManager.getLogger(\"PhiClient\")")
+                        && logger.contains("logger.error(PREFIX + message, throwable)")
+                        && logger.contains("System.err.println(PREFIX + \"[ERROR] \" + message)"));
+        check("game launch binds PhiLogger before startup logs",
+                tweaker.contains("PhiLogger.bindToGameLog()")
+                        && client.contains("PhiLogger.bindToGameLog()"));
+    }
+
+    private static void checkGlGetBufferCapacity(String className, String fieldName)
+            throws Exception {
+        Class<?> owner = Class.forName(className);
+        Field field = owner.getDeclaredField(fieldName);
+        field.setAccessible(true);
+        Object value = field.get(null);
+        boolean largeEnough = value instanceof Buffer && ((Buffer) value).capacity() >= 16;
+        check(owner.getSimpleName() + "." + fieldName + " holds at least 16 elements",
+                largeEnough);
+
+        boolean acceptsLwjglCheck = false;
+        if (largeEnough) {
+            Buffer buffer = (Buffer) value;
+            buffer.clear();
+            try {
+                BufferChecks.checkBuffer(buffer, 16);
+                acceptsLwjglCheck = true;
+            } catch (RuntimeException ignored) {
+                // The assertion below reports the LWJGL 2 buffer contract regression.
+            }
+        }
+        check(owner.getSimpleName() + "." + fieldName + " passes LWJGL 2 glGet checks",
+                acceptsLwjglCheck);
     }
 
     private static boolean close(float left, float right) {
@@ -1182,6 +1350,80 @@ public final class PhiClientChecks {
         check("profile creation validates bytes before committing the file",
                 createStart >= 0 && decodeIndex > createStart
                         && writeIndex > decodeIndex);
+
+        check("legacy profile fixture state is set",
+                modules.setSettingValue(ServerIpModule.ID,
+                        ServerIpModule.SETTING_SHOW_ICON, "false")
+                        && modules.setSettingValue(ArmorStatusModule.ID,
+                        ArmorStatusModule.SETTING_VERTICAL, "true"));
+        PhiProfileSnapshot current = captureSnapshot(modules);
+        Map<String, PhiProfileSnapshot.ModuleState> legacyModules =
+                new LinkedHashMap<String, PhiProfileSnapshot.ModuleState>();
+        for (String moduleId : Arrays.asList("fps", "cps", "fullbright", "keystroke")) {
+            PhiProfileSnapshot.ModuleState state = current.getModule(moduleId);
+            if ("fps".equals(moduleId)) {
+                Map<String, String> fpsSettings = new LinkedHashMap<String, String>(
+                        state.getSettings());
+                fpsSettings.put("showLabel", "true");
+                state = new PhiProfileSnapshot.ModuleState(state.isEnabled(), fpsSettings,
+                        state.getPlacement());
+            }
+            legacyModules.put(moduleId, state);
+        }
+        PhiProfileSnapshot legacySnapshot = new PhiProfileSnapshot(current.getSettings(),
+                legacyModules);
+        PhiProfileCodec codec = new PhiProfileCodec(PhiClient.VERSION);
+        PhiProfileManifest legacyManifest = PhiProfileManifest.create("Legacy v0.4.0",
+                "Four-module compatibility fixture", "0.4.0", "0.4.0");
+        byte[] legacyBytes = codec.encodeBytes(
+                new PhiProfileDocument(legacyManifest, legacySnapshot));
+        PhiProfileDocument decodedLegacy = codec.decode(legacyBytes,
+                PhiProfileSchema.capture(modules), new ArrayList<String>());
+        check("v0.4.0 profile decodes under the current module schema",
+                decodedLegacy.getSnapshot().getModules().keySet().equals(
+                        legacyModules.keySet()));
+
+        File legacyFile = new File(root, "legacy-v0.4.0.phiprofile");
+        Files.write(legacyFile.toPath(), legacyBytes);
+        check("legacy profile import validation starts",
+                manager.startImport(legacyFile).isSuccess());
+        long deadline = System.nanoTime() + 5000000000L;
+        while (manager.isBusy() && System.nanoTime() < deadline) {
+            manager.pollBackground();
+            if (manager.isBusy()) {
+                Thread.sleep(10L);
+            }
+        }
+        manager.pollBackground();
+        PhiProfilePlan legacyPlan = manager.takeImportPlan();
+        PhiProfileError legacyError = manager.takeImportError();
+        check("legacy profile produces an import plan",
+                legacyError == null && legacyPlan != null);
+        if (legacyPlan != null) {
+            PhiProfileSnapshot currentNow = captureSnapshot(modules);
+            Set<String> expectedPreserved = new LinkedHashSet<String>(
+                    currentNow.getModules().keySet());
+            expectedPreserved.removeAll(legacyModules.keySet());
+            check("legacy profile reports missing modules as preserved",
+                    expectedPreserved.equals(
+                            new LinkedHashSet<String>(legacyPlan.getPreserved())));
+
+            boolean complete = legacyPlan.getCandidate().getModules().keySet().equals(
+                    currentNow.getModules().keySet());
+            for (Map.Entry<String, PhiProfileSnapshot.ModuleState> entry
+                    : currentNow.getModules().entrySet()) {
+                PhiProfileSnapshot.ModuleState expected = legacyModules.containsKey(
+                        entry.getKey()) ? legacyModules.get(entry.getKey()) : entry.getValue();
+                complete = complete && expected.equals(
+                        legacyPlan.getCandidate().getModule(entry.getKey()));
+            }
+            check("legacy profile candidate preserves current new module state", complete);
+            PhiProfileSnapshot.ModuleState serverIpState =
+                    legacyPlan.getCandidate().getModule(ServerIpModule.ID);
+            check("legacy profile preserves current server ip setting", serverIpState != null
+                    && "false".equals(serverIpState.getSettings().get(
+                            ServerIpModule.SETTING_SHOW_ICON)));
+        }
 
         manager.shutdown();
         settings.shutdown();

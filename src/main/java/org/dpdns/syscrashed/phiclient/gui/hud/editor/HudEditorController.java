@@ -46,6 +46,7 @@ public final class HudEditorController {
     private final HudEditorLayout geometry = new HudEditorLayout();
     private final List<Item> allItems = new ArrayList<Item>();
     private final List<Item> visibleItems = new ArrayList<Item>();
+    private final List<Item> glVisibleItems = new ArrayList<Item>();
     private final List<HudEditorSnap.Rect> snapTargets = new ArrayList<HudEditorSnap.Rect>();
     private final Set<String> failedRenderers = new HashSet<String>();
 
@@ -127,7 +128,7 @@ public final class HudEditorController {
     public void beforeFrame(NanoVGManager nvg, int mouseX, int mouseY) {
         updatePointer(mouseX, mouseY);
         flushPendingPlacementSaveIfDue();
-        syncScene(nvg, false);
+        syncScene(nvg);
     }
 
     /**
@@ -140,7 +141,7 @@ public final class HudEditorController {
     public void beforeGlFrame(int mouseX, int mouseY) {
         updatePointer(mouseX, mouseY);
         flushPendingPlacementSaveIfDue();
-        syncScene(null, true);
+        syncGlScene();
     }
 
     /**
@@ -361,12 +362,7 @@ public final class HudEditorController {
     }
 
     boolean hasVisibleGlItems() {
-        for (Item item : this.visibleItems) {
-            if (item.glRenderer != null) {
-                return true;
-            }
-        }
-        return false;
+        return !this.glVisibleItems.isEmpty();
     }
 
     void drawVisibleGlItems() {
@@ -376,8 +372,8 @@ public final class HudEditorController {
 
         PhiHudRenderContext context = new PhiHudRenderContext(
                 this.modules.isHudRoundedCorners(), true);
-        for (Item item : this.visibleItems) {
-            if (item.glRenderer == null || item.placement == null) {
+        for (Item item : this.glVisibleItems) {
+            if (item.placement == null) {
                 continue;
             }
             try {
@@ -389,13 +385,75 @@ public final class HudEditorController {
         }
     }
 
-    private void syncScene(NanoVGManager nvg, boolean glOnly) {
-        this.visibleItems.clear();
-        if ((!glOnly && nvg == null) || this.geometry.canvasWidth() <= 0.0F
-                || this.geometry.canvasHeight() <= 0.0F) {
-            if (!glOnly) {
-                clearMissingSelection();
+    private void syncGlScene() {
+        this.glVisibleItems.clear();
+        if (this.geometry.canvasWidth() <= 0.0F || this.geometry.canvasHeight() <= 0.0F) {
+            return;
+        }
+
+        for (Item item : this.allItems) {
+            String hudId = item.entry.getId();
+            if (this.failedRenderers.contains(hudId)) {
+                continue;
             }
+
+            item.module = this.modules.getModule(item.entry.getModuleId());
+            if (item.module == null || !item.module.isEnabled()) {
+                continue;
+            }
+            if (item.glRenderer == null) {
+                item.glRenderer = this.renderers.getGlRenderer(hudId);
+            }
+            if (item.glRenderer == null) {
+                continue;
+            }
+
+            float intrinsicWidth;
+            float intrinsicHeight;
+            try {
+                PhiHudGlRenderer.Size size = item.glRenderer.measure();
+                if (size == null) {
+                    throw new IllegalStateException("Renderer returned a null measured size.");
+                }
+                intrinsicWidth = size.getWidth();
+                intrinsicHeight = size.getHeight();
+            } catch (Throwable failure) {
+                this.reportRendererFailure(hudId, failure);
+                continue;
+            }
+            if (intrinsicWidth <= 0.0F || intrinsicHeight <= 0.0F) {
+                this.reportRendererFailure(hudId,
+                        new IllegalStateException("Renderer returned an invalid size."));
+                continue;
+            }
+
+            PhiHudPlacement placement = placementFor(hudId);
+            if (placement == null) {
+                this.reportRendererFailure(hudId,
+                        new IllegalStateException("HUD placement is missing."));
+                continue;
+            }
+
+            PhiHudPlacement.Layout layout = placement.layout(this.geometry.canvasWidth(),
+                    this.geometry.canvasHeight(), intrinsicWidth, intrinsicHeight,
+                    this.geometry.viewportScale());
+            item.intrinsicWidth = intrinsicWidth;
+            item.intrinsicHeight = intrinsicHeight;
+            item.x = layout.getX();
+            item.y = layout.getY();
+            item.width = layout.getWidth();
+            item.height = layout.getHeight();
+            item.effectiveScale = layout.getScale();
+            item.placement = placement;
+            this.glVisibleItems.add(item);
+        }
+    }
+
+    private void syncScene(NanoVGManager nvg) {
+        this.visibleItems.clear();
+        if (nvg == null || this.geometry.canvasWidth() <= 0.0F
+                || this.geometry.canvasHeight() <= 0.0F) {
+            clearMissingSelection();
             return;
         }
 
@@ -413,11 +471,8 @@ public final class HudEditorController {
             if (item.glRenderer == null) {
                 item.glRenderer = this.renderers.getGlRenderer(hudId);
             }
-            if (!glOnly && item.renderer == null) {
+            if (item.renderer == null) {
                 item.renderer = this.renderers.getRenderer(hudId);
-            }
-            if (glOnly && item.glRenderer == null) {
-                continue;
             }
             if (item.glRenderer == null && item.renderer == null) {
                 this.reportRendererFailure(hudId,
@@ -475,9 +530,7 @@ public final class HudEditorController {
             this.visibleItems.add(item);
         }
 
-        if (!glOnly) {
-            clearMissingSelection();
-        }
+        clearMissingSelection();
     }
 
     private void clearMissingSelection() {

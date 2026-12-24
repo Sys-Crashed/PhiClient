@@ -142,6 +142,7 @@ public final class PhiClient {
         }
         running = true;
 
+        PhiLogger.bindToGameLog();
         printBanner();
         PhiLogger.info("Initializing " + NAME + " v" + VERSION + " (Minecraft " + MC_VERSION + ")...");
         logOptiFineStatus();

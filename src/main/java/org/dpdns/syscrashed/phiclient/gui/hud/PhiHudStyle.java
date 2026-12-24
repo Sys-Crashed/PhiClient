@@ -14,7 +14,7 @@ import org.lwjgl.nanovg.NanoVG;
  * {@code org.dpdns.syscrashed.phiclient.gui.hud}).
  *
  * <p>Every HUD surface uses a flat translucent fill, a soft black halo, and no outline, gradient
- * or blur. The fill is black in the dark theme and white in the light theme. FPS and CPS use the
+ * or blur. The fill is black in the dark theme and white in the light theme. Text panels use the
  * global parallelogram shape; KeyStroke uses axis-aligned rectangles. The Settings page can
  * disable rounded corners globally, in which case every HUD corner radius becomes zero. All
  * geometry is expressed at user scale {@code 1.0} and multiplied by the placement scale at draw

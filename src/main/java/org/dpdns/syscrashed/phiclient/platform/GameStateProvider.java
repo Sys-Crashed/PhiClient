@@ -36,6 +36,12 @@ public interface GameStateProvider {
     String getServerAddress();
 
     /**
+     * @return true while the active world is hosted by the integrated server, including a LAN world
+     *         opened by this client.
+     */
+    boolean isSingleplayer();
+
+    /**
      * Copies a text into the clipboard of the system.
      *
      * @param text the text to copy.

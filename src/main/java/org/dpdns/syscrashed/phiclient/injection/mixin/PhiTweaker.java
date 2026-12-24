@@ -80,6 +80,8 @@ public class PhiTweaker implements ITweaker {
 
     @Override
     public void injectIntoClassLoader(LaunchClassLoader classLoader) {
+        PhiLogger.bindToGameLog();
+
         // 0. Register NanoVG's bytecode transformer: redirect org.lwjgl.nanovg.NanoVGGLConfig.configGL(long)
         //    to our LWJGL 2 function provider, so NanoVG (LWJGL 3 binding) works inside MC 1.8.9's LWJGL 2
         //    environment. Must be registered before NanoVGGLConfig is loaded (the tweaker init stage satisfies this).

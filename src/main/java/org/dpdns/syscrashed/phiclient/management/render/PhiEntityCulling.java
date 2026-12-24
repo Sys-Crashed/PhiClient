@@ -46,8 +46,14 @@ import net.minecraft.util.AxisAlignedBB;
  */
 public final class PhiEntityCulling {
 
-    /** Reused render-thread buffer for the four GL color-write mask booleans. */
-    private static final ByteBuffer COLOR_MASK_BUFFER = BufferUtils.createByteBuffer(4);
+    /**
+     * Reused render-thread buffer for the GL color-write mask. LWJGL 2's {@code glGetBoolean}
+     * array overload unconditionally requires at least 16 remaining elements even though only four
+     * values are read.
+     */
+    private static final int GL_GET_BUFFER_SIZE = 16;
+    private static final ByteBuffer COLOR_MASK_BUFFER =
+            BufferUtils.createByteBuffer(GL_GET_BUFFER_SIZE);
 
     /** Distance above which a living entity is culled without a query. */
     private static final double MAX_DISTANCE = 45.0D;

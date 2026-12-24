@@ -9,6 +9,7 @@ import org.dpdns.syscrashed.phiclient.management.module.impl.ArmorStatusModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.CpsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.FpsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.KeyStrokeModule;
+import org.dpdns.syscrashed.phiclient.management.module.impl.ServerIpModule;
 
 /**
  * Shared registry of the built-in HUD element renderers (package
@@ -46,6 +47,11 @@ public final class PhiHudRendererRegistry {
         PhiModule cps = modules.getModule(CpsModule.ID);
         if (cps instanceof CpsModule && !this.renderers.containsKey(CpsModule.ID)) {
             registerIfMissing(CpsModule.ID, new CpsHudRenderer((CpsModule) cps));
+        }
+
+        PhiModule serverIp = modules.getModule(ServerIpModule.ID);
+        if (serverIp instanceof ServerIpModule && !this.renderers.containsKey(ServerIpModule.ID)) {
+            registerIfMissing(ServerIpModule.ID, new ServerIpHudRenderer((ServerIpModule) serverIp));
         }
 
         PhiModule keyStroke = modules.getModule(KeyStrokeModule.ID);
