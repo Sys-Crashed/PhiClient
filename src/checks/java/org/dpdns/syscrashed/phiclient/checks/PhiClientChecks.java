@@ -52,6 +52,7 @@ import org.dpdns.syscrashed.phiclient.management.module.PhiModuleConfig;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleCategory;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
 import org.dpdns.syscrashed.phiclient.management.module.impl.ArmorStatusModule;
+import org.dpdns.syscrashed.phiclient.management.module.impl.OldAnimationsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.PingModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.ServerIpModule;
 import org.dpdns.syscrashed.phiclient.management.music.LibraryView;
@@ -71,6 +72,7 @@ import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileOperationResu
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfilePlan;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileSchema;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileSnapshot;
+import org.dpdns.syscrashed.phiclient.management.render.OldAnimationStateCheck;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiThemeConfig;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
 import org.dpdns.syscrashed.phiclient.management.settings.PerformanceBooleanCheck;
@@ -131,6 +133,9 @@ public final class PhiClientChecks {
 
         section("HUD integration");
         checkHudIntegration();
+
+        section("Old Animations");
+        checkOldAnimations();
 
         section("Music library safety");
         checkMusicLibrarySafety();
@@ -366,9 +371,10 @@ public final class PhiClientChecks {
                 : modules.getModules()) {
             registeredIds.add(module.getId());
         }
-        check("built-in module registry keeps seven modules in stable order",
+        check("built-in module registry keeps eight modules in stable order",
                 registeredIds.equals(Arrays.asList("fps", "cps", "fullbright", "keystroke",
-                        ServerIpModule.ID, PingModule.ID, ArmorStatusModule.ID)));
+                        ServerIpModule.ID, PingModule.ID, ArmorStatusModule.ID,
+                        OldAnimationsModule.ID)));
         List<String> hudIds = new ArrayList<String>();
         for (PhiHudCatalog.Entry catalogEntry : PhiHudCatalog.getEntries()) {
             hudIds.add(catalogEntry.getId());
@@ -802,6 +808,178 @@ public final class PhiClientChecks {
                 itemDrawIndex >= 0 && selectionIndex > itemDrawIndex);
     }
 
+    private static void checkOldAnimations() throws Exception {
+        File root = Files.createTempDirectory("phiclient-check-old-animations").toFile();
+        File configFile = new File(root, "modules.properties");
+        PhiModuleManager modules = new PhiModuleManager(new EventManager(),
+                new PhiModuleConfig(configFile));
+        modules.init();
+
+        org.dpdns.syscrashed.phiclient.management.module.PhiModule registered =
+                modules.getModule(OldAnimationsModule.ID);
+        check("old animations module is registered",
+                registered instanceof OldAnimationsModule);
+        check("old animations belongs to the RENDER category", registered != null
+                && registered.getCategory() == PhiModuleCategory.RENDER);
+        check("old animations starts disabled", registered != null && !registered.isEnabled());
+        check("old animations is not a HUD catalog entry",
+                PhiHudCatalog.findByModuleId(OldAnimationsModule.ID) == null);
+
+        OldAnimationsModule module = (OldAnimationsModule) registered;
+        check("old animations defaults match the legacy feature set",
+                module != null
+                        && module.isBlockHit()
+                        && module.isPushing()
+                        && module.isPushingParticles()
+                        && module.isSneak()
+                        && module.isHealth()
+                        && !module.isArmorDamage()
+                        && !module.isItemSwitch()
+                        && !module.isRod());
+        check("old sneak eye-height state follows the legacy curve",
+                OldAnimationStateCheck.followsLegacySneakCurve());
+
+        Set<String> englishKeys = readLanguageKeys(projectRoot().resolve(
+                "src/main/resources/assets/phiclient/lang/en_US.lang"));
+        check("old animations language keys are defined",
+                englishKeys.contains("module.old-animations.name")
+                        && englishKeys.contains("module.old-animations.description")
+                        && englishKeys.contains("setting.old-animations.blockHit.name")
+                        && englishKeys.contains("setting.old-animations.blockHit.description")
+                        && englishKeys.contains("setting.old-animations.pushing.name")
+                        && englishKeys.contains("setting.old-animations.pushing.description")
+                        && englishKeys.contains("setting.old-animations.pushingParticles.name")
+                        && englishKeys.contains(
+                        "setting.old-animations.pushingParticles.description")
+                        && englishKeys.contains("setting.old-animations.sneak.name")
+                        && englishKeys.contains("setting.old-animations.sneak.description")
+                        && englishKeys.contains("setting.old-animations.health.name")
+                        && englishKeys.contains("setting.old-animations.health.description")
+                        && englishKeys.contains("setting.old-animations.armorDamage.name")
+                        && englishKeys.contains(
+                        "setting.old-animations.armorDamage.description")
+                        && englishKeys.contains("setting.old-animations.itemSwitch.name")
+                        && englishKeys.contains(
+                        "setting.old-animations.itemSwitch.description")
+                        && englishKeys.contains("setting.old-animations.rod.name")
+                        && englishKeys.contains("setting.old-animations.rod.description"));
+
+        check("old animations block-hit setting persists",
+                modules.setSettingValue(OldAnimationsModule.ID,
+                        OldAnimationsModule.SETTING_BLOCK_HIT, "false")
+                        && !module.isBlockHit());
+        check("old animations pushing setting persists",
+                modules.setSettingValue(OldAnimationsModule.ID,
+                        OldAnimationsModule.SETTING_PUSHING, "false")
+                        && !module.isPushing());
+        check("old animations pushing particles setting persists",
+                modules.setSettingValue(OldAnimationsModule.ID,
+                        OldAnimationsModule.SETTING_PUSHING_PARTICLES, "false")
+                        && !module.isPushingParticles());
+        check("old animations sneak setting persists",
+                modules.setSettingValue(OldAnimationsModule.ID,
+                        OldAnimationsModule.SETTING_SNEAK, "false")
+                        && !module.isSneak());
+        check("old animations health setting persists",
+                modules.setSettingValue(OldAnimationsModule.ID,
+                        OldAnimationsModule.SETTING_HEALTH, "false")
+                        && !module.isHealth());
+        check("old animations armor damage setting persists",
+                modules.setSettingValue(OldAnimationsModule.ID,
+                        OldAnimationsModule.SETTING_ARMOR_DAMAGE, "true")
+                        && module.isArmorDamage());
+        check("old animations item switch setting persists",
+                modules.setSettingValue(OldAnimationsModule.ID,
+                        OldAnimationsModule.SETTING_ITEM_SWITCH, "true")
+                        && module.isItemSwitch());
+        check("old animations rod setting persists",
+                modules.setSettingValue(OldAnimationsModule.ID,
+                        OldAnimationsModule.SETTING_ROD, "true")
+                        && module.isRod());
+        check("old animations module can be enabled",
+                modules.setEnabled(module, true) && module.isEnabled());
+
+        PhiModuleManager reloaded = new PhiModuleManager(new EventManager(),
+                new PhiModuleConfig(configFile));
+        reloaded.init();
+        org.dpdns.syscrashed.phiclient.management.module.PhiModule reloadedModule =
+                reloaded.getModule(OldAnimationsModule.ID);
+        check("old animations module and settings survive reload",
+                reloadedModule instanceof OldAnimationsModule
+                        && reloadedModule.isEnabled()
+                        && !((OldAnimationsModule) reloadedModule).isBlockHit()
+                        && !((OldAnimationsModule) reloadedModule).isPushing()
+                        && !((OldAnimationsModule) reloadedModule).isPushingParticles()
+                        && !((OldAnimationsModule) reloadedModule).isSneak()
+                        && !((OldAnimationsModule) reloadedModule).isHealth()
+                        && ((OldAnimationsModule) reloadedModule).isArmorDamage()
+                        && ((OldAnimationsModule) reloadedModule).isItemSwitch()
+                        && ((OldAnimationsModule) reloadedModule).isRod());
+        reloaded.shutdown();
+        modules.shutdown();
+
+        String mixinConfig = readSource("src/main/resources/mixins.phiclient.json");
+        check("old animation mixins are registered",
+                mixinConfig.contains("\"MixinEntityLivingBase\"")
+                        && mixinConfig.contains("\"MixinItemRenderer\"")
+                        && mixinConfig.contains("\"MixinLayerArmorBase\"")
+                        && mixinConfig.contains("\"MixinLayerHeldItem\"")
+                        && mixinConfig.contains("\"MixinPlayerControllerMP\""));
+
+        String minecraftMixin = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "injection/mixin/mixins/MixinMinecraft.java");
+        check("old animations hooks legacy block pushing interaction",
+                minecraftMixin.contains("method = \"sendClickBlockToController\"")
+                        && minecraftMixin.contains("keyBindUseItem.isKeyDown()")
+                        && minecraftMixin.contains("getArmSwingAnimation()")
+                        && minecraftMixin.contains("addBlockHitEffects"));
+        String playerControllerMixin = readSource("src/main/java/org/dpdns/syscrashed/"
+                + "phiclient/injection/mixin/mixins/MixinPlayerControllerMP.java");
+        check("old pushing bypasses the modern hitting-block gate",
+                playerControllerMixin.contains("method = \"getIsHittingBlock\"")
+                        && playerControllerMixin.contains("Boolean.FALSE"));
+
+        String itemRendererMixin = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "injection/mixin/mixins/MixinItemRenderer.java");
+        check("old animations cover first-person block hit, flat items and item switching",
+                itemRendererMixin.contains("method = \"renderItemInFirstPerson\"")
+                        && itemRendererMixin.contains("floatValue = 0.0F")
+                        && itemRendererMixin.contains("TransformType.FIRST_PERSON")
+                        && itemRendererMixin.contains("TransformType.NONE")
+                        && itemRendererMixin.contains("0.58800083F")
+                        && itemRendererMixin.contains("method = \"updateEquippedItem\""));
+
+        String heldItemMixin = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "injection/mixin/mixins/MixinLayerHeldItem.java");
+        check("old animations cover third-person sneak and blocking poses",
+                heldItemMixin.contains("ModelBiped;postRenderArm(F)V")
+                        && heldItemMixin.contains("floatValue = 0.203125F")
+                        && heldItemMixin.contains("getItemInUseCount() > 0")
+                        && heldItemMixin.contains("EnumAction.BLOCK")
+                        && heldItemMixin.contains("-60.0F"));
+        String armorMixin = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "injection/mixin/mixins/MixinLayerArmorBase.java");
+        check("old armor damage uses combined hurt-flash brightness",
+                armorMixin.contains("method = \"shouldCombineTextures\"")
+                        && armorMixin.contains("module.isArmorDamage()"));
+
+        String entityRendererMixin = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "injection/mixin/mixins/MixinEntityRenderer.java");
+        check("old sneak camera state updates camera and debug directions",
+                entityRendererMixin.contains("method = \"updateRenderer\"")
+                        && entityRendererMixin.contains("method = \"orientCamera\"")
+                        && entityRendererMixin.contains("method = \"renderWorldDirections\"")
+                        && entityRendererMixin.contains("OldAnimationSneakState"));
+        String guiMixin = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "injection/mixin/mixins/MixinGuiIngame.java");
+        check("old health blink suppresses only the legacy flash layer",
+                guiMixin.contains("method = \"renderPlayerStats\"")
+                        && guiMixin.contains("endStartSection")
+                        && guiMixin.contains("drawTexturedModalRect")
+                        && guiMixin.contains("+ 54")
+                        && guiMixin.contains("Potion.poison"));
+    }
+
     private static void checkAccountConsistency() throws Exception {
         File root = Files.createTempDirectory("phiclient-check-accounts").toFile();
         PhiAccount offline = PhiAccount.offline("NoSession");
@@ -1166,6 +1344,75 @@ public final class PhiClientChecks {
                 shared.contains("NvgScope.skewTo")
                         && shared.contains("nvg.intersectScissor")
                         && shared.contains("setGlobalAlpha"));
+
+        String settings = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/screen/"
+                + "category/SettingsCategory.java");
+        int settingsOutgoing = settings.indexOf("this.transitionOutgoing = currentView();");
+        int settingsMutation = settings.indexOf("this.currentGroup = nextGroup;");
+        check("settings transition snapshots the outgoing page before changing group",
+                settingsOutgoing >= 0 && settingsMutation > settingsOutgoing);
+        check("settings transition draws distinct outgoing and incoming pages",
+                settings.contains("this.transition.draw(nvg, layout, this.transitionOutgoing, "
+                        + "this.transitionIncoming,")
+                        && !settings.contains("transitionTarget"));
+
+        String modules = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/screen/"
+                + "category/ModulesCategory.java");
+        check("modules transition keeps browser and settings pages distinct",
+                modules.contains("ModulesPage outgoing = this.settingsVisible "
+                        + "? ModulesPage.BROWSER : ModulesPage.SETTINGS;")
+                        && modules.contains("ModulesPage incoming = this.settingsVisible "
+                        + "? ModulesPage.SETTINGS : ModulesPage.BROWSER;")
+                        && modules.contains("this.settingsTransition.draw(nvg, layout, "
+                        + "outgoing, incoming,"));
+
+        String profile = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/screen/"
+                + "category/ProfileCategory.java");
+        int profileSnapshot = profile.indexOf("this.outgoingState = this.lastDrawnState;");
+        int profileMutation = profile.indexOf("this.page = next;", profileSnapshot);
+        check("profile transition snapshots the last drawn page before switching",
+                profileSnapshot >= 0
+                        && profileMutation > profileSnapshot
+                        && profile.contains("this.transition.draw(nvg, layout, "
+                        + "this.outgoingState, incoming,"));
+        int dialogNotice = profile.indexOf("private void showDialogNotice");
+        int dialogCopy = profile.indexOf("copyContentFrom(this.dialogOverlay);", dialogNotice);
+        int dialogReset = profile.indexOf("this.dialogVisibility = 0.0F;", dialogCopy);
+        check("profile modal replacement preserves the outgoing dialog before resetting",
+                dialogNotice >= 0 && dialogCopy > dialogNotice
+                        && dialogReset > dialogCopy
+                        && profile.contains("PhiOverlayMotion.drawReplacementExit"));
+
+        String musicOverlay = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/"
+                + "screen/category/music/MusicOverlayController.java");
+        int confirmation = musicOverlay.indexOf("private void beginConfirmation()");
+        int outgoingVisible = musicOverlay.indexOf("this.overlayVisibility = 1.0F;",
+                confirmation);
+        int incomingHidden = musicOverlay.indexOf("this.confirmVisibility = 0.0F;",
+                outgoingVisible);
+        check("music modal replacement preserves outgoing visibility and hides incoming",
+                confirmation >= 0 && outgoingVisible > confirmation
+                        && incomingHidden > outgoingVisible
+                        && musicOverlay.contains("PhiOverlayMotion.drawReplacementExit")
+                        && musicOverlay.contains("PhiOverlayMotion.drawReplacementEntrance"));
+
+        String hub = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/screen/"
+                + "GuiPhiHub.java");
+        String frame = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/render/"
+                + "HubFrameRenderer.java");
+        check("hub category transition starts hidden and offset below the content",
+                hub.contains("this.categoryTransition.reset();")
+                        && hub.contains("this.categoryTransition.getValueFloat()")
+                        && frame.contains("nvg.setGlobalAlpha(pageProgress);")
+                        && frame.contains("float pageShift = EntranceAnimation.rise(pageProgress)"));
+
+        String moduleBrowser = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/"
+                + "screen/category/modules/ModuleBrowserView.java");
+        check("module carousel transition starts from the previous visual position",
+                moduleBrowser.contains("this.carouselFrom = this.carouselPosition;")
+                        && moduleBrowser.contains("this.carouselTo = selectedIndex;")
+                        && moduleBrowser.contains("this.carouselStart = now;")
+                        && moduleBrowser.contains("this.carouselPosition = this.carouselFrom"));
     }
 
     private static void checkFontsAndText() throws Exception {
@@ -1566,7 +1813,10 @@ public final class PhiClientChecks {
                         && modules.setSettingValue(PingModule.ID,
                         PingModule.SETTING_SHOW_ICON, "false")
                         && modules.setSettingValue(ArmorStatusModule.ID,
-                        ArmorStatusModule.SETTING_VERTICAL, "true"));
+                        ArmorStatusModule.SETTING_VERTICAL, "true")
+                        && modules.setSettingValue(OldAnimationsModule.ID,
+                        OldAnimationsModule.SETTING_ROD, "true")
+                        && modules.setEnabled(modules.getModule(OldAnimationsModule.ID), true));
         PhiProfileSnapshot current = captureSnapshot(modules);
         Map<String, PhiProfileSnapshot.ModuleState> legacyModules =
                 new LinkedHashMap<String, PhiProfileSnapshot.ModuleState>();
@@ -1639,6 +1889,13 @@ public final class PhiClientChecks {
             check("legacy profile preserves current ping setting", pingState != null
                     && "false".equals(pingState.getSettings().get(
                             PingModule.SETTING_SHOW_ICON)));
+            PhiProfileSnapshot.ModuleState oldAnimationsState =
+                    legacyPlan.getCandidate().getModule(OldAnimationsModule.ID);
+            check("legacy profile preserves current old animations state",
+                    oldAnimationsState != null
+                            && oldAnimationsState.isEnabled()
+                            && "true".equals(oldAnimationsState.getSettings().get(
+                            OldAnimationsModule.SETTING_ROD)));
         }
 
         manager.shutdown();

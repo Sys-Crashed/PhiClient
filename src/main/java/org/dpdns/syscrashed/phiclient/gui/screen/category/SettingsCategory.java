@@ -33,7 +33,8 @@ public class SettingsCategory extends PhiCategory {
             new PhiPageTransition<SettingsPageView>();
 
     private SettingsGroup currentGroup;
-    private SettingsPageView transitionTarget;
+    private SettingsPageView transitionOutgoing;
+    private SettingsPageView transitionIncoming;
 
     /**
      * Creates the settings page and its routed subpages.
@@ -111,9 +112,7 @@ public class SettingsCategory extends PhiCategory {
             return;
         }
 
-        this.transitionTarget = subpageFor(group);
-        this.currentGroup = group;
-        this.transition.start(Direction.FORWARDS);
+        beginTransition(group, subpageFor(group), Direction.FORWARDS);
     }
 
     private void closeGroup() {
@@ -121,15 +120,30 @@ public class SettingsCategory extends PhiCategory {
             return;
         }
 
-        this.transitionTarget = subpageFor(this.currentGroup);
-        this.currentGroup = null;
-        this.transition.start(Direction.BACKWARDS);
+        beginTransition(null, this.homeView, Direction.BACKWARDS);
+    }
+
+    /**
+     * Captures the currently visible page as the outgoing snapshot before changing the active
+     * group, then starts the shared two-page transition.
+     *
+     * @param nextGroup the group visible when the transition settles, or {@code null} for home.
+     * @param incoming  the page that becomes current after the transition.
+     * @param direction the transition direction.
+     */
+    private void beginTransition(SettingsGroup nextGroup, SettingsPageView incoming,
+            Direction direction) {
+        this.transitionOutgoing = currentView();
+        this.currentGroup = nextGroup;
+        this.transitionIncoming = incoming;
+        this.transition.start(direction);
     }
 
     private void updateTransition() {
         this.transition.advance();
         if (!this.transition.isRunning()) {
-            this.transitionTarget = null;
+            this.transitionOutgoing = null;
+            this.transitionIncoming = null;
         }
     }
 
@@ -142,10 +156,10 @@ public class SettingsCategory extends PhiCategory {
     }
 
     private void drawTransition(NanoVGManager nvg, PhiHubLayout layout, float partialTicks) {
-        if (this.transitionTarget == null) {
+        if (this.transitionOutgoing == null || this.transitionIncoming == null) {
             return;
         }
-        this.transition.draw(nvg, layout, this.transitionTarget, currentView(),
+        this.transition.draw(nvg, layout, this.transitionOutgoing, this.transitionIncoming,
                 new PhiPageTransition.PageDrawer<SettingsPageView>() {
                     @Override
                     public void draw(NanoVGManager target, SettingsPageView page,

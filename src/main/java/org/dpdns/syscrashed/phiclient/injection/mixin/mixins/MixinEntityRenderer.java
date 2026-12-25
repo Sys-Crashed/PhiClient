@@ -1,11 +1,17 @@
 package org.dpdns.syscrashed.phiclient.injection.mixin.mixins;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.EntityRenderer;
+import net.minecraft.entity.Entity;
 
+import org.dpdns.syscrashed.phiclient.management.module.impl.OldAnimationsModule;
 import org.dpdns.syscrashed.phiclient.management.perf.PhiPerfProbe;
+import org.dpdns.syscrashed.phiclient.management.render.OldAnimationSneakState;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
@@ -25,6 +31,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(EntityRenderer.class)
 public class MixinEntityRenderer {
 
+    @Unique
+    private final OldAnimationSneakState phi$oldAnimationSneakState =
+            new OldAnimationSneakState();
+
+    @Unique
+    private Entity phi$oldAnimationViewEntity;
+
     @Inject(method = "updateCameraAndRender", at = @At("HEAD"))
     private void phi$renderStart(float partialTicks, long nanoTime, CallbackInfo ci) {
         PhiPerfProbe.get().markRenderStart();
@@ -43,5 +56,72 @@ public class MixinEntityRenderer {
     @Inject(method = "renderWorld", at = @At("RETURN"))
     private void phi$worldEnd(float partialTicks, long finishTimeNano, CallbackInfo ci) {
         PhiPerfProbe.get().markWorldEnd();
+    }
+
+    /**
+     * Samples the render-view eye height every render update so enabling the old sneak switch
+     * cannot cause a one-frame camera jump.
+     *
+     * @param ci callback info.
+     */
+    @Inject(method = "updateRenderer", at = @At("HEAD"))
+    private void phi$sampleOldAnimationEyeHeight(CallbackInfo ci) {
+        Minecraft minecraft = Minecraft.getMinecraft();
+        Entity entity = minecraft != null ? minecraft.getRenderViewEntity() : null;
+        if (entity == null) {
+            this.phi$oldAnimationViewEntity = null;
+            return;
+        }
+        if (entity != this.phi$oldAnimationViewEntity) {
+            this.phi$oldAnimationViewEntity = entity;
+            this.phi$oldAnimationSneakState.reset();
+        }
+        this.phi$oldAnimationSneakState.sample(entity.getEyeHeight());
+    }
+
+    /**
+     * Uses the legacy interpolated eye height for the world camera.
+     *
+     * @param entity       the render-view entity.
+     * @param partialTicks frame interpolation factor.
+     * @return the legacy sneak eye height or the exact vanilla value.
+     */
+    @Redirect(
+            method = "orientCamera",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/entity/Entity;getEyeHeight()F"
+            )
+    )
+    private float phi$oldSneakCameraEyeHeight(Entity entity, float partialTicks) {
+        OldAnimationsModule module = OldAnimationsModule.getActive();
+        if (module != null && module.isSneak()) {
+            return this.phi$oldAnimationSneakState.interpolate(partialTicks,
+                    entity.getEyeHeight());
+        }
+        return entity.getEyeHeight();
+    }
+
+    /**
+     * Keeps the debug world-direction gizmo aligned with the legacy camera eye height.
+     *
+     * @param entity       the render-view entity.
+     * @param partialTicks frame interpolation factor.
+     * @return the legacy sneak eye height or the exact vanilla value.
+     */
+    @Redirect(
+            method = "renderWorldDirections",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/entity/Entity;getEyeHeight()F"
+            )
+    )
+    private float phi$oldSneakDirectionEyeHeight(Entity entity, float partialTicks) {
+        OldAnimationsModule module = OldAnimationsModule.getActive();
+        if (module != null && module.isSneak()) {
+            return this.phi$oldAnimationSneakState.interpolate(partialTicks,
+                    entity.getEyeHeight());
+        }
+        return entity.getEyeHeight();
     }
 }

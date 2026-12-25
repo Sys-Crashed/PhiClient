@@ -3,8 +3,10 @@ package org.dpdns.syscrashed.phiclient.injection.mixin.mixins;
 import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.screen.GuiPhiTitleScreen;
 import org.dpdns.syscrashed.phiclient.gui.splash.PhiSplashScreen;
+import org.dpdns.syscrashed.phiclient.injection.interfaces.IMixinEntityLivingBase;
 import org.dpdns.syscrashed.phiclient.injection.interfaces.IMixinMinecraft;
 import org.dpdns.syscrashed.phiclient.management.event.impl.EventTick;
+import org.dpdns.syscrashed.phiclient.management.module.impl.OldAnimationsModule;
 import org.dpdns.syscrashed.phiclient.management.perf.PhiPerfProbe;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiPerformanceConfig;
 import org.objectweb.asm.Opcodes;
@@ -17,10 +19,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.multiplayer.PlayerControllerMP;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.client.particle.EffectRenderer;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.client.settings.GameSettings;
+import net.minecraft.util.BlockPos;
+import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Session;
 import org.lwjgl.opengl.Display;
 
@@ -63,6 +71,27 @@ public abstract class MixinMinecraft implements IMixinMinecraft {
     @Shadow
     @Mutable
     private Session session;
+
+    @Shadow
+    private int leftClickCounter;
+
+    @Shadow
+    private MovingObjectPosition objectMouseOver;
+
+    @Shadow
+    public WorldClient theWorld;
+
+    @Shadow
+    public EntityPlayerSP thePlayer;
+
+    @Shadow
+    public EffectRenderer effectRenderer;
+
+    @Shadow
+    public PlayerControllerMP playerController;
+
+    @Shadow
+    public GameSettings gameSettings;
 
     /**
      * Replaces the {@code session} field of {@link Minecraft} (see {@link IMixinMinecraft}).
@@ -176,6 +205,47 @@ public abstract class MixinMinecraft implements IMixinMinecraft {
     private void phi$runTick(CallbackInfo ci) {
         new EventTick().call();
         PhiPerfProbe.get().markLogicEnd();
+    }
+
+    /**
+     * Restores the legacy left-click block-hitting interaction while the player is holding the use
+     * key. The original method remains responsible for every case outside the module's exact
+     * block-hit and pushing switches.
+     *
+     * @param leftClick whether the left mouse button is currently held.
+     * @param ci        callback info.
+     */
+    @Inject(method = "sendClickBlockToController", at = @At("HEAD"))
+    private void phi$oldPushing(boolean leftClick, CallbackInfo ci) {
+        OldAnimationsModule module = OldAnimationsModule.getActive();
+        if (module == null || !module.isBlockHit() || !module.isPushing()
+                || this.gameSettings == null || !this.gameSettings.keyBindUseItem.isKeyDown()
+                || this.theWorld == null || this.thePlayer == null
+                || this.effectRenderer == null || this.playerController == null) {
+            return;
+        }
+
+        if (this.leftClickCounter <= 0 && leftClick && this.objectMouseOver != null
+                && this.objectMouseOver.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK) {
+            BlockPos position = this.objectMouseOver.getBlockPos();
+            if (!this.theWorld.isAirBlock(position) && this.thePlayer.isAllowEdit()) {
+                if (module.isPushingParticles()) {
+                    this.effectRenderer.addBlockHitEffects(position,
+                            this.objectMouseOver.sideHit);
+                }
+
+                int swingDuration =
+                        ((IMixinEntityLivingBase) this.thePlayer).getArmSwingAnimation();
+                if (!this.thePlayer.isSwingInProgress
+                        || this.thePlayer.swingProgressInt >= swingDuration / 2
+                        || this.thePlayer.swingProgressInt < 0) {
+                    this.thePlayer.swingProgressInt = -1;
+                    this.thePlayer.isSwingInProgress = true;
+                }
+            }
+        } else {
+            this.playerController.resetBlockRemoving();
+        }
     }
 
     @Inject(method = "shutdownMinecraftApplet", at = @At("HEAD"))
