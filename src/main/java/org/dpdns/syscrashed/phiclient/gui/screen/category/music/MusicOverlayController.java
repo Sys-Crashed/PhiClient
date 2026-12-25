@@ -30,8 +30,9 @@ import org.dpdns.syscrashed.phiclient.management.music.PhiPlaylist;
  */
 public final class MusicOverlayController implements PhiPlaylistOverlay.Listener, PhiConfirmOverlay.Listener {
 
-    /** Duration of the overlay entrance and exit (matches the hub intro animation). */
-    private static final float OVERLAY_ANIMATION_MS = 260.0F;
+    /** Duration of the shared overlay entrance and exit motion. */
+    private static final float OVERLAY_ANIMATION_MS =
+            PhiOverlayMotion.REPLACEMENT_DURATION_MS;
 
     /** The music facade. */
     private final PhiMusicManager manager;

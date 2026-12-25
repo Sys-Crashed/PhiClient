@@ -15,6 +15,9 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
  */
 public final class PhiOverlayMotion {
 
+    /** Duration of a replacement dialog handoff in milliseconds. */
+    public static final float REPLACEMENT_DURATION_MS = 260.0F;
+
     /** Horizontal travel of a modal replacement transition in design pixels. */
     private static final float REPLACEMENT_SHIFT = 32.0F;
 
@@ -88,20 +91,43 @@ public final class PhiOverlayMotion {
     public static void drawReplacementEntrance(NanoVGManager nvg, PhiComponent overlay,
                                                float visibility, int mouseX, int mouseY,
                                                float partialTicks, float uiScale) {
-        float value = Math.max(0.0F, Math.min(1.0F, visibility));
-        float motion = EntranceAnimation.easeOutCubic(value);
-        float fadeProgress = Math.max(0.0F,
-                (value - REPLACEMENT_ENTRANCE_FADE_START)
-                        / (1.0F - REPLACEMENT_ENTRANCE_FADE_START));
-        float alpha = EntranceAnimation.easeOutCubic(Math.min(1.0F, fadeProgress));
+        float value = clamp01(visibility);
+        float alpha = replacementEntranceAlpha(value);
         if (alpha <= 0.001F) {
             return;
         }
         boolean settled = value >= 1.0F;
         drawTransformed(nvg, overlay,
-                REPLACEMENT_SHIFT * uiScale * (1.0F - motion),
+                replacementEntranceOffsetX(value, uiScale),
                 0.0F, 1.0F, alpha,
                 settled ? mouseX : -1, settled ? mouseY : -1, partialTicks);
+    }
+
+    /**
+     * Computes the horizontal offset of an incoming replacement dialog.
+     *
+     * @param progress linear animation progress in {@code [0, 1]}.
+     * @param uiScale  design scale factor.
+     * @return the positive offset from the dialog's rest position.
+     */
+    public static float replacementEntranceOffsetX(float progress, float uiScale) {
+        float value = clamp01(progress);
+        float motion = EntranceAnimation.easeOutCubic(value);
+        return REPLACEMENT_SHIFT * uiScale * (1.0F - motion);
+    }
+
+    /**
+     * Computes the staggered opacity of an incoming replacement dialog.
+     *
+     * @param progress linear animation progress in {@code [0, 1]}.
+     * @return the alpha in {@code [0, 1]}.
+     */
+    public static float replacementEntranceAlpha(float progress) {
+        float value = clamp01(progress);
+        float fadeProgress = Math.max(0.0F,
+                (value - REPLACEMENT_ENTRANCE_FADE_START)
+                        / (1.0F - REPLACEMENT_ENTRANCE_FADE_START));
+        return EntranceAnimation.easeOutCubic(Math.min(1.0F, fadeProgress));
     }
 
     private static void drawTransformed(NanoVGManager nvg, PhiComponent overlay, float offsetX,
@@ -118,6 +144,10 @@ public final class PhiOverlayMotion {
         overlay.draw(nvg, mouseX, mouseY, partialTicks);
         nvg.restore();
         nvg.resetGlobalAlpha();
+    }
+
+    private static float clamp01(float value) {
+        return Math.max(0.0F, Math.min(1.0F, value));
     }
 
 }

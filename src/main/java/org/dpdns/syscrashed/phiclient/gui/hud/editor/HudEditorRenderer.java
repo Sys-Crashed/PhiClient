@@ -10,6 +10,9 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiOverlayMotion;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorX;
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorY;
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudPlacement;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudShape;
 
 /**
@@ -19,17 +22,21 @@ import org.dpdns.syscrashed.phiclient.management.hud.PhiHudShape;
  * <p>The view draws the compact editor chrome directly over the screen that {@code GuiHudEditor}
  * has already blurred and drawn its isolated GUI-GL previews. The NanoVG HUD elements use the same
  * shared renderers as the in-game overlay and keep their real viewport coordinates, with selection
- * feedback, centre guides, snap guides and the empty state layered above every HUD channel using
- * the shared modal entrance. Selection outlines fade between HUD elements at Soar speed 14, while
- * selection information follows the selected element instead of occupying fixed top or bottom
- * bars.</p>
+ * feedback, anchor-gravity selector, centre guides, snap guides and the empty state layered above
+ * every HUD channel using the shared modal entrance. Selection outlines fade between HUD elements
+ * at speed 14, while selection information and its anchor selector follow the selected element
+ * instead of occupying fixed top or bottom bars.</p>
  */
 public final class HudEditorRenderer {
 
     private static final float LABEL_SIZE = 10.5F;
     private static final float SELECTION_ANIMATION_SPEED = 14.0F;
+    private static final float ANCHOR_SELECTED_HOVER_MIX = 0.30F;
+    private static final float ANCHOR_SELECTOR_SLIDE_SCALE = 0.5F;
 
     private final HudEditorEmptyState emptyState = new HudEditorEmptyState();
+    private String anchorSelectorItemId;
+    private long anchorSelectorAnimationStartMs;
 
     /**
      * Draws the complete HUD editor page.
@@ -60,11 +67,12 @@ public final class HudEditorRenderer {
             return;
         }
 
-        drawEditingSurface(nvg, geometry, controller, items);
+        drawEditingSurface(nvg, geometry, controller, items, mouseX, mouseY);
     }
 
     private void drawEditingSurface(NanoVGManager nvg, HudEditorLayout geometry,
-            HudEditorController controller, List<HudEditorController.Item> items) {
+            HudEditorController controller, List<HudEditorController.Item> items,
+            int mouseX, int mouseY) {
         // Soar keeps the blurred game visible and marks the viewport centre, so alignment remains
         // readable without putting the editor back inside a framed preview canvas.
         drawCentreGuides(nvg, geometry);
@@ -98,7 +106,7 @@ public final class HudEditorRenderer {
             drawGuides(nvg, geometry, controller);
         }
 
-        drawSelection(nvg, geometry, controller, items);
+        drawSelection(nvg, geometry, controller, items, mouseX, mouseY);
     }
 
     private static void drawCentreGuides(NanoVGManager nvg, HudEditorLayout geometry) {
@@ -124,10 +132,12 @@ public final class HudEditorRenderer {
         }
     }
 
-    private static void drawSelection(NanoVGManager nvg, HudEditorLayout geometry,
-            HudEditorController controller, List<HudEditorController.Item> items) {
+    private void drawSelection(NanoVGManager nvg, HudEditorLayout geometry,
+            HudEditorController controller, List<HudEditorController.Item> items,
+            int mouseX, int mouseY) {
         HudEditorController.Item selected = controller.getSelectedItem();
         long now = System.currentTimeMillis();
+        syncAnchorSelectorMotion(selected, controller.getAnchorSelector(), now);
         for (HudEditorController.Item item : items) {
             item.selectionAnimation.update(item == selected ? 1.0F : 0.0F,
                     SELECTION_ANIMATION_SPEED, now);
@@ -139,7 +149,7 @@ public final class HudEditorRenderer {
             }
         }
         if (selected != null) {
-            drawSelectionLabel(nvg, geometry, selected);
+            drawSelectionLabel(nvg, geometry, controller, selected, mouseX, mouseY, now);
         }
     }
 
@@ -165,8 +175,9 @@ public final class HudEditorRenderer {
         }
     }
 
-    private static void drawSelectionLabel(NanoVGManager nvg, HudEditorLayout geometry,
-            HudEditorController.Item item) {
+    private void drawSelectionLabel(NanoVGManager nvg, HudEditorLayout geometry,
+            HudEditorController controller, HudEditorController.Item item,
+            int mouseX, int mouseY, long now) {
         String name = PhiI18n.get(item.module.getNameKey());
         String text = name;
         if (item.placement != null) {
@@ -200,6 +211,96 @@ public final class HudEditorRenderer {
         float contentLeft = PhiSkew.contentLeft(tagX, tagHeight, padding);
         float textY = tagY + (tagHeight - fontSize) * 0.5F;
         nvg.drawText(text, contentLeft, textY, PhiTheme.level0(), fontSize, Fonts.REGULAR);
+        drawAnchorSelector(nvg, controller, item, mouseX, mouseY, now);
+    }
+
+    private void drawAnchorSelector(NanoVGManager nvg, HudEditorController controller,
+            HudEditorController.Item item, int mouseX, int mouseY, long now) {
+        HudEditorAnchorSelector.Geometry selector = controller.getAnchorSelector();
+        if (selector == null || item.placement == null) {
+            clearAnchorSelectorMotion();
+            return;
+        }
+
+        float progress = anchorSelectorEntranceProgress(
+                now - this.anchorSelectorAnimationStartMs);
+        float alpha = PhiOverlayMotion.replacementEntranceAlpha(progress);
+        if (alpha <= 0.001F) {
+            return;
+        }
+
+        int hoveredColumn = selector.columnAt(mouseX, mouseY);
+        int hoveredRow = selector.rowAt(mouseX, mouseY);
+        float panelSize = selector.getSize();
+        float cellSize = selector.cellSize();
+        float offsetX = anchorSelectorEntranceOffsetX(progress, selector.getScale(),
+                selector.getEntranceStartOffsetSign());
+
+        nvg.save();
+        try {
+            nvg.translate(offsetX, 0.0F);
+            nvg.setGlobalAlpha(alpha);
+            nvg.drawRoundedRect(selector.getX(), selector.getY(), panelSize, panelSize,
+                    selector.getRadius(), PhiTheme.level2());
+
+            PhiHudPlacement placement = item.placement;
+            for (int row = 0; row < 3; row++) {
+                PhiHudAnchorY anchorY = HudEditorAnchorSelector.anchorY(row);
+                for (int column = 0; column < 3; column++) {
+                    PhiHudAnchorX anchorX = HudEditorAnchorSelector.anchorX(column);
+                    boolean selected = placement.getAnchorX() == anchorX
+                            && placement.getAnchorY() == anchorY;
+                    boolean cellHovered = column == hoveredColumn && row == hoveredRow;
+                    nvg.drawRoundedRect(selector.cellX(column), selector.cellY(row),
+                            cellSize, cellSize, selector.getCellRadius(),
+                            anchorCellColor(selected, cellHovered));
+                }
+            }
+        } finally {
+            nvg.restore();
+            nvg.resetGlobalAlpha();
+        }
+    }
+
+    private void syncAnchorSelectorMotion(HudEditorController.Item selected,
+            HudEditorAnchorSelector.Geometry selector, long now) {
+        if (selected == null || selector == null) {
+            clearAnchorSelectorMotion();
+            return;
+        }
+        if (!selected.id.equals(this.anchorSelectorItemId)) {
+            this.anchorSelectorItemId = selected.id;
+            this.anchorSelectorAnimationStartMs = now;
+        }
+    }
+
+    private void clearAnchorSelectorMotion() {
+        this.anchorSelectorItemId = null;
+        this.anchorSelectorAnimationStartMs = 0L;
+    }
+
+    static int anchorCellColor(boolean selected, boolean hovered) {
+        if (selected) {
+            return hovered
+                    ? PhiTheme.mix(PhiTheme.accent(), PhiTheme.level5(),
+                    ANCHOR_SELECTED_HOVER_MIX)
+                    : PhiTheme.accent();
+        }
+        return hovered ? PhiTheme.level5() : PhiTheme.level4();
+    }
+
+    static float anchorSelectorEntranceProgress(long elapsedMs) {
+        if (elapsedMs <= 0L) {
+            return 0.0F;
+        }
+        return Math.min(1.0F,
+                elapsedMs / PhiOverlayMotion.REPLACEMENT_DURATION_MS);
+    }
+
+    static float anchorSelectorEntranceOffsetX(float progress, float scale,
+            float startOffsetSign) {
+        return startOffsetSign * PhiOverlayMotion.replacementEntranceOffsetX(progress,
+                scale * ANCHOR_SELECTOR_SLIDE_SCALE);
     }
 
 }

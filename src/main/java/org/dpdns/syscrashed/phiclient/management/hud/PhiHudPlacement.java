@@ -4,18 +4,25 @@ package org.dpdns.syscrashed.phiclient.management.hud;
  * Immutable normalized placement of one editable HUD element (package
  * {@code org.dpdns.syscrashed.phiclient.management.hud}).
  *
- * <p>{@code centerX} and {@code centerY} are normalized viewport coordinates in {@code [0, 1]},
- * and {@code scale} is clamped by the editor to {@code [0.5, 2.0]}. Width and height are never
- * stored: rendering measures the element's intrinsic size, applies the scale and clamps the
- * resulting rectangle into the current viewport.</p>
+ * <p>The HUD is pinned by one horizontal gravity ({@link PhiHudAnchorX}) and one vertical gravity
+ * ({@link PhiHudAnchorY}) at a normalized viewport position. Content growth expands away from the
+ * pinned edge: left/top anchors grow right/down, right/bottom anchors grow left/up, and center
+ * anchors grow symmetrically. Existing center-only placements remain exact {@code CENTER/CENTER}
+ * placements, so old configuration files keep their original behavior.</p>
  */
 public final class PhiHudPlacement {
 
-    /** Minimum normalized horizontal or vertical center. */
-    public static final float MIN_CENTER = 0.0F;
+    /** Minimum normalized anchor position. */
+    public static final float MIN_POSITION = 0.0F;
 
-    /** Maximum normalized horizontal or vertical center. */
-    public static final float MAX_CENTER = 1.0F;
+    /** Maximum normalized anchor position. */
+    public static final float MAX_POSITION = 1.0F;
+
+    /** Legacy alias retained for API clarity. */
+    public static final float MIN_CENTER = MIN_POSITION;
+
+    /** Legacy alias retained for API clarity. */
+    public static final float MAX_CENTER = MAX_POSITION;
 
     /** Minimum HUD scale. */
     public static final float MIN_SCALE = 0.5F;
@@ -26,124 +33,205 @@ public final class PhiHudPlacement {
     /** Default HUD scale. */
     public static final float DEFAULT_SCALE = 1.0F;
 
-    private final float defaultCenterX;
-    private final float defaultCenterY;
-    private final float centerX;
-    private final float centerY;
+    private final PhiHudAnchorX defaultAnchorX;
+    private final PhiHudAnchorY defaultAnchorY;
+    private final float defaultAnchorXPosition;
+    private final float defaultAnchorYPosition;
+    private final PhiHudAnchorX anchorX;
+    private final PhiHudAnchorY anchorY;
+    private final float anchorXPosition;
+    private final float anchorYPosition;
     private final float scale;
 
     /**
-     * Creates a placement at its defaults and scale {@code 1.0}.
+     * Creates a centered placement at its catalog defaults and scale {@code 1.0}.
      *
-     * @param defaultCenterX the default normalized horizontal center.
-     * @param defaultCenterY the default normalized vertical center.
+     * @param defaultPositionX the default normalized horizontal anchor position.
+     * @param defaultPositionY the default normalized vertical anchor position.
      */
-    public PhiHudPlacement(float defaultCenterX, float defaultCenterY) {
-        if (!isValidCenter(defaultCenterX) || !isValidCenter(defaultCenterY)) {
-            throw new IllegalArgumentException("Default HUD center must be normalized: "
-                    + defaultCenterX + ", " + defaultCenterY);
+    public PhiHudPlacement(float defaultPositionX, float defaultPositionY) {
+        this(PhiHudAnchorX.CENTER, PhiHudAnchorY.CENTER, defaultPositionX, defaultPositionY);
+    }
+
+    /**
+     * Creates a placement at its catalog defaults and scale {@code 1.0}.
+     *
+     * @param defaultAnchorX        default horizontal gravity.
+     * @param defaultAnchorY        default vertical gravity.
+     * @param defaultAnchorXPosition default normalized horizontal anchor position.
+     * @param defaultAnchorYPosition default normalized vertical anchor position.
+     */
+    public PhiHudPlacement(PhiHudAnchorX defaultAnchorX, PhiHudAnchorY defaultAnchorY,
+            float defaultAnchorXPosition, float defaultAnchorYPosition) {
+        if (defaultAnchorX == null || defaultAnchorY == null
+                || !isValidPosition(defaultAnchorXPosition)
+                || !isValidPosition(defaultAnchorYPosition)) {
+            throw new IllegalArgumentException("Default HUD anchor must be normalized.");
         }
-        this.defaultCenterX = defaultCenterX;
-        this.defaultCenterY = defaultCenterY;
-        this.centerX = defaultCenterX;
-        this.centerY = defaultCenterY;
+        this.defaultAnchorX = defaultAnchorX;
+        this.defaultAnchorY = defaultAnchorY;
+        this.defaultAnchorXPosition = defaultAnchorXPosition;
+        this.defaultAnchorYPosition = defaultAnchorYPosition;
+        this.anchorX = defaultAnchorX;
+        this.anchorY = defaultAnchorY;
+        this.anchorXPosition = defaultAnchorXPosition;
+        this.anchorYPosition = defaultAnchorYPosition;
         this.scale = DEFAULT_SCALE;
     }
 
-    private PhiHudPlacement(float defaultCenterX, float defaultCenterY,
-            float centerX, float centerY, float scale) {
-        this.defaultCenterX = defaultCenterX;
-        this.defaultCenterY = defaultCenterY;
-        this.centerX = centerX;
-        this.centerY = centerY;
+    private PhiHudPlacement(PhiHudPlacement defaults, PhiHudAnchorX anchorX,
+            PhiHudAnchorY anchorY, float anchorXPosition, float anchorYPosition, float scale) {
+        this.defaultAnchorX = defaults.defaultAnchorX;
+        this.defaultAnchorY = defaults.defaultAnchorY;
+        this.defaultAnchorXPosition = defaults.defaultAnchorXPosition;
+        this.defaultAnchorYPosition = defaults.defaultAnchorYPosition;
+        this.anchorX = anchorX;
+        this.anchorY = anchorY;
+        this.anchorXPosition = anchorXPosition;
+        this.anchorYPosition = anchorYPosition;
         this.scale = scale;
     }
 
-    /**
-     * @return the default normalized horizontal center.
-     */
-    public float getDefaultCenterX() {
-        return this.defaultCenterX;
+    /** @return the default horizontal gravity. */
+    public PhiHudAnchorX getDefaultAnchorX() {
+        return this.defaultAnchorX;
     }
 
-    /**
-     * @return the default normalized vertical center.
-     */
-    public float getDefaultCenterY() {
-        return this.defaultCenterY;
+    /** @return the default vertical gravity. */
+    public PhiHudAnchorY getDefaultAnchorY() {
+        return this.defaultAnchorY;
     }
 
-    /**
-     * @return the current normalized horizontal center.
-     */
-    public float getCenterX() {
-        return this.centerX;
+    /** @return the default normalized horizontal anchor position. */
+    public float getDefaultAnchorXPosition() {
+        return this.defaultAnchorXPosition;
     }
 
-    /**
-     * @return the current normalized vertical center.
-     */
-    public float getCenterY() {
-        return this.centerY;
+    /** @return the default normalized vertical anchor position. */
+    public float getDefaultAnchorYPosition() {
+        return this.defaultAnchorYPosition;
     }
 
-    /**
-     * @return the current scale.
-     */
+    /** @return the active horizontal gravity. */
+    public PhiHudAnchorX getAnchorX() {
+        return this.anchorX;
+    }
+
+    /** @return the active vertical gravity. */
+    public PhiHudAnchorY getAnchorY() {
+        return this.anchorY;
+    }
+
+    /** @return the normalized horizontal anchor position. */
+    public float getAnchorXPosition() {
+        return this.anchorXPosition;
+    }
+
+    /** @return the normalized vertical anchor position. */
+    public float getAnchorYPosition() {
+        return this.anchorYPosition;
+    }
+
+    /** @return the user scale. */
     public float getScale() {
         return this.scale;
     }
 
     /**
-     * Creates a copy with a new normalized center.
+     * Updates the normalized anchor position without changing gravity or scale.
      *
-     * @param centerX the new normalized horizontal center.
-     * @param centerY the new normalized vertical center.
+     * @param anchorXPosition normalized horizontal anchor position.
+     * @param anchorYPosition normalized vertical anchor position.
      * @return the updated placement.
      */
-    public PhiHudPlacement withCenter(float centerX, float centerY) {
-        if (!isValidCenter(centerX) || !isValidCenter(centerY)) {
-            throw new IllegalArgumentException("HUD center must be normalized: " + centerX + ", " + centerY);
+    public PhiHudPlacement withAnchorPosition(float anchorXPosition, float anchorYPosition) {
+        if (!isValidPosition(anchorXPosition) || !isValidPosition(anchorYPosition)) {
+            throw new IllegalArgumentException("HUD anchor position must be normalized: "
+                    + anchorXPosition + ", " + anchorYPosition);
         }
-        if (Float.compare(this.centerX, centerX) == 0 && Float.compare(this.centerY, centerY) == 0) {
+        if (Float.compare(this.anchorXPosition, anchorXPosition) == 0
+                && Float.compare(this.anchorYPosition, anchorYPosition) == 0) {
             return this;
         }
-        return new PhiHudPlacement(this.defaultCenterX, this.defaultCenterY, centerX, centerY, this.scale);
+        return new PhiHudPlacement(this, this.anchorX, this.anchorY,
+                anchorXPosition, anchorYPosition, this.scale);
     }
 
     /**
-     * Creates a copy with a new scale.
+     * Updates horizontal and vertical gravity without changing the normalized anchor position.
      *
-     * @param scale the new scale.
+     * @param anchorX new horizontal gravity.
+     * @param anchorY new vertical gravity.
+     * @return the updated placement.
+     */
+    public PhiHudPlacement withAnchor(PhiHudAnchorX anchorX, PhiHudAnchorY anchorY) {
+        if (anchorX == null || anchorY == null) {
+            throw new IllegalArgumentException("HUD anchors must not be null.");
+        }
+        if (this.anchorX == anchorX && this.anchorY == anchorY) {
+            return this;
+        }
+        return new PhiHudPlacement(this, anchorX, anchorY,
+                this.anchorXPosition, this.anchorYPosition, this.scale);
+    }
+
+    /**
+     * Updates gravity and normalized anchor position together.
+     *
+     * @param anchorX         new horizontal gravity.
+     * @param anchorY         new vertical gravity.
+     * @param anchorXPosition normalized horizontal anchor position.
+     * @param anchorYPosition normalized vertical anchor position.
+     * @return the updated placement.
+     */
+    public PhiHudPlacement withAnchor(PhiHudAnchorX anchorX, PhiHudAnchorY anchorY,
+            float anchorXPosition, float anchorYPosition) {
+        if (anchorX == null || anchorY == null
+                || !isValidPosition(anchorXPosition) || !isValidPosition(anchorYPosition)) {
+            throw new IllegalArgumentException("Invalid HUD anchor.");
+        }
+        if (this.anchorX == anchorX && this.anchorY == anchorY
+                && Float.compare(this.anchorXPosition, anchorXPosition) == 0
+                && Float.compare(this.anchorYPosition, anchorYPosition) == 0) {
+            return this;
+        }
+        return new PhiHudPlacement(this, anchorX, anchorY,
+                anchorXPosition, anchorYPosition, this.scale);
+    }
+
+    /**
+     * Updates the user scale without changing gravity or anchor position.
+     *
+     * @param scale user scale in {@code [0.5, 2.0]}.
      * @return the updated placement.
      */
     public PhiHudPlacement withScale(float scale) {
         if (!isValidScale(scale)) {
-            throw new IllegalArgumentException("HUD scale must be in [" + MIN_SCALE + ", " + MAX_SCALE
-                    + "]: " + scale);
+            throw new IllegalArgumentException("HUD scale must be in [" + MIN_SCALE + ", "
+                    + MAX_SCALE + "]: " + scale);
         }
         if (Float.compare(this.scale, scale) == 0) {
             return this;
         }
-        return new PhiHudPlacement(this.defaultCenterX, this.defaultCenterY, this.centerX, this.centerY, scale);
+        return new PhiHudPlacement(this, this.anchorX, this.anchorY,
+                this.anchorXPosition, this.anchorYPosition, scale);
     }
 
-    /**
-     * @return a placement reset to its module-defined defaults.
-     */
+    /** @return a placement reset to its catalog defaults. */
     public PhiHudPlacement reset() {
-        return new PhiHudPlacement(this.defaultCenterX, this.defaultCenterY);
+        return new PhiHudPlacement(this.defaultAnchorX, this.defaultAnchorY,
+                this.defaultAnchorXPosition, this.defaultAnchorYPosition);
     }
 
     /**
-     * Computes the top-left corner and scaled size for the current viewport. The result is clamped
-     * so the element stays inside the viewport without overwriting the normalized center.
+     * Computes the top-left corner and scaled size for the current viewport using unit viewport
+     * scale.
      *
-     * @param viewportWidth  the current GUI-scaled viewport width.
-     * @param viewportHeight the current GUI-scaled viewport height.
-     * @param intrinsicWidth  the measured width at scale {@code 1.0}.
-     * @param intrinsicHeight the measured height at scale {@code 1.0}.
-     * @return the clamped local layout for this frame.
+     * @param viewportWidth  current GUI-scaled viewport width.
+     * @param viewportHeight current GUI-scaled viewport height.
+     * @param intrinsicWidth  measured width at scale {@code 1.0}.
+     * @param intrinsicHeight measured height at scale {@code 1.0}.
+     * @return the clamped layout for this frame.
      */
     public Layout layout(float viewportWidth, float viewportHeight,
             float intrinsicWidth, float intrinsicHeight) {
@@ -152,15 +240,16 @@ public final class PhiHudPlacement {
 
     /**
      * Computes the top-left corner and scaled size for the current viewport. The viewport scale is
-     * applied uniformly to both axes before the user's placement scale, so the HUD keeps its aspect
-     * ratio while following the window width.
+     * applied uniformly to both axes before the user's placement scale. The pinned edge or center
+     * stays fixed as the measured size changes, unless viewport clamping requires the rectangle to
+     * move inside the visible frame.
      *
-     * @param viewportWidth  the current GUI-scaled viewport width.
-     * @param viewportHeight the current GUI-scaled viewport height.
-     * @param intrinsicWidth  the measured width at scale {@code 1.0}.
-     * @param intrinsicHeight the measured height at scale {@code 1.0}.
-     * @param viewportScale   the uniform window-width-derived scale factor.
-     * @return the clamped local layout for this frame.
+     * @param viewportWidth  current GUI-scaled viewport width.
+     * @param viewportHeight current GUI-scaled viewport height.
+     * @param intrinsicWidth  measured width at scale {@code 1.0}.
+     * @param intrinsicHeight measured height at scale {@code 1.0}.
+     * @param viewportScale   uniform window-width-derived scale factor.
+     * @return the clamped layout for this frame.
      */
     public Layout layout(float viewportWidth, float viewportHeight,
             float intrinsicWidth, float intrinsicHeight, float viewportScale) {
@@ -172,8 +261,10 @@ public final class PhiHudPlacement {
 
         float maxX = Math.max(0.0F, safeViewportWidth - width);
         float maxY = Math.max(0.0F, safeViewportHeight - height);
-        float preferredX = this.centerX * safeViewportWidth - width * 0.5F;
-        float preferredY = this.centerY * safeViewportHeight - height * 0.5F;
+        float preferredX = this.anchorXPosition * safeViewportWidth
+                - width * this.anchorX.getFactor();
+        float preferredY = this.anchorYPosition * safeViewportHeight
+                - height * this.anchorY.getFactor();
 
         float x = Math.max(0.0F, Math.min(maxX, preferredX));
         float y = Math.max(0.0F, Math.min(maxY, preferredY));
@@ -181,15 +272,25 @@ public final class PhiHudPlacement {
     }
 
     /**
-     * @param value the normalized center candidate.
+     * @param value normalized anchor position candidate.
      * @return true when the value is finite and in {@code [0, 1]}.
      */
-    public static boolean isValidCenter(float value) {
-        return isFinite(value) && value >= MIN_CENTER && value <= MAX_CENTER;
+    public static boolean isValidPosition(float value) {
+        return isFinite(value) && value >= MIN_POSITION && value <= MAX_POSITION;
     }
 
     /**
-     * @param value the scale candidate.
+     * Legacy name for {@link #isValidPosition(float)}.
+     *
+     * @param value normalized anchor position candidate.
+     * @return true when the value is valid.
+     */
+    public static boolean isValidCenter(float value) {
+        return isValidPosition(value);
+    }
+
+    /**
+     * @param value scale candidate.
      * @return true when the value is finite and in {@code [0.5, 2.0]}.
      */
     public static boolean isValidScale(float value) {
@@ -213,19 +314,29 @@ public final class PhiHudPlacement {
             return false;
         }
         PhiHudPlacement placement = (PhiHudPlacement) other;
-        return Float.compare(this.defaultCenterX, placement.defaultCenterX) == 0
-                && Float.compare(this.defaultCenterY, placement.defaultCenterY) == 0
-                && Float.compare(this.centerX, placement.centerX) == 0
-                && Float.compare(this.centerY, placement.centerY) == 0
+        return this.defaultAnchorX == placement.defaultAnchorX
+                && this.defaultAnchorY == placement.defaultAnchorY
+                && Float.compare(this.defaultAnchorXPosition,
+                placement.defaultAnchorXPosition) == 0
+                && Float.compare(this.defaultAnchorYPosition,
+                placement.defaultAnchorYPosition) == 0
+                && this.anchorX == placement.anchorX
+                && this.anchorY == placement.anchorY
+                && Float.compare(this.anchorXPosition, placement.anchorXPosition) == 0
+                && Float.compare(this.anchorYPosition, placement.anchorYPosition) == 0
                 && Float.compare(this.scale, placement.scale) == 0;
     }
 
     @Override
     public int hashCode() {
-        int result = Float.floatToIntBits(this.defaultCenterX);
-        result = 31 * result + Float.floatToIntBits(this.defaultCenterY);
-        result = 31 * result + Float.floatToIntBits(this.centerX);
-        result = 31 * result + Float.floatToIntBits(this.centerY);
+        int result = this.defaultAnchorX.hashCode();
+        result = 31 * result + this.defaultAnchorY.hashCode();
+        result = 31 * result + Float.floatToIntBits(this.defaultAnchorXPosition);
+        result = 31 * result + Float.floatToIntBits(this.defaultAnchorYPosition);
+        result = 31 * result + this.anchorX.hashCode();
+        result = 31 * result + this.anchorY.hashCode();
+        result = 31 * result + Float.floatToIntBits(this.anchorXPosition);
+        result = 31 * result + Float.floatToIntBits(this.anchorYPosition);
         result = 31 * result + Float.floatToIntBits(this.scale);
         return result;
     }
@@ -249,37 +360,27 @@ public final class PhiHudPlacement {
             this.scale = scale;
         }
 
-        /**
-         * @return the clamped left coordinate.
-         */
+        /** @return the clamped left coordinate. */
         public float getX() {
             return this.x;
         }
 
-        /**
-         * @return the clamped top coordinate.
-         */
+        /** @return the clamped top coordinate. */
         public float getY() {
             return this.y;
         }
 
-        /**
-         * @return the scaled width.
-         */
+        /** @return the scaled width. */
         public float getWidth() {
             return this.width;
         }
 
-        /**
-         * @return the scaled height.
-         */
+        /** @return the scaled height. */
         public float getHeight() {
             return this.height;
         }
 
-        /**
-         * @return the placement scale.
-         */
+        /** @return the effective viewport and user scale. */
         public float getScale() {
             return this.scale;
         }

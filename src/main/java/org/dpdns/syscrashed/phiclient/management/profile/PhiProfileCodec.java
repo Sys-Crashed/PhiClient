@@ -21,6 +21,8 @@ import java.util.TreeMap;
 import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.i18n.PhiLanguage;
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorX;
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorY;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiSetting;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
 
@@ -61,7 +63,8 @@ public final class PhiProfileCodec {
     private static final Set<String> SETTINGS_KEYS = immutableSet(
             "appearance.theme", "language.locale", "interface.hudRoundedCorners");
     private static final Set<String> MODULE_KEYS = immutableSet("enabled", "settings", "hud");
-    private static final Set<String> HUD_KEYS = immutableSet("centerX", "centerY", "scale");
+    private static final Set<String> HUD_KEYS = immutableSet("horizontalAnchor",
+            "verticalAnchor", "centerX", "centerY", "scale");
     private final String clientVersion;
 
     /**
@@ -270,8 +273,10 @@ public final class PhiProfileCodec {
             PhiProfileSnapshot.Placement placement = state.getPlacement();
             if (placement != null) {
                 Value hud = Values.object();
-                hud.put("centerX", Values.floatNumber(placement.getCenterX()));
-                hud.put("centerY", Values.floatNumber(placement.getCenterY()));
+                hud.put("horizontalAnchor", Values.string(placement.getAnchorX().getId()));
+                hud.put("verticalAnchor", Values.string(placement.getAnchorY().getId()));
+                hud.put("centerX", Values.floatNumber(placement.getAnchorXPosition()));
+                hud.put("centerY", Values.floatNumber(placement.getAnchorYPosition()));
                 hud.put("scale", Values.floatNumber(placement.getScale()));
                 module.put("hud", hud);
             }
@@ -375,19 +380,43 @@ public final class PhiProfileCodec {
                     Map<String, Value> hud = requireObject(moduleObject.get("hud"),
                             PhiProfileError.INVALID_MODULE);
                     requireAllowedKeys(hud, HUD_KEYS, PhiProfileError.INVALID_MODULE);
-                    float centerX = optionalNumber(hud, "centerX",
+                    PhiHudAnchorX anchorX = definition.getDefaultAnchorX();
+                    if (hud.containsKey("horizontalAnchor")) {
+                        String anchorId = requireString(hud, "horizontalAnchor",
+                                PhiProfileError.INVALID_MODULE);
+                        anchorX = PhiHudAnchorX.fromId(anchorId);
+                        if (anchorX == null || !anchorX.getId().equals(anchorId)) {
+                            throw new PhiProfileException(PhiProfileError.INVALID_MODULE);
+                        }
+                    } else {
+                        warnings.add("default_anchor_x:" + moduleId);
+                    }
+                    PhiHudAnchorY anchorY = definition.getDefaultAnchorY();
+                    if (hud.containsKey("verticalAnchor")) {
+                        String anchorId = requireString(hud, "verticalAnchor",
+                                PhiProfileError.INVALID_MODULE);
+                        anchorY = PhiHudAnchorY.fromId(anchorId);
+                        if (anchorY == null || !anchorY.getId().equals(anchorId)) {
+                            throw new PhiProfileException(PhiProfileError.INVALID_MODULE);
+                        }
+                    } else {
+                        warnings.add("default_anchor_y:" + moduleId);
+                    }
+                    float anchorXPosition = optionalNumber(hud, "centerX",
                             definition.getDefaultCenterX(), moduleId + ".centerX", warnings);
-                    float centerY = optionalNumber(hud, "centerY",
+                    float anchorYPosition = optionalNumber(hud, "centerY",
                             definition.getDefaultCenterY(), moduleId + ".centerY", warnings);
                     float scale = optionalNumber(hud, "scale",
                             definition.getDefaultScale(), moduleId + ".scale", warnings);
                     try {
-                        placement = new PhiProfileSnapshot.Placement(centerX, centerY, scale);
+                        placement = new PhiProfileSnapshot.Placement(anchorX, anchorY,
+                                anchorXPosition, anchorYPosition, scale);
                     } catch (IllegalArgumentException exception) {
                         throw new PhiProfileException(PhiProfileError.INVALID_MODULE);
                     }
                 } else {
                     placement = new PhiProfileSnapshot.Placement(
+                            definition.getDefaultAnchorX(), definition.getDefaultAnchorY(),
                             definition.getDefaultCenterX(), definition.getDefaultCenterY(),
                             definition.getDefaultScale());
                     warnings.add("default_hud:" + moduleId);

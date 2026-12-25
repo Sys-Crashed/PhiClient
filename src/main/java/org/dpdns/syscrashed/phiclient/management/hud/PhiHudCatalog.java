@@ -88,14 +88,25 @@ public final class PhiHudCatalog {
         private final String id;
         private final String moduleId;
         private final PhiHudShape shape;
+        private final PhiHudAnchorX defaultAnchorX;
+        private final PhiHudAnchorY defaultAnchorY;
         private final float defaultCenterX;
         private final float defaultCenterY;
 
         private Entry(String id, String moduleId, PhiHudShape shape, float defaultCenterX,
                 float defaultCenterY) {
+            this(id, moduleId, shape, PhiHudAnchorX.CENTER, PhiHudAnchorY.CENTER,
+                    defaultCenterX, defaultCenterY);
+        }
+
+        private Entry(String id, String moduleId, PhiHudShape shape,
+                PhiHudAnchorX defaultAnchorX, PhiHudAnchorY defaultAnchorY,
+                float defaultCenterX, float defaultCenterY) {
             this.id = id;
             this.moduleId = moduleId;
             this.shape = shape;
+            this.defaultAnchorX = defaultAnchorX;
+            this.defaultAnchorY = defaultAnchorY;
             this.defaultCenterX = defaultCenterX;
             this.defaultCenterY = defaultCenterY;
         }
@@ -121,15 +132,25 @@ public final class PhiHudCatalog {
             return this.shape;
         }
 
+        /** @return the default horizontal gravity. */
+        public PhiHudAnchorX getDefaultAnchorX() {
+            return this.defaultAnchorX;
+        }
+
+        /** @return the default vertical gravity. */
+        public PhiHudAnchorY getDefaultAnchorY() {
+            return this.defaultAnchorY;
+        }
+
         /**
-         * @return the default normalized horizontal center.
+         * @return the default normalized horizontal anchor position.
          */
         public float getDefaultCenterX() {
             return this.defaultCenterX;
         }
 
         /**
-         * @return the default normalized vertical center.
+         * @return the default normalized vertical anchor position.
          */
         public float getDefaultCenterY() {
             return this.defaultCenterY;

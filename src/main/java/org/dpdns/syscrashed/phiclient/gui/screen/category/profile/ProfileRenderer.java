@@ -296,6 +296,12 @@ public final class ProfileRenderer {
         if (kind == PhiProfileDiff.ValueKind.LANGUAGE) {
             return PhiI18n.get("language." + raw.toLowerCase(java.util.Locale.ROOT));
         }
+        if (kind == PhiProfileDiff.ValueKind.HORIZONTAL_ANCHOR) {
+            return PhiI18n.get("hud.anchor.horizontal." + raw);
+        }
+        if (kind == PhiProfileDiff.ValueKind.VERTICAL_ANCHOR) {
+            return PhiI18n.get("hud.anchor.vertical." + raw);
+        }
         return raw != null ? raw : "";
     }
 }

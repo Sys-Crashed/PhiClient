@@ -44,8 +44,9 @@ public final class PhiProfileModulesSection {
                 : batch.getModules().entrySet()) {
             PhiHudPlacement placement = batch.getHudPlacements().get(entry.getKey());
             PhiProfileSnapshot.Placement profilePlacement = placement != null
-                    ? new PhiProfileSnapshot.Placement(placement.getCenterX(),
-                    placement.getCenterY(), placement.getScale()) : null;
+                    ? new PhiProfileSnapshot.Placement(placement.getAnchorX(),
+                    placement.getAnchorY(), placement.getAnchorXPosition(),
+                    placement.getAnchorYPosition(), placement.getScale()) : null;
             modules.put(entry.getKey(), new PhiProfileSnapshot.ModuleState(
                     entry.getValue().isEnabled(), entry.getValue().getSettings(),
                     profilePlacement));
@@ -83,9 +84,12 @@ public final class PhiProfileModulesSection {
             PhiProfileSnapshot.ModuleState state = modules.get(entry.getModuleId());
             if (state != null && state.getPlacement() != null) {
                 PhiHudPlacement placement = new PhiHudPlacement(
+                        entry.getDefaultAnchorX(), entry.getDefaultAnchorY(),
                         entry.getDefaultCenterX(), entry.getDefaultCenterY())
-                        .withCenter(state.getPlacement().getCenterX(),
-                                state.getPlacement().getCenterY())
+                        .withAnchor(state.getPlacement().getAnchorX(),
+                                state.getPlacement().getAnchorY(),
+                                state.getPlacement().getAnchorXPosition(),
+                                state.getPlacement().getAnchorYPosition())
                         .withScale(state.getPlacement().getScale());
                 placements.put(entry.getId(), placement);
             }

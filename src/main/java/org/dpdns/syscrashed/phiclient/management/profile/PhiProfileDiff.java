@@ -23,7 +23,9 @@ public final class PhiProfileDiff {
         TEXT,
         BOOLEAN,
         THEME,
-        LANGUAGE
+        LANGUAGE,
+        HORIZONTAL_ANCHOR,
+        VERTICAL_ANCHOR
     }
 
     /**
@@ -157,14 +159,26 @@ public final class PhiProfileDiff {
         if (left == null || right == null) {
             return;
         }
-        if (Float.compare(left.getCenterX(), right.getCenterX()) != 0) {
+        if (left.getAnchorX() != right.getAnchorX()) {
+            entries.add(new Entry(moduleLabel, "profile.diff.hud_anchor_x",
+                    left.getAnchorX().getId(), right.getAnchorX().getId(),
+                    ValueKind.HORIZONTAL_ANCHOR));
+        }
+        if (left.getAnchorY() != right.getAnchorY()) {
+            entries.add(new Entry(moduleLabel, "profile.diff.hud_anchor_y",
+                    left.getAnchorY().getId(), right.getAnchorY().getId(),
+                    ValueKind.VERTICAL_ANCHOR));
+        }
+        if (Float.compare(left.getAnchorXPosition(), right.getAnchorXPosition()) != 0) {
             entries.add(new Entry(moduleLabel, "profile.diff.hud_center_x",
-                    formatFloat(left.getCenterX()), formatFloat(right.getCenterX()),
+                    formatFloat(left.getAnchorXPosition()),
+                    formatFloat(right.getAnchorXPosition()),
                     ValueKind.TEXT));
         }
-        if (Float.compare(left.getCenterY(), right.getCenterY()) != 0) {
+        if (Float.compare(left.getAnchorYPosition(), right.getAnchorYPosition()) != 0) {
             entries.add(new Entry(moduleLabel, "profile.diff.hud_center_y",
-                    formatFloat(left.getCenterY()), formatFloat(right.getCenterY()),
+                    formatFloat(left.getAnchorYPosition()),
+                    formatFloat(right.getAnchorYPosition()),
                     ValueKind.TEXT));
         }
         if (Float.compare(left.getScale(), right.getScale()) != 0) {

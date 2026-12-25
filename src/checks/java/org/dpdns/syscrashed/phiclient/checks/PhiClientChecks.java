@@ -45,8 +45,11 @@ import org.dpdns.syscrashed.phiclient.management.account.PhiAccountType;
 import org.dpdns.syscrashed.phiclient.management.account.microsoft.MicrosoftAuthServiceRaceCheck;
 import org.dpdns.syscrashed.phiclient.management.account.microsoft.MicrosoftEntitlementCheck;
 import org.dpdns.syscrashed.phiclient.management.event.EventManager;
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorX;
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorY;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudCatalog;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudPlacement;
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudPlacementCheck;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudShape;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleConfig;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleCategory;
@@ -133,6 +136,9 @@ public final class PhiClientChecks {
 
         section("HUD integration");
         checkHudIntegration();
+
+        section("HUD anchor gravity");
+        checkHudAnchors();
 
         section("Old Animations");
         checkOldAnimations();
@@ -421,8 +427,10 @@ public final class PhiClientChecks {
         PhiHudPlacement armorPlacement = modules.getHudPlacement(ArmorStatusModule.ID);
         check("armor status placement is available to the HUD editor",
                 armorPlacement != null
-                        && Math.abs(armorPlacement.getCenterX() - 0.91F) < 0.0001F
-                        && Math.abs(armorPlacement.getCenterY() - 0.88F) < 0.0001F
+                        && armorPlacement.getAnchorX() == PhiHudAnchorX.CENTER
+                        && armorPlacement.getAnchorY() == PhiHudAnchorY.CENTER
+                        && Math.abs(armorPlacement.getAnchorXPosition() - 0.91F) < 0.0001F
+                        && Math.abs(armorPlacement.getAnchorYPosition() - 0.88F) < 0.0001F
                         && Math.abs(armorPlacement.getScale() - 1.0F) < 0.0001F);
 
         PhiHudRendererRegistry renderers = new PhiHudRendererRegistry();
@@ -536,14 +544,19 @@ public final class PhiClientChecks {
 
         PhiHudPlacement serverIpPlacement = modules.getHudPlacement(ServerIpModule.ID);
         check("server ip placement is available to the HUD editor", serverIpPlacement != null
-                && Math.abs(serverIpPlacement.getCenterX() - 0.50F) < 0.0001F
-                && Math.abs(serverIpPlacement.getCenterY() - 0.18F) < 0.0001F
+                && serverIpPlacement.getAnchorX() == PhiHudAnchorX.CENTER
+                && serverIpPlacement.getAnchorY() == PhiHudAnchorY.CENTER
+                && Math.abs(serverIpPlacement.getAnchorXPosition() - 0.50F) < 0.0001F
+                && Math.abs(serverIpPlacement.getAnchorYPosition() - 0.18F) < 0.0001F
                 && Math.abs(serverIpPlacement.getScale() - 1.0F) < 0.0001F);
         check("server ip icon setting persists", modules.setSettingValue(ServerIpModule.ID,
                 ServerIpModule.SETTING_SHOW_ICON, "false")
                 && serverIpModule != null && !serverIpModule.isShowIcon());
         check("server ip HUD placement persists",
                 modules.updateHudPlacement(ServerIpModule.ID, 0.50F, 0.25F, 1.2F));
+        check("server ip anchor gravity persists",
+                modules.updateHudPlacement(ServerIpModule.ID, PhiHudAnchorX.RIGHT,
+                        PhiHudAnchorY.TOP, 0.96F, 0.16F, 1.2F));
 
         org.dpdns.syscrashed.phiclient.management.module.PhiModule registeredPing =
                 modules.getModule(PingModule.ID);
@@ -607,8 +620,10 @@ public final class PhiClientChecks {
 
         PhiHudPlacement pingPlacement = modules.getHudPlacement(PingModule.ID);
         check("ping placement is available to the HUD editor", pingPlacement != null
-                && Math.abs(pingPlacement.getCenterX() - 0.50F) < 0.0001F
-                && Math.abs(pingPlacement.getCenterY() - 0.08F) < 0.0001F
+                && pingPlacement.getAnchorX() == PhiHudAnchorX.CENTER
+                && pingPlacement.getAnchorY() == PhiHudAnchorY.CENTER
+                && Math.abs(pingPlacement.getAnchorXPosition() - 0.50F) < 0.0001F
+                && Math.abs(pingPlacement.getAnchorYPosition() - 0.08F) < 0.0001F
                 && Math.abs(pingPlacement.getScale() - 1.0F) < 0.0001F);
         check("ping icon setting persists", modules.setSettingValue(PingModule.ID,
                 PingModule.SETTING_SHOW_ICON, "false")
@@ -627,8 +642,10 @@ public final class PhiClientChecks {
                         && !((ServerIpModule) reloadedServerIp).isShowIcon()
                         && !reloadedServerIp.isEnabled()
                         && reloadedPlacement != null
-                        && Math.abs(reloadedPlacement.getCenterX() - 0.50F) < 0.0001F
-                        && Math.abs(reloadedPlacement.getCenterY() - 0.25F) < 0.0001F
+                        && reloadedPlacement.getAnchorX() == PhiHudAnchorX.RIGHT
+                        && reloadedPlacement.getAnchorY() == PhiHudAnchorY.TOP
+                        && Math.abs(reloadedPlacement.getAnchorXPosition() - 0.96F) < 0.0001F
+                        && Math.abs(reloadedPlacement.getAnchorYPosition() - 0.16F) < 0.0001F
                         && Math.abs(reloadedPlacement.getScale() - 1.2F) < 0.0001F);
         org.dpdns.syscrashed.phiclient.management.module.PhiModule reloadedPing =
                 reloaded.getModule(PingModule.ID);
@@ -638,8 +655,10 @@ public final class PhiClientChecks {
                         && !((PingModule) reloadedPing).isShowIcon()
                         && !reloadedPing.isEnabled()
                         && reloadedPingPlacement != null
-                        && Math.abs(reloadedPingPlacement.getCenterX() - 0.50F) < 0.0001F
-                        && Math.abs(reloadedPingPlacement.getCenterY() - 0.12F) < 0.0001F
+                        && reloadedPingPlacement.getAnchorX() == PhiHudAnchorX.CENTER
+                        && reloadedPingPlacement.getAnchorY() == PhiHudAnchorY.CENTER
+                        && Math.abs(reloadedPingPlacement.getAnchorXPosition() - 0.50F) < 0.0001F
+                        && Math.abs(reloadedPingPlacement.getAnchorYPosition() - 0.12F) < 0.0001F
                         && Math.abs(reloadedPingPlacement.getScale() - 1.25F) < 0.0001F);
         org.dpdns.syscrashed.phiclient.management.module.PhiModule reloadedArmor =
                 reloaded.getModule(ArmorStatusModule.ID);
@@ -651,11 +670,32 @@ public final class PhiClientChecks {
                         && ((ArmorStatusModule) reloadedArmor).isShowDurability()
                         && !reloadedArmor.isEnabled()
                         && reloadedArmorPlacement != null
-                        && Math.abs(reloadedArmorPlacement.getCenterX() - 0.86F) < 0.0001F
-                        && Math.abs(reloadedArmorPlacement.getCenterY() - 0.82F) < 0.0001F
+                        && reloadedArmorPlacement.getAnchorX() == PhiHudAnchorX.CENTER
+                        && reloadedArmorPlacement.getAnchorY() == PhiHudAnchorY.CENTER
+                        && Math.abs(reloadedArmorPlacement.getAnchorXPosition() - 0.86F) < 0.0001F
+                        && Math.abs(reloadedArmorPlacement.getAnchorYPosition() - 0.82F) < 0.0001F
                         && Math.abs(reloadedArmorPlacement.getScale() - 1.3F) < 0.0001F);
         reloaded.shutdown();
         modules.shutdown();
+
+        File schemaTwoFile = new File(root, "legacy-schema2.properties");
+        Files.write(schemaTwoFile.toPath(), Arrays.asList(
+                "schemaVersion=2",
+                "hud.fps.centerX=0.25",
+                "hud.fps.centerY=0.75",
+                "hud.fps.scale=1.1"), StandardCharsets.UTF_8);
+        PhiModuleManager schemaTwo = new PhiModuleManager(new EventManager(),
+                new PhiModuleConfig(schemaTwoFile));
+        schemaTwo.init();
+        PhiHudPlacement migratedFps = schemaTwo.getHudPlacement("fps");
+        check("legacy HUD placements default to centered anchor gravity",
+                migratedFps != null
+                        && migratedFps.getAnchorX() == PhiHudAnchorX.CENTER
+                        && migratedFps.getAnchorY() == PhiHudAnchorY.CENTER
+                        && Math.abs(migratedFps.getAnchorXPosition() - 0.25F) < 0.0001F
+                        && Math.abs(migratedFps.getAnchorYPosition() - 0.75F) < 0.0001F
+                        && Math.abs(migratedFps.getScale() - 1.1F) < 0.0001F);
+        schemaTwo.shutdown();
 
         String runtime = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/"
                 + "PhiHudRuntime.java");
@@ -799,11 +839,20 @@ public final class PhiClientChecks {
                 HudEditorDragCheck.nanoVgDragSurvivesGlPreviewPass());
         check("HUD editor GUI-GL drag survives the preview pass",
                 HudEditorDragCheck.guiGlDragSurvivesPreviewPass());
+        check("HUD editor right-anchored drag preserves anchor gravity",
+                HudEditorDragCheck.rightAnchoredDragPreservesGravity());
+        check("HUD editor anchor selector maps every cell",
+                HudEditorDragCheck.anchorSelectorMapsEveryCell());
+        check("HUD editor anchor selector is square with full hover and slide entrance",
+                HudEditorDragCheck.anchorSelectorSquareHoverAndSlideContract());
+        check("HUD editor anchor selector preserves the selected rectangle",
+                HudEditorDragCheck.anchorSelectorClickPreservesRectangle());
 
         String editorRenderer = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/"
                 + "editor/HudEditorRenderer.java");
         int itemDrawIndex = editorRenderer.indexOf("item.renderer.draw(");
-        int selectionIndex = editorRenderer.indexOf("drawSelection(nvg, geometry, controller, items)");
+        int selectionIndex = editorRenderer.indexOf(
+                "drawSelection(nvg, geometry, controller, items, mouseX, mouseY)");
         check("HUD editor selection layer draws after the HUD items",
                 itemDrawIndex >= 0 && selectionIndex > itemDrawIndex);
     }
@@ -978,6 +1027,50 @@ public final class PhiClientChecks {
                         && guiMixin.contains("drawTexturedModalRect")
                         && guiMixin.contains("+ 54")
                         && guiMixin.contains("Potion.poison"));
+    }
+
+    private static void checkHudAnchors() throws Exception {
+        check("right/top HUD anchors keep pinned edges fixed",
+                PhiHudPlacementCheck.rightTopEdgesStayPinned());
+        check("left/bottom HUD anchors keep pinned edges fixed",
+                PhiHudPlacementCheck.leftBottomEdgesStayPinned());
+        check("center HUD anchors keep the geometric center fixed",
+                PhiHudPlacementCheck.centeredEdgesRemainBalanced());
+        check("HUD scaling keeps the anchored edge fixed",
+                PhiHudPlacementCheck.scalingKeepsAnchoredEdgesFixed());
+        check("oversized HUD content clamps to the viewport edge",
+                PhiHudPlacementCheck.oversizedHudClampsInsideViewport());
+        String controller = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/"
+                + "editor/HudEditorController.java");
+        String renderer = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/"
+                + "editor/HudEditorRenderer.java");
+        check("HUD editor owns the anchor selector input and persistence path",
+                controller.contains("this.anchorSelector.contains(mouseX, mouseY)")
+                        && controller.contains("applyAnchorSelection(column, row)")
+                        && controller.contains("updateAnchorSelectorGeometry()")
+                        && renderer.contains("drawAnchorSelector("));
+        String selector = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/"
+                + "editor/HudEditorAnchorSelector.java");
+        check("HUD editor anchor selector is a larger axis-aligned square without sheen",
+                selector.contains("CELL_SIZE = 14.0F")
+                        && selector.contains("PANEL_SIZE = GRID_SIZE + PADDING * 2.0F")
+                        && selector.contains("private final float size;")
+                        && !selector.contains("private final float width;")
+                        && !selector.contains("private final float height;")
+                        && !selector.contains("PhiSkew")
+                        && renderer.contains("panelSize, panelSize")
+                        && renderer.contains("cellSize, cellSize")
+                        && renderer.contains("nvg.translate(offsetX, 0.0F)")
+                        && renderer.contains("nvg.setGlobalAlpha(alpha)")
+                        && renderer.contains("nvg.resetGlobalAlpha()")
+                        && renderer.contains("ANCHOR_SELECTOR_SLIDE_SCALE = 0.5F")
+                        && renderer.contains("anchorSelectorEntranceOffsetX(")
+                        && renderer.contains("selector.getEntranceStartOffsetSign()")
+                        && renderer.contains("PhiOverlayMotion.REPLACEMENT_DURATION_MS")
+                        && renderer.contains("PhiOverlayMotion.replacementEntranceOffsetX")
+                        && renderer.contains("PhiOverlayMotion.replacementEntranceAlpha")
+                        && !renderer.contains("anchorSheen")
+                        && !renderer.contains("PhiSheen"));
     }
 
     private static void checkAccountConsistency() throws Exception {
@@ -1724,6 +1817,8 @@ public final class PhiClientChecks {
         PhiModuleManager manager = new PhiModuleManager(new EventManager(),
                 new PhiModuleConfig(new File(temporaryDirectory, "modules.properties")));
         manager.init();
+        manager.updateHudPlacement(ServerIpModule.ID, PhiHudAnchorX.RIGHT,
+                PhiHudAnchorY.TOP, 0.96F, 0.16F, 1.2F);
 
         PhiProfileSchema schema = PhiProfileSchema.capture(manager);
         PhiProfileSnapshot snapshot = captureSnapshot(manager);
@@ -1736,6 +1831,9 @@ public final class PhiClientChecks {
         check("Profile format marker", encoded.contains("\"formatId\": \"phiclient-profile\""));
         check("Profile checksum present", encoded.contains("\"checksum\": \""));
         check("Profile encoding is deterministic", encoded.equals(codec.encode(document)));
+        check("Profile encoding stores HUD anchor gravity",
+                encoded.contains("\"horizontalAnchor\": \"right\"")
+                        && encoded.contains("\"verticalAnchor\": \"top\""));
 
         List<String> notes = new ArrayList<String>();
         PhiProfileDocument decoded = codec.decode(
@@ -1743,6 +1841,16 @@ public final class PhiClientChecks {
         check("Profile manifest round-trips",
                 decoded.getManifest().getProfileId().equals(manifest.getProfileId()));
         check("Profile snapshot round-trips", decoded.getSnapshot().equals(snapshot));
+        PhiProfileSnapshot.ModuleState decodedServerIp =
+                decoded.getSnapshot().getModule(ServerIpModule.ID);
+        check("Profile preserves HUD anchor gravity",
+                decodedServerIp != null && decodedServerIp.getPlacement() != null
+                        && decodedServerIp.getPlacement().getAnchorX() == PhiHudAnchorX.RIGHT
+                        && decodedServerIp.getPlacement().getAnchorY() == PhiHudAnchorY.TOP
+                        && Math.abs(decodedServerIp.getPlacement().getAnchorXPosition()
+                        - 0.96F) < 0.0001F
+                        && Math.abs(decodedServerIp.getPlacement().getAnchorYPosition()
+                        - 0.16F) < 0.0001F);
 
         expectProfileError("Profile duplicate key is rejected", codec, schema,
                 encoded.replaceFirst("\\{", "{\n  \"name\": \"Other\",")
@@ -1795,6 +1903,28 @@ public final class PhiClientChecks {
                 manager.apply(plan);
         check("stale apply plan is rejected",
                 !stale.isSuccess() && stale.getError() == PhiProfileError.INVALID_FORMAT);
+
+        check("profile anchor fixture changes",
+                modules.updateHudPlacement(ServerIpModule.ID, PhiHudAnchorX.RIGHT,
+                        PhiHudAnchorY.TOP, 0.96F, 0.16F, 1.2F));
+        PhiProfileOperationResult anchorCreated =
+                manager.createProfile("Anchor Profile", "");
+        check("profile anchor creation succeeds",
+                anchorCreated.isSuccess() && anchorCreated.getDocument() != null);
+        String anchorProfileId = anchorCreated.getDocument().getManifest().getProfileId();
+        check("profile anchor state changes locally",
+                modules.updateHudPlacement(ServerIpModule.ID, PhiHudAnchorX.LEFT,
+                        PhiHudAnchorY.BOTTOM, 0.10F, 0.90F, 1.0F));
+        PhiProfilePlan anchorPlan = manager.prepareApply(anchorProfileId);
+        org.dpdns.syscrashed.phiclient.management.profile.PhiProfileApplicationResult anchorApplied =
+                manager.apply(anchorPlan);
+        PhiHudPlacement appliedAnchor = modules.getHudPlacement(ServerIpModule.ID);
+        check("profile apply restores HUD anchor gravity",
+                anchorApplied.isSuccess() && appliedAnchor != null
+                        && appliedAnchor.getAnchorX() == PhiHudAnchorX.RIGHT
+                        && appliedAnchor.getAnchorY() == PhiHudAnchorY.TOP
+                        && Math.abs(appliedAnchor.getAnchorXPosition() - 0.96F) < 0.0001F
+                        && Math.abs(appliedAnchor.getAnchorYPosition() - 0.16F) < 0.0001F);
 
         String source = readSource("src/main/java/org/dpdns/syscrashed/phiclient/management/"
                 + "profile/PhiProfileManager.java");
@@ -1912,8 +2042,9 @@ public final class PhiClientChecks {
             String moduleId = entry.getKey();
             PhiHudPlacement placement = batch.getHudPlacements().get(moduleId);
             PhiProfileSnapshot.Placement profilePlacement = placement != null
-                    ? new PhiProfileSnapshot.Placement(placement.getCenterX(),
-                    placement.getCenterY(), placement.getScale())
+                    ? new PhiProfileSnapshot.Placement(placement.getAnchorX(),
+                    placement.getAnchorY(), placement.getAnchorXPosition(),
+                    placement.getAnchorYPosition(), placement.getScale())
                     : null;
             modules.put(moduleId, new PhiProfileSnapshot.ModuleState(
                     entry.getValue().isEnabled(), entry.getValue().getSettings(),

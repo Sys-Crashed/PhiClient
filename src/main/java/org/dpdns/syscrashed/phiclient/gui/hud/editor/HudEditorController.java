@@ -15,6 +15,8 @@ import org.dpdns.syscrashed.phiclient.gui.util.PhiMotionValue;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiToast;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorX;
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorY;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudCatalog;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudPlacement;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudShape;
@@ -26,11 +28,11 @@ import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
  * (package {@code org.dpdns.syscrashed.phiclient.gui.hud.editor}).
  *
  * <p>The controller owns the measured fullscreen HUD scene, selection, press/drag state, always-on
- * snapping, wheel scaling, keyboard nudging and persistence. Entering or hovering never selects an
- * element: only a primary click on a HUD selects it, and a primary click on empty canvas clears the
- * selection. Drags commit on release, while wheel bursts and keyboard nudges share a short
- * debounced save. A drag cancelled by Escape, leaving the editor or a viewport-size change is
- * discarded without modifying the persisted placement.</p>
+ * snapping, the 3x3 anchor-gravity selector, wheel scaling, keyboard nudging and persistence.
+ * Entering or hovering never selects an element: only a primary click on a HUD selects it, and a
+ * primary click on empty canvas clears the selection. Drags commit on release, while wheel bursts
+ * and keyboard nudges share a short debounced save. A drag cancelled by Escape, leaving the editor
+ * or a viewport-size change is discarded without modifying the persisted placement.</p>
  */
 public final class HudEditorController {
 
@@ -67,6 +69,7 @@ public final class HudEditorController {
     private float guideX;
     private boolean hasGuideY;
     private float guideY;
+    private HudEditorAnchorSelector.Geometry anchorSelector;
     private float laidOutWidth = -1.0F;
     private float laidOutHeight = -1.0F;
 
@@ -155,6 +158,16 @@ public final class HudEditorController {
         }
         if (this.pendingPlacementSave) {
             commitPendingPlacement(true);
+        }
+
+        if (this.anchorSelector != null && mouseButton == 0
+                && this.anchorSelector.contains(mouseX, mouseY)) {
+            int column = this.anchorSelector.columnAt(mouseX, mouseY);
+            int row = this.anchorSelector.rowAt(mouseX, mouseY);
+            if (column >= 0 && row >= 0) {
+                applyAnchorSelection(column, row);
+            }
+            return;
         }
 
         if (this.visibleItems.isEmpty()) {
@@ -255,8 +268,8 @@ public final class HudEditorController {
 
     /**
      * Moves the selected HUD by an exact number of viewport pixels without applying drag snapping.
-     * The resulting center stays inside the viewport and valid normalized bounds. Repeated calls
-     * accumulate through the same debounced placement save used by wheel scaling.
+     * The resulting anchored rectangle stays inside the viewport and valid normalized bounds.
+     * Repeated calls accumulate through the same debounced placement save used by wheel scaling.
      *
      * @param deltaX the horizontal movement in viewport pixels.
      * @param deltaY the vertical movement in viewport pixels.
@@ -296,13 +309,13 @@ public final class HudEditorController {
                 this.geometry.canvasHeight() - layout.getHeight());
         float nextX = clamp(layout.getX() + deltaX, 0.0F, maxX);
         float nextY = clamp(layout.getY() + deltaY, 0.0F, maxY);
-        float centerX = clamp((nextX + layout.getWidth() * 0.5F)
-                / this.geometry.canvasWidth(), PhiHudPlacement.MIN_CENTER,
-                PhiHudPlacement.MAX_CENTER);
-        float centerY = clamp((nextY + layout.getHeight() * 0.5F)
-                / this.geometry.canvasHeight(), PhiHudPlacement.MIN_CENTER,
-                PhiHudPlacement.MAX_CENTER);
-        PhiHudPlacement updated = current.withCenter(centerX, centerY);
+        float anchorX = clamp((nextX + layout.getWidth() * current.getAnchorX().getFactor())
+                / this.geometry.canvasWidth(), PhiHudPlacement.MIN_POSITION,
+                PhiHudPlacement.MAX_POSITION);
+        float anchorY = clamp((nextY + layout.getHeight() * current.getAnchorY().getFactor())
+                / this.geometry.canvasHeight(), PhiHudPlacement.MIN_POSITION,
+                PhiHudPlacement.MAX_POSITION);
+        PhiHudPlacement updated = current.withAnchorPosition(anchorX, anchorY);
         if (updated.equals(current)) {
             return true;
         }
@@ -531,6 +544,7 @@ public final class HudEditorController {
         }
 
         clearMissingSelection();
+        updateAnchorSelectorGeometry();
     }
 
     private void clearMissingSelection() {
@@ -617,11 +631,13 @@ public final class HudEditorController {
         this.hasGuideY = result.hasGuideY();
         this.guideY = result.getGuideY();
 
-        float centerX = clamp((finalX + active.width * 0.5F)
+        float anchorX = clamp((finalX
+                + active.width * this.workingPlacement.getAnchorX().getFactor())
                 / this.geometry.canvasWidth(), 0.0F, 1.0F);
-        float centerY = clamp((finalY + active.height * 0.5F)
+        float anchorY = clamp((finalY
+                + active.height * this.workingPlacement.getAnchorY().getFactor())
                 / this.geometry.canvasHeight(), 0.0F, 1.0F);
-        this.workingPlacement = this.workingPlacement.withCenter(centerX, centerY);
+        this.workingPlacement = this.workingPlacement.withAnchorPosition(anchorX, anchorY);
     }
 
     private void startPress(Item item, float localX, float localY) {
@@ -676,15 +692,59 @@ public final class HudEditorController {
         if (hudId == null || desired == null) {
             return false;
         }
-        if (this.modules.updateHudPlacement(hudId, desired.getCenterX(), desired.getCenterY(),
-                desired.getScale())) {
+        if (this.modules.updateHudPlacement(hudId, desired.getAnchorX(), desired.getAnchorY(),
+                desired.getAnchorXPosition(), desired.getAnchorYPosition(), desired.getScale())) {
             return true;
         }
         PhiHudPlacement authoritative = this.modules.getHudPlacement(hudId);
         return authoritative != null
-                && Math.abs(authoritative.getCenterX() - desired.getCenterX()) < 0.0001F
-                && Math.abs(authoritative.getCenterY() - desired.getCenterY()) < 0.0001F
+                && authoritative.getAnchorX() == desired.getAnchorX()
+                && authoritative.getAnchorY() == desired.getAnchorY()
+                && Math.abs(authoritative.getAnchorXPosition()
+                - desired.getAnchorXPosition()) < 0.0001F
+                && Math.abs(authoritative.getAnchorYPosition()
+                - desired.getAnchorYPosition()) < 0.0001F
                 && Math.abs(authoritative.getScale() - desired.getScale()) < 0.0001F;
+    }
+
+    private void applyAnchorSelection(int column, int row) {
+        Item selected = getSelectedItem();
+        if (selected == null || this.geometry.canvasWidth() <= 0.0F
+                || this.geometry.canvasHeight() <= 0.0F) {
+            return;
+        }
+
+        PhiHudPlacement current = this.modules.getHudPlacement(selected.id);
+        if (current == null) {
+            return;
+        }
+        PhiHudAnchorX nextX = HudEditorAnchorSelector.anchorX(column);
+        PhiHudAnchorY nextY = HudEditorAnchorSelector.anchorY(row);
+        if (current.getAnchorX() == nextX && current.getAnchorY() == nextY) {
+            return;
+        }
+
+        float anchorX = clamp((selected.x + selected.width * nextX.getFactor())
+                / this.geometry.canvasWidth(), 0.0F, 1.0F);
+        float anchorY = clamp((selected.y + selected.height * nextY.getFactor())
+                / this.geometry.canvasHeight(), 0.0F, 1.0F);
+        PhiHudPlacement updated = current.withAnchor(nextX, nextY, anchorX, anchorY);
+        if (!persistPlacement(selected.id, updated)) {
+            showSaveFailure(selected.id);
+        }
+    }
+
+    private void updateAnchorSelectorGeometry() {
+        Item selected = getSelectedItem();
+        if (selected == null || this.geometry.canvasWidth() <= 0.0F
+                || this.geometry.canvasHeight() <= 0.0F) {
+            this.anchorSelector = null;
+            return;
+        }
+        this.anchorSelector = HudEditorAnchorSelector.layout(
+                this.geometry.canvasWidth(), this.geometry.canvasHeight(),
+                this.geometry.uiScale(), selected.x, selected.y,
+                selected.width, selected.height);
     }
 
     private void clearGesture() {
@@ -762,6 +822,10 @@ public final class HudEditorController {
 
     Item getSelectedItem() {
         return findVisible(this.selectedId);
+    }
+
+    HudEditorAnchorSelector.Geometry getAnchorSelector() {
+        return this.anchorSelector;
     }
 
     boolean isDragging() {

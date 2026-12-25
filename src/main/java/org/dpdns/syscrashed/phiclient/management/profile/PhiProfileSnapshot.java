@@ -5,6 +5,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorX;
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorY;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
 
 /**
@@ -22,32 +24,62 @@ public final class PhiProfileSnapshot {
      */
     public static final class Placement {
 
-        private final float centerX;
-        private final float centerY;
+        private final PhiHudAnchorX anchorX;
+        private final PhiHudAnchorY anchorY;
+        private final float anchorXPosition;
+        private final float anchorYPosition;
         private final float scale;
 
         /**
+         * Creates a legacy center-anchored placement.
+         *
          * @param centerX normalized horizontal center in [0, 1].
          * @param centerY normalized vertical center in [0, 1].
          * @param scale user scale in [0.5, 2.0].
          */
         public Placement(float centerX, float centerY, float scale) {
-            if (!isCenter(centerX) || !isCenter(centerY) || !isScale(scale)) {
+            this(PhiHudAnchorX.CENTER, PhiHudAnchorY.CENTER, centerX, centerY, scale);
+        }
+
+        /**
+         * @param anchorX         horizontal gravity.
+         * @param anchorY         vertical gravity.
+         * @param anchorXPosition normalized horizontal anchor position in [0, 1].
+         * @param anchorYPosition normalized vertical anchor position in [0, 1].
+         * @param scale           user scale in [0.5, 2.0].
+         */
+        public Placement(PhiHudAnchorX anchorX, PhiHudAnchorY anchorY,
+                float anchorXPosition, float anchorYPosition, float scale) {
+            if (anchorX == null || anchorY == null
+                    || !isPosition(anchorXPosition) || !isPosition(anchorYPosition)
+                    || !isScale(scale)) {
                 throw new IllegalArgumentException("Invalid HUD placement.");
             }
-            this.centerX = centerX;
-            this.centerY = centerY;
+            this.anchorX = anchorX;
+            this.anchorY = anchorY;
+            this.anchorXPosition = anchorXPosition;
+            this.anchorYPosition = anchorYPosition;
             this.scale = scale;
         }
 
-        /** @return normalized horizontal center. */
-        public float getCenterX() {
-            return this.centerX;
+        /** @return horizontal gravity. */
+        public PhiHudAnchorX getAnchorX() {
+            return this.anchorX;
         }
 
-        /** @return normalized vertical center. */
-        public float getCenterY() {
-            return this.centerY;
+        /** @return vertical gravity. */
+        public PhiHudAnchorY getAnchorY() {
+            return this.anchorY;
+        }
+
+        /** @return normalized horizontal anchor position. */
+        public float getAnchorXPosition() {
+            return this.anchorXPosition;
+        }
+
+        /** @return normalized vertical anchor position. */
+        public float getAnchorYPosition() {
+            return this.anchorYPosition;
         }
 
         /** @return user scale. */
@@ -64,18 +96,21 @@ public final class PhiProfileSnapshot {
                 return false;
             }
             Placement placement = (Placement) other;
-            return Float.compare(this.centerX, placement.centerX) == 0
-                    && Float.compare(this.centerY, placement.centerY) == 0
+            return this.anchorX == placement.anchorX
+                    && this.anchorY == placement.anchorY
+                    && Float.compare(this.anchorXPosition, placement.anchorXPosition) == 0
+                    && Float.compare(this.anchorYPosition, placement.anchorYPosition) == 0
                     && Float.compare(this.scale, placement.scale) == 0;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(Float.valueOf(this.centerX), Float.valueOf(this.centerY),
+            return Objects.hash(this.anchorX, this.anchorY,
+                    Float.valueOf(this.anchorXPosition), Float.valueOf(this.anchorYPosition),
                     Float.valueOf(this.scale));
         }
 
-        private static boolean isCenter(float value) {
+        private static boolean isPosition(float value) {
             return isFinite(value) && value >= 0.0F && value <= 1.0F;
         }
 

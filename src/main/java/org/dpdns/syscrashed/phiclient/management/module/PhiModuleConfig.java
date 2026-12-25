@@ -25,7 +25,7 @@ import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 public final class PhiModuleConfig {
 
     /** Current configuration schema version. */
-    public static final int CURRENT_SCHEMA_VERSION = 2;
+    public static final int CURRENT_SCHEMA_VERSION = 3;
 
     /** Property key storing the schema version. */
     public static final String KEY_SCHEMA_VERSION = "schemaVersion";

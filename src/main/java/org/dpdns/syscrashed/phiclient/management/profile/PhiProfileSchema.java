@@ -4,6 +4,8 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorX;
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorY;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudCatalog;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModule;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
@@ -58,14 +60,24 @@ public final class PhiProfileSchema {
             return this.hud != null;
         }
 
-        /** @return default normalized horizontal center when the module has a HUD. */
+        /** @return default normalized horizontal anchor position when the module has a HUD. */
         public float getDefaultCenterX() {
             return this.hud != null ? this.hud.getDefaultCenterX() : 0.0F;
         }
 
-        /** @return default normalized vertical center when the module has a HUD. */
+        /** @return default normalized vertical anchor position when the module has a HUD. */
         public float getDefaultCenterY() {
             return this.hud != null ? this.hud.getDefaultCenterY() : 0.0F;
+        }
+
+        /** @return default horizontal HUD gravity when the module has a HUD. */
+        public PhiHudAnchorX getDefaultAnchorX() {
+            return this.hud != null ? this.hud.getDefaultAnchorX() : null;
+        }
+
+        /** @return default vertical HUD gravity when the module has a HUD. */
+        public PhiHudAnchorY getDefaultAnchorY() {
+            return this.hud != null ? this.hud.getDefaultAnchorY() : null;
         }
 
         /** @return Profile default scale. */

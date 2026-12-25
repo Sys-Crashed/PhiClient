@@ -87,7 +87,8 @@ public class ProfileCategory extends PhiCategory {
         private boolean resultDanger;
     }
 
-    private static final float DIALOG_ANIMATION_MS = 260.0F;
+    private static final float DIALOG_ANIMATION_MS =
+            PhiOverlayMotion.REPLACEMENT_DURATION_MS;
 
     private final PhiProfileManager manager;
     private final ProfileLayout geometry = new ProfileLayout();

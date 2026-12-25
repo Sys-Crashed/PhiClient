@@ -10,6 +10,8 @@ import java.util.Map;
 import org.dpdns.syscrashed.phiclient.PhiLifecycle;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
 import org.dpdns.syscrashed.phiclient.management.event.EventManager;
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorX;
+import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorY;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudCatalog;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudPlacement;
 import org.dpdns.syscrashed.phiclient.management.module.impl.ArmorStatusModule;
@@ -39,6 +41,8 @@ public final class PhiModuleManager implements PhiLifecycle {
     private static final String KEY_HUD_PREFIX = "hud.";
     private static final String KEY_HUD_CENTER_X_SUFFIX = ".centerX";
     private static final String KEY_HUD_CENTER_Y_SUFFIX = ".centerY";
+    private static final String KEY_HUD_ANCHOR_X_SUFFIX = ".anchorX";
+    private static final String KEY_HUD_ANCHOR_Y_SUFFIX = ".anchorY";
     private static final String KEY_HUD_SCALE_SUFFIX = ".scale";
     private static final String KEY_HUD_ROUNDED_CORNERS = "hud.roundedCorners";
     private static final int LEGACY_HUD_SCALE_SCHEMA_VERSION = 1;
@@ -609,28 +613,54 @@ public final class PhiModuleManager implements PhiLifecycle {
     }
 
     /**
-     * Replaces a HUD element's normalized placement and persists it. Invalid values are rejected;
-     * callers are expected to clamp editor gestures before committing.
+     * Replaces a HUD element's normalized anchor position and scale while preserving its current
+     * horizontal and vertical gravity.
      *
-     * @param hudId   the stable HUD identifier.
-     * @param centerX the normalized horizontal center in {@code [0, 1]}.
-     * @param centerY the normalized vertical center in {@code [0, 1]}.
-     * @param scale   the scale in {@code [0.5, 2.0]}.
+     * @param hudId          the stable HUD identifier.
+     * @param anchorXPosition the normalized horizontal anchor position in {@code [0, 1]}.
+     * @param anchorYPosition the normalized vertical anchor position in {@code [0, 1]}.
+     * @param scale           the scale in {@code [0.5, 2.0]}.
      * @return true when at least one placement value changed.
      */
-    public boolean updateHudPlacement(String hudId, float centerX, float centerY, float scale) {
+    public boolean updateHudPlacement(String hudId, float anchorXPosition,
+            float anchorYPosition, float scale) {
+        PhiHudPlacement current = this.hudPlacements.get(hudId);
+        if (current == null) {
+            return false;
+        }
+        return updateHudPlacement(hudId, current.getAnchorX(), current.getAnchorY(),
+                anchorXPosition, anchorYPosition, scale);
+    }
+
+    /**
+     * Replaces a HUD element's gravity, normalized anchor position and scale and persists them.
+     * Invalid values are rejected; callers are expected to clamp editor gestures before committing.
+     *
+     * @param hudId           the stable HUD identifier.
+     * @param anchorX         the horizontal gravity.
+     * @param anchorY         the vertical gravity.
+     * @param anchorXPosition the normalized horizontal anchor position in {@code [0, 1]}.
+     * @param anchorYPosition the normalized vertical anchor position in {@code [0, 1]}.
+     * @param scale           the scale in {@code [0.5, 2.0]}.
+     * @return true when at least one placement value changed.
+     */
+    public boolean updateHudPlacement(String hudId, PhiHudAnchorX anchorX, PhiHudAnchorY anchorY,
+            float anchorXPosition, float anchorYPosition, float scale) {
         if (!this.acceptingChanges) {
             return false;
         }
         PhiHudPlacement current = this.hudPlacements.get(hudId);
         if (current == null
-                || !PhiHudPlacement.isValidCenter(centerX)
-                || !PhiHudPlacement.isValidCenter(centerY)
+                || anchorX == null
+                || anchorY == null
+                || !PhiHudPlacement.isValidPosition(anchorXPosition)
+                || !PhiHudPlacement.isValidPosition(anchorYPosition)
                 || !PhiHudPlacement.isValidScale(scale)) {
             return false;
         }
 
-        PhiHudPlacement updated = current.withCenter(centerX, centerY).withScale(scale);
+        PhiHudPlacement updated = current.withAnchor(anchorX, anchorY, anchorXPosition,
+                anchorYPosition).withScale(scale);
         if (updated.equals(current)) {
             return false;
         }
@@ -768,24 +798,31 @@ public final class PhiModuleManager implements PhiLifecycle {
     private void registerHudPlacements() {
         this.hudPlacements.clear();
         for (PhiHudCatalog.Entry entry : PhiHudCatalog.getEntries()) {
-            PhiHudPlacement defaults = new PhiHudPlacement(
-                    entry.getDefaultCenterX(), entry.getDefaultCenterY());
-            String centerXKey = hudConfigKey(entry, KEY_HUD_CENTER_X_SUFFIX);
-            String centerYKey = hudConfigKey(entry, KEY_HUD_CENTER_Y_SUFFIX);
+            PhiHudPlacement defaults = new PhiHudPlacement(entry.getDefaultAnchorX(),
+                    entry.getDefaultAnchorY(), entry.getDefaultCenterX(),
+                    entry.getDefaultCenterY());
+            String anchorXKey = hudConfigKey(entry, KEY_HUD_ANCHOR_X_SUFFIX);
+            String anchorYKey = hudConfigKey(entry, KEY_HUD_ANCHOR_Y_SUFFIX);
+            String positionXKey = hudConfigKey(entry, KEY_HUD_CENTER_X_SUFFIX);
+            String positionYKey = hudConfigKey(entry, KEY_HUD_CENTER_Y_SUFFIX);
             String scaleKey = hudConfigKey(entry, KEY_HUD_SCALE_SUFFIX);
 
-            float centerX = decodeHudValue(this.snapshot.get(centerXKey),
-                    defaults.getDefaultCenterX(), PhiHudPlacement.MIN_CENTER,
-                    PhiHudPlacement.MAX_CENTER, centerXKey);
-            float centerY = decodeHudValue(this.snapshot.get(centerYKey),
-                    defaults.getDefaultCenterY(), PhiHudPlacement.MIN_CENTER,
-                    PhiHudPlacement.MAX_CENTER, centerYKey);
+            PhiHudAnchorX anchorX = decodeHudAnchorX(this.snapshot.get(anchorXKey),
+                    defaults.getDefaultAnchorX(), anchorXKey);
+            PhiHudAnchorY anchorY = decodeHudAnchorY(this.snapshot.get(anchorYKey),
+                    defaults.getDefaultAnchorY(), anchorYKey);
+            float positionX = decodeHudValue(this.snapshot.get(positionXKey),
+                    defaults.getDefaultAnchorXPosition(), PhiHudPlacement.MIN_POSITION,
+                    PhiHudPlacement.MAX_POSITION, positionXKey);
+            float positionY = decodeHudValue(this.snapshot.get(positionYKey),
+                    defaults.getDefaultAnchorYPosition(), PhiHudPlacement.MIN_POSITION,
+                    PhiHudPlacement.MAX_POSITION, positionYKey);
             float scale = decodeHudValue(this.snapshot.get(scaleKey),
                     PhiHudPlacement.DEFAULT_SCALE, PhiHudPlacement.MIN_SCALE,
                     PhiHudPlacement.MAX_SCALE, scaleKey);
 
             this.hudPlacements.put(entry.getId(),
-                    defaults.withCenter(centerX, centerY).withScale(scale));
+                    defaults.withAnchor(anchorX, anchorY, positionX, positionY).withScale(scale));
         }
     }
 
@@ -921,10 +958,14 @@ public final class PhiModuleManager implements PhiLifecycle {
             if (placement == null) {
                 continue;
             }
+            this.snapshot.put(hudConfigKey(entry, KEY_HUD_ANCHOR_X_SUFFIX),
+                    placement.getAnchorX().getId());
+            this.snapshot.put(hudConfigKey(entry, KEY_HUD_ANCHOR_Y_SUFFIX),
+                    placement.getAnchorY().getId());
             this.snapshot.put(hudConfigKey(entry, KEY_HUD_CENTER_X_SUFFIX),
-                    Float.toString(placement.getCenterX()));
+                    Float.toString(placement.getAnchorXPosition()));
             this.snapshot.put(hudConfigKey(entry, KEY_HUD_CENTER_Y_SUFFIX),
-                    Float.toString(placement.getCenterY()));
+                    Float.toString(placement.getAnchorYPosition()));
             this.snapshot.put(hudConfigKey(entry, KEY_HUD_SCALE_SUFFIX),
                     Float.toString(placement.getScale()));
         }
@@ -960,8 +1001,10 @@ public final class PhiModuleManager implements PhiLifecycle {
 
         for (PhiHudPlacement placement : target.getHudPlacements().values()) {
             if (placement == null
-                    || !PhiHudPlacement.isValidCenter(placement.getCenterX())
-                    || !PhiHudPlacement.isValidCenter(placement.getCenterY())
+                    || placement.getAnchorX() == null
+                    || placement.getAnchorY() == null
+                    || !PhiHudPlacement.isValidPosition(placement.getAnchorXPosition())
+                    || !PhiHudPlacement.isValidPosition(placement.getAnchorYPosition())
                     || !PhiHudPlacement.isValidScale(placement.getScale())) {
                 return false;
             }
@@ -1000,6 +1043,34 @@ public final class PhiModuleManager implements PhiLifecycle {
             return Boolean.FALSE;
         }
         return null;
+    }
+
+    private static PhiHudAnchorX decodeHudAnchorX(String rawValue, PhiHudAnchorX fallback,
+            String key) {
+        if (rawValue == null) {
+            return fallback;
+        }
+        PhiHudAnchorX anchor = PhiHudAnchorX.fromId(rawValue);
+        if (anchor == null) {
+            PhiLogger.warn(LOG_PREFIX + "invalid HUD value for '" + key
+                    + "'; using default " + fallback.getId() + ".");
+            return fallback;
+        }
+        return anchor;
+    }
+
+    private static PhiHudAnchorY decodeHudAnchorY(String rawValue, PhiHudAnchorY fallback,
+            String key) {
+        if (rawValue == null) {
+            return fallback;
+        }
+        PhiHudAnchorY anchor = PhiHudAnchorY.fromId(rawValue);
+        if (anchor == null) {
+            PhiLogger.warn(LOG_PREFIX + "invalid HUD value for '" + key
+                    + "'; using default " + fallback.getId() + ".");
+            return fallback;
+        }
+        return anchor;
     }
 
     private static float clamp(float value, float minimum, float maximum) {
