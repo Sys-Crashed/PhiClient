@@ -123,6 +123,18 @@ public final class GameState implements GameStateProvider {
     }
 
     @Override
+    public long getServerPing() {
+        Minecraft mc = Minecraft.getMinecraft();
+
+        if (mc == null || isSingleplayer()) {
+            return 0L;
+        }
+
+        ServerData serverData = mc.getCurrentServerData();
+        return serverData != null ? serverData.pingToServer : 0L;
+    }
+
+    @Override
     public boolean isSingleplayer() {
         Minecraft mc = Minecraft.getMinecraft();
         return mc != null && mc.theWorld != null && mc.isSingleplayer();

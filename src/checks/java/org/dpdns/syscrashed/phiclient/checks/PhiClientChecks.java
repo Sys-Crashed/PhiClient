@@ -27,6 +27,7 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.component.PressScaleCheck;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
+import org.dpdns.syscrashed.phiclient.gui.hud.PingHudCheck;
 import org.dpdns.syscrashed.phiclient.gui.hud.ServerIpHudCheck;
 import org.dpdns.syscrashed.phiclient.gui.hud.PhiHudGlRenderer;
 import org.dpdns.syscrashed.phiclient.gui.hud.PhiHudRendererRegistry;
@@ -50,6 +51,7 @@ import org.dpdns.syscrashed.phiclient.management.module.PhiModuleConfig;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleCategory;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
 import org.dpdns.syscrashed.phiclient.management.module.impl.ArmorStatusModule;
+import org.dpdns.syscrashed.phiclient.management.module.impl.PingModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.ServerIpModule;
 import org.dpdns.syscrashed.phiclient.management.music.LibraryView;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicConfig;
@@ -358,6 +360,22 @@ public final class PhiClientChecks {
                 new PhiModuleConfig(modulesFile));
         modules.init();
 
+        List<String> registeredIds = new ArrayList<String>();
+        for (org.dpdns.syscrashed.phiclient.management.module.PhiModule module
+                : modules.getModules()) {
+            registeredIds.add(module.getId());
+        }
+        check("built-in module registry keeps seven modules in stable order",
+                registeredIds.equals(Arrays.asList("fps", "cps", "fullbright", "keystroke",
+                        ServerIpModule.ID, PingModule.ID, ArmorStatusModule.ID)));
+        List<String> hudIds = new ArrayList<String>();
+        for (PhiHudCatalog.Entry catalogEntry : PhiHudCatalog.getEntries()) {
+            hudIds.add(catalogEntry.getId());
+        }
+        check("HUD catalog keeps six entries in stable draw order",
+                hudIds.equals(Arrays.asList(ArmorStatusModule.ID, "fps", "cps",
+                        ServerIpModule.ID, PingModule.ID, "keystroke")));
+
         org.dpdns.syscrashed.phiclient.management.module.PhiModule registered =
                 modules.getModule(ArmorStatusModule.ID);
         check("armor status module is registered", registered instanceof ArmorStatusModule);
@@ -484,6 +502,77 @@ public final class PhiClientChecks {
         check("server ip HUD placement persists",
                 modules.updateHudPlacement(ServerIpModule.ID, 0.50F, 0.25F, 1.2F));
 
+        org.dpdns.syscrashed.phiclient.management.module.PhiModule registeredPing =
+                modules.getModule(PingModule.ID);
+        check("ping module is registered", registeredPing instanceof PingModule);
+        check("ping belongs to the HUD category", registeredPing != null
+                && registeredPing.getCategory() == PhiModuleCategory.HUD);
+        check("ping starts disabled", registeredPing != null && !registeredPing.isEnabled());
+
+        PingModule pingModule = (PingModule) registeredPing;
+        check("ping shows its icon by default", pingModule != null && pingModule.isShowIcon());
+
+        PhiHudCatalog.Entry pingEntry = PhiHudCatalog.findById(PingModule.ID);
+        check("ping has a HUD catalog entry", pingEntry != null
+                && PingModule.ID.equals(pingEntry.getModuleId()));
+        check("ping uses the skewed HUD shape",
+                pingEntry != null && pingEntry.getShape() == PhiHudShape.SKEWED);
+        check("ping defaults to the top-centre placement", pingEntry != null
+                && Math.abs(pingEntry.getDefaultCenterX() - 0.50F) < 0.0001F
+                && Math.abs(pingEntry.getDefaultCenterY() - 0.08F) < 0.0001F);
+
+        int pingIndex = -1;
+        for (int index = 0; index < entries.size(); index++) {
+            if (PingModule.ID.equals(entries.get(index).getId())) {
+                pingIndex = index;
+            }
+        }
+        check("ping sits between Server IP and KeyStroke in HUD draw order",
+                serverIpIndex >= 0 && pingIndex > serverIpIndex && keyStrokeIndex > pingIndex);
+
+        check("ping registers a NanoVG renderer",
+                renderers.getRenderer(PingModule.ID) != null);
+        check("ping does not register a GUI-GL renderer",
+                renderers.getGlRenderer(PingModule.ID) == null);
+        check("ping maps to the latency icon",
+                pingModule != null
+                        && ModuleBrowserIcons.iconFor(pingModule) == PhiIcons.PING);
+        check("ping icon resource is bundled",
+                Files.isRegularFile(projectRoot().resolve(
+                        "src/main/resources/assets/phiclient/images/icon-ping.svg")));
+
+        check("ping language keys are defined",
+                englishKeys.contains("module.ping.name")
+                        && englishKeys.contains("module.ping.description")
+                        && englishKeys.contains("setting.ping.showIcon.name")
+                        && englishKeys.contains("setting.ping.showIcon.description")
+                        && englishKeys.contains("hud.ping.ms"));
+
+        check("ping formats singleplayer as zero milliseconds",
+                "0 ms".equals(PingHudCheck.formatLatency(true, 123.0D, "%d ms")));
+        check("ping clamps negative and zero latency to zero milliseconds",
+                "0 ms".equals(PingHudCheck.formatLatency(false, -5.0D, "%d ms"))
+                        && "0 ms".equals(PingHudCheck.formatLatency(false, 0.0D, "%d ms")));
+        check("ping formats online latency as integer milliseconds",
+                "27 ms".equals(PingHudCheck.formatLatency(false, 27.0D, "%d ms")));
+        check("ping rejects non-finite latency values",
+                "0 ms".equals(PingHudCheck.formatLatency(false, Double.NaN, "%d ms"))
+                        && "0 ms".equals(PingHudCheck.formatLatency(false,
+                                Double.POSITIVE_INFINITY, "%d ms"))
+                        && "0 ms".equals(PingHudCheck.formatLatency(false,
+                                Double.NEGATIVE_INFINITY, "%d ms")));
+
+        PhiHudPlacement pingPlacement = modules.getHudPlacement(PingModule.ID);
+        check("ping placement is available to the HUD editor", pingPlacement != null
+                && Math.abs(pingPlacement.getCenterX() - 0.50F) < 0.0001F
+                && Math.abs(pingPlacement.getCenterY() - 0.08F) < 0.0001F
+                && Math.abs(pingPlacement.getScale() - 1.0F) < 0.0001F);
+        check("ping icon setting persists", modules.setSettingValue(PingModule.ID,
+                PingModule.SETTING_SHOW_ICON, "false")
+                && pingModule != null && !pingModule.isShowIcon());
+        check("ping HUD placement persists",
+                modules.updateHudPlacement(PingModule.ID, 0.50F, 0.12F, 1.25F));
+
         PhiModuleManager reloaded = new PhiModuleManager(new EventManager(),
                 new PhiModuleConfig(modulesFile));
         reloaded.init();
@@ -498,6 +587,17 @@ public final class PhiClientChecks {
                         && Math.abs(reloadedPlacement.getCenterX() - 0.50F) < 0.0001F
                         && Math.abs(reloadedPlacement.getCenterY() - 0.25F) < 0.0001F
                         && Math.abs(reloadedPlacement.getScale() - 1.2F) < 0.0001F);
+        org.dpdns.syscrashed.phiclient.management.module.PhiModule reloadedPing =
+                reloaded.getModule(PingModule.ID);
+        PhiHudPlacement reloadedPingPlacement = reloaded.getHudPlacement(PingModule.ID);
+        check("ping settings and placement survive reload",
+                reloadedPing instanceof PingModule
+                        && !((PingModule) reloadedPing).isShowIcon()
+                        && !reloadedPing.isEnabled()
+                        && reloadedPingPlacement != null
+                        && Math.abs(reloadedPingPlacement.getCenterX() - 0.50F) < 0.0001F
+                        && Math.abs(reloadedPingPlacement.getCenterY() - 0.12F) < 0.0001F
+                        && Math.abs(reloadedPingPlacement.getScale() - 1.25F) < 0.0001F);
         reloaded.shutdown();
         modules.shutdown();
 
@@ -558,6 +658,7 @@ public final class PhiClientChecks {
                 "src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/FpsHudRenderer.java",
                 "src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/CpsHudRenderer.java",
                 "src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/ServerIpHudRenderer.java",
+                "src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/PingHudRenderer.java",
                 "src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/KeyStrokeHudRenderer.java",
                 "src/main/java/org/dpdns/syscrashed/phiclient/gui/hud/editor/HudEditorRenderer.java");
         boolean renderItemIsolated = true;
@@ -580,6 +681,21 @@ public final class PhiClientChecks {
         check("server ip HUD reads only platform game state",
                 !serverIpRenderer.contains("net.minecraft")
                         && serverIpRenderer.contains("GameState.get()"));
+        String pingRenderer = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "gui/hud/PingHudRenderer.java");
+        check("ping HUD caches latency, icon and language state",
+                pingRenderer.contains("cachedLatency")
+                        && pingRenderer.contains("cachedShowIcon")
+                        && pingRenderer.contains("cachedLanguage")
+                        && pingRenderer.contains("PhiI18n.get(\"hud.ping.ms\")"));
+        check("ping HUD reads only platform game state",
+                !pingRenderer.contains("net.minecraft")
+                        && pingRenderer.contains("GameState.get()"));
+        String gameState = readSource("src/main/java/org/dpdns/syscrashed/phiclient/platform/"
+                + "GameState.java");
+        check("game state reads the passive server ping snapshot",
+                gameState.contains("getCurrentServerData()")
+                        && gameState.contains("pingToServer"));
         check("HUD editor NanoVG drag survives the GUI-GL preview pass",
                 HudEditorDragCheck.nanoVgDragSurvivesGlPreviewPass());
         check("HUD editor GUI-GL drag survives the preview pass",
@@ -1354,6 +1470,8 @@ public final class PhiClientChecks {
         check("legacy profile fixture state is set",
                 modules.setSettingValue(ServerIpModule.ID,
                         ServerIpModule.SETTING_SHOW_ICON, "false")
+                        && modules.setSettingValue(PingModule.ID,
+                        PingModule.SETTING_SHOW_ICON, "false")
                         && modules.setSettingValue(ArmorStatusModule.ID,
                         ArmorStatusModule.SETTING_VERTICAL, "true"));
         PhiProfileSnapshot current = captureSnapshot(modules);
@@ -1423,6 +1541,11 @@ public final class PhiClientChecks {
             check("legacy profile preserves current server ip setting", serverIpState != null
                     && "false".equals(serverIpState.getSettings().get(
                             ServerIpModule.SETTING_SHOW_ICON)));
+            PhiProfileSnapshot.ModuleState pingState =
+                    legacyPlan.getCandidate().getModule(PingModule.ID);
+            check("legacy profile preserves current ping setting", pingState != null
+                    && "false".equals(pingState.getSettings().get(
+                            PingModule.SETTING_SHOW_ICON)));
         }
 
         manager.shutdown();

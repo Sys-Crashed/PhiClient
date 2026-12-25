@@ -61,6 +61,9 @@ public enum PhiIcons implements PhiIcon {
     /** Server IP module - Soar {@code Icon.SERVER}. */
     SERVER("icon-server.svg"),
 
+    /** Ping module - Soar {@code Icon.BAR_CHERT}. */
+    PING("icon-ping.svg"),
+
     /** Back - Soar {@code Icon.BACK}. */
     BACK("icon-back.svg"),
 

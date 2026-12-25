@@ -36,6 +36,12 @@ public interface GameStateProvider {
     String getServerAddress();
 
     /**
+     * @return the most recently sampled ping to the connected server in milliseconds, or zero
+     *         when no online server is active.
+     */
+    long getServerPing();
+
+    /**
      * @return true while the active world is hosted by the integrated server, including a LAN world
      *         opened by this client.
      */

@@ -83,6 +83,8 @@ module.keystroke.name=キーストローク
 module.keystroke.description=移動とジャンプのキー状態を表示
 module.server-ip.name=サーバーIP
 module.server-ip.description=接続中のサーバーアドレスを表示
+module.ping.name=Ping
+module.ping.description=サーバーとの接続遅延を表示
 module.armor-status.name=アーマーステータス
 module.armor-status.description=装備中の防具と任意の耐久バーを表示
 setting.fps.showLabel.name=ラベルを表示
@@ -99,6 +101,8 @@ setting.keystroke.unmarked.name=未マーク
 setting.keystroke.unmarked.description=キー名を非表示にし、押下ハイライトのみを表示
 setting.server-ip.showIcon.name=アイコンを表示
 setting.server-ip.showIcon.description=HUD の左側にサーバーアイコンを表示
+setting.ping.showIcon.name=アイコンを表示
+setting.ping.showIcon.description=HUD の左側に Ping アイコンを表示
 setting.armor-status.vertical.name=縦方向に並べる
 setting.armor-status.vertical.description=防具スロットを上から下へ並べる
 setting.armor-status.showDurability.name=耐久度を表示
@@ -106,6 +110,7 @@ setting.armor-status.showDurability.description=損傷した防具の下にバ�
 hud.fps.label=%d FPS
 hud.cps.both=%d | %d CPS
 hud.cps.left=%d CPS
+hud.ping.ms=%d ms
 hud.keystroke.unbound=なし
 
 # Shared statuses

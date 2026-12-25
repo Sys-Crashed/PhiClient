@@ -44,6 +44,9 @@ public final class ModuleBrowserIcons {
         if ("server-ip".equals(id)) {
             return PhiIcons.SERVER;
         }
+        if ("ping".equals(id)) {
+            return PhiIcons.PING;
+        }
         return PhiIcons.MODULES;
     }
 }

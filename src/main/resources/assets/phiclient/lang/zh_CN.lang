@@ -83,6 +83,8 @@ module.keystroke.name=按键显示
 module.keystroke.description=显示移动与跳跃按键状态
 module.server-ip.name=服务器 IP
 module.server-ip.description=显示当前连接的服务器地址
+module.ping.name=延迟
+module.ping.description=显示与服务器的连接延迟
 module.armor-status.name=盔甲状态
 module.armor-status.description=显示已穿戴的盔甲与可选耐久条
 setting.fps.showLabel.name=显示标签
@@ -99,6 +101,8 @@ setting.keystroke.unmarked.name=无标记
 setting.keystroke.unmarked.description=隐藏按键文字，仅保留按键底色与按下高亮
 setting.server-ip.showIcon.name=显示图标
 setting.server-ip.showIcon.description=在 HUD 左侧显示服务器图标
+setting.ping.showIcon.name=显示图标
+setting.ping.showIcon.description=在 HUD 左侧显示延迟图标
 setting.armor-status.vertical.name=纵向排列
 setting.armor-status.vertical.description=将盔甲槽位从上到下排列
 setting.armor-status.showDurability.name=显示耐久
@@ -106,6 +110,7 @@ setting.armor-status.showDurability.description=在受损盔甲下方显示原�
 hud.fps.label=%d FPS
 hud.cps.both=%d | %d CPS
 hud.cps.left=%d CPS
+hud.ping.ms=%d ms
 hud.keystroke.unbound=无
 
 # Shared statuses

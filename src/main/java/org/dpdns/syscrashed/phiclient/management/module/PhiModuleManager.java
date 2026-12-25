@@ -17,6 +17,7 @@ import org.dpdns.syscrashed.phiclient.management.module.impl.CpsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.FpsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.FullbrightModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.KeyStrokeModule;
+import org.dpdns.syscrashed.phiclient.management.module.impl.PingModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.ServerIpModule;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiSetting;
 
@@ -711,6 +712,7 @@ public final class PhiModuleManager implements PhiLifecycle {
         register(new FullbrightModule());
         register(new KeyStrokeModule());
         register(new ServerIpModule());
+        register(new PingModule());
         register(new ArmorStatusModule());
     }
 

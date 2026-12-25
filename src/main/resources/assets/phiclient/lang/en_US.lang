@@ -84,6 +84,8 @@ module.keystroke.name=Keystrokes
 module.keystroke.description=Shows movement and jump key states
 module.server-ip.name=Server IP
 module.server-ip.description=Displays the connected server address
+module.ping.name=Ping
+module.ping.description=Displays the connection latency to the server
 module.armor-status.name=Armor Status
 module.armor-status.description=Shows worn armor and optional durability bars
 setting.fps.showLabel.name=Show label
@@ -100,6 +102,8 @@ setting.keystroke.unmarked.name=Unmarked
 setting.keystroke.unmarked.description=Hide key labels while keeping the key highlights
 setting.server-ip.showIcon.name=Show icon
 setting.server-ip.showIcon.description=Show the server icon on the left side of the HUD
+setting.ping.showIcon.name=Show icon
+setting.ping.showIcon.description=Show the latency icon on the left side of the HUD
 setting.armor-status.vertical.name=Vertical layout
 setting.armor-status.vertical.description=Stack armor slots from top to bottom
 setting.armor-status.showDurability.name=Show durability
@@ -107,6 +111,7 @@ setting.armor-status.showDurability.description=Show vanilla durability bars und
 hud.fps.label=%d FPS
 hud.cps.both=%d | %d CPS
 hud.cps.left=%d CPS
+hud.ping.ms=%d ms
 hud.keystroke.unbound=None
 
 # Shared statuses

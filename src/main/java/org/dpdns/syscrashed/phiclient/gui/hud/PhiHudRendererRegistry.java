@@ -9,6 +9,7 @@ import org.dpdns.syscrashed.phiclient.management.module.impl.ArmorStatusModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.CpsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.FpsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.KeyStrokeModule;
+import org.dpdns.syscrashed.phiclient.management.module.impl.PingModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.ServerIpModule;
 
 /**
@@ -52,6 +53,11 @@ public final class PhiHudRendererRegistry {
         PhiModule serverIp = modules.getModule(ServerIpModule.ID);
         if (serverIp instanceof ServerIpModule && !this.renderers.containsKey(ServerIpModule.ID)) {
             registerIfMissing(ServerIpModule.ID, new ServerIpHudRenderer((ServerIpModule) serverIp));
+        }
+
+        PhiModule ping = modules.getModule(PingModule.ID);
+        if (ping instanceof PingModule && !this.renderers.containsKey(PingModule.ID)) {
+            registerIfMissing(PingModule.ID, new PingHudRenderer((PingModule) ping));
         }
 
         PhiModule keyStroke = modules.getModule(KeyStrokeModule.ID);
