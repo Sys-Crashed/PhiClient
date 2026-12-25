@@ -53,10 +53,7 @@ public final class ArmorStatusHudGlRenderer implements PhiHudGlRenderer {
 
     @Override
     public Size measure() {
-        if (this.module.isVertical()) {
-            return new Size(VERTICAL_WIDTH, VERTICAL_HEIGHT);
-        }
-        return new Size(HORIZONTAL_WIDTH, HORIZONTAL_HEIGHT);
+        return measureSize(this.module.isVertical());
     }
 
     @Override
@@ -67,10 +64,16 @@ public final class ArmorStatusHudGlRenderer implements PhiHudGlRenderer {
                 || !isPositiveFinite(scale)) {
             return;
         }
+        if (this.mc == null) {
+            return;
+        }
 
         ItemStack[] armor = context != null && context.isPreview()
                 ? this.previewArmor() : this.readLiveArmor();
         RenderItem renderItem = this.mc.getRenderItem();
+        if (renderItem == null) {
+            return;
+        }
         FontRenderer fontRenderer = this.mc.fontRendererObj;
         float baselineZ = renderItem.zLevel;
 
@@ -84,8 +87,8 @@ public final class ArmorStatusHudGlRenderer implements PhiHudGlRenderer {
                     continue;
                 }
 
-                int slotX = this.module.isVertical() ? 0 : slot * (int) SLOT_SIZE;
-                int slotY = this.module.isVertical() ? slot * (int) SLOT_SIZE : 0;
+                int slotX = slotX(slot, this.module.isVertical());
+                int slotY = slotY(slot, this.module.isVertical());
                 renderItem.zLevel = baselineZ;
                 try {
                     renderItem.renderItemAndEffectIntoGUI(stack, slotX, slotY);
@@ -107,6 +110,10 @@ public final class ArmorStatusHudGlRenderer implements PhiHudGlRenderer {
             this.liveArmor[slot] = null;
         }
 
+        if (this.mc == null || this.mc.theWorld == null) {
+            return this.liveArmor;
+        }
+
         EntityPlayerSP player = this.mc.thePlayer;
         if (player == null || player.inventory == null || player.inventory.armorInventory == null
                 || player.inventory.armorInventory.length < SLOT_COUNT) {
@@ -114,10 +121,9 @@ public final class ArmorStatusHudGlRenderer implements PhiHudGlRenderer {
         }
 
         ItemStack[] inventoryArmor = player.inventory.armorInventory;
-        this.liveArmor[0] = inventoryArmor[3];
-        this.liveArmor[1] = inventoryArmor[2];
-        this.liveArmor[2] = inventoryArmor[1];
-        this.liveArmor[3] = inventoryArmor[0];
+        for (int slot = 0; slot < SLOT_COUNT; slot++) {
+            this.liveArmor[slot] = inventoryArmor[inventoryIndexForDisplaySlot(slot)];
+        }
         return this.liveArmor;
     }
 
@@ -139,6 +145,25 @@ public final class ArmorStatusHudGlRenderer implements PhiHudGlRenderer {
             PhiLogger.error(LOG_PREFIX + "armor slot " + slot
                     + " failed to render; skipping that slot.", failure);
         }
+    }
+
+    static Size measureSize(boolean vertical) {
+        if (vertical) {
+            return new Size(VERTICAL_WIDTH, VERTICAL_HEIGHT);
+        }
+        return new Size(HORIZONTAL_WIDTH, HORIZONTAL_HEIGHT);
+    }
+
+    static int inventoryIndexForDisplaySlot(int displaySlot) {
+        return SLOT_COUNT - 1 - displaySlot;
+    }
+
+    static int slotX(int slot, boolean vertical) {
+        return vertical ? 0 : slot * (int) SLOT_SIZE;
+    }
+
+    static int slotY(int slot, boolean vertical) {
+        return vertical ? slot * (int) SLOT_SIZE : 0;
     }
 
     private static boolean isPositiveFinite(float value) {

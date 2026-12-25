@@ -27,6 +27,7 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.component.PressScaleCheck;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
+import org.dpdns.syscrashed.phiclient.gui.hud.ArmorStatusHudCheck;
 import org.dpdns.syscrashed.phiclient.gui.hud.PingHudCheck;
 import org.dpdns.syscrashed.phiclient.gui.hud.ServerIpHudCheck;
 import org.dpdns.syscrashed.phiclient.gui.hud.PhiHudGlRenderer;
@@ -386,6 +387,14 @@ public final class PhiClientChecks {
         ArmorStatusModule armorModule = (ArmorStatusModule) registered;
         check("armor status defaults to horizontal layout", !armorModule.isVertical());
         check("armor status hides durability by default", !armorModule.isShowDurability());
+        check("armor status maps inventory slots helmet to boots",
+                ArmorStatusHudCheck.mapsInventoryHelmetToBoots());
+        check("armor status horizontal slots keep fixed boundaries",
+                ArmorStatusHudCheck.horizontalSlotsKeepFixedBoundaries());
+        check("armor status vertical slots keep fixed boundaries",
+                ArmorStatusHudCheck.verticalSlotsKeepFixedBoundaries());
+        check("armor status scales and clamps within the viewport",
+                ArmorStatusHudCheck.scalesAndClampsWithinViewport());
 
         PhiHudCatalog.Entry entry = PhiHudCatalog.findById(ArmorStatusModule.ID);
         check("armor status has a HUD catalog entry", entry != null
@@ -399,6 +408,12 @@ public final class PhiClientChecks {
                 !PhiHudCatalog.getEntries().isEmpty()
                         && ArmorStatusModule.ID.equals(
                         PhiHudCatalog.getEntries().get(0).getId()));
+        PhiHudPlacement armorPlacement = modules.getHudPlacement(ArmorStatusModule.ID);
+        check("armor status placement is available to the HUD editor",
+                armorPlacement != null
+                        && Math.abs(armorPlacement.getCenterX() - 0.91F) < 0.0001F
+                        && Math.abs(armorPlacement.getCenterY() - 0.88F) < 0.0001F
+                        && Math.abs(armorPlacement.getScale() - 1.0F) < 0.0001F);
 
         PhiHudRendererRegistry renderers = new PhiHudRendererRegistry();
         renderers.registerBuiltIns(modules);
@@ -406,6 +421,11 @@ public final class PhiClientChecks {
         check("armor status registers a GUI-GL renderer", glRenderer != null);
         check("armor status does not register a NanoVG renderer",
                 renderers.getRenderer(ArmorStatusModule.ID) == null);
+        check("armor status maps to the shield icon",
+                ModuleBrowserIcons.iconFor(armorModule) == PhiIcons.ARMOR);
+        check("armor icon resource is bundled",
+                Files.isRegularFile(projectRoot().resolve(
+                        "src/main/resources/assets/phiclient/images/icon-armor.svg")));
 
         PhiHudGlRenderer.Size horizontal = glRenderer != null ? glRenderer.measure() : null;
         check("armor status horizontal geometry is 64 by 16", horizontal != null
@@ -419,6 +439,12 @@ public final class PhiClientChecks {
         check("armor status vertical geometry is 16 by 64", vertical != null
                 && Math.abs(vertical.getWidth() - 16.0F) < 0.0001F
                 && Math.abs(vertical.getHeight() - 64.0F) < 0.0001F);
+        check("armor status durability setting persists",
+                modules.setSettingValue(ArmorStatusModule.ID,
+                        ArmorStatusModule.SETTING_SHOW_DURABILITY, "true")
+                        && armorModule.isShowDurability());
+        check("armor status HUD placement persists",
+                modules.updateHudPlacement(ArmorStatusModule.ID, 0.86F, 0.82F, 1.3F));
 
         org.dpdns.syscrashed.phiclient.management.module.PhiModule registeredServerIp =
                 modules.getModule(ServerIpModule.ID);
@@ -476,6 +502,13 @@ public final class PhiClientChecks {
                         && englishKeys.contains("module.server-ip.description")
                         && englishKeys.contains("setting.server-ip.showIcon.name")
                         && englishKeys.contains("setting.server-ip.showIcon.description"));
+        check("armor status language keys are defined",
+                englishKeys.contains("module.armor-status.name")
+                        && englishKeys.contains("module.armor-status.description")
+                        && englishKeys.contains("setting.armor-status.vertical.name")
+                        && englishKeys.contains("setting.armor-status.vertical.description")
+                        && englishKeys.contains("setting.armor-status.showDurability.name")
+                        && englishKeys.contains("setting.armor-status.showDurability.description"));
 
         check("server ip formats singleplayer with the localized label",
                 "单人游戏".equals(ServerIpHudCheck.formatAddress(true, "Singleplayer",
@@ -598,6 +631,19 @@ public final class PhiClientChecks {
                         && Math.abs(reloadedPingPlacement.getCenterX() - 0.50F) < 0.0001F
                         && Math.abs(reloadedPingPlacement.getCenterY() - 0.12F) < 0.0001F
                         && Math.abs(reloadedPingPlacement.getScale() - 1.25F) < 0.0001F);
+        org.dpdns.syscrashed.phiclient.management.module.PhiModule reloadedArmor =
+                reloaded.getModule(ArmorStatusModule.ID);
+        PhiHudPlacement reloadedArmorPlacement =
+                reloaded.getHudPlacement(ArmorStatusModule.ID);
+        check("armor status settings and placement survive reload",
+                reloadedArmor instanceof ArmorStatusModule
+                        && ((ArmorStatusModule) reloadedArmor).isVertical()
+                        && ((ArmorStatusModule) reloadedArmor).isShowDurability()
+                        && !reloadedArmor.isEnabled()
+                        && reloadedArmorPlacement != null
+                        && Math.abs(reloadedArmorPlacement.getCenterX() - 0.86F) < 0.0001F
+                        && Math.abs(reloadedArmorPlacement.getCenterY() - 0.82F) < 0.0001F
+                        && Math.abs(reloadedArmorPlacement.getScale() - 1.3F) < 0.0001F);
         reloaded.shutdown();
         modules.shutdown();
 
@@ -696,6 +742,39 @@ public final class PhiClientChecks {
         check("game state reads the passive server ping snapshot",
                 gameState.contains("getCurrentServerData()")
                         && gameState.contains("pingToServer"));
+        String armorRenderer = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "gui/hud/ArmorStatusHudGlRenderer.java");
+        check("armor status preview uses the complete diamond armor set",
+                armorRenderer.contains("context != null && context.isPreview()")
+                        && armorRenderer.contains("this.previewArmor()")
+                        && armorRenderer.contains("new ItemStack(Items.diamond_helmet)")
+                        && armorRenderer.contains("new ItemStack(Items.diamond_chestplate)")
+                        && armorRenderer.contains("new ItemStack(Items.diamond_leggings)")
+                        && armorRenderer.contains("new ItemStack(Items.diamond_boots)"));
+        check("armor status skips empty slots without changing fixed boundaries",
+                armorRenderer.contains("if (stack == null)")
+                        && armorRenderer.contains("continue;")
+                        && ArmorStatusHudCheck.horizontalSlotsKeepFixedBoundaries()
+                        && ArmorStatusHudCheck.verticalSlotsKeepFixedBoundaries());
+        check("armor status reads live armor in helmet-to-boots order",
+                armorRenderer.contains("player.inventory.armorInventory")
+                        && armorRenderer.contains("inventoryIndexForDisplaySlot(slot)"));
+        check("armor status uses the vanilla durability overlay without a count",
+                armorRenderer.contains("if (this.module.isShowDurability())")
+                        && armorRenderer.contains("renderItemOverlayIntoGUI(fontRenderer, "
+                                + "stack, slotX, slotY, \"\")"));
+        check("armor status isolates individual slot failures",
+                armorRenderer.contains("catch (Throwable failure)")
+                        && armorRenderer.contains("this.reportSlotFailure(slot, failure)")
+                        && armorRenderer.contains("if (!this.reportedFailures[slot])"));
+        check("armor status restores local matrices and RenderItem.zLevel",
+                armorRenderer.contains("GlStateManager.pushMatrix()")
+                        && armorRenderer.contains("GlStateManager.popMatrix()")
+                        && armorRenderer.contains("renderItem.zLevel = baselineZ")
+                        && armorRenderer.contains("finally"));
+        check("armor status safely skips missing player or world data",
+                armorRenderer.contains("this.mc == null || this.mc.theWorld == null")
+                        && armorRenderer.contains("player == null || player.inventory == null"));
         check("HUD editor NanoVG drag survives the GUI-GL preview pass",
                 HudEditorDragCheck.nanoVgDragSurvivesGlPreviewPass());
         check("HUD editor GUI-GL drag survives the preview pass",
