@@ -23,7 +23,9 @@ public final class ArmorStatusHudGlRenderer implements PhiHudGlRenderer {
 
     private static final String LOG_PREFIX = "[HUD] ";
     private static final int SLOT_COUNT = 4;
-    private static final float SLOT_SIZE = 16.0F;
+    private static final float BASE_ITEM_SIZE = 16.0F;
+    private static final float SLOT_SIZE = PhiHudStyle.PANEL_HEIGHT;
+    private static final float ITEM_SCALE = SLOT_SIZE / BASE_ITEM_SIZE;
     private static final float HORIZONTAL_WIDTH = SLOT_SIZE * SLOT_COUNT;
     private static final float HORIZONTAL_HEIGHT = SLOT_SIZE;
     private static final float VERTICAL_WIDTH = SLOT_SIZE;
@@ -89,14 +91,20 @@ public final class ArmorStatusHudGlRenderer implements PhiHudGlRenderer {
 
                 int slotX = slotX(slot, this.module.isVertical());
                 int slotY = slotY(slot, this.module.isVertical());
-                renderItem.zLevel = baselineZ;
+                GlStateManager.pushMatrix();
                 try {
-                    renderItem.renderItemAndEffectIntoGUI(stack, slotX, slotY);
+                    GlStateManager.translate(slotX, slotY, 0.0F);
+                    GlStateManager.scale(ITEM_SCALE, ITEM_SCALE, 1.0F);
+                    renderItem.zLevel = baselineZ;
+                    renderItem.renderItemAndEffectIntoGUI(stack, 0, 0);
                     if (this.module.isShowDurability()) {
-                        renderItem.renderItemOverlayIntoGUI(fontRenderer, stack, slotX, slotY, "");
+                        renderItem.renderItemOverlayIntoGUI(fontRenderer, stack, 0, 0, "");
                     }
                 } catch (Throwable failure) {
                     this.reportSlotFailure(slot, failure);
+                } finally {
+                    renderItem.zLevel = baselineZ;
+                    GlStateManager.popMatrix();
                 }
             }
         } finally {
@@ -164,6 +172,14 @@ public final class ArmorStatusHudGlRenderer implements PhiHudGlRenderer {
 
     static int slotY(int slot, boolean vertical) {
         return vertical ? slot * (int) SLOT_SIZE : 0;
+    }
+
+    static float slotSize() {
+        return SLOT_SIZE;
+    }
+
+    static float itemScale() {
+        return ITEM_SCALE;
     }
 
     private static boolean isPositiveFinite(float value) {

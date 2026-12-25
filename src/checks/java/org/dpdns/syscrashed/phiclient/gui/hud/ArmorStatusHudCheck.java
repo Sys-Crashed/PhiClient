@@ -9,6 +9,7 @@ import org.dpdns.syscrashed.phiclient.management.hud.PhiHudPlacement;
 public final class ArmorStatusHudCheck {
 
     private static final int SLOT_COUNT = 4;
+    private static final float BASE_ITEM_SIZE = 16.0F;
 
     private ArmorStatusHudCheck() {
     }
@@ -24,16 +25,32 @@ public final class ArmorStatusHudCheck {
     }
 
     /**
-     * @return true when the horizontal layout keeps four fixed 16-pixel slot boundaries.
+     * @return true when Armor Status uses the same panel-height baseline as the text HUDs.
+     */
+    public static boolean usesSharedPanelHeight() {
+        return Math.abs(ArmorStatusHudGlRenderer.slotSize() - PhiHudStyle.PANEL_HEIGHT)
+                < 0.0001F;
+    }
+
+    /**
+     * @return true when each 16-pixel item icon scales proportionally to the panel-height slot.
+     */
+    public static boolean scalesItemsProportionally() {
+        float expected = PhiHudStyle.PANEL_HEIGHT / BASE_ITEM_SIZE;
+        return Math.abs(ArmorStatusHudGlRenderer.itemScale() - expected) < 0.0001F;
+    }
+
+    /**
+     * @return true when the horizontal layout keeps four fixed panel-height slot boundaries.
      */
     public static boolean horizontalSlotsKeepFixedBoundaries() {
         PhiHudGlRenderer.Size size = ArmorStatusHudGlRenderer.measureSize(false);
-        if (Math.abs(size.getWidth() - 64.0F) > 0.0001F
-                || Math.abs(size.getHeight() - 16.0F) > 0.0001F) {
+        if (Math.abs(size.getWidth() - 132.0F) > 0.0001F
+                || Math.abs(size.getHeight() - 33.0F) > 0.0001F) {
             return false;
         }
         for (int slot = 0; slot < SLOT_COUNT; slot++) {
-            if (ArmorStatusHudGlRenderer.slotX(slot, false) != slot * 16
+            if (ArmorStatusHudGlRenderer.slotX(slot, false) != slot * 33
                     || ArmorStatusHudGlRenderer.slotY(slot, false) != 0) {
                 return false;
             }
@@ -42,17 +59,17 @@ public final class ArmorStatusHudCheck {
     }
 
     /**
-     * @return true when the vertical layout keeps four fixed 16-pixel slot boundaries.
+     * @return true when the vertical layout keeps four fixed panel-height slot boundaries.
      */
     public static boolean verticalSlotsKeepFixedBoundaries() {
         PhiHudGlRenderer.Size size = ArmorStatusHudGlRenderer.measureSize(true);
-        if (Math.abs(size.getWidth() - 16.0F) > 0.0001F
-                || Math.abs(size.getHeight() - 64.0F) > 0.0001F) {
+        if (Math.abs(size.getWidth() - 33.0F) > 0.0001F
+                || Math.abs(size.getHeight() - 132.0F) > 0.0001F) {
             return false;
         }
         for (int slot = 0; slot < SLOT_COUNT; slot++) {
             if (ArmorStatusHudGlRenderer.slotX(slot, true) != 0
-                    || ArmorStatusHudGlRenderer.slotY(slot, true) != slot * 16) {
+                    || ArmorStatusHudGlRenderer.slotY(slot, true) != slot * 33) {
                 return false;
             }
         }
@@ -69,10 +86,10 @@ public final class ArmorStatusHudCheck {
         PhiHudPlacement horizontalPlacement =
                 new PhiHudPlacement(0.91F, 0.88F).withScale(2.0F);
         PhiHudPlacement.Layout horizontal = horizontalPlacement.layout(1280.0F, 720.0F,
-                64.0F, 16.0F, 1.0F);
+                132.0F, 33.0F, 1.0F);
         if (!fits(horizontal, 1280.0F, 720.0F)
-                || Math.abs(horizontal.getWidth() - 128.0F) > 0.0001F
-                || Math.abs(horizontal.getHeight() - 32.0F) > 0.0001F
+                || Math.abs(horizontal.getWidth() - 264.0F) > 0.0001F
+                || Math.abs(horizontal.getHeight() - 66.0F) > 0.0001F
                 || Math.abs(horizontal.getScale() - 2.0F) > 0.0001F) {
             return false;
         }
@@ -81,11 +98,11 @@ public final class ArmorStatusHudCheck {
         PhiHudPlacement verticalPlacement =
                 new PhiHudPlacement(0.91F, 0.88F).withScale(1.25F);
         PhiHudPlacement.Layout vertical = verticalPlacement.layout(854.0F, 480.0F,
-                16.0F, 64.0F, viewportScale);
+                33.0F, 132.0F, viewportScale);
         float expectedScale = 1.25F * viewportScale;
         return fits(vertical, 854.0F, 480.0F)
-                && Math.abs(vertical.getWidth() - 16.0F * expectedScale) < 0.0001F
-                && Math.abs(vertical.getHeight() - 64.0F * expectedScale) < 0.0001F
+                && Math.abs(vertical.getWidth() - 33.0F * expectedScale) < 0.0001F
+                && Math.abs(vertical.getHeight() - 132.0F * expectedScale) < 0.0001F
                 && Math.abs(vertical.getScale() - expectedScale) < 0.0001F;
     }
 

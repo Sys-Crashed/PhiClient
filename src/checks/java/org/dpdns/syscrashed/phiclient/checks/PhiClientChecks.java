@@ -395,6 +395,10 @@ public final class PhiClientChecks {
                 ArmorStatusHudCheck.verticalSlotsKeepFixedBoundaries());
         check("armor status scales and clamps within the viewport",
                 ArmorStatusHudCheck.scalesAndClampsWithinViewport());
+        check("armor status uses the shared panel-height baseline",
+                ArmorStatusHudCheck.usesSharedPanelHeight());
+        check("armor status item icons scale proportionally with the panel height",
+                ArmorStatusHudCheck.scalesItemsProportionally());
 
         PhiHudCatalog.Entry entry = PhiHudCatalog.findById(ArmorStatusModule.ID);
         check("armor status has a HUD catalog entry", entry != null
@@ -428,17 +432,17 @@ public final class PhiClientChecks {
                         "src/main/resources/assets/phiclient/images/icon-armor.svg")));
 
         PhiHudGlRenderer.Size horizontal = glRenderer != null ? glRenderer.measure() : null;
-        check("armor status horizontal geometry is 64 by 16", horizontal != null
-                && Math.abs(horizontal.getWidth() - 64.0F) < 0.0001F
-                && Math.abs(horizontal.getHeight() - 16.0F) < 0.0001F);
+        check("armor status horizontal geometry is 132 by 33", horizontal != null
+                && Math.abs(horizontal.getWidth() - 132.0F) < 0.0001F
+                && Math.abs(horizontal.getHeight() - 33.0F) < 0.0001F);
 
         check("armor status vertical setting persists",
                 modules.setSettingValue(ArmorStatusModule.ID,
                         ArmorStatusModule.SETTING_VERTICAL, "true"));
         PhiHudGlRenderer.Size vertical = glRenderer != null ? glRenderer.measure() : null;
-        check("armor status vertical geometry is 16 by 64", vertical != null
-                && Math.abs(vertical.getWidth() - 16.0F) < 0.0001F
-                && Math.abs(vertical.getHeight() - 64.0F) < 0.0001F);
+        check("armor status vertical geometry is 33 by 132", vertical != null
+                && Math.abs(vertical.getWidth() - 33.0F) < 0.0001F
+                && Math.abs(vertical.getHeight() - 132.0F) < 0.0001F);
         check("armor status durability setting persists",
                 modules.setSettingValue(ArmorStatusModule.ID,
                         ArmorStatusModule.SETTING_SHOW_DURABILITY, "true")
@@ -762,7 +766,7 @@ public final class PhiClientChecks {
         check("armor status uses the vanilla durability overlay without a count",
                 armorRenderer.contains("if (this.module.isShowDurability())")
                         && armorRenderer.contains("renderItemOverlayIntoGUI(fontRenderer, "
-                                + "stack, slotX, slotY, \"\")"));
+                                + "stack, 0, 0, \"\")"));
         check("armor status isolates individual slot failures",
                 armorRenderer.contains("catch (Throwable failure)")
                         && armorRenderer.contains("this.reportSlotFailure(slot, failure)")
@@ -770,11 +774,21 @@ public final class PhiClientChecks {
         check("armor status restores local matrices and RenderItem.zLevel",
                 armorRenderer.contains("GlStateManager.pushMatrix()")
                         && armorRenderer.contains("GlStateManager.popMatrix()")
+                        && armorRenderer.contains("GlStateManager.scale(ITEM_SCALE, ITEM_SCALE")
                         && armorRenderer.contains("renderItem.zLevel = baselineZ")
                         && armorRenderer.contains("finally"));
         check("armor status safely skips missing player or world data",
                 armorRenderer.contains("this.mc == null || this.mc.theWorld == null")
                         && armorRenderer.contains("player == null || player.inventory == null"));
+        String fpsRenderer = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "gui/hud/FpsHudRenderer.java");
+        String cpsRenderer = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "gui/hud/CpsHudRenderer.java");
+        check("FPS, CPS, Server IP and Ping HUD heights share the panel baseline",
+                fpsRenderer.contains("PhiHudStyle.PANEL_HEIGHT")
+                        && cpsRenderer.contains("PhiHudStyle.PANEL_HEIGHT")
+                        && serverIpRenderer.contains("PhiHudStyle.PANEL_HEIGHT")
+                        && pingRenderer.contains("PhiHudStyle.PANEL_HEIGHT"));
         check("HUD editor NanoVG drag survives the GUI-GL preview pass",
                 HudEditorDragCheck.nanoVgDragSurvivesGlPreviewPass());
         check("HUD editor GUI-GL drag survives the preview pass",
