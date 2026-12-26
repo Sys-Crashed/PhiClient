@@ -166,12 +166,16 @@ public final class ProfileRenderer {
         float contentRight = PhiSkew.contentRight(rowX, rowWidth, padding);
         float fontSize = 12.5F * scale;
         String label = PhiI18n.get(entry.getLabelKey());
+        if (entry.getOwnerKey() != null) {
+            label = PhiI18n.tr("profile.diff.qualified_label",
+                    PhiI18n.get(entry.getOwnerKey()), label);
+        }
         if (entry.getChangeKey() != null) {
             label = PhiI18n.tr(entry.getChangeKey(), label);
         }
         String leftText = PhiI18n.tr("profile.diff.change", label,
-                formatValue(entry.getKind(), entry.getBefore()));
-        String rightText = formatValue(entry.getKind(), entry.getAfter());
+                formatValue(entry, entry.getBefore()));
+        String rightText = formatValue(entry, entry.getAfter());
         float contentWidth = Math.max(0.0F, contentRight - contentLeft);
         float arrowSize = Math.min(fontSize, rowHeight * 0.40F);
         float arrowGap = 6.0F * scale;
@@ -283,6 +287,22 @@ public final class ProfileRenderer {
                     widthText, danger ? PhiTheme.danger() : PhiTheme.textSecondary(),
                     bodySize, Fonts.REGULAR);
         }
+    }
+
+    /**
+     * @param entry semantic diff entry carrying optional choice-value localization.
+     * @param raw   raw canonical value.
+     * @return localized display value.
+     */
+    public static String formatValue(PhiProfileDiff.Entry entry, String raw) {
+        if (entry == null) {
+            return raw != null ? raw : "";
+        }
+        if (entry.getKind() == PhiProfileDiff.ValueKind.CHOICE
+                && entry.getOptionKeyPrefix() != null && raw != null) {
+            return PhiI18n.get(entry.getOptionKeyPrefix() + raw);
+        }
+        return formatValue(entry.getKind(), raw);
     }
 
     /**

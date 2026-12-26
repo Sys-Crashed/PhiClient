@@ -566,7 +566,7 @@ public final class PhiProfileManager implements PhiLifecycle {
         List<String> notes = notesFor(profileId);
         PhiProfileSnapshot candidate = resolve(current, document.getSnapshot());
         return new PhiProfilePlan(false, null, document, current, candidate,
-                PhiProfileDiff.between(current, candidate),
+                PhiProfileDiff.between(current, candidate, this.captureSchema()),
                 ignoredItems(notes), preserved, notes);
     }
 
@@ -764,7 +764,7 @@ public final class PhiProfileManager implements PhiLifecycle {
             PhiProfileSnapshot candidate = resolve(base, document.getSnapshot());
             List<String> preserved = preservedModules(base, document.getSnapshot());
             PhiProfilePlan plan = new PhiProfilePlan(true, source, document, base, candidate,
-                    PhiProfileDiff.between(base, candidate), ignoredItems(notes),
+                    PhiProfileDiff.between(base, candidate, schema), ignoredItems(notes),
                     preserved, notes);
             publish(new BackgroundCompletion(jobGeneration, OperationKind.IMPORT, null, null,
                     null, plan, null));

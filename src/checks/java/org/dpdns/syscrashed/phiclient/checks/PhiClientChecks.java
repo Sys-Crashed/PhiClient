@@ -74,6 +74,7 @@ import org.dpdns.syscrashed.phiclient.management.module.PhiModuleConfig;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleCategory;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
 import org.dpdns.syscrashed.phiclient.management.module.impl.ArmorStatusModule;
+import org.dpdns.syscrashed.phiclient.management.module.impl.FpsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.MotionBlurModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.OldAnimationsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.PingModule;
@@ -2952,11 +2953,13 @@ public final class PhiClientChecks {
                     && "headphone".equals(entry.getAfter())) {
                 diffHead = true;
             } else if ("setting.headphone.color.name".equals(entry.getLabelKey())
+                    && "cosmetic.headphone.name".equals(entry.getOwnerKey())
                     && entry.getKind() == PhiProfileDiff.ValueKind.COSMETIC_COLOR
                     && "default".equals(entry.getBefore())
                     && "pink".equals(entry.getAfter())) {
                 diffColor = true;
             } else if ("setting.headphone.microphone.name".equals(entry.getLabelKey())
+                    && "cosmetic.headphone.name".equals(entry.getOwnerKey())
                     && entry.getKind() == PhiProfileDiff.ValueKind.BOOLEAN
                     && "true".equals(entry.getBefore())
                     && "false".equals(entry.getAfter())) {
@@ -2965,12 +2968,87 @@ public final class PhiClientChecks {
         }
         check("Profile diff reports cosmetic selection, color and microphone changes",
                 diffHead && diffColor && diffMicrophone);
+
+        Map<String, PhiProfileSnapshot.ModuleState> changedModules =
+                new LinkedHashMap<String, PhiProfileSnapshot.ModuleState>(
+                        baseSnapshot.getModules());
+        PhiProfileSnapshot.ModuleState fpsState =
+                baseSnapshot.getModule(FpsModule.ID);
+        Map<String, String> changedFpsSettings =
+                new LinkedHashMap<String, String>(fpsState.getSettings());
+        changedFpsSettings.put(FpsModule.SETTING_SHOW_LABEL, "false");
+        changedModules.put(FpsModule.ID, new PhiProfileSnapshot.ModuleState(
+                fpsState.isEnabled(), changedFpsSettings, fpsState.getPlacement()));
+        PhiProfileSnapshot settingChanged = new PhiProfileSnapshot(
+                baseSnapshot.getSettings(), changedModules, PhiCosmeticSelection.none());
+        PhiProfileDiff moduleSettingDiff =
+                PhiProfileDiff.between(noCosmetics, settingChanged);
+        boolean qualifiedModuleSetting = false;
+        for (PhiProfileDiff.Entry entry : moduleSettingDiff.getEntries()) {
+            if ("setting.fps.showLabel.name".equals(entry.getLabelKey())
+                    && "module.fps.name".equals(entry.getOwnerKey())
+                    && "true".equals(entry.getBefore())
+                    && "false".equals(entry.getAfter())) {
+                qualifiedModuleSetting = true;
+            }
+        }
+        check("Profile diff qualifies module settings with their module name",
+                qualifiedModuleSetting);
+
+        Map<String, PhiProfileSnapshot.ModuleState> motionModules =
+                new LinkedHashMap<String, PhiProfileSnapshot.ModuleState>(
+                        baseSnapshot.getModules());
+        PhiProfileSnapshot.ModuleState motionState =
+                baseSnapshot.getModule(MotionBlurModule.ID);
+        Map<String, String> motionSettings =
+                new LinkedHashMap<String, String>(motionState.getSettings());
+        motionSettings.put(MotionBlurModule.SETTING_TYPE, "accum");
+        motionModules.put(MotionBlurModule.ID, new PhiProfileSnapshot.ModuleState(
+                motionState.isEnabled(), motionSettings, motionState.getPlacement()));
+        PhiProfileSnapshot motionChanged = new PhiProfileSnapshot(
+                baseSnapshot.getSettings(), motionModules, PhiCosmeticSelection.none());
+        PhiProfileDiff motionDiff =
+                PhiProfileDiff.between(noCosmetics, motionChanged, schema);
+        boolean choiceEntry = false;
+        for (PhiProfileDiff.Entry entry : motionDiff.getEntries()) {
+            if ("setting.motion-blur.type.name".equals(entry.getLabelKey())
+                    && "module.motion-blur.name".equals(entry.getOwnerKey())
+                    && entry.getKind() == PhiProfileDiff.ValueKind.CHOICE
+                    && "setting.motion-blur.type.option.".equals(
+                    entry.getOptionKeyPrefix())
+                    && "shader".equals(entry.getBefore())
+                    && "accum".equals(entry.getAfter())) {
+                choiceEntry = true;
+            }
+        }
+        check("Profile diff localizes finite-choice setting values", choiceEntry);
+
         String profileRenderer = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
                 + "gui/screen/category/profile/ProfileRenderer.java");
-        check("Profile diff renders localized cosmetic names and color options",
-                profileRenderer.contains("ValueKind.COSMETIC")
+        check("Profile diff renders qualified labels and localized cosmetic values",
+                profileRenderer.contains("profile.diff.qualified_label")
+                        && profileRenderer.contains("entry.getOwnerKey()")
+                        && profileRenderer.contains("getOptionKeyPrefix()")
+                        && profileRenderer.contains("ValueKind.COSMETIC")
                         && profileRenderer.contains("cosmetics.none.name")
                         && profileRenderer.contains("setting.headphone.color.option."));
+        String englishDiff = readSource(
+                "src/main/resources/assets/phiclient/lang/en_US.lang");
+        String chineseDiff = readSource(
+                "src/main/resources/assets/phiclient/lang/zh_CN.lang");
+        String japaneseDiff = readSource(
+                "src/main/resources/assets/phiclient/lang/ja_JP.lang");
+        check("Profile diff labels name their owner and HUD context",
+                englishDiff.contains("profile.diff.qualified_label=%s (%s)")
+                        && englishDiff.contains(
+                        "profile.diff.hud_anchor_x=%s HUD horizontal anchor")
+                        && chineseDiff.contains("profile.diff.qualified_label=%s（%s）")
+                        && chineseDiff.contains(
+                        "profile.diff.hud_anchor_x=%s HUD 水平锚点")
+                        && japaneseDiff.contains(
+                        "profile.diff.qualified_label=%s（%s）")
+                        && japaneseDiff.contains(
+                        "profile.diff.hud_anchor_x=%s HUD 水平アンカー"));
 
         expectProfileError("Profile duplicate key is rejected", codec, schema,
                 encoded.replaceFirst("\\{", "{\n  \"name\": \"Other\",")

@@ -10,6 +10,8 @@ import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSelection;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSlot;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiHeadphoneSettings;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudPlacement;
+import org.dpdns.syscrashed.phiclient.management.module.setting.PhiChoiceSetting;
+import org.dpdns.syscrashed.phiclient.management.module.setting.PhiSetting;
 
 /**
  * Semantic before/after difference between two complete Profile snapshots (package
@@ -30,7 +32,8 @@ public final class PhiProfileDiff {
         HORIZONTAL_ANCHOR,
         VERTICAL_ANCHOR,
         COSMETIC,
-        COSMETIC_COLOR
+        COSMETIC_COLOR,
+        CHOICE
     }
 
     /**
@@ -38,8 +41,10 @@ public final class PhiProfileDiff {
      */
     public static final class Entry {
 
+        private final String ownerKey;
         private final String labelKey;
         private final String changeKey;
+        private final String optionKeyPrefix;
         private final String before;
         private final String after;
         private final ValueKind kind;
@@ -53,11 +58,45 @@ public final class PhiProfileDiff {
          */
         public Entry(String labelKey, String changeKey, String before, String after,
                      ValueKind kind) {
+            this(null, labelKey, changeKey, null, before, after, kind);
+        }
+
+        /**
+         * @param ownerKey  optional i18n key of the owning module or cosmetic.
+         * @param labelKey  i18n key of the item name.
+         * @param changeKey optional i18n key that wraps the label, or null.
+         * @param before    canonical before value.
+         * @param after     canonical after value.
+         * @param kind      display value kind.
+         */
+        public Entry(String ownerKey, String labelKey, String changeKey, String before,
+                     String after, ValueKind kind) {
+            this(ownerKey, labelKey, changeKey, null, before, after, kind);
+        }
+
+        /**
+         * @param ownerKey        optional i18n key of the owning module or cosmetic.
+         * @param labelKey        i18n key of the item name.
+         * @param changeKey       optional i18n key that wraps the label, or null.
+         * @param optionKeyPrefix optional i18n prefix for localized choice values, or null.
+         * @param before          canonical before value.
+         * @param after           canonical after value.
+         * @param kind            display value kind.
+         */
+        public Entry(String ownerKey, String labelKey, String changeKey,
+                     String optionKeyPrefix, String before, String after, ValueKind kind) {
+            this.ownerKey = ownerKey;
             this.labelKey = labelKey;
             this.changeKey = changeKey;
+            this.optionKeyPrefix = optionKeyPrefix;
             this.before = before;
             this.after = after;
             this.kind = kind;
+        }
+
+        /** @return optional i18n key of the owning module or cosmetic, or {@code null}. */
+        public String getOwnerKey() {
+            return this.ownerKey;
         }
 
         /** @return i18n key of the item name. */
@@ -68,6 +107,11 @@ public final class PhiProfileDiff {
         /** @return optional wrapper key, or {@code null}. */
         public String getChangeKey() {
             return this.changeKey;
+        }
+
+        /** @return optional i18n prefix for localized choice values, or {@code null}. */
+        public String getOptionKeyPrefix() {
+            return this.optionKeyPrefix;
         }
 
         /** @return canonical before value. */
@@ -100,6 +144,20 @@ public final class PhiProfileDiff {
      * @return an immutable ordered diff.
      */
     public static PhiProfileDiff between(PhiProfileSnapshot before, PhiProfileSnapshot after) {
+        return between(before, after, null);
+    }
+
+    /**
+     * Computes the difference from the current complete snapshot to a candidate snapshot, using
+     * captured module definitions to localize finite-choice values.
+     *
+     * @param before the current snapshot.
+     * @param after  the candidate snapshot.
+     * @param schema immutable module schema captured on the client thread, or {@code null}.
+     * @return an immutable ordered diff.
+     */
+    public static PhiProfileDiff between(PhiProfileSnapshot before, PhiProfileSnapshot after,
+                                         PhiProfileSchema schema) {
         List<Entry> entries = new ArrayList<Entry>();
         if (before == null || after == null) {
             return new PhiProfileDiff(entries);
@@ -146,8 +204,17 @@ public final class PhiProfileDiff {
                 String oldValue = left.getSettings().get(settingKey);
                 String newValue = right.getSettings().get(settingKey);
                 if (oldValue != null && newValue != null && !oldValue.equals(newValue)) {
-                    entries.add(new Entry("setting." + moduleId + "." + settingKey + ".name",
-                            null, oldValue, newValue, valueKind(oldValue, newValue)));
+                    String settingLabel =
+                            "setting." + moduleId + "." + settingKey + ".name";
+                    String optionPrefix =
+                            choiceOptionPrefix(schema, moduleId, settingKey);
+                    if (optionPrefix != null) {
+                        entries.add(new Entry(moduleLabel, settingLabel, null,
+                                optionPrefix, oldValue, newValue, ValueKind.CHOICE));
+                    } else {
+                        entries.add(new Entry(moduleLabel, settingLabel, null,
+                                oldValue, newValue, valueKind(oldValue, newValue)));
+                    }
                 }
             }
 
@@ -172,14 +239,16 @@ public final class PhiProfileDiff {
         PhiHeadphoneSettings leftHeadphone = left.getHeadphoneSettings();
         PhiHeadphoneSettings rightHeadphone = right.getHeadphoneSettings();
         if (leftHeadphone.getColorScheme() != rightHeadphone.getColorScheme()) {
-            entries.add(new Entry("setting.headphone.color.name", null,
+            entries.add(new Entry("cosmetic.headphone.name", "setting.headphone.color.name",
+                    null,
                     leftHeadphone.getColorScheme().getId(),
                     rightHeadphone.getColorScheme().getId(),
                     ValueKind.COSMETIC_COLOR));
         }
         if (leftHeadphone.isMicrophoneEnabled()
                 != rightHeadphone.isMicrophoneEnabled()) {
-            entries.add(new Entry("setting.headphone.microphone.name", null,
+            entries.add(new Entry("cosmetic.headphone.name",
+                    "setting.headphone.microphone.name", null,
                     Boolean.toString(leftHeadphone.isMicrophoneEnabled()),
                     Boolean.toString(rightHeadphone.isMicrophoneEnabled()),
                     ValueKind.BOOLEAN));
@@ -225,6 +294,22 @@ public final class PhiProfileDiff {
         return ("true".equals(before) || "false".equals(before))
                 && ("true".equals(after) || "false".equals(after))
                 ? ValueKind.BOOLEAN : ValueKind.TEXT;
+    }
+
+    private static String choiceOptionPrefix(PhiProfileSchema schema, String moduleId,
+                                             String settingKey) {
+        if (schema == null) {
+            return null;
+        }
+        PhiProfileSchema.ModuleDefinition definition = schema.getModule(moduleId);
+        if (definition == null) {
+            return null;
+        }
+        PhiSetting<?> setting = definition.getSettings().get(settingKey);
+        if (!(setting instanceof PhiChoiceSetting<?>)) {
+            return null;
+        }
+        return "setting." + moduleId + "." + settingKey + ".option.";
     }
 
     private static String formatFloat(float value) {
