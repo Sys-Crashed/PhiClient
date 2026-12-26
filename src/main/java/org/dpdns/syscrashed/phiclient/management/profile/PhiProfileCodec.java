@@ -21,6 +21,11 @@ import java.util.TreeMap;
 import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.i18n.PhiLanguage;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticColorScheme;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticDefinition;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSelection;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSlot;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiHeadphoneSettings;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorX;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorY;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiSetting;
@@ -56,15 +61,21 @@ public final class PhiProfileCodec {
     /** Maximum length of one JSON string. */
     public static final int MAX_STRING_LENGTH = 4096;
 
+    /** Minimum client version required by Profiles containing the cosmetics section. */
+    public static final String COSMETICS_MINIMUM_CLIENT_VERSION = "0.5.0";
+
     private static final Set<String> TOP_LEVEL_KEYS = immutableSet(
             "formatId", "schemaVersion", "minimumClientVersion", "profileId", "name",
             "description", "exportedAtUtc", "exportedByClientVersion", "checksum", "sections");
-    private static final Set<String> SECTION_KEYS = immutableSet("settings", "modules");
+    private static final Set<String> SECTION_KEYS =
+            immutableSet("settings", "modules", "cosmetics");
     private static final Set<String> SETTINGS_KEYS = immutableSet(
             "appearance.theme", "language.locale", "interface.hudRoundedCorners");
     private static final Set<String> MODULE_KEYS = immutableSet("enabled", "settings", "hud");
     private static final Set<String> HUD_KEYS = immutableSet("horizontalAnchor",
             "verticalAnchor", "centerX", "centerY", "scale");
+    private static final Set<String> COSMETICS_KEYS = immutableSet(
+            "slot.head", "headphone.color", "headphone.microphone");
     private final String clientVersion;
 
     /**
@@ -91,6 +102,23 @@ public final class PhiProfileCodec {
      * @throws PhiProfileException when the manifest or snapshot is not valid.
      */
     public String encode(PhiProfileDocument document) throws PhiProfileException {
+        return encodeInternal(document, true);
+    }
+
+    /**
+     * Encodes a v0.4.x-compatible Profile without the cosmetics section. This package-private
+     * entry exists only to validate backward compatibility with files written before v0.5.0.
+     *
+     * @param document the legacy document to encode.
+     * @return UTF-8 JSON text ending in a newline.
+     * @throws PhiProfileException when the manifest or snapshot is not valid.
+     */
+    String encodeLegacy(PhiProfileDocument document) throws PhiProfileException {
+        return encodeInternal(document, false);
+    }
+
+    private String encodeInternal(PhiProfileDocument document, boolean includeCosmetics)
+            throws PhiProfileException {
         if (document == null) {
             throw new PhiProfileException(PhiProfileError.INVALID_FORMAT);
         }
@@ -109,8 +137,13 @@ public final class PhiProfileCodec {
                 this.clientVersion) > 0) {
             throw new PhiProfileException(PhiProfileError.CLIENT_TOO_OLD);
         }
+        if (includeCosmetics && PhiProfileManifest.compareVersions(
+                manifest.getMinimumClientVersion(),
+                COSMETICS_MINIMUM_CLIENT_VERSION) < 0) {
+            throw new PhiProfileException(PhiProfileError.INVALID_VERSION);
+        }
 
-        Value sections = sectionsValue(snapshot);
+        Value sections = sectionsValue(snapshot, includeCosmetics);
         Value payload = Values.object();
         payload.put("formatId", Values.string(PhiProfileManifest.FORMAT_ID));
         payload.put("schemaVersion", Values.number(PhiProfileManifest.SCHEMA_VERSION));
@@ -218,10 +251,18 @@ public final class PhiProfileCodec {
         Map<String, Value> sections = requireObject(object.get("sections"),
                 PhiProfileError.INVALID_FORMAT);
         requireAllowedKeys(sections, SECTION_KEYS, PhiProfileError.INVALID_FORMAT);
+        boolean hasCosmetics = sections.containsKey("cosmetics");
+        if (hasCosmetics && PhiProfileManifest.compareVersions(minimumVersion,
+                COSMETICS_MINIMUM_CLIENT_VERSION) < 0) {
+            throw new PhiProfileException(PhiProfileError.INVALID_VERSION);
+        }
         PhiUserSettings.Snapshot settings = decodeSettings(sections.get("settings"));
         Map<String, PhiProfileSnapshot.ModuleState> modules =
                 decodeModules(sections.get("modules"), schema, warnings);
-        PhiProfileSnapshot snapshot = new PhiProfileSnapshot(settings, modules);
+        PhiCosmeticSelection cosmetics = hasCosmetics
+                ? decodeCosmetics(sections.get("cosmetics"), schema, warnings)
+                : defaultCosmetics(warnings);
+        PhiProfileSnapshot snapshot = new PhiProfileSnapshot(settings, modules, cosmetics);
         PhiProfileManifest manifest = new PhiProfileManifest(minimumVersion, profileId, name,
                 description, exportedAtUtc, exportedBy, checksum);
 
@@ -235,7 +276,8 @@ public final class PhiProfileCodec {
         return new PhiProfileDocument(manifest, snapshot);
     }
 
-    private Value sectionsValue(PhiProfileSnapshot snapshot) throws PhiProfileException {
+    private Value sectionsValue(PhiProfileSnapshot snapshot, boolean includeCosmetics)
+            throws PhiProfileException {
         Value settings = Values.object();
         settings.put("appearance.theme",
                 Values.string(snapshot.getSettings().getTheme().getId()));
@@ -286,6 +328,21 @@ public final class PhiProfileCodec {
         Value sections = Values.object();
         sections.put("settings", settings);
         sections.put("modules", modules);
+        if (includeCosmetics) {
+            PhiCosmeticSelection cosmetics = snapshot.getCosmetics();
+            if (cosmetics == null) {
+                throw new PhiProfileException(PhiProfileError.INVALID_COSMETICS);
+            }
+            PhiHeadphoneSettings headphone = cosmetics.getHeadphoneSettings();
+            Value cosmeticsObject = Values.object();
+            cosmeticsObject.put("slot.head",
+                    Values.string(cosmetics.getConfigValue(PhiCosmeticSlot.HEAD)));
+            cosmeticsObject.put("headphone.color",
+                    Values.string(headphone.getColorScheme().getId()));
+            cosmeticsObject.put("headphone.microphone",
+                    Values.bool(headphone.isMicrophoneEnabled()));
+            sections.put("cosmetics", cosmeticsObject);
+        }
         return sections;
     }
 
@@ -312,6 +369,45 @@ public final class PhiProfileCodec {
         boolean roundedCorners = requireBoolean(settings, "interface.hudRoundedCorners",
                 PhiProfileError.INVALID_SETTINGS);
         return PhiUserSettings.Snapshot.of(theme, language, roundedCorners);
+    }
+
+    private static PhiCosmeticSelection defaultCosmetics(List<String> warnings) {
+        warnings.add("default_cosmetics");
+        return PhiCosmeticSelection.none();
+    }
+
+    private static PhiCosmeticSelection decodeCosmetics(Value cosmeticsValue,
+                                                        PhiProfileSchema schema,
+                                                        List<String> warnings)
+            throws PhiProfileException {
+        Map<String, Value> cosmetics = requireObject(cosmeticsValue,
+                PhiProfileError.INVALID_COSMETICS);
+        requireAllowedKeys(cosmetics, COSMETICS_KEYS, PhiProfileError.INVALID_COSMETICS);
+
+        String headId = requireString(cosmetics, "slot.head",
+                PhiProfileError.INVALID_COSMETICS);
+        PhiCosmeticSelection selection = PhiCosmeticSelection.none();
+        if (!PhiCosmeticSelection.NONE.equals(headId)) {
+            if (!PhiCosmeticDefinition.isValidId(headId)) {
+                throw new PhiProfileException(PhiProfileError.INVALID_COSMETICS);
+            }
+            if (schema.getCosmeticIds().contains(headId)) {
+                selection = selection.withSelection(PhiCosmeticSlot.HEAD, headId);
+            } else {
+                warnings.add("unknown_cosmetic:" + sanitizeNoteId(headId));
+            }
+        }
+
+        String colorId = requireString(cosmetics, "headphone.color",
+                PhiProfileError.INVALID_COSMETICS);
+        PhiCosmeticColorScheme color = PhiCosmeticColorScheme.fromId(colorId);
+        if (color == null || !color.getId().equals(colorId)) {
+            throw new PhiProfileException(PhiProfileError.INVALID_COSMETICS);
+        }
+        boolean microphone = requireBoolean(cosmetics, "headphone.microphone",
+                PhiProfileError.INVALID_COSMETICS);
+        return selection.withHeadphoneSettings(
+                new PhiHeadphoneSettings(color, microphone));
     }
 
     private static Map<String, PhiProfileSnapshot.ModuleState> decodeModules(

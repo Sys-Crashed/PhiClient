@@ -66,6 +66,9 @@ public enum PhiProfileError {
     /** A known module or HUD value is invalid. */
     INVALID_MODULE("profile.error.invalid_module"),
 
+    /** The cosmetics section is missing required fields or has an invalid value. */
+    INVALID_COSMETICS("profile.error.invalid_cosmetics"),
+
     /** A Profile name is already used by another entry in the library. */
     DUPLICATE_NAME("profile.error.duplicate_name"),
 

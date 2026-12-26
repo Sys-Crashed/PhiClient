@@ -8,6 +8,10 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticCatalog;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticColorScheme;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticDefinition;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSelection;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileDiff;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileDocument;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileManager;
@@ -301,6 +305,20 @@ public final class ProfileRenderer {
         }
         if (kind == PhiProfileDiff.ValueKind.VERTICAL_ANCHOR) {
             return PhiI18n.get("hud.anchor.vertical." + raw);
+        }
+        if (kind == PhiProfileDiff.ValueKind.COSMETIC) {
+            if (PhiCosmeticSelection.NONE.equals(raw)) {
+                return PhiI18n.get("cosmetics.none.name");
+            }
+            PhiCosmeticDefinition definition =
+                    PhiCosmeticCatalog.builtIn().findById(raw);
+            return definition != null
+                    ? PhiI18n.get(definition.getNameKey()) : (raw != null ? raw : "");
+        }
+        if (kind == PhiProfileDiff.ValueKind.COSMETIC_COLOR) {
+            PhiCosmeticColorScheme scheme = PhiCosmeticColorScheme.fromId(raw);
+            String id = scheme != null ? scheme.getId() : (raw != null ? raw : "");
+            return PhiI18n.get("setting.headphone.color.option." + id);
         }
         return raw != null ? raw : "";
     }

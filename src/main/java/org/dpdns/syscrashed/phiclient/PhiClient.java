@@ -214,7 +214,7 @@ public final class PhiClient {
         // them without creating a second source of truth. No library file is scanned until the
         // Profile page asks for it.
         PhiProfileManager profileManager =
-                new PhiProfileManager(this.userSettings, this.moduleManager);
+                new PhiProfileManager(this.userSettings, this.moduleManager, cosmeticManager);
         registerService(PhiProfileManager.class, profileManager);
         profileManager.init();
 

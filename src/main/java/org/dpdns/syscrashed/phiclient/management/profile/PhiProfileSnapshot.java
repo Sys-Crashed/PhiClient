@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSelection;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorX;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorY;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
@@ -13,9 +14,9 @@ import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
  * Immutable semantic Profile payload (package
  * {@code org.dpdns.syscrashed.phiclient.management.profile}).
  *
- * <p>The snapshot stores only allowlisted client preferences: theme, language, HUD corners and
- * known module/HUD states. It never stores an account, token, performance switch, music item,
- * background image or raw properties file.</p>
+ * <p>The snapshot stores only allowlisted client preferences: theme, language, HUD corners, known
+ * module/HUD states and the complete cosmetic selection. It never stores an account, token,
+ * performance switch, music item, background image or raw properties file.</p>
  */
 public final class PhiProfileSnapshot {
 
@@ -184,6 +185,7 @@ public final class PhiProfileSnapshot {
 
     private final PhiUserSettings.Snapshot settings;
     private final Map<String, ModuleState> modules;
+    private final PhiCosmeticSelection cosmetics;
 
     /**
      * @param settings complete semantic theme/language/HUD-corner state.
@@ -191,12 +193,24 @@ public final class PhiProfileSnapshot {
      */
     public PhiProfileSnapshot(PhiUserSettings.Snapshot settings,
                               Map<String, ModuleState> modules) {
-        if (settings == null || modules == null) {
+        this(settings, modules, PhiCosmeticSelection.none());
+    }
+
+    /**
+     * @param settings  complete semantic theme/language/HUD-corner state.
+     * @param modules   known module states keyed by stable module id.
+     * @param cosmetics complete cosmetic selection and headphone settings.
+     */
+    public PhiProfileSnapshot(PhiUserSettings.Snapshot settings,
+                              Map<String, ModuleState> modules,
+                              PhiCosmeticSelection cosmetics) {
+        if (settings == null || modules == null || cosmetics == null) {
             throw new IllegalArgumentException("Profile snapshot parts must not be null.");
         }
         this.settings = settings;
         this.modules = Collections.unmodifiableMap(
                 new LinkedHashMap<String, ModuleState>(modules));
+        this.cosmetics = cosmetics;
     }
 
     /** @return complete settings section. */
@@ -207,6 +221,11 @@ public final class PhiProfileSnapshot {
     /** @return module states keyed by stable module id. */
     public Map<String, ModuleState> getModules() {
         return this.modules;
+    }
+
+    /** @return complete cosmetic selection and headphone settings. */
+    public PhiCosmeticSelection getCosmetics() {
+        return this.cosmetics;
     }
 
     /**
@@ -227,11 +246,12 @@ public final class PhiProfileSnapshot {
         }
         PhiProfileSnapshot snapshot = (PhiProfileSnapshot) other;
         return this.settings.equals(snapshot.settings)
-                && this.modules.equals(snapshot.modules);
+                && this.modules.equals(snapshot.modules)
+                && this.cosmetics.equals(snapshot.cosmetics);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(this.settings, this.modules);
+        return Objects.hash(this.settings, this.modules, this.cosmetics);
     }
 }

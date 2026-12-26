@@ -304,6 +304,18 @@ public final class PhiProfileManifest {
                 this.description, this.exportedAtUtc, this.exportedByClientVersion, value);
     }
 
+    /**
+     * @param version replacement minimum compatible client version.
+     * @return a copy with the new minimum version and the same identity and metadata.
+     * @throws PhiProfileException when the version is not {@code major.minor.patch}.
+     */
+    public PhiProfileManifest withMinimumClientVersion(String version)
+            throws PhiProfileException {
+        parseVersion(version);
+        return new PhiProfileManifest(version, this.profileId, this.name,
+                this.description, this.exportedAtUtc, this.exportedByClientVersion, this.checksum);
+    }
+
     @Override
     public boolean equals(Object other) {
         if (this == other) {

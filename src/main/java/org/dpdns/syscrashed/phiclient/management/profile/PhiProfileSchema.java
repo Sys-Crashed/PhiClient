@@ -2,8 +2,12 @@ package org.dpdns.syscrashed.phiclient.management.profile;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticCatalog;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticDefinition;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorX;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorY;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudCatalog;
@@ -87,10 +91,13 @@ public final class PhiProfileSchema {
     }
 
     private final Map<String, ModuleDefinition> modules;
+    private final Set<String> cosmeticIds;
 
-    private PhiProfileSchema(Map<String, ModuleDefinition> modules) {
+    private PhiProfileSchema(Map<String, ModuleDefinition> modules, Set<String> cosmeticIds) {
         this.modules = Collections.unmodifiableMap(
                 new LinkedHashMap<String, ModuleDefinition>(modules));
+        this.cosmeticIds = Collections.unmodifiableSet(
+                new LinkedHashSet<String>(cosmeticIds));
     }
 
     /**
@@ -100,8 +107,24 @@ public final class PhiProfileSchema {
      * @return an immutable schema.
      */
     public static PhiProfileSchema capture(PhiModuleManager manager) {
+        return capture(manager, PhiCosmeticCatalog.builtIn());
+    }
+
+    /**
+     * Captures the current known module definitions and stable cosmetic identifiers on the client
+     * thread so background decoding never reads a mutable manager.
+     *
+     * @param manager          the module manager.
+     * @param cosmeticCatalog  the immutable cosmetic catalog.
+     * @return an immutable schema.
+     */
+    public static PhiProfileSchema capture(PhiModuleManager manager,
+                                           PhiCosmeticCatalog cosmeticCatalog) {
         if (manager == null) {
             throw new IllegalArgumentException("Module manager must not be null.");
+        }
+        if (cosmeticCatalog == null) {
+            throw new IllegalArgumentException("Cosmetic catalog must not be null.");
         }
         Map<String, ModuleDefinition> modules =
                 new LinkedHashMap<String, ModuleDefinition>();
@@ -114,12 +137,23 @@ public final class PhiProfileSchema {
             modules.put(module.getId(), new ModuleDefinition(module.getId(), false, settings,
                     PhiHudCatalog.findByModuleId(module.getId())));
         }
-        return new PhiProfileSchema(modules);
+        Set<String> cosmeticIds = new LinkedHashSet<String>();
+        for (PhiCosmeticDefinition definition : cosmeticCatalog.getDefinitions()) {
+            if (definition != null) {
+                cosmeticIds.add(definition.getId());
+            }
+        }
+        return new PhiProfileSchema(modules, cosmeticIds);
     }
 
     /** @return known module definitions keyed by stable id. */
     public Map<String, ModuleDefinition> getModules() {
         return this.modules;
+    }
+
+    /** @return known stable cosmetic identifiers captured on the client thread. */
+    public Set<String> getCosmeticIds() {
+        return this.cosmeticIds;
     }
 
     /**

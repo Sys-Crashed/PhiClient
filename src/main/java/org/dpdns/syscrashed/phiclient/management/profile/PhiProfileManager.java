@@ -21,7 +21,9 @@ import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.PhiLifecycle;
 import org.dpdns.syscrashed.phiclient.i18n.PhiLanguageConfig;
 import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticManager;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
+import org.dpdns.syscrashed.phiclient.management.profile.section.PhiProfileCosmeticsSection;
 import org.dpdns.syscrashed.phiclient.management.profile.section.PhiProfileModulesSection;
 import org.dpdns.syscrashed.phiclient.management.profile.section.PhiProfileSettingsSection;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
@@ -33,10 +35,11 @@ import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
  * Owns the named Profile library, asynchronous scans/imports and transactional application
  * (package {@code org.dpdns.syscrashed.phiclient.management.profile}).
  *
- * <p>The manager never becomes a second authority for theme, language, module or HUD values. Each
- * Profile section reads and applies through the existing semantic owners. Configuration files are
- * atomically replaced and backed up only for the duration of one client-thread transaction, so a
- * failed apply restores both runtime state and persisted configuration.</p>
+ * <p>The manager never becomes a second authority for theme, language, module, HUD or cosmetic
+ * values. Each Profile section reads and applies through the existing semantic owners.
+ * Configuration files are atomically replaced and backed up only for the duration of one
+ * client-thread transaction, so a failed apply restores both runtime state and persisted
+ * configuration.</p>
  */
 public final class PhiProfileManager implements PhiLifecycle {
 
@@ -86,8 +89,10 @@ public final class PhiProfileManager implements PhiLifecycle {
 
     private final PhiUserSettings userSettings;
     private final PhiModuleManager moduleManager;
+    private final PhiCosmeticManager cosmeticManager;
     private final PhiProfileSettingsSection settingsSection;
     private final PhiProfileModulesSection modulesSection;
+    private final PhiProfileCosmeticsSection cosmeticsSection;
     private final PhiProfileCodec codec;
     private final File profilesDir;
     private final File metadataFile;
@@ -113,9 +118,11 @@ public final class PhiProfileManager implements PhiLifecycle {
      *
      * @param userSettings authoritative settings facade.
      * @param moduleManager authoritative module/HUD manager.
+     * @param cosmeticManager authoritative cosmetic manager.
      */
-    public PhiProfileManager(PhiUserSettings userSettings, PhiModuleManager moduleManager) {
-        this(userSettings, moduleManager, PhiPaths.profilesDir(),
+    public PhiProfileManager(PhiUserSettings userSettings, PhiModuleManager moduleManager,
+                             PhiCosmeticManager cosmeticManager) {
+        this(userSettings, moduleManager, cosmeticManager, PhiPaths.profilesDir(),
                 PhiPaths.configFile(METADATA_FILE), PhiLanguageConfig.getConfigFile(),
                 new PhiProfileCodec());
     }
@@ -125,22 +132,27 @@ public final class PhiProfileManager implements PhiLifecycle {
      *
      * @param userSettings       settings facade.
      * @param moduleManager      module manager.
+     * @param cosmeticManager    cosmetic manager.
      * @param profilesDir        Profile library directory.
      * @param metadataFile       active-id metadata file.
      * @param languageConfigFile language config file used for transaction rollback.
      * @param codec              strict Profile codec.
      */
     public PhiProfileManager(PhiUserSettings userSettings, PhiModuleManager moduleManager,
-                             File profilesDir, File metadataFile, File languageConfigFile,
+                             PhiCosmeticManager cosmeticManager, File profilesDir,
+                             File metadataFile, File languageConfigFile,
                              PhiProfileCodec codec) {
-        if (userSettings == null || moduleManager == null || profilesDir == null
-                || metadataFile == null || languageConfigFile == null || codec == null) {
+        if (userSettings == null || moduleManager == null || cosmeticManager == null
+                || profilesDir == null || metadataFile == null || languageConfigFile == null
+                || codec == null) {
             throw new IllegalArgumentException("Profile manager dependencies must not be null.");
         }
         this.userSettings = userSettings;
         this.moduleManager = moduleManager;
+        this.cosmeticManager = cosmeticManager;
         this.settingsSection = new PhiProfileSettingsSection(userSettings);
         this.modulesSection = new PhiProfileModulesSection(moduleManager);
+        this.cosmeticsSection = new PhiProfileCosmeticsSection(cosmeticManager);
         this.codec = codec;
         this.profilesDir = profilesDir.getAbsoluteFile();
         this.metadataFile = metadataFile.getAbsoluteFile();
@@ -266,7 +278,7 @@ public final class PhiProfileManager implements PhiLifecycle {
             return false;
         }
         final long jobGeneration = beginOperation(OperationKind.SCAN);
-        final PhiProfileSchema schema = this.modulesSection.captureSchema();
+        final PhiProfileSchema schema = this.captureSchema();
         try {
             this.worker.execute(new Runnable() {
                 @Override
@@ -296,7 +308,7 @@ public final class PhiProfileManager implements PhiLifecycle {
         }
 
         final long jobGeneration = beginOperation(OperationKind.IMPORT);
-        final PhiProfileSchema schema = this.modulesSection.captureSchema();
+        final PhiProfileSchema schema = this.captureSchema();
         final PhiProfileSnapshot base = captureCurrentSnapshot();
         final File sourceFile = source.getAbsoluteFile();
         this.pendingImportPlan = null;
@@ -446,6 +458,7 @@ public final class PhiProfileManager implements PhiLifecycle {
             }
             PhiProfileManifest renamed = existing.getManifest()
                     .withNameAndDescription(name, description);
+            renamed = requireCosmeticsMinimumVersion(renamed);
             PhiProfileDocument candidate =
                     new PhiProfileDocument(renamed, existing.getSnapshot());
             byte[] encoded = this.codec.encodeBytes(candidate);
@@ -525,6 +538,7 @@ public final class PhiProfileManager implements PhiLifecycle {
             return PhiProfileOperationResult.failure(PhiProfileError.NOT_FOUND);
         }
         try {
+            document = requireCosmeticsMinimumVersion(document);
             byte[] encoded = this.codec.encodeBytes(document);
             if (!writeAtomic(target, encoded)) {
                 return PhiProfileOperationResult.failure(PhiProfileError.WRITE_FAILED);
@@ -587,6 +601,7 @@ public final class PhiProfileManager implements PhiLifecycle {
         backups.add(FileBackup.capture(this.userSettings.getThemeConfigFile()));
         backups.add(FileBackup.capture(this.languageConfigFile));
         backups.add(FileBackup.capture(this.moduleManager.getConfigFile()));
+        backups.add(FileBackup.capture(this.cosmeticManager.getConfigFile()));
         backups.add(FileBackup.capture(this.metadataFile));
         if (plan.isImportOperation()) {
             backups.add(FileBackup.capture(profileTarget));
@@ -599,10 +614,11 @@ public final class PhiProfileManager implements PhiLifecycle {
         PhiProfileDocument storedImport = null;
 
         try {
-            if (!applyRuntime(plan.getCandidate())) {
+            PhiProfileError runtimeError = applyRuntime(plan.getCandidate());
+            if (runtimeError != null) {
                 boolean restored = restoreRuntimeChecked(before);
                 return PhiProfileApplicationResult.failure(
-                        restored ? PhiProfileError.INVALID_MODULE
+                        restored ? runtimeError
                                 : PhiProfileError.ROLLBACK_FAILED, !restored);
             }
 
@@ -628,10 +644,14 @@ public final class PhiProfileManager implements PhiLifecycle {
                     != before.getSettings().isHudRoundedCorners())) {
                 persisted = this.modulesSection.persist();
             }
+            if (persisted && !plan.getCandidate().getCosmetics()
+                    .equals(before.getCosmetics())) {
+                persisted = this.cosmeticsSection.persist();
+            }
 
             if (persisted && plan.isImportOperation()) {
-                PhiProfileDocument resolved = plan.getDocument()
-                        .withSnapshot(plan.getCandidate());
+                PhiProfileDocument resolved = requireCosmeticsMinimumVersion(
+                        plan.getDocument().withSnapshot(plan.getCandidate()));
                 byte[] bytes = this.codec.encodeBytes(resolved);
                 persisted = writeAtomic(profileTarget, bytes);
                 if (persisted) {
@@ -763,9 +783,31 @@ public final class PhiProfileManager implements PhiLifecycle {
         }
     }
 
+    private PhiProfileSchema captureSchema() {
+        return PhiProfileSchema.capture(this.moduleManager,
+                this.cosmeticManager.getCatalog());
+    }
+
+    private static PhiProfileDocument requireCosmeticsMinimumVersion(PhiProfileDocument document)
+            throws PhiProfileException {
+        PhiProfileManifest manifest = requireCosmeticsMinimumVersion(document.getManifest());
+        return manifest == document.getManifest() ? document
+                : new PhiProfileDocument(manifest, document.getSnapshot());
+    }
+
+    private static PhiProfileManifest requireCosmeticsMinimumVersion(PhiProfileManifest manifest)
+            throws PhiProfileException {
+        if (PhiProfileManifest.compareVersions(manifest.getMinimumClientVersion(),
+                PhiProfileCodec.COSMETICS_MINIMUM_CLIENT_VERSION) >= 0) {
+            return manifest;
+        }
+        return manifest.withMinimumClientVersion(
+                PhiProfileCodec.COSMETICS_MINIMUM_CLIENT_VERSION);
+    }
+
     private PhiProfileSnapshot captureCurrentSnapshot() {
         return new PhiProfileSnapshot(this.settingsSection.capture(),
-                this.modulesSection.capture());
+                this.modulesSection.capture(), this.cosmeticsSection.capture());
     }
 
     private PhiProfileSnapshot resolve(PhiProfileSnapshot base, PhiProfileSnapshot profile) {
@@ -776,7 +818,7 @@ public final class PhiProfileManager implements PhiLifecycle {
             PhiProfileSnapshot.ModuleState override = profile.getModule(entry.getKey());
             modules.put(entry.getKey(), override != null ? override : entry.getValue());
         }
-        return new PhiProfileSnapshot(profile.getSettings(), modules);
+        return new PhiProfileSnapshot(profile.getSettings(), modules, profile.getCosmetics());
     }
 
     private static List<String> preservedModules(PhiProfileSnapshot base,
@@ -824,16 +866,23 @@ public final class PhiProfileManager implements PhiLifecycle {
         return true;
     }
 
-    private boolean applyRuntime(PhiProfileSnapshot target) {
+    private PhiProfileError applyRuntime(PhiProfileSnapshot target) {
         if (!this.settingsSection.apply(target.getSettings(), true, true)) {
-            return false;
+            return PhiProfileError.INVALID_SETTINGS;
         }
-        return this.modulesSection.apply(target.getModules());
+        if (!this.modulesSection.apply(target.getModules())) {
+            return PhiProfileError.INVALID_MODULE;
+        }
+        if (!this.cosmeticsSection.apply(target.getCosmetics())) {
+            return PhiProfileError.INVALID_COSMETICS;
+        }
+        return null;
     }
 
     private void restoreRuntime(PhiProfileSnapshot before) {
         this.settingsSection.apply(before.getSettings(), false, true);
         this.modulesSection.apply(before.getModules());
+        this.cosmeticsSection.apply(before.getCosmetics());
     }
 
     private boolean restoreRuntimeChecked(PhiProfileSnapshot before) {
@@ -867,7 +916,7 @@ public final class PhiProfileManager implements PhiLifecycle {
 
     private PhiProfileDocument decodeStored(File file, byte[] bytes, List<String> notes)
             throws PhiProfileException {
-        PhiProfileSchema schema = this.modulesSection.captureSchema();
+        PhiProfileSchema schema = this.captureSchema();
         PhiProfileDocument document = this.codec.decode(bytes, schema, notes);
         if (!file.getName().equals(document.getManifest().getProfileId() + PROFILE_SUFFIX)) {
             throw new PhiProfileException(PhiProfileError.INVALID_PROFILE_ID);

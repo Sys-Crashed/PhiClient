@@ -159,8 +159,9 @@ public final class PhiCosmeticSelection {
         if (selectedIds.isEmpty() && normalized.equals(PhiHeadphoneSettings.defaults())) {
             return EMPTY;
         }
-        Map<PhiCosmeticSlot, String> copy =
-                Collections.unmodifiableMap(new EnumMap<PhiCosmeticSlot, String>(selectedIds));
-        return new PhiCosmeticSelection(copy, normalized);
+        EnumMap<PhiCosmeticSlot, String> copy =
+                new EnumMap<PhiCosmeticSlot, String>(PhiCosmeticSlot.class);
+        copy.putAll(selectedIds);
+        return new PhiCosmeticSelection(Collections.unmodifiableMap(copy), normalized);
     }
 }

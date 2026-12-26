@@ -6,6 +6,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.TreeSet;
 
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSelection;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSlot;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiHeadphoneSettings;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudPlacement;
 
 /**
@@ -25,7 +28,9 @@ public final class PhiProfileDiff {
         THEME,
         LANGUAGE,
         HORIZONTAL_ANCHOR,
-        VERTICAL_ANCHOR
+        VERTICAL_ANCHOR,
+        COSMETIC,
+        COSMETIC_COLOR
     }
 
     /**
@@ -150,7 +155,35 @@ public final class PhiProfileDiff {
                     right.getPlacement());
         }
 
+        addCosmeticDiff(entries, before.getCosmetics(), after.getCosmetics());
+
         return new PhiProfileDiff(entries);
+    }
+
+    private static void addCosmeticDiff(List<Entry> entries, PhiCosmeticSelection left,
+                                        PhiCosmeticSelection right) {
+        String leftHead = left.getConfigValue(PhiCosmeticSlot.HEAD);
+        String rightHead = right.getConfigValue(PhiCosmeticSlot.HEAD);
+        if (!leftHead.equals(rightHead)) {
+            entries.add(new Entry("profile.diff.cosmetic_head", null, leftHead, rightHead,
+                    ValueKind.COSMETIC));
+        }
+
+        PhiHeadphoneSettings leftHeadphone = left.getHeadphoneSettings();
+        PhiHeadphoneSettings rightHeadphone = right.getHeadphoneSettings();
+        if (leftHeadphone.getColorScheme() != rightHeadphone.getColorScheme()) {
+            entries.add(new Entry("setting.headphone.color.name", null,
+                    leftHeadphone.getColorScheme().getId(),
+                    rightHeadphone.getColorScheme().getId(),
+                    ValueKind.COSMETIC_COLOR));
+        }
+        if (leftHeadphone.isMicrophoneEnabled()
+                != rightHeadphone.isMicrophoneEnabled()) {
+            entries.add(new Entry("setting.headphone.microphone.name", null,
+                    Boolean.toString(leftHeadphone.isMicrophoneEnabled()),
+                    Boolean.toString(rightHeadphone.isMicrophoneEnabled()),
+                    ValueKind.BOOLEAN));
+        }
     }
 
     private static void addPlacementDiff(List<Entry> entries, String moduleId, String moduleLabel,

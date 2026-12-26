@@ -87,7 +87,9 @@ import org.dpdns.syscrashed.phiclient.management.music.PhiMusicPlayer;
 import org.dpdns.syscrashed.phiclient.management.music.PhiPlaylist;
 import org.dpdns.syscrashed.phiclient.management.music.PhiTrack;
 import org.dpdns.syscrashed.phiclient.management.music.PlayMode;
+import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileApplicationResult;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileCodec;
+import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileDiff;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileDocument;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileError;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileException;
@@ -97,6 +99,7 @@ import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileOperationResu
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfilePlan;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileSchema;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileSnapshot;
+import org.dpdns.syscrashed.phiclient.management.profile.ProfileCompatibilityCheckSupport;
 import org.dpdns.syscrashed.phiclient.management.render.OldAnimationStateCheck;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiThemeConfig;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
@@ -529,6 +532,14 @@ public final class PhiClientChecks {
                         && !styledSelection.getHeadphoneSettings().isMicrophoneEnabled()
                         && PhiCosmeticCatalog.HEADPHONE_ID.equals(
                         styledSelection.getSelectedId(PhiCosmeticSlot.HEAD)));
+        PhiCosmeticSelection styledNone = empty.withHeadphoneSettings(
+                new PhiHeadphoneSettings(PhiCosmeticColorScheme.BLACK, false));
+        check("empty cosmetic selection keeps headphone settings without a slot",
+                styledNone.isEmpty()
+                        && styledNone.getSelectedId(PhiCosmeticSlot.HEAD) == null
+                        && styledNone.getHeadphoneSettings().getColorScheme()
+                        == PhiCosmeticColorScheme.BLACK
+                        && !styledNone.getHeadphoneSettings().isMicrophoneEnabled());
 
         File missingConfig = new File(root, "missing.properties");
         check("missing cosmetic config defaults to no cosmetic",
@@ -2870,8 +2881,19 @@ public final class PhiClientChecks {
         manager.updateHudPlacement(ServerIpModule.ID, PhiHudAnchorX.RIGHT,
                 PhiHudAnchorY.TOP, 0.96F, 0.16F, 1.2F);
 
-        PhiProfileSchema schema = PhiProfileSchema.capture(manager);
-        PhiProfileSnapshot snapshot = captureSnapshot(manager);
+        PhiCosmeticCatalog cosmeticCatalog = PhiCosmeticCatalog.builtIn();
+        PhiCosmeticManager cosmetics = new PhiCosmeticManager(cosmeticCatalog,
+                new PhiCosmeticConfig(new File(temporaryDirectory, "cosmetics.properties")));
+        cosmetics.init();
+        check("codec cosmetic fixture selects the headphone",
+                cosmetics.select(PhiCosmeticSlot.HEAD, PhiCosmeticCatalog.HEADPHONE_ID)
+                        && cosmetics.setHeadphoneColorScheme(PhiCosmeticColorScheme.PINK)
+                        && cosmetics.setHeadphoneMicrophone(false));
+
+        PhiProfileSchema schema = PhiProfileSchema.capture(manager, cosmeticCatalog);
+        PhiProfileSnapshot baseSnapshot = captureSnapshot(manager);
+        PhiProfileSnapshot snapshot = new PhiProfileSnapshot(baseSnapshot.getSettings(),
+                baseSnapshot.getModules(), cosmetics.getSelection());
         PhiProfileManifest manifest = PhiProfileManifest.create("Check Profile",
                 "Dependency-free codec check", PhiClient.VERSION, PhiClient.VERSION);
         PhiProfileDocument document = new PhiProfileDocument(manifest, snapshot);
@@ -2884,6 +2906,12 @@ public final class PhiClientChecks {
         check("Profile encoding stores HUD anchor gravity",
                 encoded.contains("\"horizontalAnchor\": \"right\"")
                         && encoded.contains("\"verticalAnchor\": \"top\""));
+        check("Profile encoding stores the complete cosmetics section",
+                encoded.contains("\"cosmetics\": {")
+                        && encoded.contains("\"slot.head\": \"headphone\"")
+                        && encoded.contains("\"headphone.color\": \"pink\"")
+                        && encoded.contains("\"headphone.microphone\": false")
+                        && encoded.contains("\"minimumClientVersion\": \"0.5.0\""));
 
         List<String> notes = new ArrayList<String>();
         PhiProfileDocument decoded = codec.decode(
@@ -2891,6 +2919,15 @@ public final class PhiClientChecks {
         check("Profile manifest round-trips",
                 decoded.getManifest().getProfileId().equals(manifest.getProfileId()));
         check("Profile snapshot round-trips", decoded.getSnapshot().equals(snapshot));
+        check("Profile round-trips the cosmetic selection and settings",
+                decoded.getSnapshot().getCosmetics().equals(cosmetics.getSelection())
+                        && PhiCosmeticCatalog.HEADPHONE_ID.equals(
+                        decoded.getSnapshot().getCosmetics()
+                                .getSelectedId(PhiCosmeticSlot.HEAD))
+                        && decoded.getSnapshot().getCosmetics().getHeadphoneSettings()
+                        .getColorScheme() == PhiCosmeticColorScheme.PINK
+                        && !decoded.getSnapshot().getCosmetics().getHeadphoneSettings()
+                        .isMicrophoneEnabled());
         PhiProfileSnapshot.ModuleState decodedServerIp =
                 decoded.getSnapshot().getModule(ServerIpModule.ID);
         check("Profile preserves HUD anchor gravity",
@@ -2901,6 +2938,39 @@ public final class PhiClientChecks {
                         - 0.96F) < 0.0001F
                         && Math.abs(decodedServerIp.getPlacement().getAnchorYPosition()
                         - 0.16F) < 0.0001F);
+
+        PhiProfileSnapshot noCosmetics = new PhiProfileSnapshot(baseSnapshot.getSettings(),
+                baseSnapshot.getModules(), PhiCosmeticSelection.none());
+        PhiProfileDiff cosmeticDiff = PhiProfileDiff.between(noCosmetics, snapshot);
+        boolean diffHead = false;
+        boolean diffColor = false;
+        boolean diffMicrophone = false;
+        for (PhiProfileDiff.Entry entry : cosmeticDiff.getEntries()) {
+            if ("profile.diff.cosmetic_head".equals(entry.getLabelKey())
+                    && entry.getKind() == PhiProfileDiff.ValueKind.COSMETIC
+                    && "none".equals(entry.getBefore())
+                    && "headphone".equals(entry.getAfter())) {
+                diffHead = true;
+            } else if ("setting.headphone.color.name".equals(entry.getLabelKey())
+                    && entry.getKind() == PhiProfileDiff.ValueKind.COSMETIC_COLOR
+                    && "default".equals(entry.getBefore())
+                    && "pink".equals(entry.getAfter())) {
+                diffColor = true;
+            } else if ("setting.headphone.microphone.name".equals(entry.getLabelKey())
+                    && entry.getKind() == PhiProfileDiff.ValueKind.BOOLEAN
+                    && "true".equals(entry.getBefore())
+                    && "false".equals(entry.getAfter())) {
+                diffMicrophone = true;
+            }
+        }
+        check("Profile diff reports cosmetic selection, color and microphone changes",
+                diffHead && diffColor && diffMicrophone);
+        String profileRenderer = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "gui/screen/category/profile/ProfileRenderer.java");
+        check("Profile diff renders localized cosmetic names and color options",
+                profileRenderer.contains("ValueKind.COSMETIC")
+                        && profileRenderer.contains("cosmetics.none.name")
+                        && profileRenderer.contains("setting.headphone.color.option."));
 
         expectProfileError("Profile duplicate key is rejected", codec, schema,
                 encoded.replaceFirst("\\{", "{\n  \"name\": \"Other\",")
@@ -2914,11 +2984,67 @@ public final class PhiClientChecks {
         expectProfileError("Profile checksum is verified", codec, schema,
                 corruptChecksum(encoded).getBytes(StandardCharsets.UTF_8),
                 PhiProfileError.INVALID_CHECKSUM);
+        expectProfileError("Profile checksum covers the cosmetics section", codec, schema,
+                encoded.replace("\"headphone.color\": \"pink\"",
+                        "\"headphone.color\": \"black\"")
+                        .getBytes(StandardCharsets.UTF_8),
+                PhiProfileError.INVALID_CHECKSUM);
         expectProfileError("Profile newer client requirement is rejected",
                 new PhiProfileCodec("0.3.3"), schema,
                 encoded.getBytes(StandardCharsets.UTF_8),
                 PhiProfileError.CLIENT_TOO_OLD);
+        expectProfileError("Profile with cosmetics is rejected by v0.4.1 clients",
+                new PhiProfileCodec("0.4.1"), schema,
+                encoded.getBytes(StandardCharsets.UTF_8),
+                PhiProfileError.CLIENT_TOO_OLD);
+        expectProfileError("Profile cosmetics section requires minimum client 0.5.0",
+                codec, schema,
+                encoded.replace("\"minimumClientVersion\": \"0.5.0\"",
+                        "\"minimumClientVersion\": \"0.4.0\"")
+                        .getBytes(StandardCharsets.UTF_8),
+                PhiProfileError.INVALID_VERSION);
+        expectProfileError("Profile invalid cosmetic color is rejected", codec, schema,
+                encoded.replace("\"headphone.color\": \"pink\"",
+                        "\"headphone.color\": \"rainbow\"")
+                        .getBytes(StandardCharsets.UTF_8),
+                PhiProfileError.INVALID_COSMETICS);
+        expectProfileError("Profile invalid microphone value is rejected", codec, schema,
+                encoded.replace("\"headphone.microphone\": false",
+                        "\"headphone.microphone\": \"no\"")
+                        .getBytes(StandardCharsets.UTF_8),
+                PhiProfileError.INVALID_COSMETICS);
+        expectProfileError("Profile cosmetics section requires every field", codec, schema,
+                encoded.replace("      \"slot.head\": \"headphone\",\n", "")
+                        .getBytes(StandardCharsets.UTF_8),
+                PhiProfileError.INVALID_COSMETICS);
 
+        PhiProfileManifest oldMinimum = PhiProfileManifest.create("Invalid Legacy Version",
+                "Cosmetics require 0.5.0", "0.4.0", "0.4.0");
+        PhiProfileError encodeError = null;
+        try {
+            codec.encode(new PhiProfileDocument(oldMinimum, snapshot));
+        } catch (PhiProfileException exception) {
+            encodeError = exception.getError();
+        }
+        check("Profile encoding requires a client version compatible with cosmetics",
+                encodeError == PhiProfileError.INVALID_VERSION);
+
+        PhiCosmeticSelection unknownSelection = PhiCosmeticSelection.of(
+                PhiCosmeticSlot.HEAD, "missing_cosmetic");
+        PhiProfileSnapshot unknownSnapshot = new PhiProfileSnapshot(
+                snapshot.getSettings(), snapshot.getModules(), unknownSelection);
+        String unknownEncoded = codec.encode(new PhiProfileDocument(
+                PhiProfileManifest.create("Unknown Cosmetic", "",
+                        PhiClient.VERSION, PhiClient.VERSION),
+                unknownSnapshot));
+        List<String> unknownNotes = new ArrayList<String>();
+        PhiProfileDocument decodedUnknown = codec.decode(
+                unknownEncoded.getBytes(StandardCharsets.UTF_8), schema, unknownNotes);
+        check("unknown cosmetic identifiers fall back to none with a warning",
+                decodedUnknown.getSnapshot().getCosmetics().isEmpty()
+                        && unknownNotes.contains("unknown_cosmetic:missing_cosmetic"));
+
+        cosmetics.shutdown();
         manager.shutdown();
     }
 
@@ -2930,11 +3056,16 @@ public final class PhiClientChecks {
         PhiUserSettings settings = new PhiUserSettings(modules,
                 new PhiThemeConfig(new File(root, "settings.properties")));
         settings.init();
+        PhiCosmeticCatalog cosmeticCatalog = PhiCosmeticCatalog.builtIn();
+        File cosmeticsFile = new File(root, "cosmetics.properties");
+        PhiCosmeticManager cosmetics = new PhiCosmeticManager(cosmeticCatalog,
+                new PhiCosmeticConfig(cosmeticsFile));
+        cosmetics.init();
         File profilesDir = new File(root, "profiles");
         check("profile fixture directory is created", profilesDir.mkdir());
         File languageFile = new File(root, "language.properties");
-        PhiProfileManager manager = new PhiProfileManager(settings, modules, profilesDir,
-                new File(root, "profiles.properties"), languageFile,
+        PhiProfileManager manager = new PhiProfileManager(settings, modules, cosmetics,
+                profilesDir, new File(root, "profiles.properties"), languageFile,
                 new PhiProfileCodec(PhiClient.VERSION));
         manager.init();
 
@@ -3021,13 +3152,23 @@ public final class PhiClientChecks {
         PhiProfileCodec codec = new PhiProfileCodec(PhiClient.VERSION);
         PhiProfileManifest legacyManifest = PhiProfileManifest.create("Legacy v0.4.0",
                 "Four-module compatibility fixture", "0.4.0", "0.4.0");
-        byte[] legacyBytes = codec.encodeBytes(
+        byte[] legacyBytes = ProfileCompatibilityCheckSupport.encodeLegacy(
                 new PhiProfileDocument(legacyManifest, legacySnapshot));
+        List<String> legacyNotes = new ArrayList<String>();
         PhiProfileDocument decodedLegacy = codec.decode(legacyBytes,
-                PhiProfileSchema.capture(modules), new ArrayList<String>());
+                PhiProfileSchema.capture(modules, cosmeticCatalog), legacyNotes);
         check("v0.4.0 profile decodes under the current module schema",
                 decodedLegacy.getSnapshot().getModules().keySet().equals(
                         legacyModules.keySet()));
+        check("v0.4.0 profile defaults cosmetics to none with a note",
+                decodedLegacy.getSnapshot().getCosmetics().equals(
+                        PhiCosmeticSelection.none())
+                        && legacyNotes.contains("default_cosmetics"));
+
+        check("profile cosmetic fixture selects the headphone",
+                cosmetics.select(PhiCosmeticSlot.HEAD, PhiCosmeticCatalog.HEADPHONE_ID)
+                        && cosmetics.setHeadphoneColorScheme(PhiCosmeticColorScheme.PINK)
+                        && cosmetics.setHeadphoneMicrophone(false));
 
         File legacyFile = new File(root, "legacy-v0.4.0.phiprofile");
         Files.write(legacyFile.toPath(), legacyBytes);
@@ -3090,8 +3231,100 @@ public final class PhiClientChecks {
                             MotionBlurModule.SETTING_TYPE))
                             && "0.65".equals(motionBlurState.getSettings().get(
                             MotionBlurModule.SETTING_AMOUNT)));
+            check("legacy profile candidate defaults cosmetics to none",
+                    legacyPlan.getCandidate().getCosmetics().equals(
+                            PhiCosmeticSelection.none())
+                            && legacyPlan.getNotes().contains("default_cosmetics"));
+            boolean cosmeticClearVisible = false;
+            for (PhiProfileDiff.Entry entry : legacyPlan.getDiff().getEntries()) {
+                if ("profile.diff.cosmetic_head".equals(entry.getLabelKey())
+                        && entry.getKind() == PhiProfileDiff.ValueKind.COSMETIC
+                        && "headphone".equals(entry.getBefore())
+                        && "none".equals(entry.getAfter())) {
+                    cosmeticClearVisible = true;
+                }
+            }
+            check("legacy profile diff makes the cosmetic clear visible",
+                    cosmeticClearVisible);
         }
 
+        PhiProfileSnapshot unknownSnapshot = new PhiProfileSnapshot(
+                legacySnapshot.getSettings(), legacySnapshot.getModules(),
+                PhiCosmeticSelection.of(PhiCosmeticSlot.HEAD, "missing_cosmetic"));
+        File unknownFile = new File(root, "unknown-cosmetic.phiprofile");
+        Files.write(unknownFile.toPath(), codec.encodeBytes(new PhiProfileDocument(
+                PhiProfileManifest.create("Unknown Cosmetic", "Unknown id fixture",
+                        PhiClient.VERSION, PhiClient.VERSION),
+                unknownSnapshot)));
+        check("unknown cosmetic import validation starts",
+                manager.startImport(unknownFile).isSuccess());
+        long unknownDeadline = System.nanoTime() + 5000000000L;
+        while (manager.isBusy() && System.nanoTime() < unknownDeadline) {
+            manager.pollBackground();
+            if (manager.isBusy()) {
+                Thread.sleep(10L);
+            }
+        }
+        manager.pollBackground();
+        PhiProfilePlan unknownPlan = manager.takeImportPlan();
+        PhiProfileError unknownError = manager.takeImportError();
+        check("unknown cosmetic id is ignored and falls back to none",
+                unknownError == null && unknownPlan != null
+                        && unknownPlan.getCandidate().getCosmetics().isEmpty()
+                        && unknownPlan.getIgnored().contains(
+                        "unknown_cosmetic:missing_cosmetic"));
+
+        PhiProfileOperationResult cosmeticCreated =
+                manager.createProfile("Cosmetic Profile", "");
+        boolean cosmeticProfileRecorded = cosmeticCreated.isSuccess()
+                && cosmeticCreated.getDocument() != null
+                && cosmeticCreated.getDocument().getSnapshot().getCosmetics()
+                .equals(cosmetics.getSelection())
+                && PhiCosmeticCatalog.HEADPHONE_ID.equals(
+                cosmeticCreated.getDocument().getSnapshot().getCosmetics()
+                        .getSelectedId(PhiCosmeticSlot.HEAD));
+        check("profile creation captures the cosmetic selection", cosmeticProfileRecorded);
+        if (cosmeticProfileRecorded) {
+            String cosmeticProfileId =
+                    cosmeticCreated.getDocument().getManifest().getProfileId();
+            check("profile cosmetic state changes locally",
+                    cosmetics.select(PhiCosmeticSlot.HEAD, PhiCosmeticSelection.NONE)
+                            && cosmetics.setHeadphoneColorScheme(
+                            PhiCosmeticColorScheme.BLACK)
+                            && cosmetics.setHeadphoneMicrophone(true));
+            PhiProfilePlan cosmeticPlan = manager.prepareApply(cosmeticProfileId);
+            PhiProfileApplicationResult cosmeticApplied = manager.apply(cosmeticPlan);
+            check("profile apply restores the cosmetic selection",
+                    cosmeticApplied.isSuccess()
+                            && cosmetics.getSelection().equals(
+                            cosmeticCreated.getDocument().getSnapshot().getCosmetics()));
+            check("profile apply persists cosmetics.properties",
+                    new PhiCosmeticConfig(cosmeticsFile).load(
+                            cosmeticCatalog.getDefinitions())
+                            .equals(cosmetics.getSelection()));
+
+            check("profile cosmetic rollback fixture changes",
+                    cosmetics.select(PhiCosmeticSlot.HEAD, PhiCosmeticSelection.NONE)
+                            && cosmetics.setHeadphoneColorScheme(
+                            PhiCosmeticColorScheme.WHITE)
+                            && cosmetics.setHeadphoneMicrophone(true));
+            PhiCosmeticSelection rollbackBefore = cosmetics.getSelection();
+            PhiProfilePlan rollbackPlan = manager.prepareApply(cosmeticProfileId);
+            File metadataFile = new File(root, "profiles.properties");
+            Files.delete(metadataFile.toPath());
+            check("blocked profile metadata path is created", metadataFile.mkdir());
+            PhiProfileApplicationResult rollbackResult = manager.apply(rollbackPlan);
+            check("profile apply fails when metadata cannot be written",
+                    !rollbackResult.isSuccess()
+                            && rollbackResult.getError() == PhiProfileError.WRITE_FAILED);
+            check("failed profile apply restores runtime cosmetics",
+                    cosmetics.getSelection().equals(rollbackBefore));
+            check("failed profile apply restores cosmetics.properties",
+                    new PhiCosmeticConfig(cosmeticsFile).load(
+                            cosmeticCatalog.getDefinitions()).equals(rollbackBefore));
+        }
+
+        cosmetics.shutdown();
         manager.shutdown();
         settings.shutdown();
         modules.shutdown();
