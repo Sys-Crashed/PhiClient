@@ -5,9 +5,11 @@ package org.dpdns.syscrashed.phiclient.gui.util;
  * {@code org.dpdns.syscrashed.phiclient.gui.util}).
  *
  * <p>The value follows a target in {@code [0, 1]} with the same response family as SoarClient's
- * {@code SimpleAnimation}: speed 16 is used for key-press feedback and speed 14 for HUD editor
- * selection feedback. Exponential interpolation keeps the visual response consistent across frame
- * rates without allocating temporary objects in the draw path.</p>
+ * {@code SimpleAnimation}: speed 16 is used for key-press and module-control feedback and speed 14
+ * for HUD editor selection feedback. Discrete targets snap small remaining differences, while
+ * continuous targets preserve the easing curve for small slider steps. Exponential interpolation
+ * keeps the visual response consistent across frame rates without allocating temporary objects in
+ * the draw path.</p>
  */
 public final class PhiMotionValue {
 
@@ -24,6 +26,15 @@ public final class PhiMotionValue {
      */
     public PhiMotionValue() {
         this(0.0F, System.currentTimeMillis());
+    }
+
+    /**
+     * Creates a value starting at an explicit normalized position.
+     *
+     * @param initialValue the initial value, clamped into {@code [0, 1]}.
+     */
+    public PhiMotionValue(float initialValue) {
+        this(initialValue, System.currentTimeMillis());
     }
 
     /**
@@ -57,6 +68,47 @@ public final class PhiMotionValue {
      * @return the updated value.
      */
     public float update(float target, float speed, long nowMs) {
+        return advance(target, speed, nowMs, true);
+    }
+
+    /**
+     * Advances a continuous value towards a target using the current time.
+     *
+     * <p>Unlike {@link #update(float, float)}, this method does not snap small remaining
+     * differences to the target. Continuous controls such as sliders use it so a small step does
+     * not bypass easing.</p>
+     *
+     * @param target the target in {@code [0, 1]}.
+     * @param speed  the Soar-style speed; values are clamped to {@code [0, 28]}.
+     * @return the updated value.
+     */
+    public float updateContinuous(float target, float speed) {
+        return updateContinuous(target, speed, System.currentTimeMillis());
+    }
+
+    /**
+     * Advances a continuous value towards a target using an explicit frame time.
+     *
+     * @param target the target in {@code [0, 1]}.
+     * @param speed  the Soar-style speed; values are clamped to {@code [0, 28]}.
+     * @param nowMs  the current time in milliseconds.
+     * @return the updated value.
+     */
+    public float updateContinuous(float target, float speed, long nowMs) {
+        return advance(target, speed, nowMs, false);
+    }
+
+    /**
+     * Immediately positions the value without animating towards a target.
+     *
+     * @param value the new value, clamped into {@code [0, 1]}.
+     */
+    public void setValue(float value) {
+        this.value = clamp01(value);
+        this.lastUpdateMs = System.currentTimeMillis();
+    }
+
+    private float advance(float target, float speed, long nowMs, boolean snapToTarget) {
         if (nowMs <= this.lastUpdateMs) {
             return this.value;
         }
@@ -74,7 +126,7 @@ public final class PhiMotionValue {
         float normalizedTarget = clamp01(target);
         this.value += (normalizedTarget - this.value) * blend;
 
-        if (Math.abs(normalizedTarget - this.value) < SNAP_THRESHOLD) {
+        if (snapToTarget && Math.abs(normalizedTarget - this.value) < SNAP_THRESHOLD) {
             this.value = normalizedTarget;
         }
         return this.value;

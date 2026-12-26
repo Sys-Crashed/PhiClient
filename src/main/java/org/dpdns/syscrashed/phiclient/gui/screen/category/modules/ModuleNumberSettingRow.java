@@ -5,11 +5,10 @@ import java.util.Locale;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
-import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
+import org.dpdns.syscrashed.phiclient.gui.util.PhiMotionValue;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModule;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiNumberSetting;
 import org.lwjgl.input.Mouse;
-import org.lwjgl.nanovg.NanoVG;
 
 /**
  * Bounded numeric setting row with a compact slider control (package
@@ -18,17 +17,27 @@ import org.lwjgl.nanovg.NanoVG;
  * <p>Dragging updates a local preview; the value is committed through
  * {@code PhiModuleManager} once on release, avoiding a disk write for every pointer pixel. The
  * committed value is snapped to the setting's declared step.</p>
+ *
+ * <p>The control follows SoarClient's compact slider structure: a rounded track, gradient fill,
+ * circular gradient thumb and a value label that fades and slides above the thumb while hovered or
+ * dragged. The fill and thumb follow the preview with shared frame-time motion. These effects are
+ * visual only and never participate in step snapping or persistence.</p>
  */
 public final class ModuleNumberSettingRow extends ModuleSettingRow {
 
     private static final float CONTROL_WIDTH = 126.0F;
-    private static final float VALUE_WIDTH = 38.0F;
-    private static final float CONTROL_GAP = 8.0F;
-    private static final float TRACK_HEIGHT = 6.0F;
-    private static final float THUMB_SIZE = 12.0F;
+    private static final float TRACK_HEIGHT = 4.0F;
+    private static final float THUMB_DIAMETER = 8.0F;
     private static final float HIT_PADDING = 6.0F;
+    private static final float MOTION_SPEED = 16.0F;
+    private static final float VALUE_FONT_SIZE = 9.0F;
+    private static final float VALUE_BASE_RISE = 11.0F;
+    private static final float VALUE_SLIDE = 2.0F;
+    private static final float GRADIENT_END_MIX = 0.32F;
 
     private final PhiNumberSetting setting;
+    private final PhiMotionValue displayedRatio;
+    private final PhiMotionValue emphasis = new PhiMotionValue();
     private float previewValue;
     private boolean dragging;
 
@@ -45,6 +54,7 @@ public final class ModuleNumberSettingRow extends ModuleSettingRow {
         super(module, setting, uiScale, cornerRadius);
         this.setting = setting;
         this.previewValue = setting.getFloatValue();
+        this.displayedRatio = new PhiMotionValue(ratioFor(this.previewValue));
     }
 
     @Override
@@ -78,46 +88,46 @@ public final class ModuleNumberSettingRow extends ModuleSettingRow {
 
         float trackX = trackX();
         float trackWidth = trackWidth();
-        float trackHeight = TRACK_HEIGHT * this.uiScale;
-        float trackY = trackY();
-        float ratio = (this.previewValue - this.setting.getMinimum())
-                / (this.setting.getMaximum() - this.setting.getMinimum());
-        ratio = clamp(ratio, 0.0F, 1.0F);
+        boolean active = this.dragging || isOverTrack(mouseX, mouseY);
+        float activeAmount = this.emphasis.update(active ? 1.0F : 0.0F, MOTION_SPEED);
+        float trackHeight = trackHeight(this.uiScale);
+        float trackY = this.y + (this.height - trackHeight) * 0.5F;
+        float ratio = this.displayedRatio.updateContinuous(ratioFor(this.previewValue),
+                MOTION_SPEED);
 
+        float feedback = Math.max(getHoverProgress(), activeAmount);
         int trackColor = PhiTheme.mix(PhiTheme.level4(), PhiTheme.level5(),
-                getHoverProgress() * 0.55F);
-        nvg.drawRoundedRect(trackX, trackY, trackWidth, trackHeight, trackHeight * 0.5F,
-                trackColor);
+                feedback * 0.55F);
+        float trackRadius = trackHeight * 0.5F;
+        nvg.drawRoundedRect(trackX, trackY, trackWidth, trackHeight, trackRadius, trackColor);
 
-        float filled = trackWidth * ratio;
-        if (filled > 0.0F) {
-            nvg.drawRoundedRect(trackX, trackY, filled, trackHeight, trackHeight * 0.5F,
-                    PhiTheme.accent());
+        float fillWidth = fillWidth(trackX, trackWidth, this.uiScale, ratio);
+        int gradientStart = PhiTheme.accent();
+        int gradientEnd = PhiTheme.mix(gradientStart, PhiTheme.level5(), GRADIENT_END_MIX);
+        if (fillWidth > 0.01F) {
+            nvg.drawGradientRoundedRect(trackX, trackY, fillWidth, trackHeight, trackRadius,
+                    gradientStart, gradientEnd);
         }
 
-        float thumbSize = THUMB_SIZE * this.uiScale * (this.dragging ? 1.15F : 1.0F);
-        float thumbX = clamp(trackX + filled, trackX, trackX + trackWidth);
-        float thumbY = this.y + (this.height - thumbSize) * 0.5F;
-        nvg.drawRoundedRect(thumbX - thumbSize * 0.5F, thumbY, thumbSize, thumbSize,
-                thumbSize * 0.5F, PhiTheme.accent());
+        float handleDiameter = thumbDiameter(this.uiScale);
+        float handleCenterX = thumbCenterX(trackX, trackWidth, this.uiScale, ratio);
+        float handleX = thumbX(trackX, trackWidth, this.uiScale, ratio);
+        float handleY = this.y + (this.height - handleDiameter) * 0.5F;
+        nvg.drawGradientRoundedRect(handleX, handleY, handleDiameter, handleDiameter,
+                handleDiameter * 0.5F, gradientStart, gradientEnd);
 
         String value = String.format(Locale.ROOT, "%.2f", this.previewValue);
-        float valueSize = 11.5F * this.uiScale;
-        float valueY = this.y + (this.height - valueSize) * 0.5F;
-        FittedText.drawAligned(nvg, value, contentRight(), valueY, VALUE_WIDTH * this.uiScale,
-                NanoVG.NVG_ALIGN_RIGHT | NanoVG.NVG_ALIGN_TOP, PhiTheme.textPrimary(),
+        float valueSize = VALUE_FONT_SIZE * this.uiScale;
+        float valueY = trackY - VALUE_BASE_RISE * this.uiScale
+                - valueRise(this.uiScale, activeAmount);
+        nvg.drawTextCentered(value, handleCenterX, valueY,
+                PhiTheme.withAlpha(PhiTheme.textPrimary(), activeAmount),
                 valueSize, Fonts.REGULAR);
     }
 
     @Override
     protected void handleClick(int mouseX, int mouseY) {
-        float trackY = trackY();
-        float hitPadding = HIT_PADDING * this.uiScale;
-        if (mouseY < trackY - hitPadding
-                || mouseY > trackY + TRACK_HEIGHT * this.uiScale + hitPadding) {
-            return;
-        }
-        if (mouseX < trackX() - hitPadding || mouseX > trackX() + trackWidth() + hitPadding) {
+        if (!isOverTrack(mouseX, mouseY)) {
             return;
         }
 
@@ -143,7 +153,13 @@ public final class ModuleNumberSettingRow extends ModuleSettingRow {
     }
 
     private float valueForMouse(int mouseX) {
-        float ratio = clamp((mouseX - trackX()) / trackWidth(), 0.0F, 1.0F);
+        float trackX = trackX();
+        float trackWidth = trackWidth();
+        float inset = Math.min(trackWidth * 0.5F,
+                thumbDiameter(this.uiScale) * 0.5F);
+        float travel = Math.max(1.0F, trackWidth - inset * 2.0F);
+        float firstCenter = trackX + inset;
+        float ratio = clamp((mouseX - firstCenter) / travel, 0.0F, 1.0F);
         float raw = this.setting.getMinimum()
                 + ratio * (this.setting.getMaximum() - this.setting.getMinimum());
         return this.setting.snap(raw);
@@ -154,11 +170,54 @@ public final class ModuleNumberSettingRow extends ModuleSettingRow {
     }
 
     private float trackWidth() {
-        return Math.max(4.0F, (CONTROL_WIDTH - VALUE_WIDTH - CONTROL_GAP) * this.uiScale);
+        return Math.max(4.0F, CONTROL_WIDTH * this.uiScale);
     }
 
-    private float trackY() {
-        return this.y + (this.height - TRACK_HEIGHT * this.uiScale) * 0.5F;
+    private boolean isOverTrack(float mouseX, float mouseY) {
+        float trackWidth = trackWidth();
+        float hitPadding = HIT_PADDING * this.uiScale;
+        float halfHeight = Math.max(trackHeight(this.uiScale) * 0.5F,
+                thumbDiameter(this.uiScale) * 0.5F) + hitPadding;
+        float centerY = this.y + this.height * 0.5F;
+        float trackX = trackX();
+        return mouseX >= trackX - hitPadding
+                && mouseX <= trackX + trackWidth + hitPadding
+                && mouseY >= centerY - halfHeight
+                && mouseY <= centerY + halfHeight;
+    }
+
+    private float ratioFor(float value) {
+        float ratio = (value - this.setting.getMinimum())
+                / (this.setting.getMaximum() - this.setting.getMinimum());
+        return clamp(ratio, 0.0F, 1.0F);
+    }
+
+    static float trackHeight(float uiScale) {
+        return TRACK_HEIGHT * uiScale;
+    }
+
+    static float thumbDiameter(float uiScale) {
+        return THUMB_DIAMETER * uiScale;
+    }
+
+    static float thumbCenterX(float trackX, float trackWidth, float uiScale, float ratio) {
+        float inset = Math.min(trackWidth * 0.5F, thumbDiameter(uiScale) * 0.5F);
+        float travel = Math.max(0.0F, trackWidth - inset * 2.0F);
+        return trackX + inset + travel * clamp(ratio, 0.0F, 1.0F);
+    }
+
+    static float thumbX(float trackX, float trackWidth, float uiScale, float ratio) {
+        return thumbCenterX(trackX, trackWidth, uiScale, ratio) - thumbDiameter(uiScale) * 0.5F;
+    }
+
+    static float fillWidth(float trackX, float trackWidth, float uiScale, float ratio) {
+        return clamp(thumbCenterX(trackX, trackWidth, uiScale, ratio) - trackX,
+                0.0F, trackWidth);
+    }
+
+    static float valueRise(float uiScale, float emphasis) {
+        float feedback = clamp(emphasis, 0.0F, 1.0F);
+        return VALUE_SLIDE * uiScale * feedback;
     }
 
     private static float clamp(float value, float minimum, float maximum) {

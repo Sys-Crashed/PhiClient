@@ -36,8 +36,10 @@ import org.dpdns.syscrashed.phiclient.gui.hud.editor.HudEditorDragCheck;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.TextBoundaryCheck;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.FontContextCheck;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleBrowserIcons;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleSettingControlMotionCheck;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleSettingsLayout;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.settings.SettingsGroup;
+import org.dpdns.syscrashed.phiclient.gui.util.PhiMotionValueCheck;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiPageTransition;
 import org.dpdns.syscrashed.phiclient.gui.util.TextWrapCheck;
 import org.dpdns.syscrashed.phiclient.management.account.AccountSkinCheck;
@@ -170,6 +172,7 @@ public final class PhiClientChecks {
 
         section("Interaction motion");
         checkPressFeedback();
+        checkModuleSettingControlMotion();
 
         section("UI lifecycle");
         checkHubListenerLifecycle();
@@ -1616,6 +1619,55 @@ public final class PhiClientChecks {
         check("press feedback peaks continuously at 120ms", close(peak, 1.06F));
         check("press feedback shrinks smoothly", halfwayDown > end && halfwayDown < peak);
         check("press feedback returns to rest at 300ms", close(end, 1.0F));
+    }
+
+    private static void checkModuleSettingControlMotion() throws Exception {
+        check("continuous slider motion eases small steps",
+                PhiMotionValueCheck.continuousSmallStepEases());
+        check("discrete control motion keeps snap behavior",
+                PhiMotionValueCheck.discreteSmallStepSnaps());
+        check("continuous control motion converges monotonically",
+                PhiMotionValueCheck.continuousMotionConvergesMonotonically());
+        check("immediate motion positioning clamps and replaces the value",
+                PhiMotionValueCheck.immediatePositionClampsAndReplacesValue());
+        check("numeric slider matches the Soar track and thumb geometry",
+                ModuleSettingControlMotionCheck.sliderMetricsMatchDesign());
+        check("numeric slider keeps the Soar-style inset thumb travel",
+                ModuleSettingControlMotionCheck.sliderTravelMatchesDesign());
+        check("numeric slider gradient fill follows the thumb",
+                ModuleSettingControlMotionCheck.sliderFillMatchesDesign());
+        check("choice selector label enters from the click direction",
+                ModuleSettingControlMotionCheck.choiceLabelMatchesDesign());
+        check("choice selector arrow feedback matches the design",
+                ModuleSettingControlMotionCheck.choiceArrowFeedbackMatchesDesign());
+
+        String numberRow = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "gui/screen/category/modules/ModuleNumberSettingRow.java");
+        String choiceRow = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "gui/screen/category/modules/ModuleChoiceSettingRow.java");
+        check("module setting controls use frame-time shared motion",
+                numberRow.contains("PhiMotionValue")
+                        && numberRow.contains("updateContinuous")
+                        && numberRow.contains("MOTION_SPEED = 16.0F")
+                        && numberRow.contains("nvg.drawRoundedRect(trackX")
+                        && numberRow.contains("nvg.drawGradientRoundedRect(trackX")
+                        && numberRow.contains("nvg.drawGradientRoundedRect(handleX")
+                        && numberRow.contains("nvg.drawTextCentered(value, handleCenterX")
+                        && numberRow.contains("TRACK_HEIGHT = 4.0F")
+                        && numberRow.contains("THUMB_DIAMETER = 8.0F")
+                        && !numberRow.contains("drawSkewRect")
+                        && choiceRow.contains("PhiMotionValue")
+                        && choiceRow.contains("LABEL_SPEED = 16.0F")
+                        && choiceRow.contains("ARROW_SPEED = 20.0F"));
+        check("slider motion does not change its snapped commit value",
+                numberRow.contains("float requested = this.setting.snap(this.previewValue);")
+                        && numberRow.contains("requestValue(Float.toString(requested))")
+                        && !numberRow.contains("requestValue(Float.toString(visual"));
+        check("choice animation leaves selection and commit ownership intact",
+                choiceRow.contains("selectOption(this.setting.previous(), 1)")
+                        && choiceRow.contains("selectOption(this.setting.next(), -1)")
+                        && choiceRow.contains("requestValue(optionId)")
+                        && choiceRow.contains("clearPendingTransition()"));
     }
 
     private static void checkHubListenerLifecycle() throws Exception {
