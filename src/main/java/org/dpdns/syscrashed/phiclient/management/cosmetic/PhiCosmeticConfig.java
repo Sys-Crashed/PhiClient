@@ -12,24 +12,32 @@ import org.dpdns.syscrashed.phiclient.utils.PhiConfigIO;
 import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
 /**
- * Schema-1 storage for the local cosmetic selection (package
+ * Schema-2 storage for the local cosmetic selection and headphone settings (package
  * {@code org.dpdns.syscrashed.phiclient.management.cosmetic}).
  *
  * <p>The persisted file is {@code <game dir>/PhiClient/cosmetics.properties}. Missing files mean
- * "do not wear". Bad schema versions, malformed input, unknown properties, unknown slots and
- * unknown or mismatched cosmetic identifiers fall back to an empty selection with one English
- * warning. Writes use the shared atomic UTF-8 properties helper.</p>
+ * "do not wear" with default headphone settings. Schema 1 files remain readable and gain the
+ * default headphone settings; new writes use schema 2. Bad schema versions, malformed input,
+ * unknown properties, unknown slots and unknown or mismatched cosmetic identifiers fall back to an
+ * empty selection with one English warning. Writes use the shared atomic UTF-8 properties
+ * helper.</p>
  */
 public final class PhiCosmeticConfig {
 
     /** Current configuration schema version. */
-    public static final int CURRENT_SCHEMA_VERSION = 1;
+    public static final int CURRENT_SCHEMA_VERSION = 2;
 
     /** Property key holding the schema version. */
     public static final String KEY_SCHEMA_VERSION = "schemaVersion";
 
     /** Property key holding the head slot selection. */
     public static final String KEY_SLOT_HEAD = "slot." + PhiCosmeticSlot.HEAD.getId();
+
+    /** Property key holding the headphone color scheme. */
+    public static final String KEY_HEADPHONE_COLOR = "headphone.color";
+
+    /** Property key holding whether the headphone microphone is visible. */
+    public static final String KEY_HEADPHONE_MICROPHONE = "headphone.microphone";
 
     private static final String LOG_PREFIX = "[Cosmetics] ";
     private static final String STORE_COMMENT = "PhiClient cosmetics configuration";
@@ -79,15 +87,6 @@ public final class PhiCosmeticConfig {
             return PhiCosmeticSelection.none();
         }
 
-        Set<String> names = new TreeSet<String>(properties.stringPropertyNames());
-        for (String name : names) {
-            if (!KEY_SCHEMA_VERSION.equals(name) && !KEY_SLOT_HEAD.equals(name)) {
-                PhiLogger.warn(LOG_PREFIX + "unknown property '" + name
-                        + "'; using no cosmetic.");
-                return PhiCosmeticSelection.none();
-            }
-        }
-
         String rawSchema = properties.getProperty(KEY_SCHEMA_VERSION);
         if (rawSchema == null) {
             PhiLogger.warn(LOG_PREFIX + "missing schemaVersion; using no cosmetic.");
@@ -101,38 +100,58 @@ public final class PhiCosmeticConfig {
                     + "'; using no cosmetic.");
             return PhiCosmeticSelection.none();
         }
-        if (schemaVersion != CURRENT_SCHEMA_VERSION) {
+        if (schemaVersion < 1 || schemaVersion > CURRENT_SCHEMA_VERSION) {
             PhiLogger.warn(LOG_PREFIX + "unsupported schemaVersion " + schemaVersion
                     + "; using no cosmetic.");
             return PhiCosmeticSelection.none();
         }
 
-        String rawHead = properties.getProperty(KEY_SLOT_HEAD);
-        if (rawHead == null) {
-            return PhiCosmeticSelection.none();
+        Set<String> allowed = new HashSet<String>();
+        allowed.add(KEY_SCHEMA_VERSION);
+        allowed.add(KEY_SLOT_HEAD);
+        if (schemaVersion >= 2) {
+            allowed.add(KEY_HEADPHONE_COLOR);
+            allowed.add(KEY_HEADPHONE_MICROPHONE);
         }
-        String head = rawHead.trim();
-        if (PhiCosmeticSelection.NONE.equals(head)) {
-            return PhiCosmeticSelection.none();
-        }
-        if (!PhiCosmeticDefinition.isValidId(head)) {
-            PhiLogger.warn(LOG_PREFIX + "invalid head selection '" + rawHead
-                    + "'; using no cosmetic.");
-            return PhiCosmeticSelection.none();
-        }
-
-        Set<String> knownIds = new HashSet<String>();
-        for (PhiCosmeticDefinition definition : definitions) {
-            if (definition != null && definition.getSlot() == PhiCosmeticSlot.HEAD) {
-                knownIds.add(definition.getId());
+        Set<String> names = new TreeSet<String>(properties.stringPropertyNames());
+        for (String name : names) {
+            if (!allowed.contains(name)) {
+                PhiLogger.warn(LOG_PREFIX + "unknown property '" + name
+                        + "'; using no cosmetic.");
+                return PhiCosmeticSelection.none();
             }
         }
-        if (!knownIds.contains(head)) {
-            PhiLogger.warn(LOG_PREFIX + "unknown cosmetic '" + head + "'; using no cosmetic.");
-            return PhiCosmeticSelection.none();
+
+        PhiCosmeticSelection selection = PhiCosmeticSelection.none();
+        String rawHead = properties.getProperty(KEY_SLOT_HEAD);
+        if (rawHead != null) {
+            String head = rawHead.trim();
+            if (!PhiCosmeticSelection.NONE.equals(head)) {
+                if (!PhiCosmeticDefinition.isValidId(head)) {
+                    PhiLogger.warn(LOG_PREFIX + "invalid head selection '" + rawHead
+                            + "'; using no cosmetic.");
+                    return PhiCosmeticSelection.none();
+                }
+
+                Set<String> knownIds = new HashSet<String>();
+                for (PhiCosmeticDefinition definition : definitions) {
+                    if (definition != null && definition.getSlot() == PhiCosmeticSlot.HEAD) {
+                        knownIds.add(definition.getId());
+                    }
+                }
+                if (!knownIds.contains(head)) {
+                    PhiLogger.warn(LOG_PREFIX + "unknown cosmetic '" + head
+                            + "'; using no cosmetic.");
+                    return PhiCosmeticSelection.none();
+                }
+                selection = PhiCosmeticSelection.of(PhiCosmeticSlot.HEAD, head);
+            }
         }
 
-        return PhiCosmeticSelection.of(PhiCosmeticSlot.HEAD, head);
+        if (schemaVersion >= 2) {
+            return selection.withHeadphoneSettings(loadHeadphoneSettings(properties));
+        }
+        return selection;
     }
 
     /**
@@ -155,7 +174,40 @@ public final class PhiCosmeticConfig {
         properties.setProperty(KEY_SCHEMA_VERSION,
                 String.valueOf(CURRENT_SCHEMA_VERSION));
         properties.setProperty(KEY_SLOT_HEAD, head);
+        PhiHeadphoneSettings settings = selection.getHeadphoneSettings();
+        properties.setProperty(KEY_HEADPHONE_COLOR, settings.getColorScheme().getId());
+        properties.setProperty(KEY_HEADPHONE_MICROPHONE,
+                Boolean.toString(settings.isMicrophoneEnabled()));
         return PhiConfigIO.saveProperties(this.configFile, properties, STORE_COMMENT,
                 LOG_PREFIX);
+    }
+
+    private static PhiHeadphoneSettings loadHeadphoneSettings(Properties properties) {
+        PhiHeadphoneSettings settings = PhiHeadphoneSettings.defaults();
+
+        String rawColor = properties.getProperty(KEY_HEADPHONE_COLOR);
+        if (rawColor != null) {
+            PhiCosmeticColorScheme color = PhiCosmeticColorScheme.fromId(rawColor);
+            if (color == null) {
+                PhiLogger.warn(LOG_PREFIX + "invalid headphone color '" + rawColor
+                        + "'; using default.");
+            } else {
+                settings = settings.withColorScheme(color);
+            }
+        }
+
+        String rawMicrophone = properties.getProperty(KEY_HEADPHONE_MICROPHONE);
+        if (rawMicrophone != null) {
+            String normalized = rawMicrophone.trim();
+            if ("true".equalsIgnoreCase(normalized)) {
+                settings = settings.withMicrophoneEnabled(true);
+            } else if ("false".equalsIgnoreCase(normalized)) {
+                settings = settings.withMicrophoneEnabled(false);
+            } else {
+                PhiLogger.warn(LOG_PREFIX + "invalid headphone microphone '" + rawMicrophone
+                        + "'; using default.");
+            }
+        }
+        return settings;
     }
 }

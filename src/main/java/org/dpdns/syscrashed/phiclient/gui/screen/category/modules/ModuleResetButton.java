@@ -29,6 +29,7 @@ public final class ModuleResetButton extends PhiComponent {
     }
 
     private final PhiSheen sheen = new PhiSheen();
+    private final String labelKey;
     private float uiScale = 1.0F;
     private float cornerRadius;
     private Listener listener;
@@ -37,7 +38,20 @@ public final class ModuleResetButton extends PhiComponent {
      * Creates an unconfigured reset button.
      */
     public ModuleResetButton() {
+        this("modules.settings.reset");
+    }
+
+    /**
+     * Creates an unconfigured reset button with an explicit localization key.
+     *
+     * @param labelKey the localized action label.
+     */
+    public ModuleResetButton(String labelKey) {
         super(0.0F, 0.0F, 0.0F, 0.0F);
+        if (labelKey == null || labelKey.trim().isEmpty()) {
+            throw new IllegalArgumentException("Reset label key must not be blank.");
+        }
+        this.labelKey = labelKey;
     }
 
     /**
@@ -92,7 +106,7 @@ public final class ModuleResetButton extends PhiComponent {
 
         PhiIcons.RESET.draw(nvg, iconCenterX, iconCenterY, iconSize,
                 PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.accent(), getHoverProgress()));
-        FittedText.draw(nvg, PhiI18n.get("modules.settings.reset"), textX,
+        FittedText.draw(nvg, PhiI18n.get(this.labelKey), textX,
                 this.y + (this.height - textSize) * 0.5F,
                 Math.max(0.0F, contentRight - textX),
                 PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), getHoverProgress()),

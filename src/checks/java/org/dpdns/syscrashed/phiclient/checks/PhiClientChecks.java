@@ -52,6 +52,7 @@ import org.dpdns.syscrashed.phiclient.management.account.PhiAccountType;
 import org.dpdns.syscrashed.phiclient.management.account.microsoft.MicrosoftAuthServiceRaceCheck;
 import org.dpdns.syscrashed.phiclient.management.account.microsoft.MicrosoftEntitlementCheck;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticCatalog;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticColorScheme;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticConfig;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticDefinition;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticManager;
@@ -61,6 +62,7 @@ import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticRenderPolic
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSelection;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSlot;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticTextures;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiHeadphoneSettings;
 import org.dpdns.syscrashed.phiclient.management.event.EventManager;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorX;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorY;
@@ -401,6 +403,11 @@ public final class PhiClientChecks {
                         && model.getPartCount() == 9
                         && model.getBoxCount() == 9
                         && model.getRootParts().size() == 3);
+        check("headphone model compiles a microphone-free variant",
+                model != null
+                        && model.getBoxCount(true) == 9
+                        && model.getBoxCount(false) == 7
+                        && headphoneNoMicrophoneRendererTreeMatches(model));
         check("headphone model keeps the designed parent-child hierarchy",
                 model != null && headphoneHierarchyMatches(model));
         check("headphone box geometry maps UV, inflation and mirror fields",
@@ -419,6 +426,16 @@ public final class PhiClientChecks {
         check("cosmetic texture bridge decodes the bundled atlas from the classpath",
                 bridged != null && bridged.getWidth() == 64 && bridged.getHeight() == 64
                         && bridged.getRGB(0, 1) == texture.getRGB(0, 1));
+        boolean layeredSchemes = true;
+        for (PhiCosmeticColorScheme scheme : PhiCosmeticColorScheme.values()) {
+            BufferedImage variant = PhiCosmeticTextures.readImage(headphone, scheme);
+            if (variant == null || variant.getWidth() != 64 || variant.getHeight() != 64
+                    || distinctOpaqueColors(variant) < 8) {
+                layeredSchemes = false;
+            }
+        }
+        check("every headphone color scheme keeps layered light and dark shades",
+                layeredSchemes);
 
         String modelSource = readSource(
                 "src/main/resources/assets/phiclient/cosmetics/headphone/model.json");
@@ -503,6 +520,15 @@ public final class PhiClientChecks {
                         && PhiCosmeticSelection.none().equals(
                         selected.withSelection(PhiCosmeticSlot.HEAD,
                                 PhiCosmeticSelection.NONE)));
+        PhiCosmeticSelection styledSelection = selected.withHeadphoneSettings(
+                new PhiHeadphoneSettings(PhiCosmeticColorScheme.PINK, false));
+        check("headphone settings snapshots remain immutable",
+                selected.getHeadphoneSettings().equals(PhiHeadphoneSettings.defaults())
+                        && styledSelection.getHeadphoneSettings().getColorScheme()
+                        == PhiCosmeticColorScheme.PINK
+                        && !styledSelection.getHeadphoneSettings().isMicrophoneEnabled()
+                        && PhiCosmeticCatalog.HEADPHONE_ID.equals(
+                        styledSelection.getSelectedId(PhiCosmeticSlot.HEAD)));
 
         File missingConfig = new File(root, "missing.properties");
         check("missing cosmetic config defaults to no cosmetic",
@@ -510,10 +536,36 @@ public final class PhiClientChecks {
 
         File validConfig = new File(root, "valid.properties");
         write(validConfig, "schemaVersion=1\nslot.head=headphone\n");
-        check("valid cosmetic config restores the selected headphone",
+        PhiCosmeticSelection migrated =
+                new PhiCosmeticConfig(validConfig).load(definitions);
+        check("schema-1 cosmetic config migrates with default headphone settings",
                 PhiCosmeticCatalog.HEADPHONE_ID.equals(
-                        new PhiCosmeticConfig(validConfig).load(definitions)
-                                .getSelectedId(PhiCosmeticSlot.HEAD)));
+                        migrated.getSelectedId(PhiCosmeticSlot.HEAD))
+                        && migrated.getHeadphoneSettings()
+                        .equals(PhiHeadphoneSettings.defaults()));
+
+        File settingsConfig = new File(root, "settings.properties");
+        write(settingsConfig, "schemaVersion=2\nslot.head=headphone\n"
+                + "headphone.color=pink\nheadphone.microphone=false\n");
+        PhiCosmeticSelection styled =
+                new PhiCosmeticConfig(settingsConfig).load(definitions);
+        check("schema-2 cosmetic config restores headphone color and microphone",
+                PhiCosmeticCatalog.HEADPHONE_ID.equals(
+                        styled.getSelectedId(PhiCosmeticSlot.HEAD))
+                        && styled.getHeadphoneSettings().getColorScheme()
+                        == PhiCosmeticColorScheme.PINK
+                        && !styled.getHeadphoneSettings().isMicrophoneEnabled());
+
+        File badSettings = new File(root, "bad-settings.properties");
+        write(badSettings, "schemaVersion=2\nslot.head=headphone\n"
+                + "headphone.color=missing\nheadphone.microphone=maybe\n");
+        PhiCosmeticSelection badSettingsSelection =
+                new PhiCosmeticConfig(badSettings).load(definitions);
+        check("invalid headphone settings fall back to defaults without clearing selection",
+                PhiCosmeticCatalog.HEADPHONE_ID.equals(
+                        badSettingsSelection.getSelectedId(PhiCosmeticSlot.HEAD))
+                        && badSettingsSelection.getHeadphoneSettings()
+                        .equals(PhiHeadphoneSettings.defaults()));
 
         File noneConfig = new File(root, "none.properties");
         write(noneConfig, "schemaVersion=1\nslot.head=none\n");
@@ -521,7 +573,7 @@ public final class PhiClientChecks {
                 new PhiCosmeticConfig(noneConfig).load(definitions).isEmpty());
 
         File badSchema = new File(root, "bad-schema.properties");
-        write(badSchema, "schemaVersion=2\nslot.head=headphone\n");
+        write(badSchema, "schemaVersion=3\nslot.head=headphone\n");
         check("unsupported cosmetic config schema falls back to no cosmetic",
                 new PhiCosmeticConfig(badSchema).load(definitions).isEmpty());
 
@@ -536,12 +588,12 @@ public final class PhiClientChecks {
                 new PhiCosmeticConfig(unknownId).load(definitions).isEmpty());
 
         File unknownSlot = new File(root, "unknown-slot.properties");
-        write(unknownSlot, "schemaVersion=1\nslot.arm=headphone\n");
+        write(unknownSlot, "schemaVersion=2\nslot.arm=headphone\n");
         check("unknown cosmetic slot falls back to no cosmetic",
                 new PhiCosmeticConfig(unknownSlot).load(definitions).isEmpty());
 
         File malformedConfig = new File(root, "malformed.properties");
-        write(malformedConfig, "schemaVersion=1\nslot.head=\\u12ZZ\n");
+        write(malformedConfig, "schemaVersion=2\nslot.head=\\u12ZZ\n");
         check("malformed cosmetic properties fall back to no cosmetic",
                 new PhiCosmeticConfig(malformedConfig).load(definitions).isEmpty());
 
@@ -555,8 +607,10 @@ public final class PhiClientChecks {
         String atomicText = new String(Files.readAllBytes(atomicFile.toPath()),
                 StandardCharsets.UTF_8);
         check("cosmetic config writes schema and stable identifier",
-                atomicText.contains("schemaVersion=1")
-                        && atomicText.contains("slot.head=headphone"));
+                atomicText.contains("schemaVersion=2")
+                        && atomicText.contains("slot.head=headphone")
+                        && atomicText.contains("headphone.color=default")
+                        && atomicText.contains("headphone.microphone=true"));
         boolean noTemporary = true;
         File[] siblings = root.listFiles();
         if (siblings != null) {
@@ -574,6 +628,33 @@ public final class PhiClientChecks {
         check("saved cosmetic selection survives a fresh manager",
                 PhiCosmeticCatalog.HEADPHONE_ID.equals(
                         reload.getSelectedId(PhiCosmeticSlot.HEAD)));
+
+        File settingsFile = new File(root, "settings-persistence.properties");
+        PhiCosmeticManager settingsManager = new PhiCosmeticManager(builtIn,
+                new PhiCosmeticConfig(settingsFile));
+        settingsManager.init();
+        settingsManager.select(PhiCosmeticSlot.HEAD, PhiCosmeticCatalog.HEADPHONE_ID);
+        check("headphone color saves through the manager",
+                settingsManager.setHeadphoneColorScheme(PhiCosmeticColorScheme.PINK));
+        check("headphone microphone saves through the manager",
+                settingsManager.setHeadphoneMicrophone(false));
+        String settingsText = new String(Files.readAllBytes(settingsFile.toPath()),
+                StandardCharsets.UTF_8);
+        check("cosmetic config writes multi-tone headphone settings",
+                settingsText.contains("headphone.color=pink")
+                        && settingsText.contains("headphone.microphone=false"));
+        PhiCosmeticManager settingsReload = new PhiCosmeticManager(builtIn,
+                new PhiCosmeticConfig(settingsFile));
+        settingsReload.init();
+        check("headphone settings survive a fresh manager",
+                settingsReload.getHeadphoneSettings().getColorScheme()
+                        == PhiCosmeticColorScheme.PINK
+                        && !settingsReload.getHeadphoneSettings().isMicrophoneEnabled());
+        check("headphone settings reset restores defaults",
+                settingsReload.resetHeadphoneSettings()
+                        && settingsReload.getHeadphoneSettings()
+                        .equals(PhiHeadphoneSettings.defaults()));
+
         check("profile-style no-save apply changes only runtime state",
                 reload.applySelectionWithoutSaving(PhiCosmeticSelection.none())
                         && reload.getSelection().isEmpty()
@@ -597,6 +678,10 @@ public final class PhiClientChecks {
                 !blocked.select(PhiCosmeticSlot.HEAD, PhiCosmeticSelection.NONE)
                         && PhiCosmeticCatalog.HEADPHONE_ID.equals(
                         blocked.getSelectedId(PhiCosmeticSlot.HEAD)));
+        check("failed headphone setting save keeps the previous runtime settings",
+                !blocked.setHeadphoneColorScheme(PhiCosmeticColorScheme.BLACK)
+                        && blocked.getHeadphoneSettings()
+                        .equals(PhiHeadphoneSettings.defaults()));
         check("unknown cosmetic selection requests are rejected",
                 !blocked.select(PhiCosmeticSlot.HEAD, "not_registered"));
     }
@@ -664,17 +749,20 @@ public final class PhiClientChecks {
         check("cosmetic layer follows the vanilla head transform",
                 layer.contains("bipedHead.postRender(MODEL_SCALE)")
                         && layer.contains("MODEL_SCALE = 0.0625F")
-                        && layer.contains("definition.getModel().render(MODEL_SCALE)"));
+                        && layer.contains("definition.getModel().render(MODEL_SCALE,")
+                        && layer.contains("settings.isMicrophoneEnabled()"));
         check("cosmetic layer preserves GL state through the shared manager",
                 layer.contains("GlStateManager.pushMatrix()")
                         && layer.contains("GlStateManager.popMatrix()")
                         && layer.contains("finally")
-                        && layer.contains("renderer.bindTexture(definition.getTexture())")
+                        && layer.contains("PhiCosmeticTextures.textureLocation(definition, settings)")
                         && layer.contains("GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F)")
                         && !layer.contains("glPushAttrib")
                         && !layer.contains("glPopAttrib"));
-        int texturePrepare = layer.indexOf("PhiCosmeticTextures.ensureLoaded(definition)");
-        int textureBind = layer.indexOf("renderer.bindTexture(definition.getTexture())");
+        int texturePrepare =
+                layer.indexOf("PhiCosmeticTextures.ensureLoaded(definition, settings)");
+        int textureBind =
+                layer.indexOf("PhiCosmeticTextures.textureLocation(definition, settings)");
         check("cosmetic layer registers the classpath texture before binding",
                 texturePrepare >= 0 && textureBind > texturePrepare);
 
@@ -684,7 +772,7 @@ public final class PhiClientChecks {
                 textureBridge.contains("new DynamicTexture(image)")
                         && textureBridge.contains("textures.loadTexture(location")
                         && textureBridge.contains("ResourceUtils.openStream(")
-                        && textureBridge.contains("definition.getTextureResource()")
+                        && textureBridge.contains("textureResource(definition")
                         && textureBridge.contains("TextureUtil.missingTexture")
                         && !textureBridge.contains("new SimpleTexture(")
                         && !textureBridge.contains("getResource(location)"));
@@ -755,7 +843,9 @@ public final class PhiClientChecks {
                 category.contains("CosmeticsLayout")
                         && category.contains("NvgScope.pushSkewed(")
                         && category.contains("nvg.intersectScissor(")
-                        && category.contains("PhiScrollState"));
+                        && category.contains("PhiScrollState")
+                        && category.contains("new CosmeticsSettingsView")
+                        && category.contains("settingsTransition"));
         check("cosmetics page saves choices through the manager before selection changes",
                 category.contains("manager.select(PhiCosmeticSlot.HEAD")
                         && category.contains("manager.clear(PhiCosmeticSlot.HEAD")
@@ -772,6 +862,10 @@ public final class PhiClientChecks {
                         && card.contains("PhiTheme.level5()")
                         && card.contains("CHECK_ICON.draw(")
                         && card.contains("PhiSkew.offset(")
+                        && card.contains("PhiIcons.MORE_SETTINGS.draw(")
+                        && card.contains("insideGear(")
+                        && !card.contains("getPressScale(")
+                        && !card.contains("drawSkewBackground")
                         && !card.contains("getRasterImage(")
                         && !card.contains("previewResource")
                         && !card.contains("PhiCrossIcon"));
@@ -790,6 +884,27 @@ public final class PhiClientChecks {
                         && !definition.contains("previewResource")
                         && !category.contains("preview.png"));
 
+        String settingsView = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/"
+                + "screen/category/cosmetics/CosmeticsSettingsView.java");
+        check("headphone settings reuse module controls and manager persistence",
+                settingsView.contains(
+                        "new ModuleChoiceSettingRow<PhiCosmeticColorScheme>")
+                        && settingsView.contains("new ModuleSettingsRow(HEADPHONE_NAMESPACE")
+                        && settingsView.contains("setHeadphoneColorScheme(")
+                        && settingsView.contains("setHeadphoneMicrophone(")
+                        && settingsView.contains("resetHeadphoneSettings()")
+                        && settingsView.contains("cosmetics.settings.summary"));
+        check("headphone exposes four named layered color schemes",
+                PhiCosmeticColorScheme.values().length == 4
+                        && PhiCosmeticColorScheme.fromId("default")
+                        == PhiCosmeticColorScheme.DEFAULT
+                        && PhiCosmeticColorScheme.fromId("black")
+                        == PhiCosmeticColorScheme.BLACK
+                        && PhiCosmeticColorScheme.fromId("white")
+                        == PhiCosmeticColorScheme.WHITE
+                        && PhiCosmeticColorScheme.fromId("pink")
+                        == PhiCosmeticColorScheme.PINK);
+
         String[] languageFiles = {"en_US.lang", "zh_CN.lang", "ja_JP.lang"};
         boolean keysPresent = true;
         for (String languageFile : languageFiles) {
@@ -797,7 +912,12 @@ public final class PhiClientChecks {
             keysPresent &= table.contains("category.cosmetics.title=")
                     && table.contains("cosmetics.home.summary=")
                     && table.contains("cosmetics.none.name=")
-                    && table.contains("cosmetic.headphone.name=");
+                    && table.contains("cosmetic.headphone.name=")
+                    && table.contains("cosmetics.settings.summary=")
+                    && table.contains("cosmetics.settings.reset=")
+                    && table.contains("setting.headphone.color.name=")
+                    && table.contains("setting.headphone.color.option.pink=")
+                    && table.contains("setting.headphone.microphone.name=");
         }
         check("cosmetics language keys are defined in all three languages", keysPresent);
         check("cosmetics navigation uses the planned localized display names",
@@ -890,6 +1010,37 @@ public final class PhiClientChecks {
                 && rendererBoxCount(band) == 3
                 && rendererBoxCount(leftCup) == 4
                 && rendererBoxCount(rightCup) == 2;
+    }
+
+    private static boolean headphoneNoMicrophoneRendererTreeMatches(PhiCosmeticModel model)
+            throws Exception {
+        Field rootsField = PhiCosmeticModel.class.getDeclaredField(
+                "rootRenderersWithoutMicrophone");
+        rootsField.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        List<ModelRenderer> roots =
+                (List<ModelRenderer>) rootsField.get(model);
+        if (roots == null || roots.size() != 3) {
+            return false;
+        }
+        int boxes = 0;
+        for (ModelRenderer root : roots) {
+            boxes += rendererBoxCount(root);
+        }
+        return boxes == 7;
+    }
+
+    private static int distinctOpaqueColors(BufferedImage image) {
+        Set<Integer> colors = new HashSet<Integer>();
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                int argb = image.getRGB(x, y);
+                if (((argb >>> 24) & 0xFF) != 0) {
+                    colors.add(Integer.valueOf(argb));
+                }
+            }
+        }
+        return colors.size();
     }
 
     private static int rendererBoxCount(ModelRenderer renderer) {

@@ -19,12 +19,16 @@ public final class PhiCosmeticSelection {
     public static final String NONE = "none";
 
     private static final PhiCosmeticSelection EMPTY = new PhiCosmeticSelection(
-            Collections.<PhiCosmeticSlot, String>emptyMap());
+            Collections.<PhiCosmeticSlot, String>emptyMap(), PhiHeadphoneSettings.defaults());
 
     private final Map<PhiCosmeticSlot, String> selectedIds;
+    private final PhiHeadphoneSettings headphoneSettings;
 
-    private PhiCosmeticSelection(Map<PhiCosmeticSlot, String> selectedIds) {
+    private PhiCosmeticSelection(Map<PhiCosmeticSlot, String> selectedIds,
+                                 PhiHeadphoneSettings headphoneSettings) {
         this.selectedIds = selectedIds;
+        this.headphoneSettings = headphoneSettings != null
+                ? headphoneSettings : PhiHeadphoneSettings.defaults();
     }
 
     /**
@@ -70,10 +74,26 @@ public final class PhiCosmeticSelection {
             copy.put(slot, normalized);
         }
         if (copy.isEmpty()) {
-            return EMPTY;
+            return create(copy, this.headphoneSettings);
         }
         return new PhiCosmeticSelection(
-                Collections.unmodifiableMap(copy));
+                Collections.unmodifiableMap(copy), this.headphoneSettings);
+    }
+
+    /**
+     * Returns a copy with different headphone settings while preserving every slot selection.
+     *
+     * @param settings the immutable headphone settings.
+     * @return a new immutable selection snapshot.
+     */
+    public PhiCosmeticSelection withHeadphoneSettings(PhiHeadphoneSettings settings) {
+        return create(this.selectedIds,
+                settings != null ? settings : PhiHeadphoneSettings.defaults());
+    }
+
+    /** @return the immutable headphone settings stored with this snapshot. */
+    public PhiHeadphoneSettings getHeadphoneSettings() {
+        return this.headphoneSettings;
     }
 
     /**
@@ -123,11 +143,24 @@ public final class PhiCosmeticSelection {
             return false;
         }
         PhiCosmeticSelection selection = (PhiCosmeticSelection) other;
-        return this.selectedIds.equals(selection.selectedIds);
+        return this.selectedIds.equals(selection.selectedIds)
+                && this.headphoneSettings.equals(selection.headphoneSettings);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(this.selectedIds);
+        return Objects.hash(this.selectedIds, this.headphoneSettings);
+    }
+
+    private static PhiCosmeticSelection create(Map<PhiCosmeticSlot, String> selectedIds,
+                                               PhiHeadphoneSettings settings) {
+        PhiHeadphoneSettings normalized = settings != null
+                ? settings : PhiHeadphoneSettings.defaults();
+        if (selectedIds.isEmpty() && normalized.equals(PhiHeadphoneSettings.defaults())) {
+            return EMPTY;
+        }
+        Map<PhiCosmeticSlot, String> copy =
+                Collections.unmodifiableMap(new EnumMap<PhiCosmeticSlot, String>(selectedIds));
+        return new PhiCosmeticSelection(copy, normalized);
     }
 }

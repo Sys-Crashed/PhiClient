@@ -54,6 +54,8 @@ public final class PhiCosmeticLayer implements LayerRenderer<AbstractClientPlaye
         PhiCosmeticManager manager = PhiClient.getInstance().getCosmeticManager();
         PhiCosmeticDefinition definition = manager != null
                 ? manager.getSelectedDefinition(PhiCosmeticSlot.HEAD) : null;
+        PhiHeadphoneSettings settings = manager != null
+                ? manager.getHeadphoneSettings() : PhiHeadphoneSettings.defaults();
         boolean localPlayer = player != null && player == minecraft.thePlayer;
         boolean invisible = player != null && player.isInvisible();
         boolean spectator = player != null && player.isSpectator();
@@ -65,15 +67,17 @@ public final class PhiCosmeticLayer implements LayerRenderer<AbstractClientPlaye
         }
 
         try {
-            if (!PhiCosmeticTextures.ensureLoaded(definition)) {
+            if (!PhiCosmeticTextures.ensureLoaded(definition, settings)) {
                 return;
             }
             GlStateManager.pushMatrix();
             try {
                 this.renderer.getMainModel().bipedHead.postRender(MODEL_SCALE);
-                this.renderer.bindTexture(definition.getTexture());
+                this.renderer.bindTexture(
+                        PhiCosmeticTextures.textureLocation(definition, settings));
                 GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-                definition.getModel().render(MODEL_SCALE);
+                definition.getModel().render(MODEL_SCALE,
+                        settings.isMicrophoneEnabled());
             } finally {
                 GlStateManager.popMatrix();
             }

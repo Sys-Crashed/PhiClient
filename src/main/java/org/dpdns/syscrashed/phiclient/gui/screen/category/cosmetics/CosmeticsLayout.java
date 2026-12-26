@@ -46,7 +46,6 @@ public final class CosmeticsLayout {
     private float labelHeight;
     private float previewWidth;
     private float previewHeight;
-    private float previewRadius;
     private float contentHeight;
     private float rowStride;
 
@@ -75,14 +74,12 @@ public final class CosmeticsLayout {
         this.labelGap = CARD_LABEL_GAP * scale;
         this.labelHeight = CARD_LABEL_HEIGHT * scale;
         this.cardRadius = PhiMetrics.CORNER_RADIUS * scale;
-        this.previewRadius = Math.max(0.0F, this.cardRadius - this.cardPadding);
 
         float minimumWidth = MIN_CARD_WIDTH * scale;
         int fitColumns = this.viewportWidth <= 0.0F ? 1
                 : Math.max(1, (int) Math.floor(
                 (this.viewportWidth + this.cardGap) / (minimumWidth + this.cardGap)));
-        int desiredColumns = this.itemCount <= 0 ? 1
-                : Math.min(this.itemCount, MAX_COLUMNS);
+        int desiredColumns = MAX_COLUMNS;
         this.columns = Math.max(1, Math.min(MAX_COLUMNS,
                 Math.min(desiredColumns, fitColumns)));
 
@@ -221,11 +218,6 @@ public final class CosmeticsLayout {
     /** @return the outer card corner radius. */
     public float cardRadius() {
         return this.cardRadius;
-    }
-
-    /** @return the nested preview corner radius. */
-    public float previewRadius() {
-        return this.previewRadius;
     }
 
     /** @return the width of the framed preview. */

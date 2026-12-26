@@ -251,6 +251,16 @@ language.ja_jp=日本語
 cosmetics.home.summary=ローカル専用の頭部コスメ。ヘルメット装着時は非表示
 cosmetics.none.name=装着しない
 cosmetic.headphone.name=ヘッドホン
+cosmetics.settings.summary=選択したヘッドホンの詳細を調整
+cosmetics.settings.reset=既定に戻す
+setting.headphone.color.name=カラースキーム
+setting.headphone.color.description=ヘッドホンの階層配色を選択
+setting.headphone.color.option.default=デフォルト
+setting.headphone.color.option.black=ブラック
+setting.headphone.color.option.white=ホワイト
+setting.headphone.color.option.pink=ピンク
+setting.headphone.microphone.name=マイク
+setting.headphone.microphone.description=マイクを表示する
 
 # Profile category
 category.profile.title=プロファイル

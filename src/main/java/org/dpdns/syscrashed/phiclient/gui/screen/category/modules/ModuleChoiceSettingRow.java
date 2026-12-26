@@ -58,6 +58,21 @@ public final class ModuleChoiceSettingRow<E extends Enum<E>> extends ModuleSetti
         this.displayedOptionIndex = setting.getValue().ordinal();
     }
 
+    /**
+     * Creates a choice row outside the module registry.
+     *
+     * @param settingNamespace localization namespace.
+     * @param setting          the choice setting displayed by this row.
+     * @param uiScale          the design scale factor.
+     * @param cornerRadius     the scaled row corner radius.
+     */
+    public ModuleChoiceSettingRow(String settingNamespace, PhiChoiceSetting<E> setting,
+                                  float uiScale, float cornerRadius) {
+        super(settingNamespace, setting, uiScale, cornerRadius);
+        this.setting = setting;
+        this.displayedOptionIndex = setting.getValue().ordinal();
+    }
+
     @Override
     public void syncState() {
         E current = this.setting.getValue();

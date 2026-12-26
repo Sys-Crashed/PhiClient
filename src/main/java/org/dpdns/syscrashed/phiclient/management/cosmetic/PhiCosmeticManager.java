@@ -115,6 +115,67 @@ public final class PhiCosmeticManager implements PhiLifecycle {
         return definition != null && definition.getSlot() == slot ? definition : null;
     }
 
+    /** @return the immutable headphone settings from the active snapshot. */
+    public PhiHeadphoneSettings getHeadphoneSettings() {
+        return this.isReady()
+                ? this.selection.getHeadphoneSettings() : PhiHeadphoneSettings.defaults();
+    }
+
+    /**
+     * Persists a headphone color scheme before exposing it at runtime.
+     *
+     * @param colorScheme the requested layered color scheme.
+     * @return true when the requested scheme is active or was saved successfully.
+     */
+    public boolean setHeadphoneColorScheme(PhiCosmeticColorScheme colorScheme) {
+        if (colorScheme == null) {
+            return false;
+        }
+        return updateHeadphoneSettings(this.getHeadphoneSettings()
+                .withColorScheme(colorScheme));
+    }
+
+    /**
+     * Persists the headphone microphone visibility before exposing it at runtime.
+     *
+     * @param enabled whether the microphone parts should render.
+     * @return true when the requested state is active or was saved successfully.
+     */
+    public boolean setHeadphoneMicrophone(boolean enabled) {
+        return updateHeadphoneSettings(this.getHeadphoneSettings()
+                .withMicrophoneEnabled(enabled));
+    }
+
+    /**
+     * Restores the default headphone color and microphone visibility.
+     *
+     * @return true when the defaults are active or were saved successfully.
+     */
+    public boolean resetHeadphoneSettings() {
+        return updateHeadphoneSettings(PhiHeadphoneSettings.defaults());
+    }
+
+    /**
+     * Persists a complete headphone settings snapshot before exposing it at runtime.
+     *
+     * @param settings the requested immutable settings.
+     * @return true when the requested settings are active or were saved successfully.
+     */
+    public boolean updateHeadphoneSettings(PhiHeadphoneSettings settings) {
+        if (!this.acceptingChanges || settings == null) {
+            return false;
+        }
+        if (this.selection.getHeadphoneSettings().equals(settings)) {
+            return true;
+        }
+        PhiCosmeticSelection candidate = this.selection.withHeadphoneSettings(settings);
+        if (!this.config.save(candidate)) {
+            return false;
+        }
+        this.selection = candidate;
+        return true;
+    }
+
     /**
      * Selects one cosmetic, clears a slot with {@code null}/{@link PhiCosmeticSelection#NONE}, and
      * persists the candidate before exposing it at runtime.

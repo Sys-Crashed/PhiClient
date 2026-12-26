@@ -82,17 +82,14 @@ public final class CosmeticsLayoutCheck {
 
         expect(layout.columns() >= 1 && layout.columns() <= 4,
                 prefix + ": responsive column count is invalid");
-        expect(layout.columns() <= 2,
-                prefix + ": two-card grid should use at most two columns");
+        expect(layout.columns() == 4,
+                prefix + ": cosmetics grid should use four columns");
         expect(layout.cardWidth() > 0.0F, prefix + ": card has no width");
         expect(layout.previewWidth() > 0.0F && layout.previewHeight() > 0.0F,
                 prefix + ": preview has no area");
         expect(layout.cardHeight() > layout.previewHeight(),
                 prefix + ": card has no room for its label");
-        expect(layout.previewRadius() <= layout.cardRadius() + EPSILON
-                        && Math.abs(layout.previewRadius()
-                        - (layout.cardRadius() - layout.cardPadding())) < EPSILON,
-                prefix + ": preview radius is not concentric with the card");
+        expect(layout.cardRadius() > 0.0F, prefix + ": card has no corner radius");
 
         for (int index = 0; index < 2; index++) {
             int row = index / layout.columns();

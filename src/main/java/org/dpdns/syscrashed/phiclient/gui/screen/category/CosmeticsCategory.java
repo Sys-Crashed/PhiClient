@@ -11,27 +11,37 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiMetrics;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NvgScope;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.cosmetics.CosmeticsLayout;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.cosmetics.CosmeticsSettingsView;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.cosmetics.PhiCosmeticCard;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
+import org.dpdns.syscrashed.phiclient.gui.util.PhiPageTransition;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiScrollState;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiToast;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticCatalog;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticDefinition;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticManager;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSlot;
+import org.dpdns.syscrashed.phiclient.utils.animation.Direction;
 
 /**
  * The Cosmetics category of the PhiHub (package
  * {@code org.dpdns.syscrashed.phiclient.gui.screen.category}).
  *
  * <p>The page is an independent primary destination with a responsive, clipped card grid. The
- * first card always means None; the remaining cards follow the built-in catalog order. A click
- * delegates to {@link PhiCosmeticManager} and the visible selection is read back from that same
- * authority, so a failed disk write never creates a false selected state.</p>
+ * first card always means None; the remaining cards follow the built-in catalog order. Configurable
+ * cards expose a settings action that opens a non-modal row subpage using the shared category
+ * transition, matching the Modules experience.</p>
  */
 public class CosmeticsCategory extends PhiCategory {
 
-    private PhiCosmeticManager manager;
+    private enum Page {
+        BROWSER,
+        SETTINGS
+    }
+
+    private final CosmeticsSettingsView settingsView;
+    private final PhiPageTransition<Page> settingsTransition = new PhiPageTransition<Page>();
     private final CosmeticsLayout geometry = new CosmeticsLayout();
     private final List<PhiCosmeticCard> cards = new ArrayList<PhiCosmeticCard>();
     private final PhiScrollState scroll = new PhiScrollState();
@@ -42,9 +52,18 @@ public class CosmeticsCategory extends PhiCategory {
                     CosmeticsCategory.this.selectCosmetic(card.getCosmeticId());
                 }
             };
+    private final PhiCosmeticCard.SettingsListener settingsListener =
+            new PhiCosmeticCard.SettingsListener() {
+                @Override
+                public void onSettingsRequested(PhiCosmeticCard card) {
+                    CosmeticsCategory.this.openSettings(card.getCosmeticId());
+                }
+            };
 
+    private PhiCosmeticManager manager;
     private float uiScale = 1.0F;
     private long lastFrame = System.currentTimeMillis();
+    private boolean settingsVisible;
 
     /**
      * Creates the Cosmetics category using the runtime cosmetic authority.
@@ -52,6 +71,14 @@ public class CosmeticsCategory extends PhiCategory {
     public CosmeticsCategory() {
         super("Cosmetics", PhiIcons.COSMETICS);
         this.manager = PhiClient.getInstance().getCosmeticManager();
+        PhiToast toast = PhiClient.getInstance().getGuiManager().getToast();
+        this.settingsView = new CosmeticsSettingsView(toast);
+        this.settingsView.setBackListener(new CosmeticsSettingsView.BackListener() {
+            @Override
+            public void onBackRequested() {
+                CosmeticsCategory.this.closeSettings();
+            }
+        });
     }
 
     @Override
@@ -65,7 +92,7 @@ public class CosmeticsCategory extends PhiCategory {
 
         this.cards.clear();
         PhiCosmeticCard none = new PhiCosmeticCard(null,
-                PhiI18n.get("cosmetics.none.name"), PhiIcons.COSMETICS_NONE,
+                PhiI18n.get("cosmetics.none.name"), PhiIcons.COSMETICS_NONE, false,
                 this.uiScale, this.geometry);
         none.setSelectionListener(this.selectionListener);
         this.cards.add(none);
@@ -73,8 +100,9 @@ public class CosmeticsCategory extends PhiCategory {
             PhiCosmeticCard card = new PhiCosmeticCard(definition.getId(),
                     PhiI18n.get(definition.getNameKey()),
                     PhiIcons.iconForResource(definition.getIconResource()),
-                    this.uiScale, this.geometry);
+                    isConfigurable(definition), this.uiScale, this.geometry);
             card.setSelectionListener(this.selectionListener);
+            card.setSettingsListener(this.settingsListener);
             this.cards.add(card);
         }
 
@@ -83,11 +111,42 @@ public class CosmeticsCategory extends PhiCategory {
                 this.geometry.viewportHeight());
         this.scroll.setOffset(Math.min(previousScroll, this.scroll.getMaxOffset()));
         positionCards();
+
+        this.settingsView.setManager(this.manager);
+        this.settingsView.layout(layout);
     }
 
     @Override
     public void draw(NanoVGManager nvg, PhiHubLayout layout, int mouseX, int mouseY,
                      float partialTicks) {
+        this.settingsTransition.advance();
+        if (this.settingsTransition.isRunning()) {
+            Page outgoing = this.settingsVisible ? Page.BROWSER : Page.SETTINGS;
+            Page incoming = this.settingsVisible ? Page.SETTINGS : Page.BROWSER;
+            this.settingsTransition.draw(nvg, layout, outgoing, incoming,
+                    new PhiPageTransition.PageDrawer<Page>() {
+                        @Override
+                        public void draw(NanoVGManager target, Page page,
+                                         float framePartialTicks) {
+                            if (page == Page.SETTINGS) {
+                                CosmeticsCategory.this.settingsView.draw(target, -1, -1,
+                                        framePartialTicks);
+                            } else {
+                                CosmeticsCategory.this.drawBrowser(target, -1, -1,
+                                        framePartialTicks);
+                            }
+                        }
+                    }, partialTicks);
+            return;
+        }
+        if (this.settingsVisible) {
+            this.settingsView.draw(nvg, mouseX, mouseY, partialTicks);
+        } else {
+            drawBrowser(nvg, mouseX, mouseY, partialTicks);
+        }
+    }
+
+    private void drawBrowser(NanoVGManager nvg, int mouseX, int mouseY, float partialTicks) {
         advanceScroll();
         syncSelection();
 
@@ -122,6 +181,13 @@ public class CosmeticsCategory extends PhiCategory {
 
     @Override
     public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+        if (this.settingsTransition.isRunning()) {
+            return;
+        }
+        if (this.settingsVisible) {
+            this.settingsView.mouseClicked(mouseX, mouseY, mouseButton);
+            return;
+        }
         if (mouseButton != 0 || this.cards.isEmpty()
                 || !this.geometry.containsViewport(mouseX, mouseY)) {
             return;
@@ -133,7 +199,40 @@ public class CosmeticsCategory extends PhiCategory {
     }
 
     @Override
+    public void mouseReleased(int mouseX, int mouseY, int mouseButton) {
+        if (this.settingsTransition.isRunning()) {
+            return;
+        }
+        if (this.settingsVisible) {
+            this.settingsView.mouseReleased(mouseX, mouseY, mouseButton);
+        }
+    }
+
+    @Override
+    public boolean handleBack() {
+        if (this.settingsTransition.isRunning()) {
+            return true;
+        }
+        if (this.settingsVisible) {
+            closeSettings();
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public void onPageHidden() {
+        this.settingsView.finishInteractions();
+    }
+
+    @Override
     public boolean onWheel(float notches, int mouseX, int mouseY) {
+        if (this.settingsTransition.isRunning()) {
+            return false;
+        }
+        if (this.settingsVisible) {
+            return this.settingsView.onWheel(notches, mouseX, mouseY);
+        }
         if (!this.geometry.containsViewport(mouseX, mouseY)) {
             return false;
         }
@@ -143,6 +242,31 @@ public class CosmeticsCategory extends PhiCategory {
             this.scroll.wheelStep(delta);
         }
         return true;
+    }
+
+    private void openSettings(String cosmeticId) {
+        if (this.manager == null || cosmeticId == null || this.settingsVisible
+                || this.settingsTransition.isRunning()) {
+            return;
+        }
+        PhiCosmeticDefinition definition = this.manager.getCatalog() != null
+                ? this.manager.getCatalog().findById(cosmeticId) : null;
+        if (definition == null || !isConfigurable(definition)) {
+            return;
+        }
+        this.settingsView.setManager(this.manager);
+        this.settingsView.open(definition);
+        this.settingsVisible = true;
+        this.settingsTransition.start(Direction.FORWARDS);
+    }
+
+    private void closeSettings() {
+        if (!this.settingsVisible) {
+            return;
+        }
+        this.settingsView.finishInteractions();
+        this.settingsVisible = false;
+        this.settingsTransition.start(Direction.BACKWARDS);
     }
 
     private void advanceScroll() {
@@ -194,6 +318,11 @@ public class CosmeticsCategory extends PhiCategory {
         if (!saved) {
             showSaveFailure();
         }
+    }
+
+    private static boolean isConfigurable(PhiCosmeticDefinition definition) {
+        return definition != null
+                && PhiCosmeticCatalog.HEADPHONE_ID.equals(definition.getId());
     }
 
     private static void showSaveFailure() {

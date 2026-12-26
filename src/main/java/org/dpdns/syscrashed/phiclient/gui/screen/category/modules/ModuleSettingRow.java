@@ -64,14 +64,28 @@ public abstract class ModuleSettingRow extends PhiComponent {
      */
     protected ModuleSettingRow(PhiModule module, PhiSetting<?> setting, float uiScale,
                                float cornerRadius) {
+        this(module != null ? module.getId() : null, setting, uiScale, cornerRadius);
+    }
+
+    /**
+     * Creates a setting row not owned by a {@link PhiModule}. The namespace is used for the shared
+     * {@code setting.<namespace>.<key>.name/description} localization keys.
+     *
+     * @param settingNamespace stable localization namespace.
+     * @param setting          the setting represented by this row.
+     * @param uiScale          the design scale factor.
+     * @param cornerRadius     the scaled row corner radius.
+     */
+    protected ModuleSettingRow(String settingNamespace, PhiSetting<?> setting, float uiScale,
+                               float cornerRadius) {
         super(0.0F, 0.0F, 0.0F, 0.0F);
-        if (module == null || setting == null) {
-            throw new IllegalArgumentException("Module and setting must not be null.");
+        if (settingNamespace == null || setting == null) {
+            throw new IllegalArgumentException("Setting namespace and setting must not be null.");
         }
-        this.moduleId = module.getId();
+        this.moduleId = settingNamespace;
         this.setting = setting;
-        this.nameKey = "setting." + module.getId() + "." + setting.getKey() + ".name";
-        this.descriptionKey = "setting." + module.getId() + "." + setting.getKey()
+        this.nameKey = "setting." + settingNamespace + "." + setting.getKey() + ".name";
+        this.descriptionKey = "setting." + settingNamespace + "." + setting.getKey()
                 + ".description";
         this.uiScale = uiScale;
         this.cornerRadius = cornerRadius;

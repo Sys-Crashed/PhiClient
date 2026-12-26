@@ -23,13 +23,17 @@ public final class PhiCosmeticModel {
     private final int textureHeight;
     private final List<Part> rootParts;
     private final List<ModelRenderer> rootRenderers;
+    private final List<ModelRenderer> rootRenderersWithoutMicrophone;
     private final int partCount;
     private final int boxCount;
+    private final int boxCountWithoutMicrophone;
 
     PhiCosmeticModel(PhiCosmeticSlot attachSlot, ResourceLocation texture, int textureWidth,
                      int textureHeight, List<Part> rootParts, List<ModelRenderer> rootRenderers,
-                     int partCount, int boxCount) {
-        if (attachSlot == null || texture == null || rootParts == null || rootRenderers == null) {
+                     List<ModelRenderer> rootRenderersWithoutMicrophone, int partCount,
+                     int boxCount, int boxCountWithoutMicrophone) {
+        if (attachSlot == null || texture == null || rootParts == null || rootRenderers == null
+                || rootRenderersWithoutMicrophone == null) {
             throw new IllegalArgumentException("Compiled cosmetic model fields must not be null.");
         }
         this.attachSlot = attachSlot;
@@ -39,8 +43,11 @@ public final class PhiCosmeticModel {
         this.rootParts = Collections.unmodifiableList(new ArrayList<Part>(rootParts));
         this.rootRenderers = Collections.unmodifiableList(
                 new ArrayList<ModelRenderer>(rootRenderers));
+        this.rootRenderersWithoutMicrophone = Collections.unmodifiableList(
+                new ArrayList<ModelRenderer>(rootRenderersWithoutMicrophone));
         this.partCount = partCount;
         this.boxCount = boxCount;
+        this.boxCountWithoutMicrophone = boxCountWithoutMicrophone;
     }
 
     /** @return the slot that owns this model. */
@@ -79,14 +86,34 @@ public final class PhiCosmeticModel {
     }
 
     /**
+     * @param microphoneEnabled whether the microphone parts are included.
+     * @return the number of boxes rendered for that state.
+     */
+    public int getBoxCount(boolean microphoneEnabled) {
+        return microphoneEnabled ? this.boxCount : this.boxCountWithoutMicrophone;
+    }
+
+    /**
      * Renders the compiled model at the vanilla model scale. The caller owns matrix and texture
      * state; this method only delegates to the immutable renderer tree.
      *
      * @param scale the model scale, normally {@code 0.0625F}.
      */
     public void render(float scale) {
-        for (int index = 0; index < this.rootRenderers.size(); index++) {
-            this.rootRenderers.get(index).render(scale);
+        render(scale, true);
+    }
+
+    /**
+     * Renders one precompiled model variant at the vanilla model scale.
+     *
+     * @param scale the model scale, normally {@code 0.0625F}.
+     * @param microphoneEnabled whether the microphone parts are rendered.
+     */
+    public void render(float scale, boolean microphoneEnabled) {
+        List<ModelRenderer> renderers = microphoneEnabled
+                ? this.rootRenderers : this.rootRenderersWithoutMicrophone;
+        for (int index = 0; index < renderers.size(); index++) {
+            renderers.get(index).render(scale);
         }
     }
 

@@ -33,6 +33,25 @@ public final class ModuleSettingsRow extends ModuleSettingRow {
                              float cornerRadius) {
         super(module, setting, uiScale, cornerRadius);
         this.setting = setting;
+        bindToggle();
+    }
+
+    /**
+     * Creates a Boolean row outside the module registry.
+     *
+     * @param settingNamespace localization namespace.
+     * @param setting          the Boolean setting displayed by this row.
+     * @param uiScale          the design scale factor.
+     * @param cornerRadius     the scaled row corner radius.
+     */
+    public ModuleSettingsRow(String settingNamespace, PhiBooleanSetting setting, float uiScale,
+                             float cornerRadius) {
+        super(settingNamespace, setting, uiScale, cornerRadius);
+        this.setting = setting;
+        bindToggle();
+    }
+
+    private void bindToggle() {
         this.toggle.setOnToggled(new PhiToggle.Listener() {
             @Override
             public void onToggled(boolean value) {

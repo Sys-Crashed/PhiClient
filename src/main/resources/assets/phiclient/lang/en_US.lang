@@ -252,6 +252,16 @@ language.ja_jp=日本語
 cosmetics.home.summary=Local-only head cosmetics; helmets hide them
 cosmetics.none.name=None
 cosmetic.headphone.name=Headphones
+cosmetics.settings.summary=Customize the selected headphone
+cosmetics.settings.reset=Reset defaults
+setting.headphone.color.name=Color scheme
+setting.headphone.color.description=Choose the layered color palette of the headphones
+setting.headphone.color.option.default=Default
+setting.headphone.color.option.black=Black
+setting.headphone.color.option.white=White
+setting.headphone.color.option.pink=Pink
+setting.headphone.microphone.name=Microphone
+setting.headphone.microphone.description=Show the attachable boom microphone
 
 # Profile category
 category.profile.title=Profile

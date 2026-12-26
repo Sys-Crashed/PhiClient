@@ -251,6 +251,16 @@ language.ja_jp=日本語
 cosmetics.home.summary=仅本机可见的头部饰品；佩戴头盔时会隐藏
 cosmetics.none.name=不佩戴
 cosmetic.headphone.name=头戴式耳机
+cosmetics.settings.summary=调整所选头戴式耳机的细节
+cosmetics.settings.reset=恢复默认
+setting.headphone.color.name=配色方案
+setting.headphone.color.description=选择耳机的深浅配色方案
+setting.headphone.color.option.default=默认
+setting.headphone.color.option.black=黑色系
+setting.headphone.color.option.white=白色系
+setting.headphone.color.option.pink=粉色系
+setting.headphone.microphone.name=麦克风
+setting.headphone.microphone.description=是否显示耳机麦克风
 
 # Profile category
 category.profile.title=配置档

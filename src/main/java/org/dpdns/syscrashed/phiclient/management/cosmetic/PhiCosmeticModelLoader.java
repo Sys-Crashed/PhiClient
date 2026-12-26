@@ -550,8 +550,58 @@ public final class PhiCosmeticModelLoader {
                 rootParts.add(buildMetadata(part, renderersByName, childrenByParent));
             }
         }
+
+        List<RawPart> withoutMicrophone = new ArrayList<RawPart>();
+        int boxCountWithoutMicrophone = 0;
+        for (RawPart part : raw.parts) {
+            if ("microphone_arm".equals(part.name) || "microphone_tip".equals(part.name)) {
+                continue;
+            }
+            withoutMicrophone.add(part);
+            boxCountWithoutMicrophone += part.boxes.size();
+        }
+        List<ModelRenderer> rootRenderersWithoutMicrophone =
+                compileRenderers(raw, withoutMicrophone);
+
         return new PhiCosmeticModel(raw.slot, raw.texture, raw.textureWidth, raw.textureHeight,
-                rootParts, rootRenderers, rawByName.size(), boxCount);
+                rootParts, rootRenderers, rootRenderersWithoutMicrophone, rawByName.size(),
+                boxCount, boxCountWithoutMicrophone);
+    }
+
+    private static List<ModelRenderer> compileRenderers(RawModel raw, List<RawPart> parts) {
+        ModelBase base = new ModelBase() {
+        };
+        base.textureWidth = raw.textureWidth;
+        base.textureHeight = raw.textureHeight;
+
+        Map<String, ModelRenderer> renderersByName = new LinkedHashMap<String, ModelRenderer>();
+        List<ModelRenderer> roots = new ArrayList<ModelRenderer>();
+        for (RawPart part : parts) {
+            ModelRenderer renderer = new ModelRenderer(base, 0, 0);
+            renderer.setTextureSize(raw.textureWidth, raw.textureHeight);
+            renderer.setRotationPoint(part.pivot[0], part.pivot[1], part.pivot[2]);
+            renderer.rotateAngleX = (float) Math.toRadians(part.rotation[0]);
+            renderer.rotateAngleY = (float) Math.toRadians(part.rotation[1]);
+            renderer.rotateAngleZ = (float) Math.toRadians(part.rotation[2]);
+            for (RawBox box : part.boxes) {
+                ModelRenderer boxRenderer = new ModelRenderer(base, box.uvX, box.uvY);
+                boxRenderer.setTextureSize(raw.textureWidth, raw.textureHeight);
+                boxRenderer.mirror = box.mirror;
+                boxRenderer.addBox(box.origin[0], box.origin[1], box.origin[2],
+                        box.size[0], box.size[1], box.size[2], box.inflate);
+                renderer.addChild(boxRenderer);
+            }
+            renderersByName.put(part.name, renderer);
+        }
+        for (RawPart part : parts) {
+            ModelRenderer renderer = renderersByName.get(part.name);
+            if (part.parent == null) {
+                roots.add(renderer);
+            } else {
+                renderersByName.get(part.parent).addChild(renderer);
+            }
+        }
+        return roots;
     }
 
     private static PhiCosmeticModel.Part buildMetadata(
