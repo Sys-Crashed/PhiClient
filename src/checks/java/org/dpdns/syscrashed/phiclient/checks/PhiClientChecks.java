@@ -1,5 +1,6 @@
 package org.dpdns.syscrashed.phiclient.checks;
 
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -20,6 +21,8 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.zip.CRC32;
+
+import javax.imageio.ImageIO;
 
 import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiHubLayout;
@@ -48,6 +51,14 @@ import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountType;
 import org.dpdns.syscrashed.phiclient.management.account.microsoft.MicrosoftAuthServiceRaceCheck;
 import org.dpdns.syscrashed.phiclient.management.account.microsoft.MicrosoftEntitlementCheck;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticCatalog;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticConfig;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticDefinition;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticManager;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticModel;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticModelLoader;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSelection;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSlot;
 import org.dpdns.syscrashed.phiclient.management.event.EventManager;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorX;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorY;
@@ -99,6 +110,7 @@ import org.dpdns.syscrashed.phiclient.utils.IoUtils;
 import org.dpdns.syscrashed.phiclient.utils.animation.Direction;
 import org.lwjgl.BufferChecks;
 
+import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.util.Session;
 
 /**
@@ -137,6 +149,9 @@ public final class PhiClientChecks {
 
         section("Configuration I/O");
         checkConfigIO();
+
+        section("Cosmetics domain");
+        checkCosmeticDomain();
 
         section("Persistence rollback");
         checkModulePersistenceRollback();
@@ -334,9 +349,375 @@ public final class PhiClientChecks {
                 + readSource("src/main/java/org/dpdns/syscrashed/phiclient/management/music/"
                 + "PhiMusicConfig.java")
                 + readSource("src/main/java/org/dpdns/syscrashed/phiclient/management/title/"
-                + "PhiTitleBackgroundLibrary.java");
+                + "PhiTitleBackgroundLibrary.java")
+                + readSource("src/main/java/org/dpdns/syscrashed/phiclient/management/cosmetic/"
+                + "PhiCosmeticConfig.java");
         check("runtime config readers use shared guarded I/O",
                 !configSource.contains("properties.load"));
+    }
+
+    private static void checkCosmeticDomain() throws Exception {
+        File root = Files.createTempDirectory("phiclient-check-cosmetics").toFile();
+        PhiCosmeticCatalog builtIn = PhiCosmeticCatalog.builtIn();
+        List<PhiCosmeticDefinition> definitions = builtIn.getDefinitions();
+        check("built-in cosmetic catalog registers the headphone",
+                definitions.size() == 1
+                        && builtIn.findById(PhiCosmeticCatalog.HEADPHONE_ID) != null);
+
+        PhiCosmeticDefinition headphone =
+                builtIn.findById(PhiCosmeticCatalog.HEADPHONE_ID);
+        check("headphone definition keeps its stable metadata",
+                headphone != null
+                        && headphone.getSlot() == PhiCosmeticSlot.HEAD
+                        && PhiCosmeticCatalog.HEADPHONE_NAME_KEY.equals(headphone.getNameKey())
+                        && headphone.getRenderOrder() == PhiCosmeticCatalog.HEADPHONE_RENDER_ORDER
+                        && headphone.isHideWithHelmet()
+                        && "headphone".equals(headphone.getTexture().getResourcePath()
+                        .replace("textures/cosmetics/", "").replace(".png", "")));
+        check("headphone definition uses the bundled texture and preview",
+                headphone != null
+                        && "phiclient".equals(headphone.getTexture().getResourceDomain())
+                        && "textures/cosmetics/headphone.png".equals(
+                        headphone.getTexture().getResourcePath())
+                        && "/assets/phiclient/textures/cosmetics/headphone.png".equals(
+                        headphone.getTextureResource())
+                        && "/assets/phiclient/cosmetics/headphone/preview.png".equals(
+                        headphone.getPreviewResource()));
+
+        PhiCosmeticModel model = headphone != null ? headphone.getModel() : null;
+        check("headphone model compiles to the expected part and box counts",
+                model != null
+                        && model.getAttachSlot() == PhiCosmeticSlot.HEAD
+                        && model.getTextureWidth() == 64
+                        && model.getTextureHeight() == 64
+                        && model.getPartCount() == 9
+                        && model.getBoxCount() == 9
+                        && model.getRootParts().size() == 3);
+        check("headphone model keeps the designed parent-child hierarchy",
+                model != null && headphoneHierarchyMatches(model));
+        check("headphone box geometry maps UV, inflation and mirror fields",
+                model != null && headphoneBoxFieldsMatch(model));
+        check("headphone model compiles into the expected vanilla renderer tree",
+                model != null && headphoneRendererTreeMatches(model));
+
+        BufferedImage texture = ImageIO.read(new File(projectRoot()
+                .resolve("src/main/resources/assets/phiclient/textures/cosmetics/headphone.png")
+                .toString()));
+        BufferedImage preview = ImageIO.read(new File(projectRoot()
+                .resolve("src/main/resources/assets/phiclient/cosmetics/headphone/preview.png")
+                .toString()));
+        check("bundled headphone texture is a non-empty 64x64 RGBA atlas",
+                texture != null && texture.getWidth() == 64 && texture.getHeight() == 64
+                        && texture.getRGB(63, 63) == 0x00000000
+                        && ((texture.getRGB(0, 1) >>> 24) & 0xFF) == 0xFF);
+        check("bundled headphone preview is a non-empty 512x320 static image",
+                preview != null && preview.getWidth() == 512 && preview.getHeight() == 320
+                        && ((preview.getRGB(0, 0) >>> 24) & 0xFF) == 0
+                        && ((preview.getRGB(256, 42) >>> 24) & 0xFF) > 0);
+
+        String modelSource = readSource(
+                "src/main/resources/assets/phiclient/cosmetics/headphone/model.json");
+        check("valid schema-1 cosmetic model compiles in isolation",
+                loadCosmeticModel(modelSource, true) != null);
+        check("cosmetic model rejects an unsupported schema version",
+                loadCosmeticModel(modelSource.replace("\"schemaVersion\": 1",
+                        "\"schemaVersion\": 2"), true) == null);
+        check("cosmetic model rejects non-head attachment",
+                loadCosmeticModel(modelSource.replace("\"attach\": \"head\"",
+                        "\"attach\": \"body\""), true) == null);
+        check("cosmetic model rejects duplicate keys",
+                loadCosmeticModel(modelSource.replace("\"schemaVersion\": 1,",
+                        "\"schemaVersion\": 1,\n  \"schemaVersion\": 1,"), true) == null);
+        check("cosmetic model rejects unknown fields",
+                loadCosmeticModel(modelSource.replace("\"attach\": \"head\",",
+                        "\"attach\": \"head\",\n  \"unexpected\": true,"), true) == null);
+        check("cosmetic model rejects unknown parents",
+                loadCosmeticModel(modelSource.replace("\"parent\": \"band_top\",",
+                        "\"parent\": \"missing_parent\","), true) == null);
+        check("cosmetic model rejects cyclic parent hierarchies",
+                loadCosmeticModel(modelSource.replaceFirst("\"parent\": \"band_top\",",
+                        "\"parent\": \"band_left\","), true) == null);
+        check("cosmetic model rejects oversized box dimensions",
+                loadCosmeticModel(modelSource.replace("\"size\": [10, 1, 2]",
+                        "\"size\": [10, 65, 2]"), true) == null);
+        check("cosmetic model rejects UV layouts outside the texture",
+                loadCosmeticModel(modelSource.replace("\"uv\": [0, 0]",
+                        "\"uv\": [61, 0]"), true) == null);
+        check("cosmetic model rejects missing texture resources",
+                loadCosmeticModel(modelSource, false) == null);
+        check("cosmetic model rejects texture paths outside the cosmetic domain",
+                loadCosmeticModel(modelSource.replace(
+                        "phiclient:textures/cosmetics/headphone.png",
+                        "minecraft:textures/cosmetics/headphone.png"), true) == null);
+        StringBuilder deepValue = new StringBuilder();
+        for (int index = 0; index < 14; index++) {
+            deepValue.append('[');
+        }
+        for (int index = 0; index < 14; index++) {
+            deepValue.append(']');
+        }
+        int rootEnd = modelSource.lastIndexOf('}');
+        String deepModel = modelSource.substring(0, rootEnd)
+                + ",\n  \"tooDeep\": " + deepValue + "\n}\n";
+        check("cosmetic model rejects JSON deeper than the configured limit",
+                loadCosmeticModel(deepModel, true) == null);
+        check("cosmetic model rejects malformed JSON",
+                loadCosmeticModel(modelSource.replace("  ]\n}", "  ],\n}"), true) == null);
+        byte[] invalidUtf8 = new byte[] { '{', '"', 'x', '"', ':', '"', (byte) 0xC3, '"', '}' };
+        check("cosmetic model rejects invalid UTF-8",
+                PhiCosmeticModelLoader.load(new ByteArrayInputStream(invalidUtf8), "invalid",
+                        alwaysExistingCosmeticResources()) == null);
+
+        PhiCosmeticDefinition alpha = new PhiCosmeticDefinition("alpha",
+                PhiCosmeticSlot.HEAD, "cosmetic.alpha.name", 10, true,
+                headphone.getModelResource(), headphone.getPreviewResource(),
+                headphone.getModel());
+        PhiCosmeticDefinition zulu = new PhiCosmeticDefinition("zulu",
+                PhiCosmeticSlot.HEAD, "cosmetic.zulu.name", 20, true,
+                headphone.getModelResource(), headphone.getPreviewResource(),
+                headphone.getModel());
+        PhiCosmeticCatalog sorted = PhiCosmeticCatalog.of(
+                Arrays.asList(zulu, headphone, alpha));
+        check("cosmetic catalog sorts by render order then stable identifier",
+                cosmeticIds(sorted).equals(Arrays.asList("alpha", "headphone", "zulu")));
+        boolean duplicateRejected = false;
+        try {
+            PhiCosmeticCatalog.of(Arrays.asList(alpha, alpha));
+        } catch (IllegalArgumentException expected) {
+            duplicateRejected = true;
+        }
+        check("cosmetic catalog rejects duplicate identifiers", duplicateRejected);
+
+        PhiCosmeticSelection empty = PhiCosmeticSelection.none();
+        PhiCosmeticSelection selected =
+                empty.withSelection(PhiCosmeticSlot.HEAD, PhiCosmeticCatalog.HEADPHONE_ID);
+        check("cosmetic selection snapshots remain immutable",
+                empty.isEmpty()
+                        && PhiCosmeticCatalog.HEADPHONE_ID.equals(
+                        selected.getSelectedId(PhiCosmeticSlot.HEAD))
+                        && PhiCosmeticSelection.none().equals(
+                        selected.withSelection(PhiCosmeticSlot.HEAD,
+                                PhiCosmeticSelection.NONE)));
+
+        File missingConfig = new File(root, "missing.properties");
+        check("missing cosmetic config defaults to no cosmetic",
+                new PhiCosmeticConfig(missingConfig).load(definitions).isEmpty());
+
+        File validConfig = new File(root, "valid.properties");
+        write(validConfig, "schemaVersion=1\nslot.head=headphone\n");
+        check("valid cosmetic config restores the selected headphone",
+                PhiCosmeticCatalog.HEADPHONE_ID.equals(
+                        new PhiCosmeticConfig(validConfig).load(definitions)
+                                .getSelectedId(PhiCosmeticSlot.HEAD)));
+
+        File noneConfig = new File(root, "none.properties");
+        write(noneConfig, "schemaVersion=1\nslot.head=none\n");
+        check("explicit none cosmetic config remains empty",
+                new PhiCosmeticConfig(noneConfig).load(definitions).isEmpty());
+
+        File badSchema = new File(root, "bad-schema.properties");
+        write(badSchema, "schemaVersion=2\nslot.head=headphone\n");
+        check("unsupported cosmetic config schema falls back to no cosmetic",
+                new PhiCosmeticConfig(badSchema).load(definitions).isEmpty());
+
+        File badSchemaText = new File(root, "bad-schema-text.properties");
+        write(badSchemaText, "schemaVersion=one\nslot.head=headphone\n");
+        check("malformed cosmetic config schema falls back to no cosmetic",
+                new PhiCosmeticConfig(badSchemaText).load(definitions).isEmpty());
+
+        File unknownId = new File(root, "unknown-id.properties");
+        write(unknownId, "schemaVersion=1\nslot.head=missing_cosmetic\n");
+        check("unknown cosmetic identifier falls back to no cosmetic",
+                new PhiCosmeticConfig(unknownId).load(definitions).isEmpty());
+
+        File unknownSlot = new File(root, "unknown-slot.properties");
+        write(unknownSlot, "schemaVersion=1\nslot.arm=headphone\n");
+        check("unknown cosmetic slot falls back to no cosmetic",
+                new PhiCosmeticConfig(unknownSlot).load(definitions).isEmpty());
+
+        File malformedConfig = new File(root, "malformed.properties");
+        write(malformedConfig, "schemaVersion=1\nslot.head=\\u12ZZ\n");
+        check("malformed cosmetic properties fall back to no cosmetic",
+                new PhiCosmeticConfig(malformedConfig).load(definitions).isEmpty());
+
+        File atomicFile = new File(root, "atomic-cosmetics.properties");
+        PhiCosmeticManager manager = new PhiCosmeticManager(builtIn,
+                new PhiCosmeticConfig(atomicFile));
+        manager.init();
+        check("new cosmetic manager starts with no cosmetic", manager.getSelection().isEmpty());
+        check("cosmetic selection saves through the manager",
+                manager.select(PhiCosmeticSlot.HEAD, PhiCosmeticCatalog.HEADPHONE_ID));
+        String atomicText = new String(Files.readAllBytes(atomicFile.toPath()),
+                StandardCharsets.UTF_8);
+        check("cosmetic config writes schema and stable identifier",
+                atomicText.contains("schemaVersion=1")
+                        && atomicText.contains("slot.head=headphone"));
+        boolean noTemporary = true;
+        File[] siblings = root.listFiles();
+        if (siblings != null) {
+            for (File sibling : siblings) {
+                if (sibling.getName().startsWith(atomicFile.getName() + ".")
+                        && sibling.getName().endsWith(".tmp")) {
+                    noTemporary = false;
+                }
+            }
+        }
+        check("cosmetic config atomic save leaves no temporary sibling", noTemporary);
+        PhiCosmeticManager reload = new PhiCosmeticManager(builtIn,
+                new PhiCosmeticConfig(atomicFile));
+        reload.init();
+        check("saved cosmetic selection survives a fresh manager",
+                PhiCosmeticCatalog.HEADPHONE_ID.equals(
+                        reload.getSelectedId(PhiCosmeticSlot.HEAD)));
+        check("profile-style no-save apply changes only runtime state",
+                reload.applySelectionWithoutSaving(PhiCosmeticSelection.none())
+                        && reload.getSelection().isEmpty()
+                        && new String(Files.readAllBytes(atomicFile.toPath()),
+                        StandardCharsets.UTF_8).contains("slot.head=headphone"));
+        check("profile-style persist writes the runtime snapshot", reload.persistSelection());
+        PhiCosmeticManager persistedReload = new PhiCosmeticManager(builtIn,
+                new PhiCosmeticConfig(atomicFile));
+        persistedReload.init();
+        check("persisted runtime snapshot reloads as no cosmetic",
+                persistedReload.getSelection().isEmpty());
+
+        File blockedFile = new File(root, "blocked-cosmetics.properties");
+        write(blockedFile, "schemaVersion=1\nslot.head=headphone\n");
+        PhiCosmeticManager blocked = new PhiCosmeticManager(builtIn,
+                new PhiCosmeticConfig(blockedFile));
+        blocked.init();
+        Files.deleteIfExists(blockedFile.toPath());
+        check("blocked cosmetic config path is created", blockedFile.mkdir());
+        check("failed cosmetic save keeps the previous runtime selection",
+                !blocked.select(PhiCosmeticSlot.HEAD, PhiCosmeticSelection.NONE)
+                        && PhiCosmeticCatalog.HEADPHONE_ID.equals(
+                        blocked.getSelectedId(PhiCosmeticSlot.HEAD)));
+        check("unknown cosmetic selection requests are rejected",
+                !blocked.select(PhiCosmeticSlot.HEAD, "not_registered"));
+    }
+
+    private static PhiCosmeticModel loadCosmeticModel(String json, boolean textureExists) {
+        final boolean resourceExists = textureExists;
+        PhiCosmeticModelLoader.ResourceResolver resolver =
+                new PhiCosmeticModelLoader.ResourceResolver() {
+                    @Override
+                    public boolean exists(String classpathPath) {
+                        return resourceExists;
+                    }
+                };
+        return PhiCosmeticModelLoader.load(
+                new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)),
+                "check", resolver);
+    }
+
+    private static PhiCosmeticModelLoader.ResourceResolver alwaysExistingCosmeticResources() {
+        return new PhiCosmeticModelLoader.ResourceResolver() {
+            @Override
+            public boolean exists(String classpathPath) {
+                return true;
+            }
+        };
+    }
+
+    private static boolean headphoneHierarchyMatches(PhiCosmeticModel model) {
+        List<PhiCosmeticModel.Part> roots = model.getRootParts();
+        PhiCosmeticModel.Part band = findCosmeticPart(roots, "band_top");
+        PhiCosmeticModel.Part leftCup = findCosmeticPart(roots, "earcup_left");
+        PhiCosmeticModel.Part rightCup = findCosmeticPart(roots, "earcup_right");
+        PhiCosmeticModel.Part arm = findCosmeticPart(roots, "microphone_arm");
+        return roots.size() == 3
+                && band != null && "band_top".equals(roots.get(0).getName())
+                && leftCup != null && "earcup_left".equals(roots.get(1).getName())
+                && rightCup != null && "earcup_right".equals(roots.get(2).getName())
+                && partNames(band.getChildren()).equals(Arrays.asList("band_left", "band_right"))
+                && partNames(leftCup.getChildren()).equals(Arrays.asList("badge_left",
+                "microphone_arm"))
+                && partNames(rightCup.getChildren()).equals(Arrays.asList("badge_right"))
+                && arm != null
+                && partNames(arm.getChildren()).equals(Arrays.asList("microphone_tip"));
+    }
+
+    private static boolean headphoneBoxFieldsMatch(PhiCosmeticModel model) {
+        PhiCosmeticModel.Part arm = findCosmeticPart(model.getRootParts(), "microphone_arm");
+        PhiCosmeticModel.Part badge = findCosmeticPart(model.getRootParts(), "badge_left");
+        if (arm == null || badge == null || arm.getBoxes().size() != 1
+                || badge.getBoxes().size() != 1) {
+            return false;
+        }
+        PhiCosmeticModel.Box armBox = arm.getBoxes().get(0);
+        PhiCosmeticModel.Box badgeBox = badge.getBoxes().get(0);
+        return armBox.getUvX() == 32 && armBox.getUvY() == 8
+                && armBox.getOriginX() == -0.5F && armBox.getOriginY() == -0.5F
+                && armBox.getOriginZ() == -3.0F
+                && armBox.getWidth() == 1 && armBox.getHeight() == 1
+                && armBox.getDepth() == 3 && !armBox.isMirror()
+                && badgeBox.getUvX() == 20 && badgeBox.getUvY() == 8
+                && badgeBox.getWidth() == 1 && badgeBox.getHeight() == 3
+                && badgeBox.getDepth() == 3;
+    }
+
+    private static boolean headphoneRendererTreeMatches(PhiCosmeticModel model) throws Exception {
+        Field rootField = PhiCosmeticModel.class.getDeclaredField("rootRenderers");
+        rootField.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        List<ModelRenderer> roots = (List<ModelRenderer>) rootField.get(model);
+        if (roots == null || roots.size() != 3) {
+            return false;
+        }
+        ModelRenderer band = roots.get(0);
+        ModelRenderer leftCup = roots.get(1);
+        ModelRenderer rightCup = roots.get(2);
+        return band.cubeList.isEmpty()
+                && leftCup.cubeList.isEmpty()
+                && rightCup.cubeList.isEmpty()
+                && band.textureWidth == 64.0F && band.textureHeight == 64.0F
+                && band.childModels != null && band.childModels.size() == 3
+                && leftCup.childModels != null && leftCup.childModels.size() == 3
+                && rightCup.childModels != null && rightCup.childModels.size() == 2
+                && rendererBoxCount(band) == 3
+                && rendererBoxCount(leftCup) == 4
+                && rendererBoxCount(rightCup) == 2;
+    }
+
+    private static int rendererBoxCount(ModelRenderer renderer) {
+        int count = renderer.cubeList.size();
+        if (renderer.childModels != null) {
+            for (ModelRenderer child : renderer.childModels) {
+                count += rendererBoxCount(child);
+            }
+        }
+        return count;
+    }
+
+    private static PhiCosmeticModel.Part findCosmeticPart(List<PhiCosmeticModel.Part> parts,
+                                                           String name) {
+        for (PhiCosmeticModel.Part part : parts) {
+            if (name.equals(part.getName())) {
+                return part;
+            }
+            PhiCosmeticModel.Part nested =
+                    findCosmeticPart(part.getChildren(), name);
+            if (nested != null) {
+                return nested;
+            }
+        }
+        return null;
+    }
+
+    private static List<String> partNames(List<PhiCosmeticModel.Part> parts) {
+        List<String> names = new ArrayList<String>();
+        for (PhiCosmeticModel.Part part : parts) {
+            names.add(part.getName());
+        }
+        return names;
+    }
+
+    private static List<String> cosmeticIds(PhiCosmeticCatalog catalog) {
+        List<String> ids = new ArrayList<String>();
+        for (PhiCosmeticDefinition definition : catalog.getDefinitions()) {
+            ids.add(definition.getId());
+        }
+        return ids;
     }
 
     private static void checkModulePersistenceRollback() throws Exception {

@@ -1,0 +1,235 @@
+package org.dpdns.syscrashed.phiclient.management.cosmetic;
+
+import java.io.File;
+import java.util.List;
+
+import org.dpdns.syscrashed.phiclient.PhiLifecycle;
+import org.dpdns.syscrashed.phiclient.logger.PhiLogger;
+
+/**
+ * Runtime authority for built-in cosmetics and the persisted cosmetic selection (package
+ * {@code org.dpdns.syscrashed.phiclient.management.cosmetic}).
+ *
+ * <p>The manager is the only owner of the active immutable selection snapshot. User selections are
+ * written successfully before the runtime snapshot changes, so a failed disk write cannot report a
+ * saved choice. Profile support uses the explicit no-save and persist operations on this same
+ * authority rather than maintaining a second selection field.</p>
+ */
+public final class PhiCosmeticManager implements PhiLifecycle {
+
+    private static final String LOG_PREFIX = "[Cosmetics] ";
+
+    private final PhiCosmeticCatalog catalog;
+    private final PhiCosmeticConfig config;
+
+    private volatile PhiCosmeticSelection selection = PhiCosmeticSelection.none();
+
+    private boolean initialized;
+    private boolean acceptingChanges;
+    private boolean shuttingDown;
+
+    /**
+     * Creates the bundled manager using {@code PhiClient/cosmetics.properties}.
+     */
+    public PhiCosmeticManager() {
+        this(PhiCosmeticCatalog.builtIn(), new PhiCosmeticConfig());
+    }
+
+    /**
+     * Creates a manager with explicit catalog and configuration ownership.
+     *
+     * @param catalog the built-in catalog.
+     * @param config the selection store.
+     */
+    public PhiCosmeticManager(PhiCosmeticCatalog catalog, PhiCosmeticConfig config) {
+        if (catalog == null || config == null) {
+            throw new IllegalArgumentException("Cosmetic catalog and config must not be null.");
+        }
+        this.catalog = catalog;
+        this.config = config;
+    }
+
+    @Override
+    public void init() {
+        if (this.initialized) {
+            return;
+        }
+        this.initialized = true;
+        this.selection = this.config.load(this.catalog.getDefinitions());
+        this.acceptingChanges = true;
+        PhiLogger.info(LOG_PREFIX + "initialized with " + this.catalog.getDefinitions().size()
+                + " definition(s); head="
+                + this.selection.getConfigValue(PhiCosmeticSlot.HEAD) + ".");
+    }
+
+    @Override
+    public void shutdown() {
+        if (!this.initialized || this.shuttingDown) {
+            return;
+        }
+        this.acceptingChanges = false;
+        this.shuttingDown = true;
+        this.selection = PhiCosmeticSelection.none();
+    }
+
+    /**
+     * @return the immutable built-in catalog.
+     */
+    public PhiCosmeticCatalog getCatalog() {
+        return this.catalog;
+    }
+
+    /**
+     * @return every built-in definition in stable catalog order.
+     */
+    public List<PhiCosmeticDefinition> getDefinitions() {
+        return this.catalog.getDefinitions();
+    }
+
+    /**
+     * @return the immutable active selection snapshot. The returned instance is replaced only when
+     *         a later selection has been persisted or intentionally applied without saving.
+     */
+    public PhiCosmeticSelection getSelection() {
+        return this.isReady() ? this.selection : PhiCosmeticSelection.none();
+    }
+
+    /**
+     * @param slot the cosmetic slot.
+     * @return the selected stable identifier, or {@code null} when empty or not ready.
+     */
+    public String getSelectedId(PhiCosmeticSlot slot) {
+        return this.isReady() ? this.selection.getSelectedId(slot) : null;
+    }
+
+    /**
+     * @param slot the cosmetic slot.
+     * @return the selected definition, or {@code null} when empty or not ready.
+     */
+    public PhiCosmeticDefinition getSelectedDefinition(PhiCosmeticSlot slot) {
+        String selectedId = this.getSelectedId(slot);
+        if (selectedId == null) {
+            return null;
+        }
+        PhiCosmeticDefinition definition = this.catalog.findById(selectedId);
+        return definition != null && definition.getSlot() == slot ? definition : null;
+    }
+
+    /**
+     * Selects one cosmetic, clears a slot with {@code null}/{@link PhiCosmeticSelection#NONE}, and
+     * persists the candidate before exposing it at runtime.
+     *
+     * @param slot the cosmetic slot.
+     * @param cosmeticId the stable identifier, or {@code null}/{@link PhiCosmeticSelection#NONE}.
+     * @return true when the requested state is already active or was saved successfully.
+     */
+    public boolean select(PhiCosmeticSlot slot, String cosmeticId) {
+        if (!this.acceptingChanges || slot == null) {
+            return false;
+        }
+
+        String normalized = normalizeSelection(cosmeticId);
+        if (normalized == null && cosmeticId != null
+                && !PhiCosmeticSelection.NONE.equals(cosmeticId.trim())) {
+            return false;
+        }
+        if (normalized != null && !this.isKnownSelection(slot, normalized)) {
+            return false;
+        }
+
+        String current = this.selection.getSelectedId(slot);
+        if (current == null ? normalized == null : current.equals(normalized)) {
+            return true;
+        }
+
+        PhiCosmeticSelection candidate = this.selection.withSelection(slot, normalized);
+        if (!this.config.save(candidate)) {
+            return false;
+        }
+        this.selection = candidate;
+        return true;
+    }
+
+    /**
+     * Clears one slot while preserving all other slots.
+     *
+     * @param slot the cosmetic slot.
+     * @return true when the empty state is active or was saved successfully.
+     */
+    public boolean clear(PhiCosmeticSlot slot) {
+        return this.select(slot, null);
+    }
+
+    /**
+     * Validates that every selected slot and identifier belongs to this catalog.
+     *
+     * @param candidate the candidate snapshot.
+     * @return true when the snapshot can be applied safely.
+     */
+    public boolean isValidSelection(PhiCosmeticSelection candidate) {
+        if (candidate == null) {
+            return false;
+        }
+        for (PhiCosmeticSlot slot : PhiCosmeticSlot.values()) {
+            String selectedId = candidate.getSelectedId(slot);
+            if (selectedId != null && !this.isKnownSelection(slot, selectedId)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Replaces the runtime selection without writing the file. This entry point is reserved for
+     * batched Profile application and rollback.
+     *
+     * @param candidate the validated immutable snapshot.
+     * @return true when the runtime snapshot changed or was already active.
+     */
+    public boolean applySelectionWithoutSaving(PhiCosmeticSelection candidate) {
+        if (!this.acceptingChanges || !this.isValidSelection(candidate)) {
+            return false;
+        }
+        this.selection = candidate;
+        return true;
+    }
+
+    /**
+     * Persists the current runtime snapshot without changing it.
+     *
+     * @return true when the target file was replaced.
+     */
+    public boolean persistSelection() {
+        return this.acceptingChanges && this.config.save(this.selection);
+    }
+
+    /**
+     * @return the authoritative cosmetics file.
+     */
+    public File getConfigFile() {
+        return this.config.getConfigFile();
+    }
+
+    private boolean isReady() {
+        return this.initialized && !this.shuttingDown;
+    }
+
+    private boolean isKnownSelection(PhiCosmeticSlot slot, String selectedId) {
+        PhiCosmeticDefinition definition = this.catalog.findById(selectedId);
+        return definition != null && definition.getSlot() == slot;
+    }
+
+    private static String normalizeSelection(String cosmeticId) {
+        if (cosmeticId == null) {
+            return null;
+        }
+        String trimmed = cosmeticId.trim();
+        if (trimmed.isEmpty() || PhiCosmeticSelection.NONE.equals(trimmed)) {
+            return null;
+        }
+        if (!PhiCosmeticDefinition.isValidId(trimmed)) {
+            return null;
+        }
+        return trimmed;
+    }
+}

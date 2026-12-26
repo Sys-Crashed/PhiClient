@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "attach": "head",
+  "texture": "phiclient:textures/cosmetics/headphone.png",
+  "textureWidth": 64,
+  "textureHeight": 64,
+  "parts": [
+    {
+      "name": "band_top",
+      "pivot": [0.0, -8.0, 0.0],
+      "rotation": [0.0, 0.0, 0.0],
+      "boxes": [
+        {
+          "uv": [0, 0],
+          "origin": [-5.0, -2.0, -1.0],
+          "size": [10, 1, 2]
+        }
+      ]
+    },
+    {
+      "name": "band_left",
+      "parent": "band_top",
+      "pivot": [-5.0, -1.0, 0.0],
+      "rotation": [0.0, 0.0, 0.0],
+      "boxes": [
+        {
+          "uv": [28, 0],
+          "origin": [0.0, 0.0, -1.0],
+          "size": [1, 2, 2]
+        }
+      ]
+    },
+    {
+      "name": "band_right",
+      "parent": "band_top",
+      "pivot": [5.0, -1.0, 0.0],
+      "rotation": [0.0, 0.0, 0.0],
+      "boxes": [
+        {
+          "uv": [28, 0],
+          "origin": [-1.0, 0.0, -1.0],
+          "size": [1, 2, 2]
+        }
+      ]
+    },
+    {
+      "name": "earcup_left",
+      "pivot": [-5.0, -4.0, 0.0],
+      "rotation": [0.0, 0.0, 0.0],
+      "boxes": [
+        {
+          "uv": [0, 8],
+          "origin": [-1.0, -3.0, -3.0],
+          "size": [2, 6, 6]
+        }
+      ]
+    },
+    {
+      "name": "badge_left",
+      "parent": "earcup_left",
+      "pivot": [-1.0, 0.0, 0.0],
+      "rotation": [0.0, 0.0, 0.0],
+      "boxes": [
+        {
+          "uv": [20, 8],
+          "origin": [-1.0, -1.5, -1.5],
+          "size": [1, 3, 3]
+        }
+      ]
+    },
+    {
+      "name": "earcup_right",
+      "pivot": [5.0, -4.0, 0.0],
+      "rotation": [0.0, 0.0, 0.0],
+      "boxes": [
+        {
+          "uv": [0, 8],
+          "origin": [-1.0, -3.0, -3.0],
+          "size": [2, 6, 6]
+        }
+      ]
+    },
+    {
+      "name": "badge_right",
+      "parent": "earcup_right",
+      "pivot": [1.0, 0.0, 0.0],
+      "rotation": [0.0, 0.0, 0.0],
+      "boxes": [
+        {
+          "uv": [20, 8],
+          "origin": [0.0, -1.5, -1.5],
+          "size": [1, 3, 3]
+        }
+      ]
+    },
+    {
+      "name": "microphone_arm",
+      "parent": "earcup_left",
+      "pivot": [-0.5, 1.0, -3.0],
+      "rotation": [0.0, 0.0, 0.0],
+      "boxes": [
+        {
+          "uv": [32, 8],
+          "origin": [-0.5, -0.5, -3.0],
+          "size": [1, 1, 3],
+          "inflate": 0.0,
+          "mirror": false
+        }
+      ]
+    },
+    {
+      "name": "microphone_tip",
+      "parent": "microphone_arm",
+      "pivot": [0.0, 0.0, -3.0],
+      "rotation": [0.0, 0.0, 0.0],
+      "boxes": [
+        {
+          "uv": [44, 8],
+          "origin": [-0.5, -0.5, -1.0],
+          "size": [1, 1, 1]
+        }
+      ]
+    }
+  ]
+}
