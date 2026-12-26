@@ -57,6 +57,7 @@ import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticDefinition;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticManager;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticModel;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticModelLoader;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticRenderPolicy;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSelection;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSlot;
 import org.dpdns.syscrashed.phiclient.management.event.EventManager;
@@ -152,6 +153,9 @@ public final class PhiClientChecks {
 
         section("Cosmetics domain");
         checkCosmeticDomain();
+
+        section("Cosmetics rendering");
+        checkCosmeticRendering();
 
         section("Persistence rollback");
         checkModulePersistenceRollback();
@@ -594,6 +598,100 @@ public final class PhiClientChecks {
                         blocked.getSelectedId(PhiCosmeticSlot.HEAD)));
         check("unknown cosmetic selection requests are rejected",
                 !blocked.select(PhiCosmeticSlot.HEAD, "not_registered"));
+    }
+
+    private static void checkCosmeticRendering() throws Exception {
+        PhiCosmeticDefinition headphone =
+                PhiCosmeticCatalog.builtIn().findById(PhiCosmeticCatalog.HEADPHONE_ID);
+        check("cosmetic render policy accepts the local headphone without a helmet",
+                headphone != null
+                        && PhiCosmeticRenderPolicy.shouldRender(true, false, false,
+                        headphone, false));
+        check("cosmetic render policy stays on the local player",
+                headphone != null
+                        && !PhiCosmeticRenderPolicy.shouldRender(false, false, false,
+                        headphone, false));
+        check("cosmetic render policy hides invisible players",
+                headphone != null
+                        && !PhiCosmeticRenderPolicy.shouldRender(true, true, false,
+                        headphone, false));
+        check("cosmetic render policy hides spectator players",
+                headphone != null
+                        && !PhiCosmeticRenderPolicy.shouldRender(true, false, true,
+                        headphone, false));
+        check("cosmetic render policy ignores an empty selection",
+                !PhiCosmeticRenderPolicy.shouldRender(true, false, false, null, false));
+        check("cosmetic render policy hides helmet-conflicting headwear",
+                headphone != null
+                        && !PhiCosmeticRenderPolicy.shouldRender(true, false, false,
+                        headphone, true));
+
+        PhiCosmeticDefinition helmetSafe = new PhiCosmeticDefinition("helmet_safe",
+                PhiCosmeticSlot.HEAD, "cosmetic.helmet_safe.name", 30, false,
+                headphone.getModelResource(), headphone.getPreviewResource(),
+                headphone.getModel());
+        check("cosmetic render policy preserves definitions that allow helmets",
+                PhiCosmeticRenderPolicy.shouldRender(true, false, false,
+                        helmetSafe, true));
+        check("cosmetic render policy supports only implemented slots",
+                PhiCosmeticRenderPolicy.isSupportedSlot(PhiCosmeticSlot.HEAD)
+                        && !PhiCosmeticRenderPolicy.isSupportedSlot(null));
+
+        String mixinConfig = readSource("src/main/resources/mixins.phiclient.json");
+        check("cosmetic render mixins are registered",
+                mixinConfig.contains("\"MixinRendererLivingEntityLayers\"")
+                        && mixinConfig.contains("\"MixinRenderPlayer\""));
+
+        String playerMixin = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "injection/mixin/mixins/MixinRenderPlayer.java");
+        check("player renderer installs one cosmetic layer for both arm models",
+                playerMixin.contains(
+                        "\"<init>(Lnet/minecraft/client/renderer/entity/RenderManager;Z)V\"")
+                        && playerMixin.contains("at = @At(\"RETURN\")")
+                        && playerMixin.contains("new PhiCosmeticLayer(renderer)")
+                        && playerMixin.contains("phi$addLayer"));
+
+        String layerInvoker = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "injection/mixin/mixins/MixinRendererLivingEntityLayers.java");
+        check("cosmetic invoker targets vanilla addLayer",
+                layerInvoker.contains("@Invoker(\"addLayer\")")
+                        && layerInvoker.contains("MixinRendererLivingEntityLayers")
+                        && layerInvoker.contains("RendererLivingEntity"));
+
+        String layer = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "management/cosmetic/PhiCosmeticLayer.java");
+        check("cosmetic layer follows the vanilla head transform",
+                layer.contains("bipedHead.postRender(MODEL_SCALE)")
+                        && layer.contains("MODEL_SCALE = 0.0625F")
+                        && layer.contains("definition.getModel().render(MODEL_SCALE)"));
+        check("cosmetic layer preserves GL state through the shared manager",
+                layer.contains("GlStateManager.pushMatrix()")
+                        && layer.contains("GlStateManager.popMatrix()")
+                        && layer.contains("finally")
+                        && layer.contains("renderer.bindTexture(definition.getTexture())")
+                        && layer.contains("GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F)")
+                        && !layer.contains("glPushAttrib")
+                        && !layer.contains("glPopAttrib"));
+        check("cosmetic layer isolates rendering failures per cosmetic",
+                layer.contains("catch (RuntimeException exception)")
+                        && layer.contains("loggedFailures.add(definition.getId())")
+                        && layer.contains("PhiLogger.error("));
+        check("cosmetic layer applies local-player, visibility and helmet policies",
+                layer.contains("player == minecraft.thePlayer")
+                        && layer.contains("player.isInvisible()")
+                        && layer.contains("player.isSpectator()")
+                        && layer.contains("getCurrentArmor(3)")
+                        && layer.contains("PhiCosmeticRenderPolicy.shouldRender("));
+
+        String client = readSource(
+                "src/main/java/org/dpdns/syscrashed/phiclient/PhiClient.java");
+        int cosmeticInit = client.indexOf("new PhiCosmeticManager()");
+        int profileInit = client.indexOf("new PhiProfileManager(");
+        check("cosmetic manager initializes before profile capture",
+                cosmeticInit >= 0
+                        && profileInit > cosmeticInit
+                        && client.contains("registerService(PhiCosmeticManager.class")
+                        && client.contains("cosmeticManager.init();"));
     }
 
     private static PhiCosmeticModel loadCosmeticModel(String json, boolean textureExists) {

@@ -22,6 +22,8 @@
         "MixinRenderGlobal",
         "MixinChunkRenderDispatcher",
         "MixinRenderManager",
-        "MixinRendererLivingEntity"
+        "MixinRendererLivingEntity",
+        "MixinRendererLivingEntityLayers",
+        "MixinRenderPlayer"
     ]
 }

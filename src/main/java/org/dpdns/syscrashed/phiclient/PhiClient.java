@@ -11,6 +11,7 @@ import org.dpdns.syscrashed.phiclient.gui.PhiGuiManager;
 import org.dpdns.syscrashed.phiclient.gui.hud.PhiHudRuntime;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
 import org.dpdns.syscrashed.phiclient.management.account.microsoft.PhiMicrosoftAuthService;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticManager;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicManager;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.i18n.PhiLanguageConfig;
@@ -59,6 +60,7 @@ public final class PhiClient {
     private final PhiGuiManager guiManager = new PhiGuiManager();
     private final PhiModuleManager moduleManager = new PhiModuleManager(this.eventManager);
     private final PhiUserSettings userSettings = new PhiUserSettings(this.moduleManager);
+    private PhiCosmeticManager cosmeticManager;
 
     /** Managers registered for lifecycle management, in registration order. */
     private final Map<Class<?>, PhiLifecycle> services = new LinkedHashMap<Class<?>, PhiLifecycle>();
@@ -97,6 +99,13 @@ public final class PhiClient {
      */
     public PhiModuleManager getModuleManager() {
         return this.moduleManager;
+    }
+
+    /**
+     * @return the initialized cosmetic manager, or {@code null} before startup and after shutdown.
+     */
+    public PhiCosmeticManager getCosmeticManager() {
+        return this.cosmeticManager;
     }
 
     /**
@@ -193,6 +202,14 @@ public final class PhiClient {
         registerService(PhiUserSettings.class, this.userSettings);
         this.userSettings.init();
 
+        // Cosmetics: restore the local appearance selection after the other semantic owners and
+        // before Profile captures the complete client snapshot. The render layer reads this manager
+        // from the client thread and stays inert while it is unavailable.
+        PhiCosmeticManager cosmeticManager = new PhiCosmeticManager();
+        this.cosmeticManager = cosmeticManager;
+        registerService(PhiCosmeticManager.class, cosmeticManager);
+        cosmeticManager.init();
+
         // Profiles: the semantic owners are initialized, so Profile capture/apply can delegate to
         // them without creating a second source of truth. No library file is scanned until the
         // Profile page asks for it.
@@ -227,6 +244,7 @@ public final class PhiClient {
             registered.get(index).shutdown();
         }
         services.clear();
+        this.cosmeticManager = null;
 
         // Music: release the decoder process and the audio line (tick-driven stop only covers the
         // main menu, this is the net for a shutdown that skips it). Guarded so a shutdown that
