@@ -14,7 +14,7 @@ public enum SettingsGroup {
             "settings.appearance.summary"),
 
     /** Interface language selection. */
-    LANGUAGE("language", PhiIcons.EDIT, "settings.language.title", "settings.language.desc");
+    LANGUAGE("language", PhiIcons.LANGUAGE, "settings.language.title", "settings.language.desc");
 
     private final String id;
     private final PhiIcon icon;

@@ -37,6 +37,7 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.TextBoundaryCheck;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.FontContextCheck;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleBrowserIcons;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleSettingsLayout;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.settings.SettingsGroup;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiPageTransition;
 import org.dpdns.syscrashed.phiclient.gui.util.TextWrapCheck;
 import org.dpdns.syscrashed.phiclient.management.account.AccountSkinCheck;
@@ -2019,7 +2020,7 @@ public final class PhiClientChecks {
                         .startsWith("PhiClient/" + PhiClient.VERSION + " "));
     }
 
-    private static void checkLanguages() {
+    private static void checkLanguages() throws Exception {
         Path root = projectRoot().resolve("src/main/resources/assets/phiclient/lang");
         Map<String, Set<String>> tables = new LinkedHashMap<String, Set<String>>();
         for (String file : Arrays.asList("en_US.lang", "zh_CN.lang", "ja_JP.lang")) {
@@ -2031,6 +2032,13 @@ public final class PhiClientChecks {
             check(entry.getKey() + " key set matches English",
                     baseline.equals(entry.getValue()));
         }
+        String languageIcon = readSource(
+                "src/main/resources/assets/phiclient/images/icon-language.svg");
+        check("settings language group uses the normalized language icon",
+                SettingsGroup.LANGUAGE.getIcon() == PhiIcons.LANGUAGE
+                        && languageIcon.contains("stroke-width=\"1.98\"")
+                        && languageIcon.contains("stroke-linecap=\"round\"")
+                        && languageIcon.contains("stroke-linejoin=\"round\""));
     }
 
     private static Set<String> readLanguageKeys(Path file) {

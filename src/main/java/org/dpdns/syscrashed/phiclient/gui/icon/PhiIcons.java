@@ -94,6 +94,9 @@ public enum PhiIcons implements PhiIcon {
     /** Theme / contrast - Soar {@code Icon.MOON}. */
     CONTRAST("icon-contrast.svg"),
 
+    /** Language settings - the dedicated languages icon. */
+    LANGUAGE("icon-language.svg"),
+
     /**
      * GitHub - the official mark of the repository (octicons, MIT license). It is not part of the
      * icon font, so the SVG is rasterized once and tinted with the color of the state.
