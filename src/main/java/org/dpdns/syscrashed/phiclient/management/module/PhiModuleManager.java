@@ -19,6 +19,7 @@ import org.dpdns.syscrashed.phiclient.management.module.impl.CpsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.FpsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.FullbrightModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.KeyStrokeModule;
+import org.dpdns.syscrashed.phiclient.management.module.impl.MotionBlurModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.OldAnimationsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.PingModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.ServerIpModule;
@@ -746,6 +747,7 @@ public final class PhiModuleManager implements PhiLifecycle {
         register(new PingModule());
         register(new ArmorStatusModule());
         register(new OldAnimationsModule());
+        register(new MotionBlurModule());
     }
 
     private void restoreSetting(PhiModule module, PhiSetting<?> setting, String previous) {

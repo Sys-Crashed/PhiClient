@@ -17,16 +17,19 @@ import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModule;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiBooleanSetting;
+import org.dpdns.syscrashed.phiclient.management.module.setting.PhiChoiceSetting;
+import org.dpdns.syscrashed.phiclient.management.module.setting.PhiNumberSetting;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiSetting;
 
 /**
  * The module settings subpage
  * (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category.modules}).
  *
- * <p>The view owns the selected module's settings header and single-column Boolean rows. It is not a
- * modal overlay: the parent category slides it horizontally inside the existing content band. All
- * mutations are routed through {@link PhiModuleManager}, and the UI always mirrors the manager's
- * authoritative state after each action.</p>
+ * <p>The view owns the selected module's settings header and single-column setting rows (Boolean
+ * switches, bounded number sliders and enum selectors). It is not a modal overlay: the parent
+ * category slides it horizontally inside the existing content band. All mutations are routed
+ * through {@link PhiModuleManager}, and the UI always mirrors the manager's authoritative state
+ * after each action.</p>
  */
 public final class ModuleSettingsView {
 
@@ -38,7 +41,7 @@ public final class ModuleSettingsView {
     }
 
     private final ModuleSettingsLayout geometry = new ModuleSettingsLayout();
-    private final List<ModuleSettingsRow> rows = new ArrayList<ModuleSettingsRow>();
+    private final List<ModuleSettingRow> rows = new ArrayList<ModuleSettingRow>();
     private final PhiScrollState scrollState = new PhiScrollState();
     private final PhiModuleManager moduleManager;
     private final PhiToast toast;
@@ -87,6 +90,7 @@ public final class ModuleSettingsView {
         if (module == null) {
             return;
         }
+        finishInteractions();
         this.module = module;
         this.scrollState.reset();
         rebuildRows();
@@ -112,6 +116,7 @@ public final class ModuleSettingsView {
         this.uiScale = this.geometry.uiScale();
 
         if (this.module != null) {
+            finishInteractions();
             PhiModule refreshed = findModule(modules, this.module.getId());
             this.module = refreshed;
             if (refreshed == null) {
@@ -127,7 +132,7 @@ public final class ModuleSettingsView {
     }
 
     /**
-     * Draws the settings panel, header, reset action and scrollable Boolean rows.
+     * Draws the settings panel, header, reset action and scrollable setting rows.
      *
      * @param nvg          the NanoVG context.
      * @param mouseX       the pointer x.
@@ -207,13 +212,29 @@ public final class ModuleSettingsView {
                     || rowY > this.geometry.listY() + this.geometry.listHeight()) {
                 continue;
             }
-            ModuleSettingsRow row = this.rows.get(index);
+            ModuleSettingRow row = this.rows.get(index);
             positionRow(row, rowY);
             if (PhiSkew.contains(mouseX, mouseY, row.getX(), row.getY(),
                     row.getWidth(), row.getHeight())) {
                 row.mouseClicked(mouseX, mouseY, mouseButton);
                 return;
             }
+        }
+    }
+
+    /**
+     * Forwards a primary mouse release so direct-manipulation controls can commit their gesture.
+     *
+     * @param mouseX      the release x.
+     * @param mouseY      the release y.
+     * @param mouseButton the mouse button.
+     */
+    public void mouseReleased(int mouseX, int mouseY, int mouseButton) {
+        if (this.module == null || mouseButton != 0) {
+            return;
+        }
+        for (ModuleSettingRow row : this.rows) {
+            row.mouseReleased(mouseX, mouseY, mouseButton);
         }
     }
 
@@ -233,6 +254,15 @@ public final class ModuleSettingsView {
         float stride = this.geometry.rowHeight() + this.geometry.rowGap();
         this.scrollState.wheelStep(notches * stride);
         return true;
+    }
+
+    /**
+     * Commits or cancels any in-progress row gesture before the page is hidden.
+     */
+    public void finishInteractions() {
+        for (ModuleSettingRow row : this.rows) {
+            row.finishInteraction();
+        }
     }
 
     private void rebuildControls() {
@@ -270,19 +300,38 @@ public final class ModuleSettingsView {
         }
 
         for (PhiSetting<?> setting : this.module.getSettings()) {
-            if (!(setting instanceof PhiBooleanSetting)) {
+            ModuleSettingRow row;
+            if (setting instanceof PhiBooleanSetting) {
+                row = new ModuleSettingsRow(this.module, (PhiBooleanSetting) setting,
+                        this.uiScale, this.geometry.rowRadius());
+            } else if (setting instanceof PhiNumberSetting) {
+                row = new ModuleNumberSettingRow(this.module, (PhiNumberSetting) setting,
+                        this.uiScale, this.geometry.rowRadius());
+            } else if (setting instanceof PhiChoiceSetting) {
+                row = createChoiceRow((PhiChoiceSetting<?>) setting);
+            } else {
                 continue;
             }
-            ModuleSettingsRow row = new ModuleSettingsRow(this.module,
-                    (PhiBooleanSetting) setting, this.uiScale, this.geometry.rowRadius());
-            row.setListener(new ModuleSettingsRow.Listener() {
+            row.setListener(new ModuleSettingRow.Listener() {
                 @Override
-                public void onToggleRequested(ModuleSettingsRow requestedRow) {
+                public void onToggleRequested(ModuleSettingRow requestedRow) {
                     ModuleSettingsView.this.toggleSetting(requestedRow);
+                }
+
+                @Override
+                public void onValueChangeRequested(ModuleSettingRow requestedRow,
+                                                   String encodedValue) {
+                    ModuleSettingsView.this.applyEncodedValue(requestedRow, encodedValue);
                 }
             });
             this.rows.add(row);
         }
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private ModuleSettingRow createChoiceRow(PhiChoiceSetting<?> setting) {
+        return new ModuleChoiceSettingRow(this.module, (PhiChoiceSetting) setting, this.uiScale,
+                this.geometry.rowRadius());
     }
 
     private void drawRows(NanoVGManager nvg, int mouseX, int mouseY, float partialTicks) {
@@ -299,7 +348,7 @@ public final class ModuleSettingsView {
         float stride = this.geometry.rowHeight() + this.geometry.rowGap();
         for (int index = 0; index < this.rows.size(); index++) {
             float rowY = this.geometry.listY() + index * stride - scroll;
-            ModuleSettingsRow row = this.rows.get(index);
+            ModuleSettingRow row = this.rows.get(index);
             if (rowY + this.geometry.rowHeight() < this.geometry.listY()
                     || rowY > this.geometry.listY() + this.geometry.listHeight()) {
                 row.clearHover();
@@ -312,7 +361,7 @@ public final class ModuleSettingsView {
         NvgScope.pop(nvg);
     }
 
-    private void positionRow(ModuleSettingsRow row, float rowY) {
+    private void positionRow(ModuleSettingRow row, float rowY) {
         row.setX(this.geometry.rowXAt(rowY));
         row.setY(rowY);
         row.setWidth(this.geometry.rowWidth());
@@ -337,7 +386,7 @@ public final class ModuleSettingsView {
     }
 
     private void syncStates() {
-        for (ModuleSettingsRow row : this.rows) {
+        for (ModuleSettingRow row : this.rows) {
             row.syncState();
         }
         if (this.module != null) {
@@ -345,18 +394,36 @@ public final class ModuleSettingsView {
         }
     }
 
-    private void toggleSetting(ModuleSettingsRow row) {
+    private void toggleSetting(ModuleSettingRow row) {
         if (this.module == null) {
             return;
         }
 
-        PhiBooleanSetting setting = row.getSetting();
+        if (!(row.getSetting() instanceof PhiBooleanSetting)) {
+            return;
+        }
+        PhiBooleanSetting setting = (PhiBooleanSetting) row.getSetting();
         boolean requested = !setting.getValue().booleanValue();
+        applyEncodedValue(row, Boolean.toString(requested));
+    }
+
+    private void applyEncodedValue(ModuleSettingRow row, String encodedValue) {
+        if (this.module == null) {
+            return;
+        }
+
+        PhiSetting<?> setting = row.getSetting();
+        String normalized = setting.normalizeEncoded(encodedValue);
+        if (normalized == null) {
+            row.syncState();
+            return;
+        }
+
         boolean applied = this.moduleManager.setSettingValue(this.module.getId(),
-                setting.getKey(), Boolean.toString(requested));
+                setting.getKey(), normalized);
         row.syncState();
 
-        if (!applied && setting.getValue().booleanValue() != requested) {
+        if (!applied && !normalized.equals(setting.encode())) {
             showFailure("modules.settings.failed.title", "modules.settings.failed.message",
                     PhiI18n.get("setting." + this.module.getId() + "." + setting.getKey() + ".name"));
         }
@@ -368,7 +435,7 @@ public final class ModuleSettingsView {
         }
 
         boolean hadChanges = false;
-        for (ModuleSettingsRow row : this.rows) {
+        for (ModuleSettingRow row : this.rows) {
             if (!row.getSetting().isDefault()) {
                 hadChanges = true;
                 break;
@@ -379,7 +446,7 @@ public final class ModuleSettingsView {
         syncStates();
 
         if (hadChanges) {
-            for (ModuleSettingsRow row : this.rows) {
+            for (ModuleSettingRow row : this.rows) {
                 if (!row.getSetting().isDefault()) {
                     showFailure("modules.settings.reset_failed.title",
                             "modules.settings.reset_failed.message",

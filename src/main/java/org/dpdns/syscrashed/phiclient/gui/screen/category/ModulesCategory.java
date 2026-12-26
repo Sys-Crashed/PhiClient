@@ -137,6 +137,15 @@ public class ModulesCategory extends PhiCategory {
     }
 
     @Override
+    public void mouseReleased(int mouseX, int mouseY, int mouseButton) {
+        if (this.settingsVisible) {
+            this.settings.mouseReleased(mouseX, mouseY, mouseButton);
+        } else {
+            super.mouseReleased(mouseX, mouseY, mouseButton);
+        }
+    }
+
+    @Override
     public void keyTyped(char typedChar, int keyCode) {
         if (this.settingsTransition.isRunning()) {
             return;
@@ -156,6 +165,11 @@ public class ModulesCategory extends PhiCategory {
             return true;
         }
         return this.settingsTransition.isRunning();
+    }
+
+    @Override
+    public void onPageHidden() {
+        this.settings.finishInteractions();
     }
 
     @Override
@@ -185,6 +199,7 @@ public class ModulesCategory extends PhiCategory {
             return;
         }
 
+        this.settings.finishInteractions();
         this.settingsVisible = false;
         this.settingsTransition.start(Direction.BACKWARDS);
     }

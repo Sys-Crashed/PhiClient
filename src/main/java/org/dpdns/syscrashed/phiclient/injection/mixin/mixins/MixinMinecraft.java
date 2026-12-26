@@ -6,8 +6,10 @@ import org.dpdns.syscrashed.phiclient.gui.splash.PhiSplashScreen;
 import org.dpdns.syscrashed.phiclient.injection.interfaces.IMixinEntityLivingBase;
 import org.dpdns.syscrashed.phiclient.injection.interfaces.IMixinMinecraft;
 import org.dpdns.syscrashed.phiclient.management.event.impl.EventTick;
+import org.dpdns.syscrashed.phiclient.management.module.impl.MotionBlurModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.OldAnimationsModule;
 import org.dpdns.syscrashed.phiclient.management.perf.PhiPerfProbe;
+import org.dpdns.syscrashed.phiclient.management.render.MotionBlurRenderer;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiPerformanceConfig;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
@@ -194,6 +196,20 @@ public abstract class MixinMinecraft implements IMixinMinecraft {
     @Inject(method = "runGameLoop", at = @At("RETURN"))
     private void phi$frameEnd(CallbackInfo ci) {
         PhiPerfProbe.get().markFrameEnd();
+    }
+
+    /**
+     * Applies SoarClient's optional accumulation-buffer motion blur at the same display-update
+     * boundary used by the reference implementation.
+     *
+     * @param ci callback info.
+     */
+    @Inject(method = "updateDisplay", at = @At("HEAD"))
+    private void phi$applyMotionBlurAccum(CallbackInfo ci) {
+        MotionBlurModule module = MotionBlurModule.getActive();
+        if (module != null && module.getMode() == MotionBlurModule.Mode.ACCUM) {
+            MotionBlurRenderer.get().renderAccum(module.getAmount());
+        }
     }
 
     @Inject(method = "runTick", at = @At("HEAD"))

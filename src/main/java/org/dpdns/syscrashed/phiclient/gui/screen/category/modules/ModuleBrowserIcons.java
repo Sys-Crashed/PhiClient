@@ -47,6 +47,12 @@ public final class ModuleBrowserIcons {
         if ("ping".equals(id)) {
             return PhiIcons.PING;
         }
+        if ("old-animations".equals(id)) {
+            return PhiIcons.OLD_ANIMATIONS;
+        }
+        if ("motion-blur".equals(id)) {
+            return PhiIcons.MOTION_BLUR;
+        }
         return PhiIcons.MODULES;
     }
 }

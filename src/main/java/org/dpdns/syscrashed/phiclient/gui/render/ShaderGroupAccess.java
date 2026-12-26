@@ -26,7 +26,7 @@ import net.minecraft.client.shader.ShaderGroup;
  *   <li>{@link #getShaders(ShaderGroup)} - returns the shader list, or {@code null} if it cannot be located.</li>
  * </ul>
  */
-final class ShaderGroupAccess {
+public final class ShaderGroupAccess {
 
     /** Logs the reflection failure only once (the lookup runs every frame while a blur is shown). */
     private static boolean warned;
@@ -46,7 +46,7 @@ final class ShaderGroupAccess {
      * @return the shader list, or {@code null} if none could be found (a warning is logged then).
      */
     @SuppressWarnings("unchecked")
-    static List<Shader> getShaders(ShaderGroup group) {
+    public static List<Shader> getShaders(ShaderGroup group) {
         if (group == null) {
             return null;
         }
@@ -82,7 +82,7 @@ final class ShaderGroupAccess {
 
         if (!warned) {
             warned = true;
-            PhiLogger.warn("Could not locate the shader list inside ShaderGroup; blur region uniforms are skipped, so the blur falls back to the full frame.");
+            PhiLogger.warn("Could not locate the shader list inside ShaderGroup; shader uniforms will use their JSON defaults.");
         }
         return null;
     }

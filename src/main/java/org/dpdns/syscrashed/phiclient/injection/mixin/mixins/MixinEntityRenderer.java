@@ -4,8 +4,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.EntityRenderer;
 import net.minecraft.entity.Entity;
 
+import org.dpdns.syscrashed.phiclient.management.module.impl.MotionBlurModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.OldAnimationsModule;
 import org.dpdns.syscrashed.phiclient.management.perf.PhiPerfProbe;
+import org.dpdns.syscrashed.phiclient.management.render.MotionBlurRenderer;
 import org.dpdns.syscrashed.phiclient.management.render.OldAnimationSneakState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -40,6 +42,7 @@ public class MixinEntityRenderer {
 
     @Inject(method = "updateCameraAndRender", at = @At("HEAD"))
     private void phi$renderStart(float partialTicks, long nanoTime, CallbackInfo ci) {
+        MotionBlurRenderer.get().beginFrame();
         PhiPerfProbe.get().markRenderStart();
     }
 
@@ -56,6 +59,29 @@ public class MixinEntityRenderer {
     @Inject(method = "renderWorld", at = @At("RETURN"))
     private void phi$worldEnd(float partialTicks, long finishTimeNano, CallbackInfo ci) {
         PhiPerfProbe.get().markWorldEnd();
+    }
+
+    /**
+     * Applies Motion Blur after world and world-shader rendering but before the main framebuffer is
+     * rebound for the HUD and current screen.
+     *
+     * @param partialTicks the current render interpolation factor.
+     * @param nanoTime     the frame's render time.
+     * @param ci           callback info.
+     */
+    @Inject(
+            method = "updateCameraAndRender",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/shader/Framebuffer;bindFramebuffer(Z)V",
+                    shift = At.Shift.BEFORE
+            )
+    )
+    private void phi$applyMotionBlur(float partialTicks, long nanoTime, CallbackInfo ci) {
+        MotionBlurModule module = MotionBlurModule.getActive();
+        if (module != null && module.getMode() == MotionBlurModule.Mode.SHADER) {
+            MotionBlurRenderer.get().render(partialTicks, module.getAmount());
+        }
     }
 
     /**

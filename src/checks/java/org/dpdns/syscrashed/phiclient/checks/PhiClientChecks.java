@@ -36,6 +36,7 @@ import org.dpdns.syscrashed.phiclient.gui.hud.editor.HudEditorDragCheck;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.TextBoundaryCheck;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.FontContextCheck;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleBrowserIcons;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleSettingsLayout;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiPageTransition;
 import org.dpdns.syscrashed.phiclient.gui.util.TextWrapCheck;
 import org.dpdns.syscrashed.phiclient.management.account.AccountSkinCheck;
@@ -55,9 +56,12 @@ import org.dpdns.syscrashed.phiclient.management.module.PhiModuleConfig;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleCategory;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
 import org.dpdns.syscrashed.phiclient.management.module.impl.ArmorStatusModule;
+import org.dpdns.syscrashed.phiclient.management.module.impl.MotionBlurModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.OldAnimationsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.PingModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.ServerIpModule;
+import org.dpdns.syscrashed.phiclient.management.module.setting.PhiChoiceSetting;
+import org.dpdns.syscrashed.phiclient.management.module.setting.PhiNumberSetting;
 import org.dpdns.syscrashed.phiclient.management.music.LibraryView;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicConfig;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicLibrary;
@@ -143,6 +147,9 @@ public final class PhiClientChecks {
         section("Old Animations");
         checkOldAnimations();
 
+        section("Motion Blur");
+        checkMotionBlur();
+
         section("Music library safety");
         checkMusicLibrarySafety();
 
@@ -171,6 +178,9 @@ public final class PhiClientChecks {
 
         section("Fonts, text and textures");
         checkFontsAndText();
+
+        section("Icon normalization workflow");
+        checkIconWorkflow();
 
         section("IME safety");
         checkImeSafety();
@@ -377,10 +387,17 @@ public final class PhiClientChecks {
                 : modules.getModules()) {
             registeredIds.add(module.getId());
         }
-        check("built-in module registry keeps eight modules in stable order",
+        check("built-in module registry keeps nine modules in stable order",
                 registeredIds.equals(Arrays.asList("fps", "cps", "fullbright", "keystroke",
                         ServerIpModule.ID, PingModule.ID, ArmorStatusModule.ID,
-                        OldAnimationsModule.ID)));
+                        OldAnimationsModule.ID, MotionBlurModule.ID)));
+        String modulesIcon = readSource(
+                "src/main/resources/assets/phiclient/images/icon-modules.svg");
+        check("modules category uses the puzzle icon resource",
+                modulesIcon.contains("viewBox=\"0 0 16 16\"")
+                        && modulesIcon.contains("fill=\"currentColor\"")
+                        && modulesIcon.contains("stroke-width=\"0.32\"")
+                        && ModuleBrowserIcons.iconFor(null) == PhiIcons.MODULES);
         List<String> hudIds = new ArrayList<String>();
         for (PhiHudCatalog.Entry catalogEntry : PhiHudCatalog.getEntries()) {
             hudIds.add(catalogEntry.getId());
@@ -873,6 +890,11 @@ public final class PhiClientChecks {
         check("old animations starts disabled", registered != null && !registered.isEnabled());
         check("old animations is not a HUD catalog entry",
                 PhiHudCatalog.findByModuleId(OldAnimationsModule.ID) == null);
+        check("old animations maps to the crossed-swords icon",
+                ModuleBrowserIcons.iconFor(registered) == PhiIcons.OLD_ANIMATIONS);
+        check("old animations icon resource is bundled",
+                readSource("src/main/resources/assets/phiclient/images/"
+                        + "icon-old-animations.svg").contains("stroke-width=\"0.32\""));
 
         OldAnimationsModule module = (OldAnimationsModule) registered;
         check("old animations defaults match the legacy feature set",
@@ -1027,6 +1049,206 @@ public final class PhiClientChecks {
                         && guiMixin.contains("drawTexturedModalRect")
                         && guiMixin.contains("+ 54")
                         && guiMixin.contains("Potion.poison"));
+    }
+
+    private static void checkMotionBlur() throws Exception {
+        File root = Files.createTempDirectory("phiclient-check-motion-blur").toFile();
+        File configFile = new File(root, "modules.properties");
+        PhiModuleManager modules = new PhiModuleManager(new EventManager(),
+                new PhiModuleConfig(configFile));
+        modules.init();
+
+        org.dpdns.syscrashed.phiclient.management.module.PhiModule registered =
+                modules.getModule(MotionBlurModule.ID);
+        check("motion blur module is registered",
+                registered instanceof MotionBlurModule);
+        check("motion blur belongs to the RENDER category", registered != null
+                && registered.getCategory() == PhiModuleCategory.RENDER);
+        check("motion blur starts disabled", registered != null && !registered.isEnabled());
+        check("motion blur is not a HUD catalog entry",
+                PhiHudCatalog.findByModuleId(MotionBlurModule.ID) == null);
+        check("motion blur maps to the motion-trails icon",
+                ModuleBrowserIcons.iconFor(registered) == PhiIcons.MOTION_BLUR);
+        check("motion blur icon resource is bundled",
+                readSource("src/main/resources/assets/phiclient/images/"
+                        + "icon-motion-blur.svg").contains("stroke-width=\"0.32\""));
+        MotionBlurModule module = registered instanceof MotionBlurModule
+                ? (MotionBlurModule) registered : null;
+        check("motion blur exposes Soar type and amount settings",
+                module != null
+                        && module.getSettings().size() == 2
+                        && module.getSetting(MotionBlurModule.SETTING_TYPE)
+                        instanceof PhiChoiceSetting
+                        && module.getSetting(MotionBlurModule.SETTING_AMOUNT)
+                        instanceof PhiNumberSetting);
+        check("motion blur defaults to Shader with amount 0.5",
+                module != null
+                        && module.getMode() == MotionBlurModule.Mode.SHADER
+                        && Math.abs(module.getAmount() - 0.5F) < 0.0001F);
+
+        PhiNumberSetting amount = (PhiNumberSetting) module.getSetting(
+                MotionBlurModule.SETTING_AMOUNT);
+        check("motion blur amount uses the Soar range and step",
+                Math.abs(amount.getMinimum() - 0.1F) < 0.0001F
+                        && Math.abs(amount.getMaximum() - 0.9F) < 0.0001F
+                        && Math.abs(amount.getStep() - 0.01F) < 0.0001F
+                        && Math.abs(amount.snap(0.65F) - 0.65F) < 0.0001F
+                        && Math.abs(amount.snap(-1.0F) - 0.1F) < 0.0001F
+                        && Math.abs(amount.snap(2.0F) - 0.9F) < 0.0001F);
+        @SuppressWarnings("unchecked")
+        PhiChoiceSetting<MotionBlurModule.Mode> type =
+                (PhiChoiceSetting<MotionBlurModule.Mode>) module.getSetting(
+                        MotionBlurModule.SETTING_TYPE);
+        MotionBlurModule.Mode[] options = type.getOptions();
+        check("motion blur type options are Accum then Shader",
+                options.length == 2
+                        && options[0] == MotionBlurModule.Mode.ACCUM
+                        && options[1] == MotionBlurModule.Mode.SHADER);
+        check("motion blur setting codecs normalize canonical values",
+                "shader".equals(type.normalizeEncoded("SHADER"))
+                        && "accum".equals(type.normalizeEncoded("accum"))
+                        && "0.65".equals(amount.normalizeEncoded("0.65"))
+                        && amount.normalizeEncoded("0.95") == null);
+
+        Set<String> englishKeys = readLanguageKeys(projectRoot().resolve(
+                "src/main/resources/assets/phiclient/lang/en_US.lang"));
+        check("motion blur language keys are defined",
+                englishKeys.contains("module.motion-blur.name")
+                        && englishKeys.contains("module.motion-blur.description")
+                        && englishKeys.contains("setting.motion-blur.type.name")
+                        && englishKeys.contains("setting.motion-blur.type.description")
+                        && englishKeys.contains("setting.motion-blur.type.option.accum")
+                        && englishKeys.contains("setting.motion-blur.type.option.shader")
+                        && englishKeys.contains("setting.motion-blur.amount.name")
+                        && englishKeys.contains("setting.motion-blur.amount.description"));
+
+        check("motion blur module can be enabled",
+                modules.setEnabled(registered, true) && registered.isEnabled());
+        check("motion blur type setting persists",
+                modules.setSettingValue(MotionBlurModule.ID,
+                        MotionBlurModule.SETTING_TYPE, "accum")
+                        && module.getMode() == MotionBlurModule.Mode.ACCUM);
+        check("motion blur amount setting persists",
+                modules.setSettingValue(MotionBlurModule.ID,
+                        MotionBlurModule.SETTING_AMOUNT, "0.65")
+                        && Math.abs(module.getAmount() - 0.65F) < 0.0001F);
+        PhiModuleManager reloaded = new PhiModuleManager(new EventManager(),
+                new PhiModuleConfig(configFile));
+        reloaded.init();
+        org.dpdns.syscrashed.phiclient.management.module.PhiModule reloadedModule =
+                reloaded.getModule(MotionBlurModule.ID);
+        check("motion blur module state survives reload",
+                reloadedModule instanceof MotionBlurModule
+                        && reloadedModule.isEnabled()
+                        && ((MotionBlurModule) reloadedModule).getMode()
+                        == MotionBlurModule.Mode.ACCUM
+                        && Math.abs(((MotionBlurModule) reloadedModule).getAmount() - 0.65F)
+                        < 0.0001F);
+        check("motion blur reset restores Soar defaults",
+                reloaded.resetSettings(MotionBlurModule.ID)
+                        && ((MotionBlurModule) reloadedModule).getMode()
+                        == MotionBlurModule.Mode.SHADER
+                        && Math.abs(((MotionBlurModule) reloadedModule).getAmount() - 0.5F)
+                        < 0.0001F);
+        reloaded.shutdown();
+        modules.shutdown();
+
+        String mixin = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "injection/mixin/mixins/MixinEntityRenderer.java");
+        check("motion blur hooks after world rendering and before HUD",
+                mixin.contains("method = \"updateCameraAndRender\"")
+                        && mixin.contains(
+                        "Lnet/minecraft/client/shader/Framebuffer;bindFramebuffer(Z)V")
+                        && mixin.contains("MotionBlurModule.getActive()")
+                        && mixin.contains("module.getMode() == MotionBlurModule.Mode.SHADER")
+                        && mixin.contains(
+                        "MotionBlurRenderer.get().render(partialTicks, module.getAmount())"));
+        String minecraftMixin = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "injection/mixin/mixins/MixinMinecraft.java");
+        check("motion blur hooks Accum mode at the Soar display boundary",
+                minecraftMixin.contains("method = \"updateDisplay\"")
+                        && minecraftMixin.contains(
+                        "module.getMode() == MotionBlurModule.Mode.ACCUM")
+                        && minecraftMixin.contains(
+                        "MotionBlurRenderer.get().renderAccum(module.getAmount())"));
+
+        String postPipeline = readSource("src/main/resources/assets/minecraft/shaders/"
+                + "post/motion_blur.json");
+        check("motion blur keeps Soar three-pass post pipeline",
+                postPipeline.contains("\"minecraft:main\"")
+                        && postPipeline.contains("\"PrevSampler\"")
+                        && postPipeline.contains("\"previous\"")
+                        && postPipeline.contains("\"blit\""));
+        String fragmentShader = readSource("src/main/resources/assets/minecraft/shaders/"
+                + "program/motion_blur.fsh");
+        check("motion blur shader mixes current and previous frames",
+                fragmentShader.contains("mix(texture2D(DiffuseSampler")
+                        && fragmentShader.contains("PrevSampler")
+                        && fragmentShader.contains("BlurFactor"));
+        String programDefinition = readSource("src/main/resources/assets/minecraft/shaders/"
+                + "program/motion_blur.json");
+        check("motion blur shader exposes BlurFactor",
+                programDefinition.contains("\"BlurFactor\""));
+
+        String renderer = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "management/render/MotionBlurRenderer.java");
+        check("motion blur uses the SoarClient ShaderGroup pipeline",
+                renderer.contains("shaders/post/motion_blur.json")
+                        && renderer.contains("new ShaderGroup(")
+                        && renderer.contains(
+                        "createBindFramebuffers(minecraft.displayWidth, minecraft.displayHeight)")
+                        && renderer.contains("loadShaderGroup(partialTicks)")
+                        && renderer.contains("GlStateManager.matrixMode(GL11.GL_TEXTURE)")
+                        && renderer.contains("GlStateManager.loadIdentity()"));
+        check("motion blur shader uses the configured amount without time scaling",
+                renderer.contains("render(float partialTicks, float amount)")
+                        && renderer.contains("clamp(amount, 0.0F, 1.0F)")
+                        && renderer.contains("\"BlurFactor\"")
+                        && !renderer.contains("retentionForDelta")
+                        && !renderer.contains("MotionBlurTiming"));
+        check("motion blur keeps Soar Accum mode as an explicit alternative",
+                renderer.contains("renderAccum(float amount)")
+                        && renderer.contains("GL11.glAccum(GL11.GL_MULT")
+                        && renderer.contains("GL11.glAccum(GL11.GL_ACCUM")
+                        && renderer.contains("GL11.glAccum(GL11.GL_RETURN")
+                        && renderer.contains("GL11.GL_INVALID_OPERATION")
+                        && renderer.contains("accumFailed"));
+        check("motion blur does not restore the rejected fixed-pipeline copy path",
+                !renderer.contains("glCopyTexSubImage2D")
+                        && !renderer.contains("GL_CONSTANT_ALPHA")
+                        && !renderer.contains("GL11.glBegin"));
+
+        String settingsView = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "gui/screen/category/modules/ModuleSettingsView.java");
+        check("module settings page renders Number and Choice controls",
+                settingsView.contains("new ModuleNumberSettingRow")
+                        && settingsView.contains("new ModuleChoiceSettingRow"));
+        String modulesCategory = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "gui/screen/category/ModulesCategory.java");
+        check("module settings page receives release and hide commits",
+                modulesCategory.contains("this.settings.mouseReleased")
+                        && modulesCategory.contains("this.settings.finishInteractions()"));
+        boolean controlsFit = true;
+        int[][] viewports = {
+                {1920, 1080, 2},
+                {1280, 720, 2},
+                {2560, 1440, 3},
+                {854, 480, 1}
+        };
+        for (int[] viewport : viewports) {
+            PhiHubLayout hub = new PhiHubLayout();
+            hub.update(viewport[0], viewport[1], viewport[0] / viewport[2],
+                    viewport[1] / viewport[2], 1000.0F);
+            ModuleSettingsLayout layout = new ModuleSettingsLayout();
+            layout.update(hub);
+            float scale = layout.uiScale();
+            float usableWidth = layout.rowWidth() - 2.0F * 14.0F * scale;
+            float reservedWidth = (126.0F + 12.0F) * scale;
+            controlsFit = controlsFit
+                    && usableWidth - reservedWidth >= 40.0F * scale
+                    && layout.rowHeight() >= 26.0F * scale;
+        }
+        check("motion blur setting controls fit every supported row layout", controlsFit);
     }
 
     private static void checkHudAnchors() throws Exception {
@@ -1534,6 +1756,29 @@ public final class PhiClientChecks {
                         + ".microsoftErrorText("));
     }
 
+    private static void checkIconWorkflow() throws Exception {
+        String tool = readSource("tools/NormalizeIconSvgs.java");
+        String script = readSource("tools/normalize-icon-svgs.ps1");
+        check("icon workflow targets the existing icon stroke weight",
+                tool.contains("SOURCE_LINEROUND_STROKE_RATIO = 0.0625D")
+                        && tool.contains("TARGET_STROKE_RATIO = 0.0825D")
+                        && tool.contains("FILLED_OUTLINE_DELTA_RATIO")
+                        && tool.contains("stroke-linecap")
+                        && tool.contains("stroke-linejoin"));
+        check("icon workflow handles filled outlines and stroke-only SVGs",
+                tool.contains("applyFilledOutlineStrokes")
+                        && tool.contains("applyStrokeWidths")
+                        && tool.contains("containsStrokeOnlyShape")
+                        && tool.contains("FILLED_OUTLINE_DELTA_RATIO * canvas"));
+        check("icon workflow writes new files and supports recursive batching",
+                tool.contains("Output already exists; pass --force")
+                        && tool.contains("Files.walk(input)")
+                        && tool.contains("Output directory must not be inside the input directory")
+                        && script.contains("Test-Java8Home")
+                        && script.contains("-Recursive")
+                        && script.contains("-Force"));
+    }
+
     private static void checkImeSafety() throws Exception {
         String input = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/util/"
                 + "ImeInput.java");
@@ -1946,7 +2191,12 @@ public final class PhiClientChecks {
                         ArmorStatusModule.SETTING_VERTICAL, "true")
                         && modules.setSettingValue(OldAnimationsModule.ID,
                         OldAnimationsModule.SETTING_ROD, "true")
-                        && modules.setEnabled(modules.getModule(OldAnimationsModule.ID), true));
+                        && modules.setEnabled(modules.getModule(OldAnimationsModule.ID), true)
+                        && modules.setSettingValue(MotionBlurModule.ID,
+                        MotionBlurModule.SETTING_TYPE, "accum")
+                        && modules.setSettingValue(MotionBlurModule.ID,
+                        MotionBlurModule.SETTING_AMOUNT, "0.65")
+                        && modules.setEnabled(modules.getModule(MotionBlurModule.ID), true));
         PhiProfileSnapshot current = captureSnapshot(modules);
         Map<String, PhiProfileSnapshot.ModuleState> legacyModules =
                 new LinkedHashMap<String, PhiProfileSnapshot.ModuleState>();
@@ -2026,6 +2276,15 @@ public final class PhiClientChecks {
                             && oldAnimationsState.isEnabled()
                             && "true".equals(oldAnimationsState.getSettings().get(
                             OldAnimationsModule.SETTING_ROD)));
+            PhiProfileSnapshot.ModuleState motionBlurState =
+                    legacyPlan.getCandidate().getModule(MotionBlurModule.ID);
+            check("legacy profile preserves current motion blur state",
+                    motionBlurState != null
+                            && motionBlurState.isEnabled()
+                            && "accum".equals(motionBlurState.getSettings().get(
+                            MotionBlurModule.SETTING_TYPE))
+                            && "0.65".equals(motionBlurState.getSettings().get(
+                            MotionBlurModule.SETTING_AMOUNT)));
         }
 
         manager.shutdown();

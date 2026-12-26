@@ -6,10 +6,10 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
  * The standard icons used by the PhiClient interface
  * (package {@code org.dpdns.syscrashed.phiclient.gui.icon}).
  *
- * <p>Standard interface icons are exported from SoarClient v7's icon font and SoarClient v8's
- * Material Symbols Rounded font into individual SVG assets under
- * {@code /assets/phiclient/images/icon-*.svg}. They render through the existing {@link PhiSvgIcon}
- * rasterizer together with the other SVG assets, so the whole interface uses one proven SVG
+ * <p>Most standard interface icons are exported from SoarClient v7's icon font and SoarClient v8's
+ * Material Symbols Rounded font; the Modules category, Motion Blur and Old Animations use dedicated
+ * line-round SVG assets. All live under {@code /assets/phiclient/images/icon-*.svg} and render
+ * through the existing {@link PhiSvgIcon} rasterizer, so the whole interface uses one proven SVG
  * pipeline. The GitHub and offline-account marks keep their dedicated SVG drawing.</p>
  *
  * <p>Provided methods:</p>
@@ -22,7 +22,7 @@ public enum PhiIcons implements PhiIcon {
     /** Home - Soar {@code Icon.HOME}. */
     HOME("icon-home.svg"),
 
-    /** Modules - Soar {@code Icon.ARCHIVE}, the icon of SoarClient's module category. */
+    /** Modules category and browser fallback - the dedicated puzzle icon. */
     MODULES("icon-modules.svg"),
 
     /** Music - Soar {@code Icon.MUSIC}. */
@@ -63,6 +63,12 @@ public enum PhiIcons implements PhiIcon {
 
     /** Ping module - Soar {@code Icon.BAR_CHERT}. */
     PING("icon-ping.svg"),
+
+    /** Old Animations module - the dedicated crossed-swords icon. */
+    OLD_ANIMATIONS("icon-old-animations.svg"),
+
+    /** Motion Blur module - the dedicated motion-trails icon. */
+    MOTION_BLUR("icon-motion-blur.svg"),
 
     /** Back - Soar {@code Icon.BACK}. */
     BACK("icon-back.svg"),

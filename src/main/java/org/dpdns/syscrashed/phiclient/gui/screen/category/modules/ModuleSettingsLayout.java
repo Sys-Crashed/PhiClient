@@ -31,7 +31,7 @@ public final class ModuleSettingsLayout {
     /** Gap between the header card and the scrollable settings rows in design pixels. */
     private static final float LIST_GAP = 10.0F;
 
-    /** Height of one Boolean setting row in design pixels. */
+    /** Height of one setting row in design pixels. */
     private static final float ROW_HEIGHT = 58.0F;
 
     /** Vertical gap between setting rows in design pixels. */
