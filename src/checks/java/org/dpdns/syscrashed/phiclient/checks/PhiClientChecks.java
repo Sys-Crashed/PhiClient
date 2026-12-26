@@ -2066,7 +2066,7 @@ public final class PhiClientChecks {
     }
 
     private static void checkVersion() {
-        check("client version is 0.4.1", "0.4.1".equals(PhiClient.VERSION));
+        check("client version is 0.5.0", "0.5.0".equals(PhiClient.VERSION));
         check("Microsoft user agent follows client version",
                 org.dpdns.syscrashed.phiclient.management.account.microsoft.PhiMicrosoftAuthConfig.USER_AGENT
                         .startsWith("PhiClient/" + PhiClient.VERSION + " "));
