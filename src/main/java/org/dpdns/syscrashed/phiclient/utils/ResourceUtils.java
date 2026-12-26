@@ -93,7 +93,7 @@ public final class ResourceUtils {
      * @param owner the class used to resolve the resource.
      * @return an open stream, or {@code null} (with an error logged) if the resource does not exist.
      */
-    private static InputStream openStream(String path, Class<?> owner) {
+    public static InputStream openStream(String path, Class<?> owner) {
         InputStream in = owner.getResourceAsStream(path);
         if (in == null) {
             // Fall back to the system loader (in release builds the resources sit on the system classpath).

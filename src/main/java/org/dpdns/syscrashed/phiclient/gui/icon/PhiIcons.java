@@ -7,8 +7,9 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
  * (package {@code org.dpdns.syscrashed.phiclient.gui.icon}).
  *
  * <p>Most standard interface icons are exported from SoarClient v7's icon font and SoarClient v8's
- * Material Symbols Rounded font; the Modules category, Motion Blur and Old Animations use dedicated
- * line-round SVG assets. All live under {@code /assets/phiclient/images/icon-*.svg} and render
+ * Material Symbols Rounded font; the Modules category, Cosmetics category and None icon, Motion Blur
+ * and Old Animations use dedicated normalized line-round SVG assets. All live under
+ * {@code /assets/phiclient/images/icon-*.svg} and render
  * through the existing {@link PhiSvgIcon} rasterizer, so the whole interface uses one proven SVG
  * pipeline. The GitHub and offline-account marks keep their dedicated SVG drawing.</p>
  *
@@ -25,8 +26,11 @@ public enum PhiIcons implements PhiIcon {
     /** Modules category and browser fallback - the dedicated puzzle icon. */
     MODULES("icon-modules.svg"),
 
-    /** Cosmetics category - Material Symbols Rounded {@code HEADPHONES}. */
+    /** Cosmetics category and headphone card - normalized headphones line icon. */
     COSMETICS("icon-cosmetics.svg"),
+
+    /** No cosmetic selection - normalized ban line icon. */
+    COSMETICS_NONE("icon-cosmetics-none.svg"),
 
     /** Music - Soar {@code Icon.MUSIC}. */
     MUSIC("icon-music.svg"),
@@ -220,10 +224,33 @@ public enum PhiIcons implements PhiIcon {
     float CLOUD_OFFLINE_OPTICAL_OFFSET = 1.0F / 14.0F;
 
     private final PhiSvgIcon glyph;
+    private final String resourcePath;
 
     PhiIcons(String resourceName) {
-        this.glyph = resourceName != null
-                ? new PhiSvgIcon("/assets/phiclient/images/" + resourceName) : null;
+        this.resourcePath = resourceName != null
+                ? "/assets/phiclient/images/" + resourceName : null;
+        this.glyph = this.resourcePath != null ? new PhiSvgIcon(this.resourcePath) : null;
+    }
+
+    /**
+     * Resolves a bundled SVG path to its shared enum icon when one exists. Matching the path
+     * returns the same icon instance used by the navigation bar, so the card artwork and navigation
+     * entry always share geometry, stroke weight and NanoVG raster cache entries.
+     *
+     * @param resourcePath absolute class-path SVG resource.
+     * @return the registered icon, a generic SVG icon for an unregistered path, or {@code null}
+     *         when the path is {@code null}.
+     */
+    public static PhiIcon iconForResource(String resourcePath) {
+        if (resourcePath == null) {
+            return null;
+        }
+        for (PhiIcons icon : values()) {
+            if (resourcePath.equals(icon.resourcePath)) {
+                return icon;
+            }
+        }
+        return new PhiSvgIcon(resourcePath);
     }
 
     /**

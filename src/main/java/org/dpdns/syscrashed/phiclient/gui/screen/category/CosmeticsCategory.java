@@ -65,12 +65,14 @@ public class CosmeticsCategory extends PhiCategory {
 
         this.cards.clear();
         PhiCosmeticCard none = new PhiCosmeticCard(null,
-                PhiI18n.get("cosmetics.none.name"), null, this.uiScale, this.geometry);
+                PhiI18n.get("cosmetics.none.name"), PhiIcons.COSMETICS_NONE,
+                this.uiScale, this.geometry);
         none.setSelectionListener(this.selectionListener);
         this.cards.add(none);
         for (PhiCosmeticDefinition definition : definitions) {
             PhiCosmeticCard card = new PhiCosmeticCard(definition.getId(),
-                    PhiI18n.get(definition.getNameKey()), definition.getPreviewResource(),
+                    PhiI18n.get(definition.getNameKey()),
+                    PhiIcons.iconForResource(definition.getIconResource()),
                     this.uiScale, this.geometry);
             card.setSelectionListener(this.selectionListener);
             this.cards.add(card);

@@ -135,17 +135,16 @@ public final class PhiCosmeticCatalog {
             }
 
             String modelResource = "/assets/phiclient/cosmetics/" + HEADPHONE_ID + "/model.json";
-            String previewResource = "/assets/phiclient/cosmetics/" + HEADPHONE_ID
-                    + "/preview.png";
-            if (!resources.exists(previewResource)) {
+            String iconResource = "/assets/phiclient/images/icon-cosmetics.svg";
+            if (!resources.exists(iconResource)) {
                 PhiLogger.warn(LOG_PREFIX + "omitted cosmetic '" + HEADPHONE_ID
-                        + "': missing preview resource " + previewResource);
+                        + "': missing icon resource " + iconResource);
                 return new PhiCosmeticCatalog(definitions);
             }
 
             definitions.add(new PhiCosmeticDefinition(HEADPHONE_ID, model.getAttachSlot(),
                     HEADPHONE_NAME_KEY, HEADPHONE_RENDER_ORDER, true, modelResource,
-                    previewResource, model));
+                    iconResource, model));
         } catch (RuntimeException exception) {
             PhiLogger.warn(LOG_PREFIX + "could not register built-in cosmetics: "
                     + exception.getMessage());

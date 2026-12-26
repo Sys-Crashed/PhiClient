@@ -14,6 +14,7 @@ public final class PhiCosmeticDefinition {
 
     private static final String COSMETIC_RESOURCE_ROOT = "/assets/phiclient/cosmetics/";
     private static final String TEXTURE_RESOURCE_ROOT = "/assets/phiclient/";
+    private static final String ICON_RESOURCE_ROOT = "/assets/phiclient/images/";
 
     private final String id;
     private final PhiCosmeticSlot slot;
@@ -21,7 +22,7 @@ public final class PhiCosmeticDefinition {
     private final int renderOrder;
     private final boolean hideWithHelmet;
     private final String modelResource;
-    private final String previewResource;
+    private final String iconResource;
     private final PhiCosmeticModel model;
 
     /**
@@ -33,12 +34,12 @@ public final class PhiCosmeticDefinition {
      * @param renderOrder deterministic catalog and draw priority.
      * @param hideWithHelmet whether a helmet suppresses the cosmetic.
      * @param modelResource class-path model JSON resource.
-     * @param previewResource class-path static preview image.
+     * @param iconResource class-path normalized line icon used by the catalog page.
      * @param model compiled model belonging to the slot.
      */
     public PhiCosmeticDefinition(String id, PhiCosmeticSlot slot, String nameKey, int renderOrder,
                                  boolean hideWithHelmet, String modelResource,
-                                 String previewResource, PhiCosmeticModel model) {
+                                 String iconResource, PhiCosmeticModel model) {
         if (!isValidId(id)) {
             throw new IllegalArgumentException("Invalid cosmetic id: " + id);
         }
@@ -50,7 +51,7 @@ public final class PhiCosmeticDefinition {
             throw new IllegalArgumentException("Cosmetic name key must not be blank.");
         }
         validateResource(modelResource, "/model.json");
-        validateResource(previewResource, "/preview.png");
+        validateIconResource(iconResource);
 
         this.id = id;
         this.slot = slot;
@@ -58,7 +59,7 @@ public final class PhiCosmeticDefinition {
         this.renderOrder = renderOrder;
         this.hideWithHelmet = hideWithHelmet;
         this.modelResource = modelResource;
-        this.previewResource = previewResource;
+        this.iconResource = iconResource;
         this.model = model;
     }
 
@@ -92,9 +93,9 @@ public final class PhiCosmeticDefinition {
         return this.modelResource;
     }
 
-    /** @return the class-path preview image resource. */
-    public String getPreviewResource() {
-        return this.previewResource;
+    /** @return the class-path normalized SVG icon resource. */
+    public String getIconResource() {
+        return this.iconResource;
     }
 
     /** @return the compiled model. */
@@ -147,6 +148,19 @@ public final class PhiCosmeticDefinition {
                 resource.length() - suffix.length());
         if (!isValidId(inner)) {
             throw new IllegalArgumentException("Invalid cosmetic resource path: " + resource);
+        }
+    }
+
+    private static void validateIconResource(String resource) {
+        if (resource == null || !resource.startsWith(ICON_RESOURCE_ROOT)
+                || !resource.endsWith(".svg") || resource.contains("..")
+                || resource.contains("\\")) {
+            throw new IllegalArgumentException("Invalid cosmetic icon path: " + resource);
+        }
+        String name = resource.substring(ICON_RESOURCE_ROOT.length(),
+                resource.length() - ".svg".length());
+        if (!name.startsWith("icon-") || !isValidId(name.substring("icon-".length()))) {
+            throw new IllegalArgumentException("Invalid cosmetic icon path: " + resource);
         }
     }
 }

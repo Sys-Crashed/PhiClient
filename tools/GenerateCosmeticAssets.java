@@ -1,11 +1,3 @@
-import java.awt.BasicStroke;
-import java.awt.Color;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
-import java.awt.geom.AffineTransform;
-import java.awt.geom.Ellipse2D;
-import java.awt.geom.GeneralPath;
-import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -13,7 +5,7 @@ import java.io.IOException;
 import javax.imageio.ImageIO;
 
 /**
- * Generates PhiClient's original headphone texture atlas and static Hub preview.
+ * Generates PhiClient's original headphone texture atlas.
  *
  * <p>The source coordinates are authored here and match the schema-1 model JSON regions. The tool is
  * intentionally offline and is not part of the runtime build.</p>
@@ -36,18 +28,17 @@ public final class GenerateCosmeticAssets {
     }
 
     /**
-     * Writes the texture atlas and preview image.
+     * Writes the texture atlas.
      *
-     * @param args {@code <texture-output.png> <preview-output.png>}.
+     * @param args {@code <texture-output.png>}.
      * @throws Exception when an image cannot be written.
      */
     public static void main(String[] args) throws Exception {
-        if (args.length != 2) {
+        if (args.length != 1) {
             throw new IllegalArgumentException(
-                    "Usage: GenerateCosmeticAssets <texture.png> <preview.png>");
+                    "Usage: GenerateCosmeticAssets <texture.png>");
         }
         writePng(drawTexture(), new File(args[0]));
-        writePng(drawPreview(), new File(args[1]));
     }
 
     private static BufferedImage drawTexture() {
@@ -90,111 +81,6 @@ public final class GenerateCosmeticAssets {
         fill(image, 44, 8, 4, 2, CORAL);
         fill(image, 44, 8, 4, 1, CORAL_LIGHT);
         return image;
-    }
-
-    private static BufferedImage drawPreview() {
-        BufferedImage image = new BufferedImage(512, 320, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D graphics = image.createGraphics();
-        try {
-            graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-            graphics.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,
-                    RenderingHints.VALUE_STROKE_PURE);
-
-            graphics.setColor(new Color(4, 13, 20, 74));
-            graphics.fill(new Ellipse2D.Float(128.0F, 258.0F, 256.0F, 34.0F));
-
-            GeneralPath arch = new GeneralPath();
-            arch.moveTo(142.0D, 194.0D);
-            arch.curveTo(146.0D, 98.0D, 200.0D, 42.0D, 256.0D, 42.0D);
-            arch.curveTo(312.0D, 42.0D, 366.0D, 98.0D, 370.0D, 194.0D);
-            stroke(graphics, arch, 46.0F, INK);
-            stroke(graphics, arch, 36.0F, SLATE);
-            stroke(graphics, arch, 11.0F, TEAL);
-            stroke(graphics, arch, 3.0F, TEAL_LIGHT);
-
-            drawSideBand(graphics, 137.0F, 144.0F, -7.0F);
-            drawSideBand(graphics, 347.0F, 144.0F, 7.0F);
-            drawCup(graphics, 104.0F, 152.0F, -8.0F, true);
-            drawCup(graphics, 336.0F, 152.0F, 8.0F, false);
-
-            GeneralPath boom = new GeneralPath();
-            boom.moveTo(145.0D, 240.0D);
-            boom.curveTo(172.0D, 274.0D, 222.0D, 276.0D, 260.0D, 250.0D);
-            stroke(graphics, boom, 15.0F, INK);
-            stroke(graphics, boom, 8.0F, STEEL_DARK);
-            stroke(graphics, boom, 2.5F, STEEL);
-
-            Graphics2D tip = (Graphics2D) graphics.create();
-            try {
-                tip.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                        RenderingHints.VALUE_ANTIALIAS_ON);
-                tip.setColor(new Color(CORAL));
-                tip.fill(new RoundRectangle2D.Float(248.0F, 240.0F, 34.0F, 18.0F, 18.0F, 18.0F));
-                tip.setColor(new Color(CORAL_LIGHT));
-                tip.fill(new RoundRectangle2D.Float(252.0F, 242.0F, 18.0F, 4.0F, 4.0F, 4.0F));
-            } finally {
-                tip.dispose();
-            }
-        } finally {
-            graphics.dispose();
-        }
-        return image;
-    }
-
-    private static void drawSideBand(Graphics2D graphics, float centerX, float y, float rotation) {
-        Graphics2D copy = (Graphics2D) graphics.create();
-        try {
-            copy.rotate(Math.toRadians(rotation), centerX, y + 34.0D);
-            copy.setColor(new Color(INK));
-            copy.fill(new RoundRectangle2D.Float(centerX - 17.0F, y, 34.0F, 68.0F, 18.0F, 18.0F));
-            copy.setColor(new Color(STEEL_DARK));
-            copy.fill(new RoundRectangle2D.Float(centerX - 10.0F, y + 8.0F, 20.0F, 52.0F,
-                    12.0F, 12.0F));
-            copy.setColor(new Color(STEEL));
-            copy.fill(new RoundRectangle2D.Float(centerX - 4.0F, y + 12.0F, 8.0F, 44.0F,
-                    8.0F, 8.0F));
-        } finally {
-            copy.dispose();
-        }
-    }
-
-    private static void drawCup(Graphics2D graphics, float x, float y, float rotation,
-                                boolean left) {
-        Graphics2D copy = (Graphics2D) graphics.create();
-        try {
-            AffineTransform transform = new AffineTransform();
-            transform.rotate(Math.toRadians(rotation), x + 40.0D, y + 56.0D);
-            copy.transform(transform);
-            copy.setColor(new Color(INK));
-            copy.fill(new RoundRectangle2D.Float(x, y, 80.0F, 112.0F, 28.0F, 28.0F));
-            copy.setColor(new Color(SLATE));
-            copy.fill(new RoundRectangle2D.Float(x + 7.0F, y + 7.0F, 66.0F, 98.0F, 22.0F, 22.0F));
-            copy.setColor(new Color(SLATE_LIGHT));
-            copy.fill(new RoundRectangle2D.Float(x + 13.0F, y + 14.0F, 54.0F, 14.0F, 12.0F, 12.0F));
-            copy.setColor(new Color(TEAL_DARK));
-            copy.fill(new RoundRectangle2D.Float(x + 8.0F, y + 47.0F, 64.0F, 24.0F, 16.0F, 16.0F));
-            copy.setColor(new Color(TEAL));
-            copy.fill(new RoundRectangle2D.Float(x + 11.0F, y + 51.0F, 58.0F, 14.0F, 11.0F, 11.0F));
-            copy.setColor(new Color(TEAL_LIGHT));
-            copy.fill(new RoundRectangle2D.Float(x + 15.0F, y + 53.0F, 16.0F, 4.0F, 4.0F, 4.0F));
-
-            float badgeX = left ? x + 5.0F : x + 61.0F;
-            copy.setColor(new Color(INK));
-            copy.fill(new RoundRectangle2D.Float(badgeX, y + 35.0F, 14.0F, 46.0F, 10.0F, 10.0F));
-            copy.setColor(new Color(CORAL));
-            copy.fill(new RoundRectangle2D.Float(badgeX + 3.0F, y + 39.0F, 8.0F, 38.0F, 6.0F, 6.0F));
-            copy.setColor(new Color(CORAL_LIGHT));
-            copy.fill(new RoundRectangle2D.Float(badgeX + 4.0F, y + 41.0F, 3.0F, 10.0F, 3.0F, 3.0F));
-        } finally {
-            copy.dispose();
-        }
-    }
-
-    private static void stroke(Graphics2D graphics, GeneralPath path, float width, int argb) {
-        graphics.setColor(new Color(argb, true));
-        graphics.setStroke(new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        graphics.draw(path);
     }
 
     private static void fill(BufferedImage image, int x, int y, int width, int height, int argb) {

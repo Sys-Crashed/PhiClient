@@ -60,6 +60,7 @@ import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticModelLoader
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticRenderPolicy;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSelection;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSlot;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticTextures;
 import org.dpdns.syscrashed.phiclient.management.event.EventManager;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorX;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorY;
@@ -381,15 +382,15 @@ public final class PhiClientChecks {
                         && headphone.isHideWithHelmet()
                         && "headphone".equals(headphone.getTexture().getResourcePath()
                         .replace("textures/cosmetics/", "").replace(".png", "")));
-        check("headphone definition uses the bundled texture and preview",
+        check("headphone definition uses the bundled texture and normalized icon",
                 headphone != null
                         && "phiclient".equals(headphone.getTexture().getResourceDomain())
                         && "textures/cosmetics/headphone.png".equals(
                         headphone.getTexture().getResourcePath())
                         && "/assets/phiclient/textures/cosmetics/headphone.png".equals(
                         headphone.getTextureResource())
-                        && "/assets/phiclient/cosmetics/headphone/preview.png".equals(
-                        headphone.getPreviewResource()));
+                        && "/assets/phiclient/images/icon-cosmetics.svg".equals(
+                        headphone.getIconResource()));
 
         PhiCosmeticModel model = headphone != null ? headphone.getModel() : null;
         check("headphone model compiles to the expected part and box counts",
@@ -410,17 +411,14 @@ public final class PhiClientChecks {
         BufferedImage texture = ImageIO.read(new File(projectRoot()
                 .resolve("src/main/resources/assets/phiclient/textures/cosmetics/headphone.png")
                 .toString()));
-        BufferedImage preview = ImageIO.read(new File(projectRoot()
-                .resolve("src/main/resources/assets/phiclient/cosmetics/headphone/preview.png")
-                .toString()));
         check("bundled headphone texture is a non-empty 64x64 RGBA atlas",
                 texture != null && texture.getWidth() == 64 && texture.getHeight() == 64
                         && texture.getRGB(63, 63) == 0x00000000
                         && ((texture.getRGB(0, 1) >>> 24) & 0xFF) == 0xFF);
-        check("bundled headphone preview is a non-empty 512x320 static image",
-                preview != null && preview.getWidth() == 512 && preview.getHeight() == 320
-                        && ((preview.getRGB(0, 0) >>> 24) & 0xFF) == 0
-                        && ((preview.getRGB(256, 42) >>> 24) & 0xFF) > 0);
+        BufferedImage bridged = PhiCosmeticTextures.readImage(headphone);
+        check("cosmetic texture bridge decodes the bundled atlas from the classpath",
+                bridged != null && bridged.getWidth() == 64 && bridged.getHeight() == 64
+                        && bridged.getRGB(0, 1) == texture.getRGB(0, 1));
 
         String modelSource = readSource(
                 "src/main/resources/assets/phiclient/cosmetics/headphone/model.json");
@@ -477,11 +475,11 @@ public final class PhiClientChecks {
 
         PhiCosmeticDefinition alpha = new PhiCosmeticDefinition("alpha",
                 PhiCosmeticSlot.HEAD, "cosmetic.alpha.name", 10, true,
-                headphone.getModelResource(), headphone.getPreviewResource(),
+                headphone.getModelResource(), headphone.getIconResource(),
                 headphone.getModel());
         PhiCosmeticDefinition zulu = new PhiCosmeticDefinition("zulu",
                 PhiCosmeticSlot.HEAD, "cosmetic.zulu.name", 20, true,
-                headphone.getModelResource(), headphone.getPreviewResource(),
+                headphone.getModelResource(), headphone.getIconResource(),
                 headphone.getModel());
         PhiCosmeticCatalog sorted = PhiCosmeticCatalog.of(
                 Arrays.asList(zulu, headphone, alpha));
@@ -631,7 +629,7 @@ public final class PhiClientChecks {
 
         PhiCosmeticDefinition helmetSafe = new PhiCosmeticDefinition("helmet_safe",
                 PhiCosmeticSlot.HEAD, "cosmetic.helmet_safe.name", 30, false,
-                headphone.getModelResource(), headphone.getPreviewResource(),
+                headphone.getModelResource(), headphone.getIconResource(),
                 headphone.getModel());
         check("cosmetic render policy preserves definitions that allow helmets",
                 PhiCosmeticRenderPolicy.shouldRender(true, false, false,
@@ -675,6 +673,21 @@ public final class PhiClientChecks {
                         && layer.contains("GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F)")
                         && !layer.contains("glPushAttrib")
                         && !layer.contains("glPopAttrib"));
+        int texturePrepare = layer.indexOf("PhiCosmeticTextures.ensureLoaded(definition)");
+        int textureBind = layer.indexOf("renderer.bindTexture(definition.getTexture())");
+        check("cosmetic layer registers the classpath texture before binding",
+                texturePrepare >= 0 && textureBind > texturePrepare);
+
+        String textureBridge = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "management/cosmetic/PhiCosmeticTextures.java");
+        check("cosmetic texture bridge bypasses the limited vanilla resource domains",
+                textureBridge.contains("new DynamicTexture(image)")
+                        && textureBridge.contains("textures.loadTexture(location")
+                        && textureBridge.contains("ResourceUtils.openStream(")
+                        && textureBridge.contains("definition.getTextureResource()")
+                        && textureBridge.contains("TextureUtil.missingTexture")
+                        && !textureBridge.contains("new SimpleTexture(")
+                        && !textureBridge.contains("getResource(location)"));
         check("cosmetic layer isolates rendering failures per cosmetic",
                 layer.contains("catch (RuntimeException exception)")
                         && layer.contains("loggedFailures.add(definition.getId())")
@@ -702,11 +715,23 @@ public final class PhiClientChecks {
 
         String icon = readSource(
                 "src/main/resources/assets/phiclient/images/icon-cosmetics.svg");
+        String noneIcon = readSource(
+                "src/main/resources/assets/phiclient/images/icon-cosmetics-none.svg");
         String icons = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/icon/"
                 + "PhiIcons.java");
-        check("cosmetics navigation icon is bundled and registered",
-                icon.contains("<svg") && icon.contains("viewBox=\"0 0 1024 1024\"")
+        check("cosmetics navigation icon uses the normalized headphones SVG",
+                icon.contains("lucide-headphones")
+                        && icon.contains("viewBox=\"0 0 24 24\"")
+                        && icon.contains("stroke-width=\"1.98\"")
+                        && icon.contains("stroke-linecap=\"round\"")
+                        && icon.contains("stroke-linejoin=\"round\"")
                         && icons.contains("COSMETICS(\"icon-cosmetics.svg\")"));
+        check("cosmetic None icon uses the normalized ban SVG",
+                noneIcon.contains("lucide-ban")
+                        && noneIcon.contains("<circle")
+                        && noneIcon.contains("stroke-width=\"1.98\"")
+                        && icons.contains("COSMETICS_NONE(\"icon-cosmetics-none.svg\")")
+                        && icons.contains("public static PhiIcon iconForResource("));
 
         String hub = readSource(
                 "src/main/java/org/dpdns/syscrashed/phiclient/gui/screen/GuiPhiHub.java");
@@ -742,16 +767,28 @@ public final class PhiClientChecks {
 
         String card = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/screen/"
                 + "category/cosmetics/PhiCosmeticCard.java");
-        check("cosmetic cards render static previews, hover and selected state",
-                card.contains("getRasterImage(this.previewResource)")
+        check("cosmetic cards reuse shared line icons with hover and selected state",
+                card.contains("this.artworkIcon.draw(")
                         && card.contains("PhiTheme.level5()")
                         && card.contains("CHECK_ICON.draw(")
                         && card.contains("PhiSkew.offset(")
-                        && card.contains("drawImageRegion("));
-        check("cosmetic None card has a clear non-image placeholder",
-                card.contains("previewResource == null")
-                        && card.contains("CROSS_ICON.draw(")
-                        && card.contains("PhiIcons.COSMETICS.draw("));
+                        && !card.contains("getRasterImage(")
+                        && !card.contains("previewResource")
+                        && !card.contains("PhiCrossIcon"));
+        check("cosmetics page maps catalog and None entries to shared icons",
+                category.contains("PhiIcons.COSMETICS_NONE")
+                        && category.contains(
+                        "PhiIcons.iconForResource(definition.getIconResource())"));
+        String catalog = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "management/cosmetic/PhiCosmeticCatalog.java");
+        String definition = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "management/cosmetic/PhiCosmeticDefinition.java");
+        check("cartoon headphone preview asset and references are removed",
+                !Files.exists(projectRoot().resolve(
+                        "src/main/resources/assets/phiclient/cosmetics/headphone/preview.png"))
+                        && !catalog.contains("preview.png")
+                        && !definition.contains("previewResource")
+                        && !category.contains("preview.png"));
 
         String[] languageFiles = {"en_US.lang", "zh_CN.lang", "ja_JP.lang"};
         boolean keysPresent = true;

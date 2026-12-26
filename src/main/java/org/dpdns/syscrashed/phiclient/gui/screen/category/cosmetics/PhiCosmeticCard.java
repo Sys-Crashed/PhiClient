@@ -2,11 +2,9 @@ package org.dpdns.syscrashed.phiclient.gui.screen.category.cosmetics;
 
 import org.dpdns.syscrashed.phiclient.gui.component.PhiComponent;
 import org.dpdns.syscrashed.phiclient.gui.icon.PhiCheckIcon;
-import org.dpdns.syscrashed.phiclient.gui.icon.PhiCrossIcon;
-import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcons;
+import org.dpdns.syscrashed.phiclient.gui.icon.PhiIcon;
 import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
-import org.dpdns.syscrashed.phiclient.gui.nanovg.NvgScope;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.Fonts;
 import org.dpdns.syscrashed.phiclient.gui.theme.PhiTheme;
 import org.dpdns.syscrashed.phiclient.gui.util.FittedText;
@@ -16,10 +14,9 @@ import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
  * One selectable cosmetic card (package
  * {@code org.dpdns.syscrashed.phiclient.gui.screen.category.cosmetics}).
  *
- * <p>The card follows the global rounded 75/105-degree shape, frames a static preview in a nested
- * shape whose radius decreases by the inset, and shows its localized name and selected check mark in
- * the lower label row. The special None card has no preview resource and uses a crossed headphones
- * placeholder instead.</p>
+ * <p>The card follows the global rounded 75/105-degree shape, frames the cosmetic's normalized line
+ * icon in a nested shape whose radius decreases by the inset, and shows its localized name and
+ * selected check mark in the lower label row. The None card uses the shared ban icon.</p>
  */
 public final class PhiCosmeticCard extends PhiComponent {
 
@@ -32,18 +29,15 @@ public final class PhiCosmeticCard extends PhiComponent {
         void onSelected(PhiCosmeticCard card);
     }
 
-    private static final float PREVIEW_TEXTURE_WIDTH = 512.0F;
-    private static final float PREVIEW_TEXTURE_HEIGHT = 320.0F;
     private static final float LABEL_SIZE = 12.5F;
     private static final float MARKER_SLOT = 18.0F;
     private static final float MARKER_SIZE = 13.0F;
     private static final float SELECTION_ANIMATION_MS = 160.0F;
     private static final PhiCheckIcon CHECK_ICON = new PhiCheckIcon();
-    private static final PhiCrossIcon CROSS_ICON = new PhiCrossIcon();
 
     private final String cosmeticId;
     private final String displayName;
-    private final String previewResource;
+    private final PhiIcon artworkIcon;
     private final float uiScale;
     private final CosmeticsLayout geometry;
     private final PhiSheen sheen = new PhiSheen();
@@ -60,19 +54,19 @@ public final class PhiCosmeticCard extends PhiComponent {
      *
      * @param cosmeticId stable identifier, or {@code null} for the None card.
      * @param displayName localized card label.
-     * @param previewResource class-path preview PNG, or {@code null} for the None card.
+     * @param artworkIcon normalized line icon shared with the navigation entry.
      * @param uiScale design scale factor.
      * @param geometry current part of the page geometry.
      */
-    public PhiCosmeticCard(String cosmeticId, String displayName, String previewResource,
+    public PhiCosmeticCard(String cosmeticId, String displayName, PhiIcon artworkIcon,
                            float uiScale, CosmeticsLayout geometry) {
         super(0.0F, 0.0F, geometry.cardWidth(), geometry.cardHeight());
-        if (displayName == null || geometry == null) {
+        if (displayName == null || artworkIcon == null || geometry == null) {
             throw new IllegalArgumentException("Cosmetic card fields must not be null.");
         }
         this.cosmeticId = cosmeticId;
         this.displayName = displayName;
-        this.previewResource = previewResource;
+        this.artworkIcon = artworkIcon;
         this.uiScale = uiScale;
         this.geometry = geometry;
     }
@@ -159,36 +153,25 @@ public final class PhiCosmeticCard extends PhiComponent {
         float parentAnchorX = this.x + PhiSkew.offset(this.height);
         float previewAnchorX = parentAnchorX + padding - PhiSkew.SLOPE * padding;
         drawPreview(nvg, previewAnchorX, previewY, previewWidth, previewHeight,
-                this.geometry.previewRadius(), scale);
+                this.geometry.previewRadius(), scale, hover);
         drawLabel(nvg, padding, previewY + previewHeight, scale, hover);
     }
 
     private void drawPreview(NanoVGManager nvg, float anchorX, float y, float width, float height,
-                             float radius, float scale) {
+                             float radius, float scale, float hover) {
         if (width <= 0.0F || height <= 0.0F) {
             return;
         }
 
         drawSkewBackground(nvg, anchorX, y, width, height, radius, PhiTheme.level4());
-        int image = this.previewResource != null ? nvg.getRasterImage(this.previewResource) : 0;
-        if (image != 0) {
-            drawSkewImage(nvg, image, anchorX, y, width, height, radius);
-            return;
-        }
-
         float centerX = anchorX + width * 0.5F - PhiSkew.SLOPE * height * 0.5F;
         float centerY = y + height * 0.5F;
         float iconSize = Math.max(4.0F * scale,
-                Math.min(width * 0.34F, height * 0.46F));
-        boolean none = this.previewResource == null;
-        int iconColor = none
-                ? PhiTheme.withAlpha(PhiTheme.textSecondary(), 0.55F)
-                : PhiTheme.textSecondary();
-        PhiIcons.COSMETICS.draw(nvg, centerX, centerY, iconSize, iconColor);
-        if (none) {
-            float crossSize = Math.max(3.0F * scale, iconSize * 0.34F);
-            CROSS_ICON.draw(nvg, centerX, centerY, crossSize, PhiTheme.accent());
-        }
+                Math.min(width * 0.42F, height * 0.64F));
+        int iconColor = PhiTheme.mix(
+                PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), hover),
+                PhiTheme.accent(), this.selectionAmount);
+        this.artworkIcon.draw(nvg, centerX, centerY, iconSize, iconColor);
     }
 
     private void drawLabel(NanoVGManager nvg, float padding, float previewBottom, float scale,
@@ -232,14 +215,5 @@ public final class PhiCosmeticCard extends PhiComponent {
     private static void drawSkewBackground(NanoVGManager nvg, float anchorX, float y,
                                            float width, float height, float radius, int color) {
         nvg.drawSkewRect(anchorX - PhiSkew.offset(height), y, width, height, radius, color);
-    }
-
-    private static void drawSkewImage(NanoVGManager nvg, int image, float anchorX, float y,
-                                      float width, float height, float radius) {
-        NvgScope.pushShape(nvg, anchorX - PhiSkew.offset(height), y, height);
-        nvg.drawImageRegion(image, 0.0F, 0.0F, width, height, radius,
-                0.0F, 0.0F, PREVIEW_TEXTURE_WIDTH, PREVIEW_TEXTURE_HEIGHT,
-                PREVIEW_TEXTURE_WIDTH, PREVIEW_TEXTURE_HEIGHT, 1.0F);
-        NvgScope.pop(nvg);
     }
 }

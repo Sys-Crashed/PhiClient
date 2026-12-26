@@ -65,6 +65,9 @@ public final class PhiCosmeticLayer implements LayerRenderer<AbstractClientPlaye
         }
 
         try {
+            if (!PhiCosmeticTextures.ensureLoaded(definition)) {
+                return;
+            }
             GlStateManager.pushMatrix();
             try {
                 this.renderer.getMainModel().bipedHead.postRender(MODEL_SCALE);
