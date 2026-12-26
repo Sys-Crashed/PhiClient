@@ -873,7 +873,8 @@ public final class PhiClientChecks {
                 card.contains("this.artworkIcon.draw(")
                         && card.contains("PhiTheme.level5()")
                         && card.contains("CHECK_ICON.draw(")
-                        && card.contains("PhiSkew.offset(")
+                        && card.contains("PhiSkew.leftEdgeAt(")
+                        && card.contains("PhiSkew.rightEdgeAt(")
                         && card.contains("PhiIcons.MORE_SETTINGS.draw(")
                         && card.contains("insideGear(")
                         && !card.contains("getPressScale(")
@@ -881,6 +882,9 @@ public final class PhiClientChecks {
                         && !card.contains("getRasterImage(")
                         && !card.contains("previewResource")
                         && !card.contains("PhiCrossIcon"));
+        check("cosmetic artwork is centered on the whole card",
+                card.contains("PhiSkew.centerX(this.x, this.width, this.height)")
+                        && card.contains("PhiSkew.centerY(this.y, this.height)"));
         check("cosmetics page maps catalog and None entries to shared icons",
                 category.contains("PhiIcons.COSMETICS_NONE")
                         && category.contains(

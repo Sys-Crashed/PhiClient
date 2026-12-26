@@ -16,6 +16,8 @@ package org.dpdns.syscrashed.phiclient.gui.layout;
  * <p>Provided methods:</p>
  * <ul>
  *   <li>{@link #offset(float)} - the horizontal shift of the top edge for a given height.</li>
+ *   <li>{@link #centerX(float, float, float)} / {@link #centerY(float, float)} - the geometric
+ *       center of the parallelogram.</li>
  *   <li>{@link #corners(float, float, float, float, float[])} - the four corners of the shape.</li>
  *   <li>{@link #leftEdgeAt(float, float, float, float)} / {@link #rightEdgeAt(float, float, float, float, float)}
  *       - the horizontal position of the slanted edges at a given vertical position.</li>
@@ -54,6 +56,29 @@ public final class PhiSkew {
      */
     public static float offset(float height) {
         return (float) (height / TANGENT);
+    }
+
+    /**
+     * Returns the horizontal geometric center of a parallelogram.
+     *
+     * @param x      the left x of the bounding box.
+     * @param width  the width of the shape.
+     * @param height the height of the shape.
+     * @return the horizontal coordinate of the intersection of the diagonals.
+     */
+    public static float centerX(float x, float width, float height) {
+        return x + width * 0.5F + offset(height) * 0.5F;
+    }
+
+    /**
+     * Returns the vertical geometric center of a parallelogram.
+     *
+     * @param y      the top y of the bounding box.
+     * @param height the height of the shape.
+     * @return the vertical coordinate of the intersection of the diagonals.
+     */
+    public static float centerY(float y, float height) {
+        return y + height * 0.5F;
     }
 
     /**

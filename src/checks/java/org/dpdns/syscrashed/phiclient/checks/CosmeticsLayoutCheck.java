@@ -91,6 +91,28 @@ public final class CosmeticsLayoutCheck {
                 prefix + ": card has no room for its label");
         expect(layout.cardRadius() > 0.0F, prefix + ": card has no corner radius");
 
+        float firstRowTop = layout.rowTopAt(0, 0.0F);
+        float firstCardX = layout.cardXAt(0, firstRowTop);
+        float firstCardLeft = firstCardX + PhiSkew.offset(layout.cardHeight());
+        float leftMargin = firstCardLeft - hub.getBandInnerEdgeXAt(firstRowTop);
+        float middleGap = layout.cardXAt(1, firstRowTop) - firstCardX - layout.cardWidth();
+        expect(Math.abs(leftMargin - layout.hubPadding()) < EPSILON,
+                prefix + ": None card does not keep the Hub content inset");
+        expect(Math.abs(middleGap - leftMargin) < EPSILON,
+                prefix + ": gap between cards does not match the None left margin");
+        expect(Math.abs(layout.cardGap() - leftMargin) < EPSILON,
+                prefix + ": card gap does not match the None left margin");
+
+        float diagonalCenterX = (firstCardX + firstCardX + layout.cardWidth()
+                + PhiSkew.offset(layout.cardHeight())) * 0.5F;
+        float diagonalCenterY = firstRowTop + layout.cardHeight() * 0.5F;
+        expect(Math.abs(PhiSkew.centerX(firstCardX, layout.cardWidth(),
+                        layout.cardHeight()) - diagonalCenterX) < EPSILON,
+                prefix + ": card artwork center X is not the parallelogram center");
+        expect(Math.abs(PhiSkew.centerY(firstRowTop, layout.cardHeight())
+                        - diagonalCenterY) < EPSILON,
+                prefix + ": card artwork center Y is not the parallelogram center");
+
         for (int index = 0; index < 2; index++) {
             int row = index / layout.columns();
             int column = index % layout.columns();

@@ -15,8 +15,8 @@ import org.dpdns.syscrashed.phiclient.gui.util.PhiSheen;
  * One selectable cosmetic card (package
  * {@code org.dpdns.syscrashed.phiclient.gui.screen.category.cosmetics}).
  *
- * <p>The card follows the global rounded 75/105-degree shape, places the cosmetic's normalized line
- * icon directly on the card surface, and shows its localized name and selected check mark in the
+ * <p>The card follows the global rounded 75/105-degree shape, centers the cosmetic's normalized
+ * line icon on the whole card surface, and shows its localized name and selected check mark in the
  * lower label row. The None card uses the shared ban icon.</p>
  */
 public final class PhiCosmeticCard extends PhiComponent {
@@ -166,27 +166,23 @@ public final class PhiCosmeticCard extends PhiComponent {
 
         float scale = this.uiScale;
         float padding = this.geometry.cardPadding();
-        float previewWidth = this.geometry.previewWidth();
         float previewHeight = this.geometry.previewHeight();
-        float previewY = this.y + padding;
-        float parentAnchorX = this.x + PhiSkew.offset(this.height);
-        float previewAnchorX = parentAnchorX + padding - PhiSkew.SLOPE * padding;
-        drawPreview(nvg, previewAnchorX, previewY, previewWidth, previewHeight,
-                scale, hover);
-        drawLabel(nvg, padding, previewY + previewHeight, scale, hover);
+        drawArtwork(nvg, scale, hover);
+        drawLabel(nvg, padding, this.y + padding + previewHeight, scale, hover);
         drawSettingsAction(nvg, hover);
     }
 
-    private void drawPreview(NanoVGManager nvg, float anchorX, float y, float width, float height,
-                             float scale, float hover) {
-        if (width <= 0.0F || height <= 0.0F) {
+    private void drawArtwork(NanoVGManager nvg, float scale, float hover) {
+        float previewWidth = this.geometry.previewWidth();
+        float previewHeight = this.geometry.previewHeight();
+        if (previewWidth <= 0.0F || previewHeight <= 0.0F) {
             return;
         }
 
-        float centerX = anchorX + width * 0.5F - PhiSkew.SLOPE * height * 0.5F;
-        float centerY = y + height * 0.5F;
+        float centerX = PhiSkew.centerX(this.x, this.width, this.height);
+        float centerY = PhiSkew.centerY(this.y, this.height);
         float iconSize = Math.max(4.0F * scale,
-                Math.min(width * 0.42F, height * 0.64F));
+                Math.min(previewWidth * 0.42F, previewHeight * 0.64F));
         int iconColor = PhiTheme.mix(
                 PhiTheme.mix(PhiTheme.textSecondary(), PhiTheme.textPrimary(), hover),
                 PhiTheme.accent(), this.selectionAmount);

@@ -11,13 +11,13 @@ import org.dpdns.syscrashed.phiclient.gui.screen.category.PhiCategoryHeader;
  *
  * <p>The page places a responsive card grid inside the same slanted content band as the other
  * primary categories. The header and viewport share one sloped left boundary, cards are inscribed
- * into that band at their current vertical position, and every column uses one constant width so
- * scrolling cannot make rows drift horizontally.</p>
+ * into that band at their current vertical position, the gap between cards matches the Hub content
+ * inset, and every column uses one constant width so scrolling cannot make rows drift
+ * horizontally.</p>
  */
 public final class CosmeticsLayout {
 
     private static final float VIEWPORT_GAP = PhiCategoryHeader.CONTROL_ROW_GAP;
-    private static final float CARD_GAP = 10.0F;
     private static final float CARD_PADDING = 12.0F;
     private static final float CARD_LABEL_GAP = 8.0F;
     private static final float CARD_LABEL_HEIGHT = 18.0F;
@@ -69,7 +69,7 @@ public final class CosmeticsLayout {
         this.viewportWidth = Math.max(0.0F,
                 layout.getRightEdgeXAt(this.viewportTop) - this.hubPadding - this.viewportX);
 
-        this.cardGap = CARD_GAP * scale;
+        this.cardGap = this.hubPadding;
         this.cardPadding = CARD_PADDING * scale;
         this.labelGap = CARD_LABEL_GAP * scale;
         this.labelHeight = CARD_LABEL_HEIGHT * scale;
@@ -205,7 +205,7 @@ public final class CosmeticsLayout {
         return this.cardHeight;
     }
 
-    /** @return the gap between cards in both axes. */
+    /** @return the gap between cards in both axes, matching the Hub content inset. */
     public float cardGap() {
         return this.cardGap;
     }
