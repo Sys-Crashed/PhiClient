@@ -209,7 +209,14 @@ changelog.type.fixed=修复
 changelog.type.improved=改进
 changelog.type.changed=变更
 changelog.type.removed=移除
-changelog.entry.1=修复了已知bug
+changelog.entry.1=新增 Server IP、延迟与装备状态 HUD 模块，并支持 HUD Editor
+changelog.entry.2=新增 Old Animations 模块，可配置旧版战斗、移动、生命值与物品动画
+changelog.entry.3=新增 Motion Blur 模块，支持 Shader、Accum 模式与可配置强度
+changelog.entry.4=为全部 HUD 新增 3×3 锚点重力，并提供平滑的 HUD Editor 选择器与 Profile 兼容
+changelog.entry.5=为模组设置新增带交互动效的数值滑块与选项选择器，滑块支持拖动预览、松手提交
+changelog.entry.6=修复标题界面尚未选择账号时账号入口显示客户端 Logo 而非云离线图标的问题
+changelog.entry.7=修复切换 Hub 页面、模组设置与替换弹窗时的首帧闪现
+changelog.entry.8=修复了已知bug
 
 # Tips (exactly 8 entries)
 tips.1=支持开发 - 赞助链接即将上线。

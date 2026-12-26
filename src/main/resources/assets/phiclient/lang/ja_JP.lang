@@ -209,7 +209,14 @@ changelog.type.fixed=修正
 changelog.type.improved=改善
 changelog.type.changed=変更
 changelog.type.removed=削除
-changelog.entry.1=既知の不具合を修正
+changelog.entry.1=Server IP、Ping、Armor Status の HUD モジュールを追加し、HUD Editor に対応
+changelog.entry.2=Old Animations モジュールを追加し、旧版の戦闘・移動・体力・アイテムアニメーションを設定可能に
+changelog.entry.3=Motion Blur モジュールを追加し、Shader / Accum モードと強度設定に対応
+changelog.entry.4=全 HUD に 3×3 のアンカー重力を追加し、滑らかな HUD Editor セレクターと Profile 互換を実装
+changelog.entry.5=モジュール設定にアニメーション付き数値スライダーと選択コントロールを追加し、スライダーはドラッグ中プレビュー・離すと確定
+changelog.entry.6=アカウント未選択時にタイトルのアカウント欄へクライアントロゴではなくクラウドオフラインアイコンを表示するよう修正
+changelog.entry.7=Hub ページ、モジュール設定、置換ダイアログ切替時の初回フレーム点滅を修正
+changelog.entry.8=既知の不具合を修正
 
 # Tips (exactly 8 entries)
 tips.1=開発をサポートしてください - 寄付リンクは近日公開です。

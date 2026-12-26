@@ -210,7 +210,14 @@ changelog.type.fixed=Fixed
 changelog.type.improved=Improved
 changelog.type.changed=Changed
 changelog.type.removed=Removed
-changelog.entry.1=Fixed known bugs
+changelog.entry.1=Added Server IP, Ping and Armor Status HUD modules with HUD Editor support
+changelog.entry.2=Added an Old Animations module with configurable legacy combat, movement, health and item animations
+changelog.entry.3=Added a Motion Blur module with Shader and Accum modes plus configurable amount
+changelog.entry.4=Added 3×3 anchor gravity for every HUD, including a smooth HUD Editor selector and Profile compatibility
+changelog.entry.5=Added animated value sliders and option selectors to module settings, with drag-preview and release-to-commit sliders
+changelog.entry.6=Fixed the title account entry showing the client logo instead of the cloud-offline icon before account selection
+changelog.entry.7=Fixed first-frame flashes when switching Hub pages, module settings and replacement dialogs
+changelog.entry.8=Fixed known bugs
 
 # Tips (exactly 8 entries)
 tips.1=Support the development - the donation link is coming soon.
