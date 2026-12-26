@@ -4,6 +4,7 @@
 # Categories / navigation
 category.home.title=ホーム
 category.modules.title=モジュール
+category.cosmetics.title=コスメティック
 category.music.title=ミュージック
 category.settings.title=設定
 
@@ -245,6 +246,11 @@ ui.ellipsis=…
 language.en_us=English
 language.zh_cn=简体中文
 language.ja_jp=日本語
+
+# Cosmetics category
+cosmetics.home.summary=ローカル専用の頭部コスメ。ヘルメット装着時は非表示
+cosmetics.none.name=装着しない
+cosmetic.headphone.name=ヘッドホン
 
 # Profile category
 category.profile.title=プロファイル

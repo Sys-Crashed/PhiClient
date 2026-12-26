@@ -179,6 +179,62 @@ public class PhiNavBar {
     }
 
     /**
+     * @return the number of navigation entries positioned by the last layout pass.
+     */
+    public int getItemCount() {
+        return this.categories.size();
+    }
+
+    /**
+     * @param index navigation entry index.
+     * @return the top y of that entry, or {@code 0} when the index is out of range.
+     */
+    public float getItemTop(int index) {
+        return index >= 0 && index < this.itemTops.length ? this.itemTops[index] : 0.0F;
+    }
+
+    /**
+     * @param index navigation entry index.
+     * @return the left x of that entry, or {@code 0} when the index is out of range.
+     */
+    public float getItemLeftX(int index) {
+        return index >= 0 && index < this.itemLeftXs.length ? this.itemLeftXs[index] : 0.0F;
+    }
+
+    /**
+     * @param index navigation entry index.
+     * @return the bounding width of that entry, or {@code 0} when the index is out of range.
+     */
+    public float getItemWidth(int index) {
+        return index >= 0 && index < this.itemWidths.length ? this.itemWidths[index] : 0.0F;
+    }
+
+    /** @return the shared navigation entry height. */
+    public float getItemHeight() {
+        return this.itemHeight;
+    }
+
+    /** @return the top y of the bottom HUD-editor action. */
+    public float getActionTop() {
+        return this.actionTop;
+    }
+
+    /** @return the left x of the bottom HUD-editor action. */
+    public float getActionLeftX() {
+        return this.actionLeftX;
+    }
+
+    /** @return the bounding width of the bottom HUD-editor action. */
+    public float getActionWidth() {
+        return this.actionWidth;
+    }
+
+    /** @return the height of the bottom HUD-editor action. */
+    public float getActionHeight() {
+        return this.actionHeight;
+    }
+
+    /**
      * Recomputes the geometry of the entries for the current hub layout.
      *
      * @param layout the current geometry of the hub.

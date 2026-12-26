@@ -14,6 +14,7 @@ import org.dpdns.syscrashed.phiclient.management.music.PhiMusicManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.navigation.PhiNavBar;
 import org.dpdns.syscrashed.phiclient.gui.render.HubFrameRenderer;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.CosmeticsCategory;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.HomeCategory;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.ModulesCategory;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.MusicCategory;
@@ -156,6 +157,7 @@ public class GuiPhiHub extends GuiScreen {
         ModulesCategory modules = new ModulesCategory();
         this.categories.add(home);
         this.categories.add(modules);
+        this.categories.add(new CosmeticsCategory());
         this.categories.add(new MusicCategory());
         this.categories.add(new SettingsCategory());
         this.categories.add(new ProfileCategory());

@@ -157,6 +157,9 @@ public final class PhiClientChecks {
         section("Cosmetics rendering");
         checkCosmeticRendering();
 
+        section("Cosmetics page");
+        checkCosmeticsPage();
+
         section("Persistence rollback");
         checkModulePersistenceRollback();
 
@@ -692,6 +695,81 @@ public final class PhiClientChecks {
                         && profileInit > cosmeticInit
                         && client.contains("registerService(PhiCosmeticManager.class")
                         && client.contains("cosmeticManager.init();"));
+    }
+
+    private static void checkCosmeticsPage() throws Exception {
+        check("complete Cosmetics page geometry regression", CosmeticsLayoutCheck.run());
+
+        String icon = readSource(
+                "src/main/resources/assets/phiclient/images/icon-cosmetics.svg");
+        String icons = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/icon/"
+                + "PhiIcons.java");
+        check("cosmetics navigation icon is bundled and registered",
+                icon.contains("<svg") && icon.contains("viewBox=\"0 0 1024 1024\"")
+                        && icons.contains("COSMETICS(\"icon-cosmetics.svg\")"));
+
+        String hub = readSource(
+                "src/main/java/org/dpdns/syscrashed/phiclient/gui/screen/GuiPhiHub.java");
+        int home = hub.indexOf("this.categories.add(home);");
+        int modules = hub.indexOf("this.categories.add(modules);");
+        int cosmetics = hub.indexOf("this.categories.add(new CosmeticsCategory());");
+        int music = hub.indexOf("this.categories.add(new MusicCategory());");
+        int settings = hub.indexOf("this.categories.add(new SettingsCategory());");
+        int profile = hub.indexOf("this.categories.add(new ProfileCategory());");
+        check("cosmetics is an independent primary navigation category",
+                home >= 0 && modules > home && cosmetics > modules && music > cosmetics
+                        && settings > music && profile > settings);
+
+        String category = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/"
+                + "screen/category/CosmeticsCategory.java");
+        check("cosmetics page uses its own icon and stable page name",
+                category.contains("extends PhiCategory")
+                        && category.contains("super(\"Cosmetics\", PhiIcons.COSMETICS)")
+                        && !category.contains("PhiModule"));
+        check("cosmetics page clips its responsive grid inside the content band",
+                category.contains("CosmeticsLayout")
+                        && category.contains("NvgScope.pushSkewed(")
+                        && category.contains("nvg.intersectScissor(")
+                        && category.contains("PhiScrollState"));
+        check("cosmetics page saves choices through the manager before selection changes",
+                category.contains("manager.select(PhiCosmeticSlot.HEAD")
+                        && category.contains("manager.clear(PhiCosmeticSlot.HEAD")
+                        && category.contains("if (!saved)")
+                        && category.contains("settings.save_failed")
+                        && category.contains("syncSelection()"));
+        check("cosmetics page draws directly on the Hub content area",
+                !category.contains("PhiTheme.level2()"));
+
+        String card = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/screen/"
+                + "category/cosmetics/PhiCosmeticCard.java");
+        check("cosmetic cards render static previews, hover and selected state",
+                card.contains("getRasterImage(this.previewResource)")
+                        && card.contains("PhiTheme.level5()")
+                        && card.contains("CHECK_ICON.draw(")
+                        && card.contains("PhiSkew.offset(")
+                        && card.contains("drawImageRegion("));
+        check("cosmetic None card has a clear non-image placeholder",
+                card.contains("previewResource == null")
+                        && card.contains("CROSS_ICON.draw(")
+                        && card.contains("PhiIcons.COSMETICS.draw("));
+
+        String[] languageFiles = {"en_US.lang", "zh_CN.lang", "ja_JP.lang"};
+        boolean keysPresent = true;
+        for (String languageFile : languageFiles) {
+            String table = readSource("src/main/resources/assets/phiclient/lang/" + languageFile);
+            keysPresent &= table.contains("category.cosmetics.title=")
+                    && table.contains("cosmetics.home.summary=")
+                    && table.contains("cosmetics.none.name=")
+                    && table.contains("cosmetic.headphone.name=");
+        }
+        check("cosmetics language keys are defined in all three languages", keysPresent);
+        check("cosmetics navigation uses the planned localized display names",
+                readSource("src/main/resources/assets/phiclient/lang/en_US.lang")
+                        .contains("category.cosmetics.title=Cosmetics")
+                        && readSource("src/main/resources/assets/phiclient/lang/zh_CN.lang")
+                        .contains("category.cosmetics.title=饰品")
+                        && readSource("src/main/resources/assets/phiclient/lang/ja_JP.lang")
+                        .contains("category.cosmetics.title=コスメティック"));
     }
 
     private static PhiCosmeticModel loadCosmeticModel(String json, boolean textureExists) {

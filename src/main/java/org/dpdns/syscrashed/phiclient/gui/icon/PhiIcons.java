@@ -25,6 +25,9 @@ public enum PhiIcons implements PhiIcon {
     /** Modules category and browser fallback - the dedicated puzzle icon. */
     MODULES("icon-modules.svg"),
 
+    /** Cosmetics category - Material Symbols Rounded {@code HEADPHONES}. */
+    COSMETICS("icon-cosmetics.svg"),
+
     /** Music - Soar {@code Icon.MUSIC}. */
     MUSIC("icon-music.svg"),
 
