@@ -1,0 +1,16 @@
+{
+  "channel": "stable",
+  "downloadUrl": "https://github.com/Sys-Crashed/PhiClient/releases/download/launcher-v0.1.0/PhiLauncher.exe",
+  "launcherVersion": "0.1.0",
+  "minimumVersion": "0.1.0",
+  "publishedAt": "2026-12-27T12:00:00Z",
+  "releaseNotes": {
+    "en_US": "Initial WPF launcher with verified packs, repair, rollback, and self-update.",
+    "ja_JP": "検証付き Pack、修復、ロールバック、自己更新に対応した初版 WPF ランチャー。",
+    "zh_CN": "首个 WPF 启动器，支持校验更新、修复、回滚与自更新。"
+  },
+  "schemaVersion": 1,
+  "sha256": "ae1b46305657ce733ffef5b6904b06e1fd625f319d1e2534fd62c976b5ff0345",
+  "signature": "4mCLtCDla6yhQfPUPvA9ToHuiyLlUjYaQ1zTu6ec2PvgqS1hXQv/5KEP7aZWlfYQ0p5HByFWUSMsEkngovApM45+7LyRTeXyJsKlmIjKojpEF11UlZgk+BAZ8lrJSeKSfCHF6aW4fVSLCQqSHnrPUV9xtpbsRtQ3ZxYidJFNwkMwBFUTBvQmYRWdcWzWM0MoTduSAAsLWLRyQbV4uL6eRci7OtproiO9pMmHCbxBDVNF/p1spBL16uE8k/RqeVw0mRucQRCgPBTViNDQra6X+qNgrHN5+xF9l5SAB2FjWnwL+GllYuMcGy4aIjkvuA3GR8Iq2FCS+ab9ho7bN5e1Ow==",
+  "size": 10586112
+}

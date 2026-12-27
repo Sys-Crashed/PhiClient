@@ -1,0 +1,33 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio 14
+VisualStudioVersion = 14.0.25420.1
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PhiLauncher.Core", "src\PhiLauncher.Core\PhiLauncher.Core.csproj", "{A6B7F2F0-71A8-4B46-A128-2F3B34B3A001}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PhiLauncher", "src\PhiLauncher\PhiLauncher.csproj", "{A6B7F2F0-71A8-4B46-A128-2F3B34B3A002}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PhiLauncher.Core.Tests", "tests\PhiLauncher.Core.Tests\PhiLauncher.Core.Tests.csproj", "{A6B7F2F0-71A8-4B46-A128-2F3B34B3A003}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{A6B7F2F0-71A8-4B46-A128-2F3B34B3A001}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A6B7F2F0-71A8-4B46-A128-2F3B34B3A001}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A6B7F2F0-71A8-4B46-A128-2F3B34B3A001}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A6B7F2F0-71A8-4B46-A128-2F3B34B3A001}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A6B7F2F0-71A8-4B46-A128-2F3B34B3A002}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A6B7F2F0-71A8-4B46-A128-2F3B34B3A002}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A6B7F2F0-71A8-4B46-A128-2F3B34B3A002}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A6B7F2F0-71A8-4B46-A128-2F3B34B3A002}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A6B7F2F0-71A8-4B46-A128-2F3B34B3A003}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A6B7F2F0-71A8-4B46-A128-2F3B34B3A003}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A6B7F2F0-71A8-4B46-A128-2F3B34B3A003}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A6B7F2F0-71A8-4B46-A128-2F3B34B3A003}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

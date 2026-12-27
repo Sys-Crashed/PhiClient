@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://phiclient.local/schema/settings.schema.json",
+  "title": "PhiClient Launcher settings",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "language": { "enum": ["zh_CN", "en_US", "ja_JP"] },
+    "theme": { "enum": ["light", "dark"] },
+    "memoryGb": { "type": "integer", "minimum": 1, "maximum": 16 },
+    "javaMode": { "enum": ["bundled", "custom", "system"] },
+    "customJavaPath": { "type": "string" },
+    "debugConsole": { "type": "boolean" },
+    "gpuPreference": { "enum": ["undecided", "enabled", "disabled"] },
+    "gameDirectory": { "type": "string" },
+    "updateChannel": { "const": "stable" },
+    "checkOnStartup": { "type": "boolean" },
+    "autoDownload": { "enum": ["ask", "notify", "auto"] },
+    "autoUpdate": { "type": "boolean" },
+    "mirrorTemplate": { "type": "string", "maxLength": 512 },
+    "localReleaseDirectory": { "type": "string" }
+  }
+}

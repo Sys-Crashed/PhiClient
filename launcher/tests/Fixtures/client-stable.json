@@ -1,0 +1,148 @@
+{
+  "baseUrl": "https://github.com/Sys-Crashed/PhiClient/releases/download/launcher-client-v0.5.1/",
+  "channel": "stable",
+  "classpath": [
+    {
+      "packId": "libraries-1.8.9",
+      "path": "launchwrapper-1.11.jar"
+    },
+    {
+      "packId": "libraries-1.8.9",
+      "path": "mixin-0.7.11-SNAPSHOT.jar"
+    },
+    {
+      "packId": "libraries-1.8.9",
+      "path": "lwjgl-phi.jar"
+    },
+    {
+      "packId": "base-1.8.9",
+      "path": "1.8.9.jar"
+    },
+    {
+      "packId": "client-0-5-1",
+      "path": "PhiClient.jar"
+    }
+  ],
+  "clientVersion": "0.5.1",
+  "minimumLauncherVersion": "0.1.0",
+  "packs": [
+    {
+      "downloadUrl": "packs/java8-win64-1.8.0_472.zip",
+      "extractDir": "java",
+      "files": [
+        {
+          "path": "bin/java.exe",
+          "sha256": "48137ea1a16fc51fb186e5434e8d54ef9b898da8b911a487ec7e1c321e47ee59",
+          "size": 34
+        },
+        {
+          "path": "bin/javaw.exe",
+          "sha256": "3aaf414153c404a03af2556f75d41698d0f50046a996d75dda8d1216cc7d97f2",
+          "size": 35
+        }
+      ],
+      "id": "java8-win64",
+      "sha256": "150a1a18e17f5ed1938d5c22b9004a56581830a7307c12f23e08e0fb13a92d29",
+      "size": 197,
+      "version": "1.8.0_472"
+    },
+    {
+      "downloadUrl": "packs/assets-1.8-1.8.zip",
+      "extractDir": "assets",
+      "files": [
+        {
+          "path": "indexes/1.8.json",
+          "sha256": "418d1f034fa177d93416c5ca277c650223b8d60bd750ba8bb55b4c26f4c9f171",
+          "size": 31
+        }
+      ],
+      "id": "assets-1.8",
+      "sha256": "b68c38e66096b5ba5130decccc3cf3ef4905ebef1f8a53d4acdd376709de8ca2",
+      "size": 159,
+      "version": "1.8"
+    },
+    {
+      "downloadUrl": "packs/natives-1.8.9-win64-1.8.9.zip",
+      "extractDir": "natives",
+      "files": [
+        {
+          "path": "lwjgl64.dll",
+          "sha256": "fd073ff44892fce8aca92a656d0fb08ce919a81bc440261a47f63b3056ef1fdf",
+          "size": 37
+        },
+        {
+          "path": "OpenAL64.dll",
+          "sha256": "3fd4f051e5657d5910d2f152a10fcf6aa53ca57c4b9fe4bc8cdb530d8eca94fb",
+          "size": 38
+        }
+      ],
+      "id": "natives-1.8.9-win64",
+      "sha256": "7cdc2f0e314652b1c8a7c48c01f0c2a22a84c35326e3106d1ac022b9854a471e",
+      "size": 203,
+      "version": "1.8.9"
+    },
+    {
+      "downloadUrl": "packs/libraries-1.8.9-1.8.9.zip",
+      "extractDir": "libraries",
+      "files": [
+        {
+          "path": "launchwrapper-1.11.jar",
+          "sha256": "8d3327be76641b32322a1dc04ab808187a6d8ee64f37d24a65256ae2bef4f76d",
+          "size": 44
+        },
+        {
+          "path": "mixin-0.7.11-SNAPSHOT.jar",
+          "sha256": "456f6475821ff162ea1409246b475d56b49d6b5cfbc0e50d74d6eaece48bcc51",
+          "size": 47
+        },
+        {
+          "path": "lwjgl-phi.jar",
+          "sha256": "9505834c3085b16c7034e044799a05101521c9bb49de29ed9511a07151100fe8",
+          "size": 35
+        }
+      ],
+      "id": "libraries-1.8.9",
+      "sha256": "d92a28043e2f8c3e73a06be00461216d050c1b35ab3c50a1e7b02a84483b3794",
+      "size": 254,
+      "version": "1.8.9"
+    },
+    {
+      "downloadUrl": "packs/base-1.8.9-1.8.9.zip",
+      "extractDir": "minecraft",
+      "files": [
+        {
+          "path": "1.8.9.jar",
+          "sha256": "e88579a8784e2db35a8178716783ecc866e2b2e0746f41d047d11e5fbcdbb14b",
+          "size": 26
+        }
+      ],
+      "id": "base-1.8.9",
+      "sha256": "8869ef35fd9f7db5a8f1145b2704b0315938addd546242bac597a61941a92e0a",
+      "size": 154,
+      "version": "1.8.9"
+    },
+    {
+      "downloadUrl": "packs/client-0-5-1-0.5.1.zip",
+      "extractDir": "minecraft",
+      "files": [
+        {
+          "path": "PhiClient.jar",
+          "sha256": "1d86613abdc5c091b082a59589042eb4a9b781904c958386ecf396a030fad028",
+          "size": 32
+        }
+      ],
+      "id": "client-0-5-1",
+      "sha256": "fc1bd4d78f9d9e90b979c0da76bbb6201046c2b47f43408c3626d3769b468766",
+      "size": 160,
+      "version": "0.5.1"
+    }
+  ],
+  "publishedAt": "2026-12-27T12:00:00Z",
+  "releaseNotes": {
+    "en_US": "Zoom module, title screen fullscreen fix, and GUI scale clarity improvements.",
+    "ja_JP": "Zoom モジュール、タイトル画面の全画面修正、GUI 倍率の鮮明度改善。",
+    "zh_CN": "新增 Zoom 模块，修复标题页全屏与 GUI Scale 清晰度。"
+  },
+  "schemaVersion": 1,
+  "signature": "Am/frpRwht6NUKr8wfRNkqwIsSpzyfp71Z9AcpuQDt6FZbnL8uC0vFjTjqw1EBEBMPwtW4frJPXmwk/3AhHg6cSH0d0cf417Tq1sSMSxO7mIUukxWFDWOtpBlGiPnciESRSyWMJGjTt7oowWkUjOq0tfq+4VKt4iF6uuLtFUqG/EYPcTPD8d1PXH90/XF44SA27c19OSw1FoeDjJ0WGU7Mb+IwKYof8TzY3zuDjhL0vVyeAGSQ4UC0be1PJ0BLNkxhQ9XCeQnClG54VTOiKuKmHbUs8XL8oyvSIppJeQbIYH0KqVT9vm0GRpOS5CB6j535XEXOaKgpKQFihd6doOXg=="
+}

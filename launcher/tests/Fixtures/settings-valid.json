@@ -1,0 +1,17 @@
+{
+  "autoDownload": "ask",
+  "autoUpdate": true,
+  "checkOnStartup": true,
+  "customJavaPath": "",
+  "debugConsole": false,
+  "gameDirectory": "",
+  "gpuPreference": "undecided",
+  "javaMode": "bundled",
+  "language": "en_US",
+  "localReleaseDirectory": "C:\\Users\\Player\\PhiClient",
+  "memoryGb": 4,
+  "mirrorTemplate": "",
+  "schemaVersion": 1,
+  "theme": "dark",
+  "updateChannel": "stable"
+}

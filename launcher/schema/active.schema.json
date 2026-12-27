@@ -1,0 +1,68 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://phiclient.local/schema/active.schema.json",
+  "title": "PhiClient Launcher active state",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "active": { "$ref": "#/definitions/install" },
+    "previous": { "$ref": "#/definitions/install" }
+  },
+  "definitions": {
+    "install": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["clientVersion", "gameVersion", "channel", "installedAt", "packs", "classpath", "releaseNotes"],
+      "properties": {
+        "clientVersion": { "type": "string", "minLength": 1 },
+        "gameVersion": { "const": "1.8.9" },
+        "channel": { "const": "stable" },
+        "installedAt": { "type": "string", "format": "date-time" },
+        "packs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "version", "size", "sha256", "downloadUrl", "extractDir", "files"],
+            "properties": {
+              "id": { "type": "string" },
+              "version": { "type": "string" },
+              "size": { "type": "integer", "minimum": 0 },
+              "sha256": { "type": "string", "pattern": "^[0-9A-Fa-f]{64}$" },
+              "downloadUrl": { "type": "string" },
+              "extractDir": { "type": "string" },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["path", "size", "sha256"],
+                  "properties": {
+                    "path": { "type": "string" },
+                    "size": { "type": "integer", "minimum": 0 },
+                    "sha256": { "type": "string", "pattern": "^[0-9A-Fa-f]{64}$" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "classpath": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["packId", "path"],
+            "properties": {
+              "packId": { "type": "string" },
+              "path": { "type": "string" }
+            }
+          }
+        },
+        "releaseNotes": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    }
+  }
+}

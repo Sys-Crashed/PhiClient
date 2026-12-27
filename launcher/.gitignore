@@ -1,0 +1,11 @@
+build/
+.local/
+**/bin/
+**/obj/
+*.user
+*.suo
+*.cache
+*.tmp
+launcher-feed/
+client-feed/
+packs/

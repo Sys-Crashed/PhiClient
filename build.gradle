@@ -395,14 +395,13 @@ afterEvaluate {
     // 启动脚本放在仓库的 launcher/ 下（便于直接编辑），这里只负责复制进发布包。
     // 必须转成 CRLF：cmd.exe 对纯 LF 的批处理会解析错乱。
     task releaseScript {
-        inputs.dir 'launcher'
+        inputs.file 'launcher/start.bat'
         outputs.file file("$releaseDir/start.bat")
         doLast {
             releaseDir.mkdirs()
-            fileTree('launcher').each { f ->
-                new File(releaseDir, f.name).text =
-                        f.getText('UTF-8').replace('\r\n', '\n').replace('\n', '\r\n')
-            }
+            def script = file('launcher/start.bat')
+            new File(releaseDir, script.name).text =
+                    script.getText('UTF-8').replace('\r\n', '\n').replace('\n', '\r\n')
         }
     }
 
