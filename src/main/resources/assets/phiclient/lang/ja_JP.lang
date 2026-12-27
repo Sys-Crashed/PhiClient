@@ -226,14 +226,14 @@ changelog.type.fixed=修正
 changelog.type.improved=改善
 changelog.type.changed=変更
 changelog.type.removed=削除
-changelog.entry.1=ローカル専用のコスメティック欄を追加し、ヘッドホン、サンタハット、フェイスマスク、サングラスに対応
-changelog.entry.2=ヘッドホンに階層カラーパレットとマイク切替を追加
-changelog.entry.3=サンタハット、フェイスマスク、サングラスに傾き・配色・上下位置の設定を追加
-changelog.entry.4=コスメティックの選択と設定を Profile で完全対応し、差分プレビュー・ロールバック・旧版互換を実装
-changelog.entry.5=レスポンシブな 4 列カード、統一ラインアイコン、再利用可能なアニメーション操作でコスメティック画面を改善
-changelog.entry.6=Minecraft 1.8.9 でコスメティックのテクスチャが紫黒の欠落テクスチャとして表示される問題を修正
-changelog.entry.7=Profile 差分ラベルに所有モジュールまたはコスメティック名が表示されない問題を修正
-changelog.entry.8=既知の不具合を修正
+changelog.entry.1=Zoom モジュールを追加し、キー割り当て、倍率・速度設定、ホイールズーム、スムーズズーム、スムーズカメラに対応
+changelog.entry.2=署名付き更新フィード、差分ダウンロード、ロールバック、トレイ動作に対応した軽量 Windows Launcher を追加
+changelog.entry.3=Minecraft のすべての GUI スケールで文字と SVG アイコンの鮮明さを改善
+changelog.entry.4=Zoom モジュールのアイコンを正規化された Lucide zoom-in ラインアイコンに変更
+changelog.entry.5=Profile のエクスポート成功通知を共通モーダルダイアログに変更
+changelog.entry.6=IAC ボタンとアカウントパネルの Microsoft スキン頭部プレビューサイズを調整
+changelog.entry.7=タイトル画面で F11 全画面切替や IME 入力時にフリーズする問題を修正
+changelog.entry.8=スニークやその他のプレイヤー動作変更時に頭部コスメが追従しない問題を修正
 
 # Tips (exactly 8 entries)
 tips.1=開発をサポートしてください - 寄付リンクは近日公開です。

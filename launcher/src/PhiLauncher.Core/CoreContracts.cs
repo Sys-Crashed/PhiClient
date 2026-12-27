@@ -9,7 +9,7 @@ namespace PhiLauncher.Core
     {
         public const string ProductName = "PhiClient Launcher";
         public const string LauncherVersion = "0.1.0";
-        public const string ClientVersion = "0.5.1";
+        public const string ClientVersion = "0.5.2";
         public const string MinecraftVersion = "1.8.9";
         public const string StableChannel = "stable";
         public const string BundledJavaId = "java8-win64";

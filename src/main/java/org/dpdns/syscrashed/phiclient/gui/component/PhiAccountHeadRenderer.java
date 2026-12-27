@@ -13,15 +13,15 @@ import org.dpdns.syscrashed.phiclient.management.account.PhiAccountSkinCache;
  * {@code org.dpdns.syscrashed.phiclient.gui.component}).
  *
  * <p>The cache holds a smooth 144x144 head whose 128x128 base face is surrounded by the inflated
- * outer layer. The account-row and IAC slots display the 14x14 base at 14 pixels and the full outer
- * silhouette at 16 pixels.</p>
+ * outer layer. The account-row and IAC slots keep a 14-pixel footprint while the complete head
+ * silhouette renders at 14 pixels, leaving a subtle inset around the 12.4-pixel base face.</p>
  */
 public final class PhiAccountHeadRenderer {
 
-    /** Edge length of the displayed account-row and IAC icon slot. */
+    /** Edge length of the account-row and IAC icon slot. */
     public static final int SIZE = 14;
 
-    private static final int OUTER_SIZE = 16;
+    private static final float OUTER_SIZE = 14.0F;
     private static final int SOURCE_SIZE = PhiAccountSkinCache.HEAD_IMAGE_SIZE;
 
     private PhiAccountHeadRenderer() {
@@ -45,7 +45,9 @@ public final class PhiAccountHeadRenderer {
             int image = nvg.getFileImage(cached, SOURCE_SIZE);
             if (image != 0) {
                 boolean roundedSkin = manager.isSkinHeadRounded(account);
-                nvg.drawImageRegion(image, x - 1.0F, y - 1.0F, OUTER_SIZE, OUTER_SIZE,
+                float outerInset = (SIZE - OUTER_SIZE) * 0.5F;
+                nvg.drawImageRegion(image, x + outerInset, y + outerInset,
+                        OUTER_SIZE, OUTER_SIZE,
                         roundedSkin ? radius + 1.0F : 0.0F,
                         0.0F, 0.0F, SOURCE_SIZE, SOURCE_SIZE,
                         SOURCE_SIZE, SOURCE_SIZE, alpha);

@@ -7,8 +7,8 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
  * (package {@code org.dpdns.syscrashed.phiclient.gui.icon}).
  *
  * <p>Most standard interface icons are exported from SoarClient v7's icon font and SoarClient v8's
- * Material Symbols Rounded font; the Modules category, Cosmetics category and None icon, Motion Blur
- * and Old Animations use dedicated normalized line-round SVG assets. All live under
+ * Material Symbols Rounded font; the Modules category, Cosmetics category and None icon, Motion Blur,
+ * Old Animations and Zoom use dedicated normalized line-round SVG assets. All live under
  * {@code /assets/phiclient/images/icon-*.svg} and render
  * through the existing {@link PhiSvgIcon} rasterizer, so the whole interface uses one proven SVG
  * pipeline. The GitHub and offline-account marks keep their dedicated SVG drawing.</p>
@@ -77,7 +77,7 @@ public enum PhiIcons implements PhiIcon {
     /** Motion Blur module - the dedicated motion-trails icon. */
     MOTION_BLUR("icon-motion-blur.svg"),
 
-    /** Zoom module - exported Material Symbols Rounded {@code Icon.ZOOM_IN} glyph. */
+    /** Zoom module - the normalized Lucide {@code zoom-in} line icon. */
     ZOOM("icon-zoom.svg"),
 
     /** Back - Soar {@code Icon.BACK}. */

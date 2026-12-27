@@ -1196,8 +1196,13 @@ public final class PhiClientChecks {
 
         String layer = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
                 + "management/cosmetic/PhiCosmeticLayer.java");
-        check("cosmetic layer follows the vanilla head transform and offsets the face mask",
-                layer.contains("bipedHead.postRender(MODEL_SCALE)")
+        int sneakingOffset = layer.indexOf(
+                "GlStateManager.translate(0.0F, 0.2F, 0.0F)");
+        int headTransform = layer.indexOf("bipedHead.postRender(MODEL_SCALE)");
+        check("cosmetic layer follows vanilla player poses and offsets the face mask",
+                layer.contains("if (player.isSneaking())")
+                        && sneakingOffset >= 0
+                        && headTransform > sneakingOffset
                         && layer.contains("MODEL_SCALE = 0.0625F")
                         && layer.contains(
                         "definition.getModel().render(MODEL_SCALE, settings)")
@@ -2953,10 +2958,15 @@ public final class PhiClientChecks {
                 ModuleBrowserIcons.iconFor(registered) == PhiIcons.ZOOM);
         String zoomIcon = readSource("src/main/resources/assets/phiclient/images/"
                 + "icon-zoom.svg");
-        check("zoom icon reuses the exported Material Symbols glyph",
-                zoomIcon.contains("viewBox=\"0 0 1024 1024\"")
-                        && zoomIcon.contains("fill=\"currentColor\"")
-                        && zoomIcon.contains("M371.74 457.07"));
+        check("zoom icon uses the normalized Lucide zoom-in glyph",
+                zoomIcon.contains("viewBox=\"0 0 24 24\"")
+                        && zoomIcon.contains("stroke=\"currentColor\"")
+                        && zoomIcon.contains("stroke-width=\"1.98\"")
+                        && zoomIcon.contains("<circle cx=\"11\" cy=\"11\" r=\"8\"")
+                        && zoomIcon.contains("x1=\"21\" x2=\"16.65\"")
+                        && zoomIcon.contains("x1=\"11\" x2=\"11\" y1=\"8\" y2=\"14\"")
+                        && zoomIcon.contains("x1=\"8\" x2=\"14\" y1=\"11\" y2=\"11\"")
+                        && !zoomIcon.contains("fill=\"currentColor\""));
 
         ZoomModule zoom = registered instanceof ZoomModule ? (ZoomModule) registered : null;
         List<String> settingKeys = new ArrayList<String>();
@@ -3587,9 +3597,17 @@ public final class PhiClientChecks {
         check("Home player avatar renders the inflated outer skin layer",
                 homeHeadRenderer.contains("HAT_X")
                         && homeHeadRenderer.contains("PhiLocalPlayerSkin.hasOuterLayer()")
-                        && homeHeadRenderer.contains("effectiveRadius + border")
-                        && headRenderer.contains("OUTER_SIZE = 16")
-                        && headRenderer.contains("radius + 1.0F"));
+                        && homeHeadRenderer.contains("effectiveRadius + border"));
+        check("IAC skin head previews are slightly smaller inside their icon slots",
+                headRenderer.contains("public static final int SIZE = 14;")
+                        && headRenderer.contains("private static final float OUTER_SIZE = 14.0F;")
+                        && headRenderer.contains(
+                        "float outerInset = (SIZE - OUTER_SIZE) * 0.5F;")
+                        && headRenderer.contains("x + outerInset, y + outerInset,")
+                        && titleScreen.contains(
+                        "accountIconLeft = accountX + (ACCOUNT_SIZE")
+                        && accountScene.contains(
+                        "iconTop = rowTop + (ROW_HEIGHT - ICON_SIZE) * 0.5F"));
         check("Home Microsoft avatar uses the standalone cropped head",
                 homeHeadRenderer.contains("manager.skinHeadFile(account)")
                         && homeHeadRenderer.contains(
@@ -3760,6 +3778,13 @@ public final class PhiClientChecks {
                 dialogNotice >= 0 && dialogCopy > dialogNotice
                         && dialogReset > dialogCopy
                         && profile.contains("PhiOverlayMotion.drawReplacementExit"));
+        int exportStart = profile.indexOf("private void export(String profileId)");
+        int exportNotice = profile.indexOf(
+                "this.showDialogNotice(\"profile.result.exported_title\"", exportStart);
+        int openDelete = profile.indexOf("private void openDelete(", exportNotice);
+        check("profile export success uses the shared modal notice",
+                exportStart >= 0 && exportNotice > exportStart && openDelete > exportNotice
+                        && !profile.contains("private void showSuccess("));
 
         String musicOverlay = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/"
                 + "screen/category/music/MusicOverlayController.java");
@@ -4180,7 +4205,7 @@ public final class PhiClientChecks {
     }
 
     private static void checkVersion() {
-        check("client version is 0.5.1", "0.5.1".equals(PhiClient.VERSION));
+        check("client version is 0.5.2", "0.5.2".equals(PhiClient.VERSION));
         check("Microsoft user agent follows client version",
                 org.dpdns.syscrashed.phiclient.management.account.microsoft.PhiMicrosoftAuthConfig.USER_AGENT
                         .startsWith("PhiClient/" + PhiClient.VERSION + " "));

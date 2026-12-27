@@ -18,9 +18,10 @@ import net.minecraft.client.renderer.entity.layers.LayerRenderer;
  * {@code org.dpdns.syscrashed.phiclient.management.cosmetic}).
  *
  * <p>The layer is installed once on every wide- and slim-arm {@link RenderPlayer}. It reads the
- * immutable runtime selection from {@link PhiCosmeticManager}, reuses the player's vanilla head
- * transform and draws only the selected compiled model. No vanilla model state is mutated and no
- * raw attribute-stack state is pushed.</p>
+ * immutable runtime selection from {@link PhiCosmeticManager}, mirrors the player-pose translation
+ * that {@code ModelBiped#render} applies outside the head transform (including the 0.2-block sneak
+ * offset), reuses the player's vanilla head transform and draws only the selected compiled model.
+ * No vanilla model state is mutated and no raw attribute-stack state is pushed.</p>
  */
 public final class PhiCosmeticLayer implements LayerRenderer<AbstractClientPlayer> {
 
@@ -72,6 +73,9 @@ public final class PhiCosmeticLayer implements LayerRenderer<AbstractClientPlaye
             }
             GlStateManager.pushMatrix();
             try {
+                if (player.isSneaking()) {
+                    GlStateManager.translate(0.0F, 0.2F, 0.0F);
+                }
                 this.renderer.getMainModel().bipedHead.postRender(MODEL_SCALE);
                 if (PhiCosmeticCatalog.MASK_ID.equals(definition.getId())) {
                     GlStateManager.translate(0.0F, settings.getFaceMaskSettings()

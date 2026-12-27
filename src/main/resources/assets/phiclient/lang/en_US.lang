@@ -227,14 +227,14 @@ changelog.type.fixed=Fixed
 changelog.type.improved=Improved
 changelog.type.changed=Changed
 changelog.type.removed=Removed
-changelog.entry.1=Added the local-only Cosmetics category with Headphones, Santa Hat, Face Mask and Sunglasses
-changelog.entry.2=Added layered color palettes and a microphone toggle for Headphones
-changelog.entry.3=Added tilt, color and vertical-position settings for Santa Hat, Face Mask and Sunglasses
-changelog.entry.4=Added full Profile support for cosmetic selections and settings, with diff preview, rollback and legacy compatibility
-changelog.entry.5=Improved Cosmetics browsing with a responsive four-column card grid, normalized line icons and reusable animated controls
-changelog.entry.6=Fixed cosmetic textures displaying as the purple-black missing texture in Minecraft 1.8.9
-changelog.entry.7=Fixed Profile diff labels to show the owning module or cosmetic
-changelog.entry.8=Fixed known bugs
+changelog.entry.1=Added the Zoom module with keybind, factor and speed settings, scroll zoom, smooth zoom and smooth camera support
+changelog.entry.2=Added the compact Windows Launcher with signed update feeds, incremental downloads, rollback and tray behavior
+changelog.entry.3=Improved text and SVG icon clarity across all Minecraft GUI Scale settings
+changelog.entry.4=Changed the Zoom module icon to the normalized Lucide zoom-in line icon
+changelog.entry.5=Changed the Profile export success prompt to use the shared modal dialog
+changelog.entry.6=Improved the Microsoft skin head preview size in the IAC button and account panel
+changelog.entry.7=Fixed the title screen freezing during F11 fullscreen transitions and IME input
+changelog.entry.8=Fixed head cosmetics not following sneaking and other player pose changes
 
 # Tips (exactly 8 entries)
 tips.1=Support the development - the donation link is coming soon.

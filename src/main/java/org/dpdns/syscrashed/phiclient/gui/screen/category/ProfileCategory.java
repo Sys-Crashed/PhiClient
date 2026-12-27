@@ -774,7 +774,8 @@ public class ProfileCategory extends PhiCategory {
         }
         PhiProfileOperationResult result = this.manager.exportProfile(profileId, target);
         if (result.isSuccess()) {
-            this.showSuccess("profile.result.exported_title", "profile.result.exported", null);
+            this.showDialogNotice("profile.result.exported_title",
+                    "profile.result.exported", null);
         } else {
             this.showFailure(result.getError());
         }
@@ -825,16 +826,6 @@ public class ProfileCategory extends PhiCategory {
                     this.errorKey(result.isRollbackFailed()
                             ? PhiProfileError.ROLLBACK_FAILED : result.getError()), null);
         }
-    }
-
-    private void showSuccess(String titleKey, String messageKey, Object[] args) {
-        this.resultError = null;
-        this.resultDanger = false;
-        this.resultTitleKey = titleKey;
-        this.resultMessageKey = messageKey;
-        this.resultArgs = args;
-        this.changePage(Page.RESULT);
-        this.configurePageControls();
     }
 
     private void showDialogNotice(String titleKey, String messageKey, Object[] args) {

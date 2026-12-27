@@ -226,14 +226,14 @@ changelog.type.fixed=修复
 changelog.type.improved=改进
 changelog.type.changed=变更
 changelog.type.removed=移除
-changelog.entry.1=新增仅本机可见的饰品板块，支持耳机、圣诞帽、口罩与墨镜
-changelog.entry.2=为耳机新增多阶分层配色与麦克风开关
-changelog.entry.3=为圣诞帽、口罩与墨镜新增歪斜、配色与上下位置设置
-changelog.entry.4=Profile 完整支持饰品选择与设置，包含差异预览、失败回滚与旧版兼容
-changelog.entry.5=改进饰品浏览体验，采用响应式四列卡片、统一线性图标与可复用动效控件
-changelog.entry.6=修复 Minecraft 1.8.9 中饰品贴图显示为紫黑缺失贴图的问题
-changelog.entry.7=修复 Profile 差异标签未显示所属模块或饰品的问题
-changelog.entry.8=修复了已知bug
+changelog.entry.1=新增 Zoom 模块，支持按键缩放、倍率与速度设置、滚轮缩放、平滑缩放和平滑相机
+changelog.entry.2=新增精简 Windows 启动器，支持签名更新源、增量下载、失败回滚与托盘行为
+changelog.entry.3=改进全部 Minecraft 界面尺寸下文字与 SVG 图标的清晰度
+changelog.entry.4=将 Zoom 模块图标更换为归一化的 Lucide zoom-in 线性图标
+changelog.entry.5=将 Profile 导出成功提示改为统一模态弹窗
+changelog.entry.6=优化 IAC 按钮与账户面板中的正版皮肤头部预览尺寸
+changelog.entry.7=修复标题界面按 F11 切换全屏及中文输入法处理时卡死的问题
+changelog.entry.8=修复头部饰品在潜行及其他人物动作变化时未随姿势移动的问题
 
 # Tips (exactly 8 entries)
 tips.1=支持开发 - 赞助链接即将上线。

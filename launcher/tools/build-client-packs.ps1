@@ -165,7 +165,7 @@ if ([string]::IsNullOrWhiteSpace($ClientVersion)) {
             'static final String VERSION = "([^"]+)"')
         if ($match.Success) { $ClientVersion = $match.Groups[1].Value }
     }
-    if ([string]::IsNullOrWhiteSpace($ClientVersion)) { $ClientVersion = '0.5.1' }
+    if ([string]::IsNullOrWhiteSpace($ClientVersion)) { $ClientVersion = '0.5.2' }
 }
 if ($publishedAt -eq '') {
     $PublishedAt = [DateTimeOffset]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ',
