@@ -227,15 +227,6 @@ changelog.type.fixed=Fixed
 changelog.type.improved=Improved
 changelog.type.changed=Changed
 changelog.type.removed=Removed
-changelog.entry.1=Added the Zoom module with keybind, factor and speed settings, scroll zoom, smooth zoom and smooth camera support
-changelog.entry.2=Added the compact Windows Launcher with signed update feeds, incremental downloads, rollback and tray behavior
-changelog.entry.3=Improved text and SVG icon clarity across all Minecraft GUI Scale settings
-changelog.entry.4=Changed the Zoom module icon to the normalized Lucide zoom-in line icon
-changelog.entry.5=Changed the Profile export success prompt to use the shared modal dialog
-changelog.entry.6=Improved the Microsoft skin head preview size in the IAC button and account panel
-changelog.entry.7=Fixed the title screen freezing during F11 fullscreen transitions and IME input
-changelog.entry.8=Fixed head cosmetics not following sneaking and other player pose changes
-
 # Tips (exactly 8 entries)
 tips.1=Support the development - the donation link is coming soon.
 tips.2=Did you know? The whole interface leans to the right. That is not a bug, that is the design.

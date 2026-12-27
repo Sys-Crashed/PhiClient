@@ -226,15 +226,6 @@ changelog.type.fixed=修正
 changelog.type.improved=改善
 changelog.type.changed=変更
 changelog.type.removed=削除
-changelog.entry.1=Zoom モジュールを追加し、キー割り当て、倍率・速度設定、ホイールズーム、スムーズズーム、スムーズカメラに対応
-changelog.entry.2=署名付き更新フィード、差分ダウンロード、ロールバック、トレイ動作に対応した軽量 Windows Launcher を追加
-changelog.entry.3=Minecraft のすべての GUI スケールで文字と SVG アイコンの鮮明さを改善
-changelog.entry.4=Zoom モジュールのアイコンを正規化された Lucide zoom-in ラインアイコンに変更
-changelog.entry.5=Profile のエクスポート成功通知を共通モーダルダイアログに変更
-changelog.entry.6=IAC ボタンとアカウントパネルの Microsoft スキン頭部プレビューサイズを調整
-changelog.entry.7=タイトル画面で F11 全画面切替や IME 入力時にフリーズする問題を修正
-changelog.entry.8=スニークやその他のプレイヤー動作変更時に頭部コスメが追従しない問題を修正
-
 # Tips (exactly 8 entries)
 tips.1=開発をサポートしてください - 寄付リンクは近日公開です。
 tips.2=ご存知ですか？インターフェース全体が右に傾いています。バグではなく、デザインです。
