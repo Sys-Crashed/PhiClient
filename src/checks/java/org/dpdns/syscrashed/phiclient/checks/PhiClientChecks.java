@@ -3724,7 +3724,7 @@ public final class PhiClientChecks {
     }
 
     private static void checkVersion() {
-        check("client version is 0.5.0", "0.5.0".equals(PhiClient.VERSION));
+        check("client version is 0.5.1", "0.5.1".equals(PhiClient.VERSION));
         check("Microsoft user agent follows client version",
                 org.dpdns.syscrashed.phiclient.management.account.microsoft.PhiMicrosoftAuthConfig.USER_AGENT
                         .startsWith("PhiClient/" + PhiClient.VERSION + " "));
@@ -3821,7 +3821,8 @@ public final class PhiClientChecks {
                         && encoded.contains("\"mask.color\": \"black\"")
                         && encoded.contains("\"mask.offset\": -1.5")
                         && encoded.contains("\"sunglasses.lensColor\": \"pink\"")
-                        && encoded.contains("\"minimumClientVersion\": \"0.5.0\""));
+                        && encoded.contains(
+                        "\"minimumClientVersion\": \"" + PhiClient.VERSION + "\""));
 
         List<String> notes = new ArrayList<String>();
         PhiProfileDocument decoded = codec.decode(
@@ -4052,7 +4053,8 @@ public final class PhiClientChecks {
                 PhiProfileError.CLIENT_TOO_OLD);
         expectProfileError("Profile cosmetics section requires minimum client 0.5.0",
                 codec, schema,
-                encoded.replace("\"minimumClientVersion\": \"0.5.0\"",
+                encoded.replace(
+                        "\"minimumClientVersion\": \"" + PhiClient.VERSION + "\"",
                         "\"minimumClientVersion\": \"0.4.0\"")
                         .getBytes(StandardCharsets.UTF_8),
                 PhiProfileError.INVALID_VERSION);

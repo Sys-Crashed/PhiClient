@@ -48,7 +48,7 @@ import org.dpdns.syscrashed.phiclient.platform.credentials.PhiWindowsCredentialS
 public final class PhiClient {
 
     public static final String NAME = "PhiClient";
-    public static final String VERSION = "0.5.0";
+    public static final String VERSION = "0.5.1";
     public static final String MC_VERSION = "1.8.9";
 
     /** Game window title, written to the LWJGL Display after the window is created by {@code MixinMinecraft#createDisplay}. */
