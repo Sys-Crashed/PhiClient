@@ -3,14 +3,14 @@
     "channel":  "stable",
     "launcherVersion":  "0.1.0",
     "minimumVersion":  "0.1.0",
-    "publishedAt":  "2026-12-27T09:33:35Z",
+    "publishedAt":  "2026-12-27T12:35:59Z",
     "downloadUrl":  "https://github.com/Sys-Crashed/PhiClient/releases/download/launcher-v0.1.0/PhiLauncher.exe",
-    "size":  10499072,
-    "sha256":  "0995965a8b4ac5c3b375422c5d1986553826baa985d89bd37a65a84b0e8cb386",
+    "size":  10510336,
+    "sha256":  "1ea769d5542a7c2adc0d31868455dd006855e80cee152cd5f88b4d5506bde687",
     "releaseNotes":  {
-                         "en_US":  "PhiClient Launcher 0.1.0.",
-                         "zh_CN":  "PhiClient Launcher 0.1.0.",
-                         "ja_JP":  "PhiClient Launcher 0.1.0."
+                         "en_US":  "PhiClient Launcher 0.1.0 - initial compact Windows launcher release.",
+                         "zh_CN":  "PhiClient Launcher 0.1.0 - 首个精简 Windows 启动器正式版。",
+                         "ja_JP":  "PhiClient Launcher 0.1.0 - 軽量 Windows Launcher の初回リリースです。"
                      },
-    "signature":  "AmdFTjRRkK6K7kK0R6OovVYi0H4LpfhkNnPAaoRRBglVs1gCuZmNwW7nhRCeiAAp/L31gh3qwcJkwMzqzGRQKbLpExlSOSIMS8/MOKQnsGAQ6h0aYAGqdLsVt0SJNkIj0wtR2Wi0rnolQDVYHBxZdBWGQ2gl3/ziKGLCLXcNX9W55szCCbahwvyHWimXS50iV2h1Ylgng/TJ/BHeK8dQCP0AR37mE4R5ZZf7N7Ms165mdwjs0EKwISxC8VAEu6jg3nSFv1n1+roJXBKtBTnM54KG4FQxEYfjCZCuwZNUvlzkpiG15BShxBiCkt54LqVNm+1ecUT3o1V4D72DNhZDPg=="
+    "signature":  "fHO2YLLefcXsjLV2BjpgzdHbXrsTLXCFdmwIOFvpFyq8eF1E+hFfPdVhvp0LLAZqoGRObW0a4urSf460uW6a6HTGw9TVDrmc3rqMS5tA3CT18t6/FxBbgl5I8YGp8jOiYQ0PJQSfEME90SqWJMFeQfOv6ZOQRLAHPP7UTrnSvut4hRzB1CEWRL0rXOSbV9tcGilHHNh4GpU0ginIkGrbKSobjLv2wxTK6YBhNHETrhmVQZc4txtUCAre004XeevUu0zC1EzkprEM0inLOqeYXSnlLzEtieSNQwNrdwlH3r5nLpMCEHezmGTJntoMDU9Rwl2JUKMhDk2/ImwNiWuuVA=="
 }
