@@ -19,7 +19,7 @@ public final class ZoomStateCheck {
         if (state.scroll(-120) || !close(state.getCurrentFactor(), 1.0F)) {
             return false;
         }
-        state.begin(2.0F);
+        state.beginForDivisor(2.0F);
         if (!close(state.getCurrentFactor(), 0.5F)) {
             return false;
         }
@@ -54,7 +54,7 @@ public final class ZoomStateCheck {
      */
     public static boolean smoothCurveUsesInjectedTime() {
         ZoomState state = new ZoomState(1.0F, 0L);
-        state.begin(4.0F);
+        state.beginForDivisor(4.0F);
         state.updateAnimation(true, 5.0F, 16L);
         if (!close(state.getAnimationValue(), 0.958F)
                 || !close(state.getFovMultiplier(true), 0.958F)
@@ -67,7 +67,7 @@ public final class ZoomStateCheck {
         }
 
         ZoomState zoomIn = new ZoomState(1.0F, 0L);
-        zoomIn.begin(4.0F);
+        zoomIn.beginForDivisor(4.0F);
         float previous = zoomIn.getAnimationValue();
         for (int frame = 1; frame <= 200; frame++) {
             zoomIn.updateAnimation(true, 14.0F, frame * 16L);
@@ -96,7 +96,7 @@ public final class ZoomStateCheck {
             return false;
         }
 
-        zoomIn.begin(4.0F);
+        zoomIn.beginForDivisor(4.0F);
         zoomIn.updateAnimation(false, 5.0F, 6400L);
         return close(zoomIn.getFovMultiplier(false), 0.25F)
                 && close(zoomIn.getAnimationValue(), 0.25F);
@@ -110,8 +110,8 @@ public final class ZoomStateCheck {
     public static boolean speedIsCappedAndSnaps() {
         ZoomState capped = new ZoomState(1.0F, 0L);
         ZoomState extreme = new ZoomState(1.0F, 0L);
-        capped.begin(4.0F);
-        extreme.begin(4.0F);
+        capped.beginForDivisor(4.0F);
+        extreme.beginForDivisor(4.0F);
         capped.updateAnimation(true, ZoomState.MAX_ANIMATION_SPEED, 16L);
         extreme.updateAnimation(true, 100.0F, 16L);
         return close(capped.getAnimationValue(), extreme.getAnimationValue())
@@ -128,7 +128,7 @@ public final class ZoomStateCheck {
      */
     public static boolean releaseAndResetRestore() {
         ZoomState state = new ZoomState(0.0F, 10L);
-        state.begin(4.0F);
+        state.beginForDivisor(4.0F);
         state.setCurrentFactor(0.4F);
         if (!state.captureSmoothCamera(false)
                 || state.captureSmoothCamera(true)
@@ -144,7 +144,7 @@ public final class ZoomStateCheck {
             return false;
         }
 
-        state.begin(2.0F);
+        state.beginForDivisor(2.0F);
         state.captureSmoothCamera(true);
         state.reset(50L);
         return !state.isActive()
@@ -153,6 +153,40 @@ public final class ZoomStateCheck {
                 && close(state.getFovMultiplier(true), 1.0F)
                 && !state.hasSmoothCameraOverride()
                 && !state.getPreviousSmoothCamera();
+    }
+
+    /**
+     * Verifies every configured zoom divisor only narrows FOV and never crosses 180 degrees,
+     * which would negate the projection axes and display the world upside down.
+     *
+     * @return true when all configured and wheel-adjusted multipliers keep FOV upright.
+     */
+    public static boolean fovStaysUprightAcrossRange() {
+        float[] baseFovs = {70.0F, 110.0F};
+        for (int divisor = 2; divisor <= 15; divisor++) {
+            ZoomState state = new ZoomState(1.0F, 0L);
+            state.beginForDivisor(divisor);
+            for (int wheel = -1; wheel <= 1; wheel++) {
+                state.setCurrentFactor(1.0F / divisor);
+                if (wheel != 0) {
+                    state.scroll(wheel * 120);
+                }
+                float multiplier = state.getFovMultiplier(false);
+                if (!(multiplier > 0.0F) || multiplier > 1.0F) {
+                    return false;
+                }
+                for (float baseFov : baseFovs) {
+                    float fov = baseFov * multiplier;
+                    if (!(fov > 1.0F) || !(fov < 180.0F)) {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        ZoomState defensive = new ZoomState(1.0F, 0L);
+        defensive.beginForDivisor(0.25F);
+        return close(defensive.getCurrentFactor(), 1.0F);
     }
 
     private static boolean close(float actual, float expected) {

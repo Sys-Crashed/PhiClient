@@ -56,13 +56,15 @@ public final class ZoomState {
      * @param divisor the configured zoom factor.
      * @return true when an inactive state entered zoom.
      */
-    public boolean begin(float divisor) {
+    public boolean beginForDivisor(float divisor) {
         if (this.active) {
             return false;
         }
         float safeDivisor = isFinite(divisor) && divisor > 0.0F ? divisor : 1.0F;
         this.active = true;
-        this.currentFactor = 1.0F / safeDivisor;
+        // A zoom may only narrow FOV. Clamp defensively so an invalid divisor cannot push the
+        // projection past 180 degrees and flip both screen axes.
+        this.currentFactor = clamp(1.0F / safeDivisor, MIN_FACTOR, 1.0F);
         return true;
     }
 

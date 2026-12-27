@@ -3161,6 +3161,8 @@ public final class PhiClientChecks {
         check("zoom animation speed is capped", ZoomStateCheck.speedIsCappedAndSnaps());
         check("zoom release and reset restore transient state",
                 ZoomStateCheck.releaseAndResetRestore());
+        check("zoom FOV stays upright across the configured divisor range",
+                ZoomStateCheck.fovStaysUprightAcrossRange());
 
         final boolean[] observed = {false};
         final int[] wheel = {0};
@@ -3204,7 +3206,9 @@ public final class PhiClientChecks {
                 zoomModule.contains("@EventTarget")
                         && zoomModule.contains("public void onTick(EventTick event)")
                         && zoomModule.contains("this.keybind.isKeyDown()")
-                        && zoomModule.contains("this.state.begin(")
+                        && zoomModule.contains(
+                        "this.state.beginForDivisor(this.factor.getFloatValue())")
+                        && !zoomModule.contains("this.state.beginForDivisor(1.0F /")
                         && zoomModule.contains("this.state.release()")
                         && zoomModule.contains("public void onScroll(EventMouseScroll event)")
                         && zoomModule.contains("event.cancel()")

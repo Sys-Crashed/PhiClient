@@ -155,7 +155,7 @@ public final class ZoomModule extends PhiModule {
         boolean factorChanged = false;
 
         if (shouldZoom && !this.state.isActive()) {
-            factorChanged = this.state.begin(1.0F / this.factor.getFloatValue());
+            factorChanged = this.state.beginForDivisor(this.factor.getFloatValue());
             syncSmoothCamera(minecraft);
         } else if (!shouldZoom && this.state.isActive()) {
             factorChanged = this.state.release();
