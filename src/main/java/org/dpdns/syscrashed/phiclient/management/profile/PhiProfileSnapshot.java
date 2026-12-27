@@ -199,7 +199,7 @@ public final class PhiProfileSnapshot {
     /**
      * @param settings  complete semantic theme/language/HUD-corner state.
      * @param modules   known module states keyed by stable module id.
-     * @param cosmetics complete cosmetic selection and headphone settings.
+     * @param cosmetics complete cosmetic selection and per-cosmetic settings.
      */
     public PhiProfileSnapshot(PhiUserSettings.Snapshot settings,
                               Map<String, ModuleState> modules,
@@ -223,7 +223,7 @@ public final class PhiProfileSnapshot {
         return this.modules;
     }
 
-    /** @return complete cosmetic selection and headphone settings. */
+    /** @return complete cosmetic selection and per-cosmetic settings. */
     public PhiCosmeticSelection getCosmetics() {
         return this.cosmetics;
     }

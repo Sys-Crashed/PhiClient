@@ -41,6 +41,16 @@ public final class PhiCosmeticTextures {
             "phiclient", "textures/cosmetics/headphone_white.png");
     private static final ResourceLocation HEADPHONE_PINK = new ResourceLocation(
             "phiclient", "textures/cosmetics/headphone_pink.png");
+    private static final ResourceLocation MASK_BLACK = new ResourceLocation(
+            "phiclient", "textures/cosmetics/mask_black.png");
+    private static final ResourceLocation MASK_PINK = new ResourceLocation(
+            "phiclient", "textures/cosmetics/mask_pink.png");
+    private static final ResourceLocation SUNGLASSES_WHITE = new ResourceLocation(
+            "phiclient", "textures/cosmetics/sunglasses_white.png");
+    private static final ResourceLocation SUNGLASSES_BLACK = new ResourceLocation(
+            "phiclient", "textures/cosmetics/sunglasses_black.png");
+    private static final ResourceLocation SUNGLASSES_PINK = new ResourceLocation(
+            "phiclient", "textures/cosmetics/sunglasses_pink.png");
     private static final Set<ResourceLocation> FAILED_TEXTURES = Collections.newSetFromMap(
             new ConcurrentHashMap<ResourceLocation, Boolean>());
 
@@ -54,7 +64,7 @@ public final class PhiCosmeticTextures {
      * @return a validated texture image, or {@code null} when the resource is missing or invalid.
      */
     public static BufferedImage readImage(PhiCosmeticDefinition definition) {
-        return readImage(definition, PhiCosmeticColorScheme.DEFAULT);
+        return readImage(definition, PhiCosmeticSettings.defaults());
     }
 
     /**
@@ -66,10 +76,26 @@ public final class PhiCosmeticTextures {
      */
     public static BufferedImage readImage(PhiCosmeticDefinition definition,
                                           PhiCosmeticColorScheme colorScheme) {
+        return readImage(definition, PhiCosmeticSettings.defaults()
+                .withHeadphoneSettings(new PhiHeadphoneSettings(
+                        colorScheme != null ? colorScheme : PhiCosmeticColorScheme.DEFAULT,
+                        true)));
+    }
+
+    /**
+     * Decodes one texture variant selected by the complete cosmetic settings.
+     *
+     * @param definition the cosmetic definition.
+     * @param settings the complete per-cosmetic settings.
+     * @return a validated texture image, or {@code null} when missing or invalid.
+     */
+    public static BufferedImage readImage(PhiCosmeticDefinition definition,
+                                          PhiCosmeticSettings settings) {
         if (definition == null) {
             return null;
         }
-        BufferedImage image = decode(definition, colorScheme);
+        BufferedImage image = decode(definition, settings != null
+                ? settings : PhiCosmeticSettings.defaults());
         if (image == null) {
             return null;
         }
@@ -87,7 +113,7 @@ public final class PhiCosmeticTextures {
      * @return true when the texture can be bound safely.
      */
     public static boolean ensureLoaded(PhiCosmeticDefinition definition) {
-        return ensureLoaded(definition, PhiHeadphoneSettings.defaults());
+        return ensureLoaded(definition, PhiCosmeticSettings.defaults());
     }
 
     /**
@@ -99,12 +125,25 @@ public final class PhiCosmeticTextures {
      */
     public static boolean ensureLoaded(PhiCosmeticDefinition definition,
                                        PhiHeadphoneSettings settings) {
+        return ensureLoaded(definition, PhiCosmeticSettings.defaults()
+                .withHeadphoneSettings(settings));
+    }
+
+    /**
+     * Ensures the texture variant selected by the complete settings is registered.
+     *
+     * @param definition the cosmetic definition about to be rendered.
+     * @param settings the complete per-cosmetic settings.
+     * @return true when the texture can be bound safely.
+     */
+    public static boolean ensureLoaded(PhiCosmeticDefinition definition,
+                                       PhiCosmeticSettings settings) {
         if (definition == null) {
             return false;
         }
 
-        PhiHeadphoneSettings normalized = settings != null
-                ? settings : PhiHeadphoneSettings.defaults();
+        PhiCosmeticSettings normalized = settings != null
+                ? settings : PhiCosmeticSettings.defaults();
         ResourceLocation location = textureLocation(definition, normalized);
         if (FAILED_TEXTURES.contains(location)) {
             return false;
@@ -120,7 +159,7 @@ public final class PhiCosmeticTextures {
             return true;
         }
 
-        BufferedImage image = readImage(definition, normalized.getColorScheme());
+        BufferedImage image = readImage(definition, normalized);
         if (image == null) {
             fail(location, "could not decode " + textureResource(definition, normalized)
                     + " with dimensions " + definition.getModel().getTextureWidth() + "x"
@@ -150,25 +189,61 @@ public final class PhiCosmeticTextures {
      */
     public static ResourceLocation textureLocation(PhiCosmeticDefinition definition,
                                                    PhiHeadphoneSettings settings) {
+        return textureLocation(definition, PhiCosmeticSettings.defaults()
+                .withHeadphoneSettings(settings));
+    }
+
+    /**
+     * @param definition the cosmetic definition.
+     * @param settings the complete per-cosmetic settings.
+     * @return the namespaced texture location to bind.
+     */
+    public static ResourceLocation textureLocation(PhiCosmeticDefinition definition,
+                                                   PhiCosmeticSettings settings) {
         if (definition == null) {
             return null;
         }
-        PhiCosmeticColorScheme scheme = settings != null
-                ? settings.getColorScheme() : PhiCosmeticColorScheme.DEFAULT;
-        if (!PhiCosmeticCatalog.HEADPHONE_ID.equals(definition.getId())) {
-            return definition.getTexture();
+        PhiCosmeticSettings normalized = settings != null
+                ? settings : PhiCosmeticSettings.defaults();
+        if (PhiCosmeticCatalog.HEADPHONE_ID.equals(definition.getId())) {
+            PhiCosmeticColorScheme scheme = normalized.getHeadphoneSettings().getColorScheme();
+            switch (scheme) {
+                case BLACK:
+                    return HEADPHONE_BLACK;
+                case WHITE:
+                    return HEADPHONE_WHITE;
+                case PINK:
+                    return HEADPHONE_PINK;
+                case DEFAULT:
+                default:
+                    return definition.getTexture();
+            }
         }
-        switch (scheme) {
-            case BLACK:
-                return HEADPHONE_BLACK;
-            case WHITE:
-                return HEADPHONE_WHITE;
-            case PINK:
-                return HEADPHONE_PINK;
-            case DEFAULT:
-            default:
-                return definition.getTexture();
+        if (PhiCosmeticCatalog.MASK_ID.equals(definition.getId())) {
+            switch (normalized.getFaceMaskSettings().getColor()) {
+                case BLACK:
+                    return MASK_BLACK;
+                case PINK:
+                    return MASK_PINK;
+                case WHITE:
+                default:
+                    return definition.getTexture();
+            }
         }
+        if (PhiCosmeticCatalog.SUNGLASSES_ID.equals(definition.getId())) {
+            switch (normalized.getSunglassesSettings().getLensColor()) {
+                case WHITE:
+                    return SUNGLASSES_WHITE;
+                case BLACK:
+                    return SUNGLASSES_BLACK;
+                case PINK:
+                    return SUNGLASSES_PINK;
+                case BLUE:
+                default:
+                    return definition.getTexture();
+            }
+        }
+        return definition.getTexture();
     }
 
     /**
@@ -178,16 +253,25 @@ public final class PhiCosmeticTextures {
      */
     public static String textureResource(PhiCosmeticDefinition definition,
                                          PhiHeadphoneSettings settings) {
+        return textureResource(definition, PhiCosmeticSettings.defaults()
+                .withHeadphoneSettings(settings));
+    }
+
+    /**
+     * @param definition the cosmetic definition.
+     * @param settings the complete per-cosmetic settings.
+     * @return the class-path PNG resource matching the selected texture location.
+     */
+    public static String textureResource(PhiCosmeticDefinition definition,
+                                         PhiCosmeticSettings settings) {
         ResourceLocation location = textureLocation(definition, settings);
         return location != null ? TEXTURE_ROOT
                 + location.getResourcePath().substring("textures/cosmetics/".length()) : null;
     }
 
     private static BufferedImage decode(PhiCosmeticDefinition definition,
-                                        PhiCosmeticColorScheme colorScheme) {
-        String resource = textureResource(definition,
-                new PhiHeadphoneSettings(colorScheme != null
-                        ? colorScheme : PhiCosmeticColorScheme.DEFAULT, true));
+                                        PhiCosmeticSettings settings) {
+        String resource = textureResource(definition, settings);
         InputStream input = ResourceUtils.openStream(resource,
                 PhiCosmeticTextures.class);
         if (input == null) {

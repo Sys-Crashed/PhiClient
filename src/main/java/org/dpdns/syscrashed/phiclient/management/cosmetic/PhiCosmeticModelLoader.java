@@ -191,7 +191,7 @@ public final class PhiCosmeticModelLoader {
         }
 
         try {
-            return parseAndCompile(input, textureResolver);
+            return parseAndCompile(input, cosmeticId, textureResolver);
         } catch (ModelParseException exception) {
             logRejected(cosmeticId, exception.getMessage());
             return null;
@@ -201,7 +201,7 @@ public final class PhiCosmeticModelLoader {
         }
     }
 
-    private static PhiCosmeticModel parseAndCompile(InputStream input,
+    private static PhiCosmeticModel parseAndCompile(InputStream input, String cosmeticId,
                                                     ResourceResolver textureResolver)
             throws ModelParseException {
         byte[] bytes = readBounded(input, MAX_FILE_BYTES);
@@ -213,7 +213,7 @@ public final class PhiCosmeticModelLoader {
             if (reader.peek() != JsonToken.END_DOCUMENT) {
                 throw new ModelParseException("trailing JSON content");
             }
-            return compile(parseModel(root, textureResolver));
+            return compile(parseModel(root, textureResolver), cosmeticId);
         } catch (IOException exception) {
             throw new ModelParseException("invalid JSON");
         } catch (RuntimeException exception) {
@@ -492,7 +492,7 @@ public final class PhiCosmeticModelLoader {
         }
     }
 
-    private static PhiCosmeticModel compile(RawModel raw) {
+    private static PhiCosmeticModel compile(RawModel raw, String cosmeticId) {
         ModelBase base = new ModelBase() {
         };
         base.textureWidth = raw.textureWidth;
@@ -562,13 +562,21 @@ public final class PhiCosmeticModelLoader {
         }
         List<ModelRenderer> rootRenderersWithoutMicrophone =
                 compileRenderers(raw, withoutMicrophone);
+        List<ModelRenderer> rootRenderersStraight =
+                compileRenderers(raw, raw.parts, true);
 
-        return new PhiCosmeticModel(raw.slot, raw.texture, raw.textureWidth, raw.textureHeight,
-                rootParts, rootRenderers, rootRenderersWithoutMicrophone, rawByName.size(),
+        return new PhiCosmeticModel(cosmeticId, raw.slot, raw.texture, raw.textureWidth,
+                raw.textureHeight, rootParts, rootRenderers,
+                rootRenderersWithoutMicrophone, rootRenderersStraight, rawByName.size(),
                 boxCount, boxCountWithoutMicrophone);
     }
 
     private static List<ModelRenderer> compileRenderers(RawModel raw, List<RawPart> parts) {
+        return compileRenderers(raw, parts, false);
+    }
+
+    private static List<ModelRenderer> compileRenderers(RawModel raw, List<RawPart> parts,
+                                                        boolean zeroRotations) {
         ModelBase base = new ModelBase() {
         };
         base.textureWidth = raw.textureWidth;
@@ -580,9 +588,12 @@ public final class PhiCosmeticModelLoader {
             ModelRenderer renderer = new ModelRenderer(base, 0, 0);
             renderer.setTextureSize(raw.textureWidth, raw.textureHeight);
             renderer.setRotationPoint(part.pivot[0], part.pivot[1], part.pivot[2]);
-            renderer.rotateAngleX = (float) Math.toRadians(part.rotation[0]);
-            renderer.rotateAngleY = (float) Math.toRadians(part.rotation[1]);
-            renderer.rotateAngleZ = (float) Math.toRadians(part.rotation[2]);
+            renderer.rotateAngleX = zeroRotations
+                    ? 0.0F : (float) Math.toRadians(part.rotation[0]);
+            renderer.rotateAngleY = zeroRotations
+                    ? 0.0F : (float) Math.toRadians(part.rotation[1]);
+            renderer.rotateAngleZ = zeroRotations
+                    ? 0.0F : (float) Math.toRadians(part.rotation[2]);
             for (RawBox box : part.boxes) {
                 ModelRenderer boxRenderer = new ModelRenderer(base, box.uvX, box.uvY);
                 boxRenderer.setTextureSize(raw.textureWidth, raw.textureHeight);

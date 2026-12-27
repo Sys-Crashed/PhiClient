@@ -10,6 +10,7 @@ import org.dpdns.syscrashed.phiclient.gui.layout.PhiSkew;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.NvgScope;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleChoiceSettingRow;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleNumberSettingRow;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleResetButton;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleSettingRow;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleSettingsLayout;
@@ -19,19 +20,27 @@ import org.dpdns.syscrashed.phiclient.gui.widget.PhiScrollState;
 import org.dpdns.syscrashed.phiclient.gui.widget.PhiToast;
 import org.dpdns.syscrashed.phiclient.i18n.PhiI18n;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticColorScheme;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticCatalog;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticDefinition;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticManager;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSettings;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiFaceMaskSettings;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiHeadphoneSettings;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiMaskColor;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiSantaHatSettings;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiSunglassesLensColor;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiSunglassesSettings;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiBooleanSetting;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiChoiceSetting;
+import org.dpdns.syscrashed.phiclient.management.module.setting.PhiNumberSetting;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiSetting;
 
 /**
  * Settings subpage for a configurable cosmetic
  * (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category.cosmetics}).
  *
- * <p>The view reuses the shared Module settings row controls and horizontal-page layout so the
- * headphone color selector and microphone toggle have the same motion, failure handling and
+ * <p>The view reuses the shared Module settings row controls and horizontal-page layout so each
+ * cosmetic's Boolean, choice and numeric controls have the same motion, failure handling and
  * scroll behavior as module settings.</p>
  */
 public final class CosmeticsSettingsView {
@@ -44,6 +53,9 @@ public final class CosmeticsSettingsView {
     }
 
     private static final String HEADPHONE_NAMESPACE = "headphone";
+    private static final String SANTA_HAT_NAMESPACE = "santa_hat";
+    private static final String MASK_NAMESPACE = "mask";
+    private static final String SUNGLASSES_NAMESPACE = "sunglasses";
 
     private final ModuleSettingsLayout geometry = new ModuleSettingsLayout();
     private final List<ModuleSettingRow> rows = new ArrayList<ModuleSettingRow>();
@@ -53,6 +65,18 @@ public final class CosmeticsSettingsView {
                     PhiCosmeticColorScheme.DEFAULT);
     private final PhiBooleanSetting microphoneSetting =
             new PhiBooleanSetting("microphone", true);
+    private final PhiBooleanSetting santaHatTiltedSetting =
+            new PhiBooleanSetting("tilted", true);
+    private final PhiChoiceSetting<PhiMaskColor> maskColorSetting =
+            new PhiChoiceSetting<PhiMaskColor>("color", PhiMaskColor.class, PhiMaskColor.WHITE);
+    private final PhiNumberSetting maskOffsetSetting =
+            new PhiNumberSetting("offset", PhiFaceMaskSettings.DEFAULT_VERTICAL_OFFSET,
+                    PhiFaceMaskSettings.MIN_VERTICAL_OFFSET,
+                    PhiFaceMaskSettings.MAX_VERTICAL_OFFSET,
+                    PhiFaceMaskSettings.VERTICAL_OFFSET_STEP);
+    private final PhiChoiceSetting<PhiSunglassesLensColor> sunglassesLensColorSetting =
+            new PhiChoiceSetting<PhiSunglassesLensColor>("lensColor",
+                    PhiSunglassesLensColor.class, PhiSunglassesLensColor.BLUE);
 
     private final PhiToast toast;
     private PhiCosmeticManager manager;
@@ -279,16 +303,13 @@ public final class CosmeticsSettingsView {
         if (this.definition == null) {
             return;
         }
-        ModuleSettingRow colorRow = new ModuleChoiceSettingRow<PhiCosmeticColorScheme>(
-                HEADPHONE_NAMESPACE, this.colorSetting, this.uiScale, this.geometry.rowRadius());
-        ModuleSettingRow microphoneRow = new ModuleSettingsRow(HEADPHONE_NAMESPACE,
-                this.microphoneSetting, this.uiScale, this.geometry.rowRadius());
         ModuleSettingRow.Listener listener = new ModuleSettingRow.Listener() {
             @Override
             public void onToggleRequested(ModuleSettingRow requestedRow) {
+                PhiBooleanSetting setting =
+                        (PhiBooleanSetting) requestedRow.getSetting();
                 CosmeticsSettingsView.this.applyEncodedValue(requestedRow,
-                        Boolean.toString(!CosmeticsSettingsView.this.microphoneSetting
-                                .getValue().booleanValue()));
+                        Boolean.toString(!setting.getValue().booleanValue()));
             }
 
             @Override
@@ -297,10 +318,32 @@ public final class CosmeticsSettingsView {
                 CosmeticsSettingsView.this.applyEncodedValue(requestedRow, encodedValue);
             }
         };
-        colorRow.setListener(listener);
-        microphoneRow.setListener(listener);
-        this.rows.add(colorRow);
-        this.rows.add(microphoneRow);
+
+        String id = this.definition.getId();
+        if (PhiCosmeticCatalog.HEADPHONE_ID.equals(id)) {
+            addRow(new ModuleChoiceSettingRow<PhiCosmeticColorScheme>(
+                    HEADPHONE_NAMESPACE, this.colorSetting, this.uiScale,
+                    this.geometry.rowRadius()), listener);
+            addRow(new ModuleSettingsRow(HEADPHONE_NAMESPACE, this.microphoneSetting,
+                    this.uiScale, this.geometry.rowRadius()), listener);
+        } else if (PhiCosmeticCatalog.CHRISTMAS_HAT_ID.equals(id)) {
+            addRow(new ModuleSettingsRow(SANTA_HAT_NAMESPACE, this.santaHatTiltedSetting,
+                    this.uiScale, this.geometry.rowRadius()), listener);
+        } else if (PhiCosmeticCatalog.MASK_ID.equals(id)) {
+            addRow(new ModuleChoiceSettingRow<PhiMaskColor>(MASK_NAMESPACE,
+                    this.maskColorSetting, this.uiScale, this.geometry.rowRadius()), listener);
+            addRow(new ModuleNumberSettingRow(MASK_NAMESPACE, this.maskOffsetSetting,
+                    this.uiScale, this.geometry.rowRadius()), listener);
+        } else if (PhiCosmeticCatalog.SUNGLASSES_ID.equals(id)) {
+            addRow(new ModuleChoiceSettingRow<PhiSunglassesLensColor>(
+                    SUNGLASSES_NAMESPACE, this.sunglassesLensColorSetting, this.uiScale,
+                    this.geometry.rowRadius()), listener);
+        }
+    }
+
+    private void addRow(ModuleSettingRow row, ModuleSettingRow.Listener listener) {
+        row.setListener(listener);
+        this.rows.add(row);
     }
 
     private void drawRows(NanoVGManager nvg, int mouseX, int mouseY, float partialTicks) {
@@ -351,11 +394,20 @@ public final class CosmeticsSettingsView {
     }
 
     private void syncStates() {
-        PhiHeadphoneSettings settings = this.manager != null
-                ? this.manager.getHeadphoneSettings() : PhiHeadphoneSettings.defaults();
-        this.colorSetting.applyEncoded(settings.getColorScheme().getId());
+        PhiCosmeticSettings settings = this.manager != null
+                ? this.manager.getSelection().getSettings() : PhiCosmeticSettings.defaults();
+        PhiHeadphoneSettings headphone = settings.getHeadphoneSettings();
+        PhiSantaHatSettings santaHat = settings.getSantaHatSettings();
+        PhiFaceMaskSettings mask = settings.getFaceMaskSettings();
+        PhiSunglassesSettings sunglasses = settings.getSunglassesSettings();
+        this.colorSetting.applyEncoded(headphone.getColorScheme().getId());
         this.microphoneSetting.applyEncoded(
-                Boolean.toString(settings.isMicrophoneEnabled()));
+                Boolean.toString(headphone.isMicrophoneEnabled()));
+        this.santaHatTiltedSetting.applyEncoded(Boolean.toString(santaHat.isTilted()));
+        this.maskColorSetting.applyEncoded(mask.getColor().getId());
+        this.maskOffsetSetting.applyEncoded(Float.toString(mask.getVerticalOffset()));
+        this.sunglassesLensColorSetting.applyEncoded(
+                sunglasses.getLensColor().getId());
         for (ModuleSettingRow row : this.rows) {
             row.syncState();
         }
@@ -376,6 +428,18 @@ public final class CosmeticsSettingsView {
         } else if (setting == this.microphoneSetting) {
             applied = this.manager != null && this.manager.setHeadphoneMicrophone(
                     Boolean.parseBoolean(normalized));
+        } else if (setting == this.santaHatTiltedSetting) {
+            applied = this.manager != null && this.manager.setSantaHatTilted(
+                    Boolean.parseBoolean(normalized));
+        } else if (setting == this.maskColorSetting) {
+            applied = this.manager != null && this.manager.setFaceMaskColor(
+                    PhiMaskColor.fromId(normalized));
+        } else if (setting == this.maskOffsetSetting) {
+            applied = this.manager != null && this.manager.setFaceMaskVerticalOffset(
+                    Float.parseFloat(normalized));
+        } else if (setting == this.sunglassesLensColorSetting) {
+            applied = this.manager != null && this.manager.setSunglassesLensColor(
+                    PhiSunglassesLensColor.fromId(normalized));
         } else {
             row.syncState();
             return;
@@ -391,13 +455,45 @@ public final class CosmeticsSettingsView {
     }
 
     private void resetSettings() {
-        boolean applied = this.manager != null && this.manager.resetHeadphoneSettings();
+        boolean applied = false;
+        if (this.manager != null && this.definition != null) {
+            String id = this.definition.getId();
+            if (PhiCosmeticCatalog.HEADPHONE_ID.equals(id)) {
+                applied = this.manager.resetHeadphoneSettings();
+            } else if (PhiCosmeticCatalog.CHRISTMAS_HAT_ID.equals(id)) {
+                applied = this.manager.resetSantaHatSettings();
+            } else if (PhiCosmeticCatalog.MASK_ID.equals(id)) {
+                applied = this.manager.resetFaceMaskSettings();
+            } else if (PhiCosmeticCatalog.SUNGLASSES_ID.equals(id)) {
+                applied = this.manager.resetSunglassesSettings();
+            }
+        }
         syncStates();
-        if (!applied && (this.manager == null
-                || !this.manager.getHeadphoneSettings()
-                .equals(PhiHeadphoneSettings.defaults()))) {
+        if (!applied && !currentSettingsAtDefaults()) {
             showFailure();
         }
+    }
+
+    private boolean currentSettingsAtDefaults() {
+        if (this.manager == null || this.definition == null) {
+            return false;
+        }
+        String id = this.definition.getId();
+        if (PhiCosmeticCatalog.HEADPHONE_ID.equals(id)) {
+            return this.manager.getHeadphoneSettings().equals(
+                    PhiHeadphoneSettings.defaults());
+        }
+        if (PhiCosmeticCatalog.CHRISTMAS_HAT_ID.equals(id)) {
+            return this.manager.getSantaHatSettings().equals(
+                    PhiSantaHatSettings.defaults());
+        }
+        if (PhiCosmeticCatalog.MASK_ID.equals(id)) {
+            return this.manager.getFaceMaskSettings().equals(
+                    PhiFaceMaskSettings.defaults());
+        }
+        return PhiCosmeticCatalog.SUNGLASSES_ID.equals(id)
+                && this.manager.getSunglassesSettings().equals(
+                PhiSunglassesSettings.defaults());
     }
 
     private void showFailure() {

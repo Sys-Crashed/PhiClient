@@ -17,6 +17,7 @@ import net.minecraft.util.ResourceLocation;
  */
 public final class PhiCosmeticModel {
 
+    private final String cosmeticId;
     private final PhiCosmeticSlot attachSlot;
     private final ResourceLocation texture;
     private final int textureWidth;
@@ -24,18 +25,23 @@ public final class PhiCosmeticModel {
     private final List<Part> rootParts;
     private final List<ModelRenderer> rootRenderers;
     private final List<ModelRenderer> rootRenderersWithoutMicrophone;
+    private final List<ModelRenderer> rootRenderersStraight;
     private final int partCount;
     private final int boxCount;
     private final int boxCountWithoutMicrophone;
 
-    PhiCosmeticModel(PhiCosmeticSlot attachSlot, ResourceLocation texture, int textureWidth,
-                     int textureHeight, List<Part> rootParts, List<ModelRenderer> rootRenderers,
-                     List<ModelRenderer> rootRenderersWithoutMicrophone, int partCount,
+    PhiCosmeticModel(String cosmeticId, PhiCosmeticSlot attachSlot, ResourceLocation texture,
+                     int textureWidth, int textureHeight, List<Part> rootParts,
+                     List<ModelRenderer> rootRenderers,
+                     List<ModelRenderer> rootRenderersWithoutMicrophone,
+                     List<ModelRenderer> rootRenderersStraight, int partCount,
                      int boxCount, int boxCountWithoutMicrophone) {
-        if (attachSlot == null || texture == null || rootParts == null || rootRenderers == null
-                || rootRenderersWithoutMicrophone == null) {
+        if (cosmeticId == null || attachSlot == null || texture == null || rootParts == null
+                || rootRenderers == null || rootRenderersWithoutMicrophone == null
+                || rootRenderersStraight == null) {
             throw new IllegalArgumentException("Compiled cosmetic model fields must not be null.");
         }
+        this.cosmeticId = cosmeticId;
         this.attachSlot = attachSlot;
         this.texture = texture;
         this.textureWidth = textureWidth;
@@ -45,9 +51,16 @@ public final class PhiCosmeticModel {
                 new ArrayList<ModelRenderer>(rootRenderers));
         this.rootRenderersWithoutMicrophone = Collections.unmodifiableList(
                 new ArrayList<ModelRenderer>(rootRenderersWithoutMicrophone));
+        this.rootRenderersStraight = Collections.unmodifiableList(
+                new ArrayList<ModelRenderer>(rootRenderersStraight));
         this.partCount = partCount;
         this.boxCount = boxCount;
         this.boxCountWithoutMicrophone = boxCountWithoutMicrophone;
+    }
+
+    /** @return the stable identifier of the cosmetic that owns this model. */
+    public String getCosmeticId() {
+        return this.cosmeticId;
     }
 
     /** @return the slot that owns this model. */
@@ -112,6 +125,30 @@ public final class PhiCosmeticModel {
     public void render(float scale, boolean microphoneEnabled) {
         List<ModelRenderer> renderers = microphoneEnabled
                 ? this.rootRenderers : this.rootRenderersWithoutMicrophone;
+        for (int index = 0; index < renderers.size(); index++) {
+            renderers.get(index).render(scale);
+        }
+    }
+
+    /**
+     * Renders the precompiled variant selected by the complete per-cosmetic settings.
+     *
+     * @param scale the model scale, normally {@code 0.0625F}.
+     * @param settings the active per-cosmetic settings.
+     */
+    public void render(float scale, PhiCosmeticSettings settings) {
+        PhiCosmeticSettings normalized = settings != null
+                ? settings : PhiCosmeticSettings.defaults();
+        List<ModelRenderer> renderers;
+        if (PhiCosmeticCatalog.HEADPHONE_ID.equals(this.cosmeticId)) {
+            renderers = normalized.getHeadphoneSettings().isMicrophoneEnabled()
+                    ? this.rootRenderers : this.rootRenderersWithoutMicrophone;
+        } else if (PhiCosmeticCatalog.CHRISTMAS_HAT_ID.equals(this.cosmeticId)
+                && !normalized.getSantaHatSettings().isTilted()) {
+            renderers = this.rootRenderersStraight;
+        } else {
+            renderers = this.rootRenderers;
+        }
         for (int index = 0; index < renderers.size(); index++) {
             renderers.get(index).render(scale);
         }

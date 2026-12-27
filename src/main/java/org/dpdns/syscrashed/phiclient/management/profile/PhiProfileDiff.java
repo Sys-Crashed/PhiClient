@@ -8,7 +8,10 @@ import java.util.TreeSet;
 
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSelection;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSlot;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiFaceMaskSettings;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiHeadphoneSettings;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiSantaHatSettings;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiSunglassesSettings;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudPlacement;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiChoiceSetting;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiSetting;
@@ -252,6 +255,39 @@ public final class PhiProfileDiff {
                     Boolean.toString(leftHeadphone.isMicrophoneEnabled()),
                     Boolean.toString(rightHeadphone.isMicrophoneEnabled()),
                     ValueKind.BOOLEAN));
+        }
+
+        PhiSantaHatSettings leftSantaHat = left.getSantaHatSettings();
+        PhiSantaHatSettings rightSantaHat = right.getSantaHatSettings();
+        if (leftSantaHat.isTilted() != rightSantaHat.isTilted()) {
+            entries.add(new Entry("cosmetic.christmas_hat.name",
+                    "setting.santa_hat.tilted.name", null,
+                    Boolean.toString(leftSantaHat.isTilted()),
+                    Boolean.toString(rightSantaHat.isTilted()),
+                    ValueKind.BOOLEAN));
+        }
+
+        PhiFaceMaskSettings leftMask = left.getFaceMaskSettings();
+        PhiFaceMaskSettings rightMask = right.getFaceMaskSettings();
+        if (leftMask.getColor() != rightMask.getColor()) {
+            entries.add(new Entry("cosmetic.mask.name", "setting.mask.color.name", null,
+                    "setting.mask.color.option.", leftMask.getColor().getId(),
+                    rightMask.getColor().getId(), ValueKind.CHOICE));
+        }
+        if (Float.compare(leftMask.getVerticalOffset(), rightMask.getVerticalOffset()) != 0) {
+            entries.add(new Entry("cosmetic.mask.name", "setting.mask.offset.name", null,
+                    formatFloat(leftMask.getVerticalOffset()),
+                    formatFloat(rightMask.getVerticalOffset()), ValueKind.TEXT));
+        }
+
+        PhiSunglassesSettings leftSunglasses = left.getSunglassesSettings();
+        PhiSunglassesSettings rightSunglasses = right.getSunglassesSettings();
+        if (leftSunglasses.getLensColor() != rightSunglasses.getLensColor()) {
+            entries.add(new Entry("cosmetic.sunglasses.name",
+                    "setting.sunglasses.lensColor.name", null,
+                    "setting.sunglasses.lensColor.option.",
+                    leftSunglasses.getLensColor().getId(),
+                    rightSunglasses.getLensColor().getId(), ValueKind.CHOICE));
         }
     }
 

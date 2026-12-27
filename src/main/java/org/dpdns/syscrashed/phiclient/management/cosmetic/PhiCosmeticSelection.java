@@ -19,16 +19,15 @@ public final class PhiCosmeticSelection {
     public static final String NONE = "none";
 
     private static final PhiCosmeticSelection EMPTY = new PhiCosmeticSelection(
-            Collections.<PhiCosmeticSlot, String>emptyMap(), PhiHeadphoneSettings.defaults());
+            Collections.<PhiCosmeticSlot, String>emptyMap(), PhiCosmeticSettings.defaults());
 
     private final Map<PhiCosmeticSlot, String> selectedIds;
-    private final PhiHeadphoneSettings headphoneSettings;
+    private final PhiCosmeticSettings settings;
 
     private PhiCosmeticSelection(Map<PhiCosmeticSlot, String> selectedIds,
-                                 PhiHeadphoneSettings headphoneSettings) {
+                                 PhiCosmeticSettings settings) {
         this.selectedIds = selectedIds;
-        this.headphoneSettings = headphoneSettings != null
-                ? headphoneSettings : PhiHeadphoneSettings.defaults();
+        this.settings = settings != null ? settings : PhiCosmeticSettings.defaults();
     }
 
     /**
@@ -74,10 +73,10 @@ public final class PhiCosmeticSelection {
             copy.put(slot, normalized);
         }
         if (copy.isEmpty()) {
-            return create(copy, this.headphoneSettings);
+            return create(copy, this.settings);
         }
         return new PhiCosmeticSelection(
-                Collections.unmodifiableMap(copy), this.headphoneSettings);
+                Collections.unmodifiableMap(copy), this.settings);
     }
 
     /**
@@ -87,13 +86,66 @@ public final class PhiCosmeticSelection {
      * @return a new immutable selection snapshot.
      */
     public PhiCosmeticSelection withHeadphoneSettings(PhiHeadphoneSettings settings) {
-        return create(this.selectedIds,
-                settings != null ? settings : PhiHeadphoneSettings.defaults());
+        return withSettings(this.settings.withHeadphoneSettings(settings));
     }
 
     /** @return the immutable headphone settings stored with this snapshot. */
     public PhiHeadphoneSettings getHeadphoneSettings() {
-        return this.headphoneSettings;
+        return this.settings.getHeadphoneSettings();
+    }
+
+    /**
+     * Replaces every per-cosmetic settings group while preserving slot selections.
+     *
+     * @param settings the immutable settings aggregate.
+     * @return a new immutable snapshot.
+     */
+    public PhiCosmeticSelection withSettings(PhiCosmeticSettings settings) {
+        return create(this.selectedIds, settings);
+    }
+
+    /** @return the complete immutable per-cosmetic settings aggregate. */
+    public PhiCosmeticSettings getSettings() {
+        return this.settings;
+    }
+
+    /**
+     * @param settings requested Santa hat settings.
+     * @return a copy with Santa hat settings replaced.
+     */
+    public PhiCosmeticSelection withSantaHatSettings(PhiSantaHatSettings settings) {
+        return withSettings(this.settings.withSantaHatSettings(settings));
+    }
+
+    /** @return immutable Santa hat settings. */
+    public PhiSantaHatSettings getSantaHatSettings() {
+        return this.settings.getSantaHatSettings();
+    }
+
+    /**
+     * @param settings requested face mask settings.
+     * @return a copy with face mask settings replaced.
+     */
+    public PhiCosmeticSelection withFaceMaskSettings(PhiFaceMaskSettings settings) {
+        return withSettings(this.settings.withFaceMaskSettings(settings));
+    }
+
+    /** @return immutable face mask settings. */
+    public PhiFaceMaskSettings getFaceMaskSettings() {
+        return this.settings.getFaceMaskSettings();
+    }
+
+    /**
+     * @param settings requested sunglasses settings.
+     * @return a copy with sunglasses settings replaced.
+     */
+    public PhiCosmeticSelection withSunglassesSettings(PhiSunglassesSettings settings) {
+        return withSettings(this.settings.withSunglassesSettings(settings));
+    }
+
+    /** @return immutable sunglasses settings. */
+    public PhiSunglassesSettings getSunglassesSettings() {
+        return this.settings.getSunglassesSettings();
     }
 
     /**
@@ -144,19 +196,19 @@ public final class PhiCosmeticSelection {
         }
         PhiCosmeticSelection selection = (PhiCosmeticSelection) other;
         return this.selectedIds.equals(selection.selectedIds)
-                && this.headphoneSettings.equals(selection.headphoneSettings);
+                && this.settings.equals(selection.settings);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(this.selectedIds, this.headphoneSettings);
+        return Objects.hash(this.selectedIds, this.settings);
     }
 
     private static PhiCosmeticSelection create(Map<PhiCosmeticSlot, String> selectedIds,
-                                               PhiHeadphoneSettings settings) {
-        PhiHeadphoneSettings normalized = settings != null
-                ? settings : PhiHeadphoneSettings.defaults();
-        if (selectedIds.isEmpty() && normalized.equals(PhiHeadphoneSettings.defaults())) {
+                                               PhiCosmeticSettings settings) {
+        PhiCosmeticSettings normalized = settings != null
+                ? settings : PhiCosmeticSettings.defaults();
+        if (selectedIds.isEmpty() && normalized.equals(PhiCosmeticSettings.defaults())) {
             return EMPTY;
         }
         EnumMap<PhiCosmeticSlot, String> copy =

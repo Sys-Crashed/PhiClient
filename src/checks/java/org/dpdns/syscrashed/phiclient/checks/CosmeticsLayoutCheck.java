@@ -56,7 +56,7 @@ public final class CosmeticsLayoutCheck {
 
     private static void checkPage(PhiHubLayout hub, String prefix) {
         CosmeticsLayout layout = new CosmeticsLayout();
-        layout.update(hub, 2);
+        layout.update(hub, 5);
 
         expect(layout.header().height() > 0.0F, prefix + ": header has no height");
         expect(layout.header().contentLeft()
@@ -90,6 +90,8 @@ public final class CosmeticsLayoutCheck {
         expect(layout.cardHeight() > layout.previewHeight(),
                 prefix + ": card has no room for its label");
         expect(layout.cardRadius() > 0.0F, prefix + ": card has no corner radius");
+        expect(layout.itemCount() == 5 && layout.rowCount() == 2,
+                prefix + ": four bundled cosmetics plus None should form a 4+1 grid");
 
         float firstRowTop = layout.rowTopAt(0, 0.0F);
         float firstCardX = layout.cardXAt(0, firstRowTop);
@@ -113,7 +115,7 @@ public final class CosmeticsLayoutCheck {
                         - diagonalCenterY) < EPSILON,
                 prefix + ": card artwork center Y is not the parallelogram center");
 
-        for (int index = 0; index < 2; index++) {
+        for (int index = 0; index < 5; index++) {
             int row = index / layout.columns();
             int column = index % layout.columns();
             float rowTop = layout.rowTopAt(row, 0.0F);

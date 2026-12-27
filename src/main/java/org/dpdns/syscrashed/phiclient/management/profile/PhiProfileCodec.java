@@ -24,8 +24,14 @@ import org.dpdns.syscrashed.phiclient.i18n.PhiLanguage;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticColorScheme;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticDefinition;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSelection;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSettings;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSlot;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiFaceMaskSettings;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiHeadphoneSettings;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiMaskColor;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiSantaHatSettings;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiSunglassesLensColor;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiSunglassesSettings;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorX;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorY;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiSetting;
@@ -75,7 +81,8 @@ public final class PhiProfileCodec {
     private static final Set<String> HUD_KEYS = immutableSet("horizontalAnchor",
             "verticalAnchor", "centerX", "centerY", "scale");
     private static final Set<String> COSMETICS_KEYS = immutableSet(
-            "slot.head", "headphone.color", "headphone.microphone");
+            "slot.head", "headphone.color", "headphone.microphone", "santa_hat.tilted",
+            "mask.color", "mask.offset", "sunglasses.lensColor");
     private final String clientVersion;
 
     /**
@@ -334,6 +341,7 @@ public final class PhiProfileCodec {
                 throw new PhiProfileException(PhiProfileError.INVALID_COSMETICS);
             }
             PhiHeadphoneSettings headphone = cosmetics.getHeadphoneSettings();
+            PhiCosmeticSettings allSettings = cosmetics.getSettings();
             Value cosmeticsObject = Values.object();
             cosmeticsObject.put("slot.head",
                     Values.string(cosmetics.getConfigValue(PhiCosmeticSlot.HEAD)));
@@ -341,6 +349,14 @@ public final class PhiProfileCodec {
                     Values.string(headphone.getColorScheme().getId()));
             cosmeticsObject.put("headphone.microphone",
                     Values.bool(headphone.isMicrophoneEnabled()));
+            cosmeticsObject.put("santa_hat.tilted",
+                    Values.bool(allSettings.getSantaHatSettings().isTilted()));
+            cosmeticsObject.put("mask.color",
+                    Values.string(allSettings.getFaceMaskSettings().getColor().getId()));
+            cosmeticsObject.put("mask.offset",
+                    Values.floatNumber(allSettings.getFaceMaskSettings().getVerticalOffset()));
+            cosmeticsObject.put("sunglasses.lensColor",
+                    Values.string(allSettings.getSunglassesSettings().getLensColor().getId()));
             sections.put("cosmetics", cosmeticsObject);
         }
         return sections;
@@ -406,8 +422,45 @@ public final class PhiProfileCodec {
         }
         boolean microphone = requireBoolean(cosmetics, "headphone.microphone",
                 PhiProfileError.INVALID_COSMETICS);
-        return selection.withHeadphoneSettings(
-                new PhiHeadphoneSettings(color, microphone));
+        boolean santaHatTilted = !cosmetics.containsKey("santa_hat.tilted")
+                || requireBoolean(cosmetics, "santa_hat.tilted",
+                PhiProfileError.INVALID_COSMETICS);
+
+        PhiMaskColor maskColor = PhiMaskColor.WHITE;
+        if (cosmetics.containsKey("mask.color")) {
+            String maskColorId = requireString(cosmetics, "mask.color",
+                    PhiProfileError.INVALID_COSMETICS);
+            maskColor = PhiMaskColor.fromId(maskColorId);
+            if (maskColor == null || !maskColor.getId().equals(maskColorId)) {
+                throw new PhiProfileException(PhiProfileError.INVALID_COSMETICS);
+            }
+        }
+        float maskOffset = PhiFaceMaskSettings.DEFAULT_VERTICAL_OFFSET;
+        if (cosmetics.containsKey("mask.offset")) {
+            maskOffset = requireFloat(cosmetics, "mask.offset",
+                    PhiProfileError.INVALID_COSMETICS);
+        }
+        PhiFaceMaskSettings maskSettings;
+        try {
+            maskSettings = new PhiFaceMaskSettings(maskColor, maskOffset);
+        } catch (IllegalArgumentException exception) {
+            throw new PhiProfileException(PhiProfileError.INVALID_COSMETICS);
+        }
+
+        PhiSunglassesLensColor lensColor = PhiSunglassesLensColor.BLUE;
+        if (cosmetics.containsKey("sunglasses.lensColor")) {
+            String lensColorId = requireString(cosmetics, "sunglasses.lensColor",
+                    PhiProfileError.INVALID_COSMETICS);
+            lensColor = PhiSunglassesLensColor.fromId(lensColorId);
+            if (lensColor == null || !lensColor.getId().equals(lensColorId)) {
+                throw new PhiProfileException(PhiProfileError.INVALID_COSMETICS);
+            }
+        }
+        return selection
+                .withHeadphoneSettings(new PhiHeadphoneSettings(color, microphone))
+                .withSantaHatSettings(new PhiSantaHatSettings(santaHatTilted))
+                .withFaceMaskSettings(maskSettings)
+                .withSunglassesSettings(new PhiSunglassesSettings(lensColor));
     }
 
     private static Map<String, PhiProfileSnapshot.ModuleState> decodeModules(
@@ -691,6 +744,20 @@ public final class PhiProfileCodec {
             throw new PhiProfileException(error);
         }
         return value.bool;
+    }
+
+    private static float requireFloat(Map<String, Value> object, String key,
+                                      PhiProfileError error) throws PhiProfileException {
+        Value value = object.get(key);
+        if (value == null || value.kind != Kind.NUMBER
+                || Double.isNaN(value.number) || Double.isInfinite(value.number)) {
+            throw new PhiProfileException(error);
+        }
+        float result = (float) value.number;
+        if (Float.isNaN(result) || Float.isInfinite(result)) {
+            throw new PhiProfileException(error);
+        }
+        return result;
     }
 
     private static int requireInteger(Map<String, Value> object, String key,

@@ -57,6 +57,22 @@ public final class ModuleNumberSettingRow extends ModuleSettingRow {
         this.displayedRatio = new PhiMotionValue(ratioFor(this.previewValue));
     }
 
+    /**
+     * Creates a numeric setting row outside the module registry.
+     *
+     * @param settingNamespace localization namespace.
+     * @param setting          the numeric setting displayed by this row.
+     * @param uiScale          the design scale factor.
+     * @param cornerRadius     the scaled row corner radius.
+     */
+    public ModuleNumberSettingRow(String settingNamespace, PhiNumberSetting setting,
+                                  float uiScale, float cornerRadius) {
+        super(settingNamespace, setting, uiScale, cornerRadius);
+        this.setting = setting;
+        this.previewValue = setting.getFloatValue();
+        this.displayedRatio = new PhiMotionValue(ratioFor(this.previewValue));
+    }
+
     @Override
     public void syncState() {
         if (this.dragging) {

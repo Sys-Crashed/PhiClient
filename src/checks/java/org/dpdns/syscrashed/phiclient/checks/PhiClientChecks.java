@@ -6,6 +6,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.Buffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -60,9 +61,15 @@ import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticModel;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticModelLoader;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticRenderPolicy;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSelection;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSettings;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSlot;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticTextures;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiFaceMaskSettings;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiHeadphoneSettings;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiMaskColor;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiSantaHatSettings;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiSunglassesLensColor;
+import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiSunglassesSettings;
 import org.dpdns.syscrashed.phiclient.management.event.EventManager;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorX;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorY;
@@ -374,9 +381,13 @@ public final class PhiClientChecks {
         File root = Files.createTempDirectory("phiclient-check-cosmetics").toFile();
         PhiCosmeticCatalog builtIn = PhiCosmeticCatalog.builtIn();
         List<PhiCosmeticDefinition> definitions = builtIn.getDefinitions();
-        check("built-in cosmetic catalog registers the headphone",
-                definitions.size() == 1
-                        && builtIn.findById(PhiCosmeticCatalog.HEADPHONE_ID) != null);
+        check("built-in cosmetic catalog registers all four cosmetics in stable order",
+                definitions.size() == 4
+                        && cosmeticIds(builtIn).equals(Arrays.asList(
+                        PhiCosmeticCatalog.HEADPHONE_ID,
+                        PhiCosmeticCatalog.CHRISTMAS_HAT_ID,
+                        PhiCosmeticCatalog.MASK_ID,
+                        PhiCosmeticCatalog.SUNGLASSES_ID)));
 
         PhiCosmeticDefinition headphone =
                 builtIn.findById(PhiCosmeticCatalog.HEADPHONE_ID);
@@ -398,6 +409,37 @@ public final class PhiClientChecks {
                         && "/assets/phiclient/images/icon-cosmetics.svg".equals(
                         headphone.getIconResource()));
 
+        PhiCosmeticDefinition christmasHat =
+                builtIn.findById(PhiCosmeticCatalog.CHRISTMAS_HAT_ID);
+        PhiCosmeticDefinition mask =
+                builtIn.findById(PhiCosmeticCatalog.MASK_ID);
+        PhiCosmeticDefinition sunglasses =
+                builtIn.findById(PhiCosmeticCatalog.SUNGLASSES_ID);
+        check("Santa hat definition keeps its stable metadata",
+                bundledCosmeticMatches(christmasHat,
+                        PhiCosmeticCatalog.CHRISTMAS_HAT_ID,
+                        PhiCosmeticCatalog.CHRISTMAS_HAT_NAME_KEY,
+                        PhiCosmeticCatalog.CHRISTMAS_HAT_RENDER_ORDER,
+                        "icon-christmas-hat.svg"));
+        check("face mask definition keeps its stable metadata",
+                bundledCosmeticMatches(mask,
+                        PhiCosmeticCatalog.MASK_ID,
+                        PhiCosmeticCatalog.MASK_NAME_KEY,
+                        PhiCosmeticCatalog.MASK_RENDER_ORDER,
+                        "icon-face-mask.svg"));
+        check("sunglasses definition keeps its stable metadata",
+                bundledCosmeticMatches(sunglasses,
+                        PhiCosmeticCatalog.SUNGLASSES_ID,
+                        PhiCosmeticCatalog.SUNGLASSES_NAME_KEY,
+                        PhiCosmeticCatalog.SUNGLASSES_RENDER_ORDER,
+                        "icon-sunglasses.svg"));
+        check("all four built-in cosmetics expose a settings subpage",
+                PhiCosmeticCatalog.isConfigurable(headphone)
+                        && PhiCosmeticCatalog.isConfigurable(christmasHat)
+                        && PhiCosmeticCatalog.isConfigurable(mask)
+                        && PhiCosmeticCatalog.isConfigurable(sunglasses)
+                        && !PhiCosmeticCatalog.isConfigurable(null));
+
         PhiCosmeticModel model = headphone != null ? headphone.getModel() : null;
         check("headphone model compiles to the expected part and box counts",
                 model != null
@@ -418,6 +460,30 @@ public final class PhiClientChecks {
                 model != null && headphoneBoxFieldsMatch(model));
         check("headphone model compiles into the expected vanilla renderer tree",
                 model != null && headphoneRendererTreeMatches(model));
+        check("Santa hat model compiles as an independent static head cosmetic",
+                staticCosmeticModelMatches(christmasHat, 6, 14, 2));
+        check("face mask model compiles as an independent static head cosmetic",
+                staticCosmeticModelMatches(mask, 1, 6, 1));
+        check("sunglasses model compiles as an independent static head cosmetic",
+                staticCosmeticModelMatches(sunglasses, 3, 11, 3));
+        check("new cosmetic geometry follows the approved visual placement",
+                approvedStaticCosmeticGeometryMatches(
+                        christmasHat, mask, sunglasses));
+        check("Santa hat compiles tilted and straight crown variants",
+                christmasHat != null
+                        && cosmeticRendererTreeMatches(christmasHat.getModel(),
+                        "rootRenderers", true)
+                        && cosmeticRendererTreeMatches(christmasHat.getModel(),
+                        "rootRenderersStraight", false));
+        String modelSettingsSource = readSource(
+                "src/main/java/org/dpdns/syscrashed/phiclient/management/cosmetic/"
+                        + "PhiCosmeticModel.java");
+        check("cosmetic model selects straight Santa and microphone-free variants from settings",
+                modelSettingsSource.contains(
+                        "normalized.getHeadphoneSettings().isMicrophoneEnabled()")
+                        && modelSettingsSource.contains(
+                        "normalized.getSantaHatSettings().isTilted()")
+                        && modelSettingsSource.contains("this.rootRenderersStraight"));
 
         BufferedImage texture = ImageIO.read(new File(projectRoot()
                 .resolve("src/main/resources/assets/phiclient/textures/cosmetics/headphone.png")
@@ -440,6 +506,103 @@ public final class PhiClientChecks {
         }
         check("every headphone color scheme keeps layered light and dark shades",
                 layeredSchemes);
+        boolean staticTexturesLayered = true;
+        boolean staticTexturesIgnoreHeadphoneSettings = true;
+        for (PhiCosmeticDefinition definition :
+                Arrays.asList(christmasHat, mask, sunglasses)) {
+            BufferedImage staticTexture = PhiCosmeticTextures.readImage(definition);
+            if (staticTexture == null || staticTexture.getWidth() != 64
+                    || staticTexture.getHeight() != 64
+                    || staticTexture.getRGB(63, 63) != 0x00000000
+                    || distinctOpaqueColors(staticTexture) < 8) {
+                staticTexturesLayered = false;
+            }
+            for (PhiCosmeticColorScheme scheme : PhiCosmeticColorScheme.values()) {
+                if (!definition.getTextureResource().equals(
+                        PhiCosmeticTextures.textureResource(definition,
+                                new PhiHeadphoneSettings(scheme, false)))) {
+                    staticTexturesIgnoreHeadphoneSettings = false;
+                }
+            }
+        }
+        check("the three static cosmetics keep non-empty layered 64x64 atlases",
+                staticTexturesLayered);
+        check("headphone color and microphone settings never retarget static cosmetics",
+                staticTexturesIgnoreHeadphoneSettings);
+        PhiFaceMaskSettings maskBlack = new PhiFaceMaskSettings(PhiMaskColor.BLACK, 0.0F);
+        PhiFaceMaskSettings maskPink = new PhiFaceMaskSettings(PhiMaskColor.PINK, 0.0F);
+        BufferedImage maskWhiteImage = PhiCosmeticTextures.readImage(mask,
+                PhiCosmeticSettings.defaults());
+        BufferedImage maskBlackImage = PhiCosmeticTextures.readImage(mask,
+                PhiCosmeticSettings.defaults().withFaceMaskSettings(maskBlack));
+        BufferedImage maskPinkImage = PhiCosmeticTextures.readImage(mask,
+                PhiCosmeticSettings.defaults().withFaceMaskSettings(maskPink));
+        check("face mask color settings route to three layered 64x64 atlases",
+                mask != null
+                        && "/assets/phiclient/textures/cosmetics/mask.png".equals(
+                        PhiCosmeticTextures.textureResource(mask,
+                                PhiCosmeticSettings.defaults()))
+                        && "/assets/phiclient/textures/cosmetics/mask_black.png".equals(
+                        PhiCosmeticTextures.textureResource(mask,
+                                PhiCosmeticSettings.defaults()
+                                        .withFaceMaskSettings(maskBlack)))
+                        && "/assets/phiclient/textures/cosmetics/mask_pink.png".equals(
+                        PhiCosmeticTextures.textureResource(mask,
+                                PhiCosmeticSettings.defaults()
+                                        .withFaceMaskSettings(maskPink)))
+                        && layeredTextureVariant(maskWhiteImage)
+                        && layeredTextureVariant(maskBlackImage)
+                        && layeredTextureVariant(maskPinkImage));
+        int[] maskWhiteRgb = averageOpaqueRgb(maskWhiteImage);
+        int[] maskBlackRgb = averageOpaqueRgb(maskBlackImage);
+        int[] maskPinkRgb = averageOpaqueRgb(maskPinkImage);
+        check("face mask textures keep white, black and pink palette intent",
+                brightness(maskWhiteRgb) > brightness(maskBlackRgb)
+                        && maskPinkRgb[0] > maskPinkRgb[1]);
+
+        BufferedImage sunglassesBlueImage = PhiCosmeticTextures.readImage(sunglasses,
+                PhiCosmeticSettings.defaults());
+        BufferedImage sunglassesWhiteImage = PhiCosmeticTextures.readImage(sunglasses,
+                PhiCosmeticSettings.defaults().withSunglassesSettings(
+                        new PhiSunglassesSettings(PhiSunglassesLensColor.WHITE)));
+        BufferedImage sunglassesBlackImage = PhiCosmeticTextures.readImage(sunglasses,
+                PhiCosmeticSettings.defaults().withSunglassesSettings(
+                        new PhiSunglassesSettings(PhiSunglassesLensColor.BLACK)));
+        BufferedImage sunglassesPinkImage = PhiCosmeticTextures.readImage(sunglasses,
+                PhiCosmeticSettings.defaults().withSunglassesSettings(
+                        new PhiSunglassesSettings(PhiSunglassesLensColor.PINK)));
+        check("sunglasses lens settings route to four layered 64x64 atlases",
+                sunglasses != null
+                        && "/assets/phiclient/textures/cosmetics/sunglasses.png".equals(
+                        PhiCosmeticTextures.textureResource(sunglasses,
+                                PhiCosmeticSettings.defaults()))
+                        && "/assets/phiclient/textures/cosmetics/sunglasses_white.png".equals(
+                        PhiCosmeticTextures.textureResource(sunglasses,
+                                PhiCosmeticSettings.defaults().withSunglassesSettings(
+                                        new PhiSunglassesSettings(
+                                                PhiSunglassesLensColor.WHITE))))
+                        && "/assets/phiclient/textures/cosmetics/sunglasses_black.png".equals(
+                        PhiCosmeticTextures.textureResource(sunglasses,
+                                PhiCosmeticSettings.defaults().withSunglassesSettings(
+                                        new PhiSunglassesSettings(
+                                                PhiSunglassesLensColor.BLACK))))
+                        && "/assets/phiclient/textures/cosmetics/sunglasses_pink.png".equals(
+                        PhiCosmeticTextures.textureResource(sunglasses,
+                                PhiCosmeticSettings.defaults().withSunglassesSettings(
+                                        new PhiSunglassesSettings(
+                                                PhiSunglassesLensColor.PINK))))
+                        && layeredTextureVariant(sunglassesBlueImage)
+                        && layeredTextureVariant(sunglassesWhiteImage)
+                        && layeredTextureVariant(sunglassesBlackImage)
+                        && layeredTextureVariant(sunglassesPinkImage));
+        int[] sunglassesBlueRgb = averageOpaqueRgb(sunglassesBlueImage);
+        int[] sunglassesWhiteRgb = averageOpaqueRgb(sunglassesWhiteImage);
+        int[] sunglassesBlackRgb = averageOpaqueRgb(sunglassesBlackImage);
+        int[] sunglassesPinkRgb = averageOpaqueRgb(sunglassesPinkImage);
+        check("sunglasses textures keep blue, white, black and pink lens intent",
+                sunglassesBlueRgb[2] > sunglassesBlueRgb[0]
+                        && brightness(sunglassesWhiteRgb) > brightness(sunglassesBlackRgb)
+                        && sunglassesPinkRgb[0] > sunglassesPinkRgb[1]);
 
         String modelSource = readSource(
                 "src/main/resources/assets/phiclient/cosmetics/headphone/model.json");
@@ -542,6 +705,77 @@ public final class PhiClientChecks {
                         == PhiCosmeticColorScheme.BLACK
                         && !styledNone.getHeadphoneSettings().isMicrophoneEnabled());
 
+        PhiCosmeticSettings defaultSettings = PhiCosmeticSettings.defaults();
+        check("new cosmetic settings use the requested defaults",
+                defaultSettings.getSantaHatSettings().isTilted()
+                        && defaultSettings.getFaceMaskSettings().getColor() == PhiMaskColor.WHITE
+                        && near(defaultSettings.getFaceMaskSettings().getVerticalOffset(), 0.0F)
+                        && defaultSettings.getSunglassesSettings().getLensColor()
+                        == PhiSunglassesLensColor.BLUE);
+        PhiSantaHatSettings straightSanta = new PhiSantaHatSettings(false);
+        PhiFaceMaskSettings styledMask = new PhiFaceMaskSettings(PhiMaskColor.BLACK, -1.5F);
+        PhiSunglassesSettings styledSunglasses =
+                new PhiSunglassesSettings(PhiSunglassesLensColor.PINK);
+        PhiCosmeticSettings styledAll = defaultSettings
+                .withSantaHatSettings(straightSanta)
+                .withFaceMaskSettings(styledMask)
+                .withSunglassesSettings(styledSunglasses);
+        check("per-cosmetic settings remain immutable and independent",
+                defaultSettings.getSantaHatSettings().isTilted()
+                        && !styledAll.getSantaHatSettings().isTilted()
+                        && styledAll.getFaceMaskSettings().getColor() == PhiMaskColor.BLACK
+                        && near(styledAll.getFaceMaskSettings().getVerticalOffset(), -1.5F)
+                        && styledAll.getSunglassesSettings().getLensColor()
+                        == PhiSunglassesLensColor.PINK
+                        && styledAll.withFaceMaskSettings(styledMask).equals(styledAll)
+                        && styledAll.hashCode()
+                        == defaultSettings.withSantaHatSettings(straightSanta)
+                        .withFaceMaskSettings(styledMask)
+                        .withSunglassesSettings(styledSunglasses).hashCode());
+        check("face mask colors and sunglasses lens colors expose stable identifiers",
+                PhiMaskColor.values().length == 3
+                        && PhiMaskColor.fromId("white") == PhiMaskColor.WHITE
+                        && PhiMaskColor.fromId("black") == PhiMaskColor.BLACK
+                        && PhiMaskColor.fromId("pink") == PhiMaskColor.PINK
+                        && PhiSunglassesLensColor.values().length == 4
+                        && PhiSunglassesLensColor.fromId("blue")
+                        == PhiSunglassesLensColor.BLUE
+                        && PhiSunglassesLensColor.fromId("white")
+                        == PhiSunglassesLensColor.WHITE
+                        && PhiSunglassesLensColor.fromId("black")
+                        == PhiSunglassesLensColor.BLACK
+                        && PhiSunglassesLensColor.fromId("pink")
+                        == PhiSunglassesLensColor.PINK);
+        boolean maskRangeRejected = false;
+        boolean maskNanRejected = false;
+        try {
+            new PhiFaceMaskSettings(PhiMaskColor.WHITE, 2.5F);
+        } catch (IllegalArgumentException expected) {
+            maskRangeRejected = true;
+        }
+        try {
+            new PhiFaceMaskSettings(PhiMaskColor.WHITE, Float.NaN);
+        } catch (IllegalArgumentException expected) {
+            maskNanRejected = true;
+        }
+        check("face mask vertical offset stays in range with half-pixel slider steps",
+                maskRangeRejected
+                        && maskNanRejected
+                        && near(PhiFaceMaskSettings.MIN_VERTICAL_OFFSET, -2.0F)
+                        && near(PhiFaceMaskSettings.MAX_VERTICAL_OFFSET, 2.0F)
+                        && near(PhiFaceMaskSettings.VERTICAL_OFFSET_STEP, 0.5F)
+                        && near(PhiFaceMaskSettings.defaults().withVerticalOffset(1.5F)
+                        .getVerticalOffset(), 1.5F));
+        PhiCosmeticSelection styledEmpty = empty
+                .withSantaHatSettings(straightSanta)
+                .withFaceMaskSettings(styledMask)
+                .withSunglassesSettings(styledSunglasses);
+        check("empty selections retain every cosmetic settings group",
+                styledEmpty.isEmpty()
+                        && !styledEmpty.getSantaHatSettings().isTilted()
+                        && styledEmpty.getFaceMaskSettings().equals(styledMask)
+                        && styledEmpty.getSunglassesSettings().equals(styledSunglasses));
+
         File missingConfig = new File(root, "missing.properties");
         check("missing cosmetic config defaults to no cosmetic",
                 new PhiCosmeticConfig(missingConfig).load(definitions).isEmpty());
@@ -550,23 +784,63 @@ public final class PhiClientChecks {
         write(validConfig, "schemaVersion=1\nslot.head=headphone\n");
         PhiCosmeticSelection migrated =
                 new PhiCosmeticConfig(validConfig).load(definitions);
-        check("schema-1 cosmetic config migrates with default headphone settings",
+        check("schema-1 cosmetic config migrates with every setting at its default",
                 PhiCosmeticCatalog.HEADPHONE_ID.equals(
                         migrated.getSelectedId(PhiCosmeticSlot.HEAD))
-                        && migrated.getHeadphoneSettings()
-                        .equals(PhiHeadphoneSettings.defaults()));
+                        && migrated.getSettings().equals(PhiCosmeticSettings.defaults()));
 
         File settingsConfig = new File(root, "settings.properties");
         write(settingsConfig, "schemaVersion=2\nslot.head=headphone\n"
                 + "headphone.color=pink\nheadphone.microphone=false\n");
         PhiCosmeticSelection styled =
                 new PhiCosmeticConfig(settingsConfig).load(definitions);
-        check("schema-2 cosmetic config restores headphone color and microphone",
+        check("schema-2 cosmetic config restores headphone settings and defaults new groups",
                 PhiCosmeticCatalog.HEADPHONE_ID.equals(
                         styled.getSelectedId(PhiCosmeticSlot.HEAD))
                         && styled.getHeadphoneSettings().getColorScheme()
                         == PhiCosmeticColorScheme.PINK
-                        && !styled.getHeadphoneSettings().isMicrophoneEnabled());
+                        && !styled.getHeadphoneSettings().isMicrophoneEnabled()
+                        && styled.getSantaHatSettings()
+                        .equals(PhiSantaHatSettings.defaults())
+                        && styled.getFaceMaskSettings()
+                        .equals(PhiFaceMaskSettings.defaults())
+                        && styled.getSunglassesSettings()
+                        .equals(PhiSunglassesSettings.defaults()));
+
+        File fullSettingsConfig = new File(root, "settings-schema3.properties");
+        write(fullSettingsConfig, "schemaVersion=3\nslot.head=mask\n"
+                + "headphone.color=black\nheadphone.microphone=false\n"
+                + "santa_hat.tilted=false\nmask.color=pink\nmask.offset=-1.5\n"
+                + "sunglasses.lensColor=white\n");
+        PhiCosmeticSelection fullSettings =
+                new PhiCosmeticConfig(fullSettingsConfig).load(definitions);
+        check("schema-3 cosmetic config restores every per-cosmetic setting",
+                PhiCosmeticCatalog.MASK_ID.equals(
+                        fullSettings.getSelectedId(PhiCosmeticSlot.HEAD))
+                        && fullSettings.getHeadphoneSettings().getColorScheme()
+                        == PhiCosmeticColorScheme.BLACK
+                        && !fullSettings.getHeadphoneSettings().isMicrophoneEnabled()
+                        && !fullSettings.getSantaHatSettings().isTilted()
+                        && fullSettings.getFaceMaskSettings().getColor() == PhiMaskColor.PINK
+                        && near(fullSettings.getFaceMaskSettings().getVerticalOffset(), -1.5F)
+                        && fullSettings.getSunglassesSettings().getLensColor()
+                        == PhiSunglassesLensColor.WHITE);
+
+        boolean newSelectionsRoundTrip = true;
+        for (PhiCosmeticDefinition definition :
+                Arrays.asList(christmasHat, mask, sunglasses)) {
+            File selectionConfig = new File(root, definition.getId() + ".properties");
+            write(selectionConfig, "schemaVersion=2\nslot.head=" + definition.getId()
+                    + "\nheadphone.color=default\nheadphone.microphone=true\n");
+            PhiCosmeticSelection loaded =
+                    new PhiCosmeticConfig(selectionConfig).load(definitions);
+            if (!definition.getId().equals(
+                    loaded.getSelectedId(PhiCosmeticSlot.HEAD))) {
+                newSelectionsRoundTrip = false;
+            }
+        }
+        check("schema-2 config persists every new head cosmetic",
+                newSelectionsRoundTrip);
 
         File badSettings = new File(root, "bad-settings.properties");
         write(badSettings, "schemaVersion=2\nslot.head=headphone\n"
@@ -579,13 +853,42 @@ public final class PhiClientChecks {
                         && badSettingsSelection.getHeadphoneSettings()
                         .equals(PhiHeadphoneSettings.defaults()));
 
+        File badNewSettings = new File(root, "bad-new-settings.properties");
+        write(badNewSettings, "schemaVersion=3\nslot.head=mask\n"
+                + "headphone.color=default\nheadphone.microphone=true\n"
+                + "santa_hat.tilted=false\nmask.color=purple\nmask.offset=1.5\n"
+                + "sunglasses.lensColor=green\n");
+        PhiCosmeticSelection badNewSelection =
+                new PhiCosmeticConfig(badNewSettings).load(definitions);
+        check("invalid new settings fall back individually without clearing the selection",
+                PhiCosmeticCatalog.MASK_ID.equals(
+                        badNewSelection.getSelectedId(PhiCosmeticSlot.HEAD))
+                        && !badNewSelection.getSantaHatSettings().isTilted()
+                        && badNewSelection.getFaceMaskSettings().getColor() == PhiMaskColor.WHITE
+                        && near(badNewSelection.getFaceMaskSettings().getVerticalOffset(), 1.5F)
+                        && badNewSelection.getSunglassesSettings().getLensColor()
+                        == PhiSunglassesLensColor.BLUE);
+
+        File badMaskOffset = new File(root, "bad-mask-offset.properties");
+        write(badMaskOffset, "schemaVersion=3\nslot.head=mask\n"
+                + "headphone.color=default\nheadphone.microphone=true\n"
+                + "santa_hat.tilted=true\nmask.color=pink\nmask.offset=9.0\n"
+                + "sunglasses.lensColor=black\n");
+        PhiCosmeticSelection badOffsetSelection =
+                new PhiCosmeticConfig(badMaskOffset).load(definitions);
+        check("out-of-range face mask offset falls back without disturbing other settings",
+                badOffsetSelection.getFaceMaskSettings().getColor() == PhiMaskColor.PINK
+                        && near(badOffsetSelection.getFaceMaskSettings().getVerticalOffset(), 0.0F)
+                        && badOffsetSelection.getSunglassesSettings().getLensColor()
+                        == PhiSunglassesLensColor.BLACK);
+
         File noneConfig = new File(root, "none.properties");
         write(noneConfig, "schemaVersion=1\nslot.head=none\n");
         check("explicit none cosmetic config remains empty",
                 new PhiCosmeticConfig(noneConfig).load(definitions).isEmpty());
 
         File badSchema = new File(root, "bad-schema.properties");
-        write(badSchema, "schemaVersion=3\nslot.head=headphone\n");
+        write(badSchema, "schemaVersion=4\nslot.head=headphone\n");
         check("unsupported cosmetic config schema falls back to no cosmetic",
                 new PhiCosmeticConfig(badSchema).load(definitions).isEmpty());
 
@@ -619,10 +922,14 @@ public final class PhiClientChecks {
         String atomicText = new String(Files.readAllBytes(atomicFile.toPath()),
                 StandardCharsets.UTF_8);
         check("cosmetic config writes schema and stable identifier",
-                atomicText.contains("schemaVersion=2")
+                atomicText.contains("schemaVersion=3")
                         && atomicText.contains("slot.head=headphone")
                         && atomicText.contains("headphone.color=default")
-                        && atomicText.contains("headphone.microphone=true"));
+                        && atomicText.contains("headphone.microphone=true")
+                        && atomicText.contains("santa_hat.tilted=true")
+                        && atomicText.contains("mask.color=white")
+                        && atomicText.contains("mask.offset=0.0")
+                        && atomicText.contains("sunglasses.lensColor=blue"));
         boolean noTemporary = true;
         File[] siblings = root.listFiles();
         if (siblings != null) {
@@ -640,6 +947,24 @@ public final class PhiClientChecks {
         check("saved cosmetic selection survives a fresh manager",
                 PhiCosmeticCatalog.HEADPHONE_ID.equals(
                         reload.getSelectedId(PhiCosmeticSlot.HEAD)));
+
+        File switchFile = new File(root, "new-cosmetics.properties");
+        PhiCosmeticManager switchManager = new PhiCosmeticManager(builtIn,
+                new PhiCosmeticConfig(switchFile));
+        switchManager.init();
+        boolean switchedThroughNewCatalog = true;
+        for (String id : Arrays.asList(PhiCosmeticCatalog.CHRISTMAS_HAT_ID,
+                PhiCosmeticCatalog.MASK_ID, PhiCosmeticCatalog.SUNGLASSES_ID)) {
+            switchedThroughNewCatalog &= switchManager.select(PhiCosmeticSlot.HEAD, id)
+                    && id.equals(switchManager.getSelectedId(PhiCosmeticSlot.HEAD));
+        }
+        PhiCosmeticManager switchReload = new PhiCosmeticManager(builtIn,
+                new PhiCosmeticConfig(switchFile));
+        switchReload.init();
+        check("manager switches across the new head cosmetics and persists the last choice",
+                switchedThroughNewCatalog
+                        && PhiCosmeticCatalog.SUNGLASSES_ID.equals(
+                        switchReload.getSelectedId(PhiCosmeticSlot.HEAD)));
 
         File settingsFile = new File(root, "settings-persistence.properties");
         PhiCosmeticManager settingsManager = new PhiCosmeticManager(builtIn,
@@ -666,6 +991,71 @@ public final class PhiClientChecks {
                 settingsReload.resetHeadphoneSettings()
                         && settingsReload.getHeadphoneSettings()
                         .equals(PhiHeadphoneSettings.defaults()));
+
+        File newSettingsFile = new File(root, "new-settings-persistence.properties");
+        PhiCosmeticManager newSettingsManager = new PhiCosmeticManager(builtIn,
+                new PhiCosmeticConfig(newSettingsFile));
+        newSettingsManager.init();
+        check("new cosmetic settings manager fixture selects the mask",
+                newSettingsManager.select(PhiCosmeticSlot.HEAD, PhiCosmeticCatalog.MASK_ID));
+        check("Santa hat tilt saves through the manager",
+                newSettingsManager.setSantaHatTilted(false)
+                        && !newSettingsManager.getSantaHatSettings().isTilted());
+        check("face mask color and offset save through the manager",
+                newSettingsManager.setFaceMaskColor(PhiMaskColor.PINK)
+                        && newSettingsManager.setFaceMaskVerticalOffset(-1.5F)
+                        && newSettingsManager.getFaceMaskSettings().getColor()
+                        == PhiMaskColor.PINK
+                        && near(newSettingsManager.getFaceMaskSettings()
+                        .getVerticalOffset(), -1.5F));
+        check("face mask offset rejects values outside the slider range",
+                !newSettingsManager.setFaceMaskVerticalOffset(2.5F)
+                        && !newSettingsManager.setFaceMaskVerticalOffset(Float.NaN)
+                        && !newSettingsManager.setFaceMaskVerticalOffset(
+                        Float.POSITIVE_INFINITY)
+                        && near(newSettingsManager.getFaceMaskSettings()
+                        .getVerticalOffset(), -1.5F));
+        check("sunglasses lens color saves through the manager",
+                newSettingsManager.setSunglassesLensColor(PhiSunglassesLensColor.PINK)
+                        && newSettingsManager.getSunglassesSettings().getLensColor()
+                        == PhiSunglassesLensColor.PINK);
+        String newSettingsText = new String(Files.readAllBytes(newSettingsFile.toPath()),
+                StandardCharsets.UTF_8);
+        check("cosmetic config writes every new setting in schema 3",
+                newSettingsText.contains("schemaVersion=3")
+                        && newSettingsText.contains("slot.head=mask")
+                        && newSettingsText.contains("santa_hat.tilted=false")
+                        && newSettingsText.contains("mask.color=pink")
+                        && newSettingsText.contains("mask.offset=-1.5")
+                        && newSettingsText.contains("sunglasses.lensColor=pink"));
+
+        PhiCosmeticManager newSettingsReload = new PhiCosmeticManager(builtIn,
+                new PhiCosmeticConfig(newSettingsFile));
+        newSettingsReload.init();
+        check("new cosmetic settings survive a fresh manager",
+                PhiCosmeticCatalog.MASK_ID.equals(
+                        newSettingsReload.getSelectedId(PhiCosmeticSlot.HEAD))
+                        && !newSettingsReload.getSantaHatSettings().isTilted()
+                        && newSettingsReload.getFaceMaskSettings().getColor()
+                        == PhiMaskColor.PINK
+                        && near(newSettingsReload.getFaceMaskSettings()
+                        .getVerticalOffset(), -1.5F)
+                        && newSettingsReload.getSunglassesSettings().getLensColor()
+                        == PhiSunglassesLensColor.PINK);
+        check("each new cosmetic reset restores only its own defaults",
+                newSettingsReload.resetSantaHatSettings()
+                        && newSettingsReload.getSantaHatSettings()
+                        .equals(PhiSantaHatSettings.defaults())
+                        && newSettingsReload.getFaceMaskSettings().getColor()
+                        == PhiMaskColor.PINK
+                        && newSettingsReload.resetFaceMaskSettings()
+                        && newSettingsReload.getFaceMaskSettings()
+                        .equals(PhiFaceMaskSettings.defaults())
+                        && newSettingsReload.getSunglassesSettings().getLensColor()
+                        == PhiSunglassesLensColor.PINK
+                        && newSettingsReload.resetSunglassesSettings()
+                        && newSettingsReload.getSunglassesSettings()
+                        .equals(PhiSunglassesSettings.defaults()));
 
         check("profile-style no-save apply changes only runtime state",
                 reload.applySelectionWithoutSaving(PhiCosmeticSelection.none())
@@ -694,6 +1084,15 @@ public final class PhiClientChecks {
                 !blocked.setHeadphoneColorScheme(PhiCosmeticColorScheme.BLACK)
                         && blocked.getHeadphoneSettings()
                         .equals(PhiHeadphoneSettings.defaults()));
+        check("failed new setting saves keep the previous runtime settings",
+                !blocked.setSantaHatTilted(false)
+                        && !blocked.setFaceMaskColor(PhiMaskColor.BLACK)
+                        && !blocked.setFaceMaskVerticalOffset(1.0F)
+                        && !blocked.setSunglassesLensColor(PhiSunglassesLensColor.PINK)
+                        && blocked.getSantaHatSettings().isTilted()
+                        && blocked.getFaceMaskSettings().equals(PhiFaceMaskSettings.defaults())
+                        && blocked.getSunglassesSettings()
+                        .equals(PhiSunglassesSettings.defaults()));
         check("unknown cosmetic selection requests are rejected",
                 !blocked.select(PhiCosmeticSlot.HEAD, "not_registered"));
     }
@@ -723,6 +1122,24 @@ public final class PhiClientChecks {
                 headphone != null
                         && !PhiCosmeticRenderPolicy.shouldRender(true, false, false,
                         headphone, true));
+        boolean newHeadCosmeticsFollowTheSamePolicy = true;
+        for (String id : Arrays.asList(PhiCosmeticCatalog.CHRISTMAS_HAT_ID,
+                PhiCosmeticCatalog.MASK_ID, PhiCosmeticCatalog.SUNGLASSES_ID)) {
+            PhiCosmeticDefinition definition =
+                    PhiCosmeticCatalog.builtIn().findById(id);
+            newHeadCosmeticsFollowTheSamePolicy &=
+                    definition != null
+                            && PhiCosmeticRenderPolicy.shouldRender(true, false, false,
+                            definition, false)
+                            && !PhiCosmeticRenderPolicy.shouldRender(true, false, false,
+                            definition, true)
+                            && !PhiCosmeticRenderPolicy.shouldRender(true, true, false,
+                            definition, false)
+                            && !PhiCosmeticRenderPolicy.shouldRender(false, false, false,
+                            definition, false);
+        }
+        check("all three new head cosmetics share the local visibility and helmet policy",
+                newHeadCosmeticsFollowTheSamePolicy);
 
         PhiCosmeticDefinition helmetSafe = new PhiCosmeticDefinition("helmet_safe",
                 PhiCosmeticSlot.HEAD, "cosmetic.helmet_safe.name", 30, false,
@@ -758,11 +1175,14 @@ public final class PhiClientChecks {
 
         String layer = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
                 + "management/cosmetic/PhiCosmeticLayer.java");
-        check("cosmetic layer follows the vanilla head transform",
+        check("cosmetic layer follows the vanilla head transform and offsets the face mask",
                 layer.contains("bipedHead.postRender(MODEL_SCALE)")
                         && layer.contains("MODEL_SCALE = 0.0625F")
-                        && layer.contains("definition.getModel().render(MODEL_SCALE,")
-                        && layer.contains("settings.isMicrophoneEnabled()"));
+                        && layer.contains(
+                        "definition.getModel().render(MODEL_SCALE, settings)")
+                        && layer.contains("PhiCosmeticCatalog.MASK_ID.equals(definition.getId())")
+                        && layer.contains("settings.getFaceMaskSettings()")
+                        && layer.contains(".getVerticalOffset() * MODEL_SCALE"));
         check("cosmetic layer preserves GL state through the shared manager",
                 layer.contains("GlStateManager.pushMatrix()")
                         && layer.contains("GlStateManager.popMatrix()")
@@ -817,6 +1237,12 @@ public final class PhiClientChecks {
                 "src/main/resources/assets/phiclient/images/icon-cosmetics.svg");
         String noneIcon = readSource(
                 "src/main/resources/assets/phiclient/images/icon-cosmetics-none.svg");
+        String christmasHatIcon = readSource(
+                "src/main/resources/assets/phiclient/images/icon-christmas-hat.svg");
+        String maskIcon = readSource(
+                "src/main/resources/assets/phiclient/images/icon-face-mask.svg");
+        String sunglassesIcon = readSource(
+                "src/main/resources/assets/phiclient/images/icon-sunglasses.svg");
         String icons = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/icon/"
                 + "PhiIcons.java");
         check("cosmetics navigation icon uses the normalized headphones SVG",
@@ -832,6 +1258,15 @@ public final class PhiClientChecks {
                         && noneIcon.contains("stroke-width=\"1.98\"")
                         && icons.contains("COSMETICS_NONE(\"icon-cosmetics-none.svg\")")
                         && icons.contains("public static PhiIcon iconForResource("));
+        check("new cosmetic icons use the approved 24px vector assets",
+                normalizedFilledIcon(christmasHatIcon)
+                        && christmasHatIcon.contains("M14.997 19H5.96")
+                        && normalizedLineIcon(maskIcon) && simpleMaskOutline(maskIcon)
+                        && normalizedLineIcon(sunglassesIcon)
+                        && sunglassesIcon.contains("lucide-glasses")
+                        && sunglassesIcon.contains("<circle cx=\"6\" cy=\"15\" r=\"4\"/>")
+                        && sunglassesIcon.contains("<circle cx=\"18\" cy=\"15\" r=\"4\"/>")
+                        && icons.contains("iconForResource(String resourcePath)"));
 
         String hub = readSource(
                 "src/main/java/org/dpdns/syscrashed/phiclient/gui/screen/GuiPhiHub.java");
@@ -866,6 +1301,9 @@ public final class PhiClientChecks {
                         && category.contains("syncSelection()"));
         check("cosmetics page draws directly on the Hub content area",
                 !category.contains("PhiTheme.level2()"));
+        check("cosmetics page asks the catalog which definitions are configurable",
+                category.contains("PhiCosmeticCatalog.isConfigurable(definition)")
+                        && !category.contains("HEADPHONE_ID.equals(definition.getId())"));
 
         String card = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/screen/"
                 + "category/cosmetics/PhiCosmeticCard.java");
@@ -899,6 +1337,14 @@ public final class PhiClientChecks {
                         && !catalog.contains("preview.png")
                         && !definition.contains("previewResource")
                         && !category.contains("preview.png"));
+        check("catalog registers the approved Santa hat, face mask and sunglasses",
+                catalog.contains("CHRISTMAS_HAT_ID = \"christmas_hat\"")
+                        && catalog.contains("MASK_ID = \"mask\"")
+                        && catalog.contains("SUNGLASSES_ID = \"sunglasses\"")
+                        && catalog.contains("HEADPHONE_ID.equals(id)")
+                        && catalog.contains("CHRISTMAS_HAT_ID.equals(id)")
+                        && catalog.contains("MASK_ID.equals(id)")
+                        && catalog.contains("SUNGLASSES_ID.equals(id)"));
 
         String settingsView = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/"
                 + "screen/category/cosmetics/CosmeticsSettingsView.java");
@@ -910,6 +1356,20 @@ public final class PhiClientChecks {
                         && settingsView.contains("setHeadphoneMicrophone(")
                         && settingsView.contains("resetHeadphoneSettings()")
                         && settingsView.contains("cosmetics.settings.summary"));
+        check("new cosmetic settings expose the requested controls and manager actions",
+                settingsView.contains("new ModuleSettingsRow(SANTA_HAT_NAMESPACE")
+                        && settingsView.contains(
+                        "new ModuleChoiceSettingRow<PhiMaskColor>")
+                        && settingsView.contains("new ModuleNumberSettingRow(MASK_NAMESPACE")
+                        && settingsView.contains(
+                        "new ModuleChoiceSettingRow<PhiSunglassesLensColor>")
+                        && settingsView.contains("setSantaHatTilted(")
+                        && settingsView.contains("setFaceMaskColor(")
+                        && settingsView.contains("setFaceMaskVerticalOffset(")
+                        && settingsView.contains("setSunglassesLensColor(")
+                        && settingsView.contains("resetSantaHatSettings()")
+                        && settingsView.contains("resetFaceMaskSettings()")
+                        && settingsView.contains("resetSunglassesSettings()"));
         check("headphone exposes four named layered color schemes",
                 PhiCosmeticColorScheme.values().length == 4
                         && PhiCosmeticColorScheme.fromId("default")
@@ -929,11 +1389,29 @@ public final class PhiClientChecks {
                     && table.contains("cosmetics.home.summary=")
                     && table.contains("cosmetics.none.name=")
                     && table.contains("cosmetic.headphone.name=")
+                    && table.contains("cosmetic.christmas_hat.name=")
+                    && table.contains("cosmetic.mask.name=")
+                    && table.contains("cosmetic.sunglasses.name=")
                     && table.contains("cosmetics.settings.summary=")
                     && table.contains("cosmetics.settings.reset=")
                     && table.contains("setting.headphone.color.name=")
                     && table.contains("setting.headphone.color.option.pink=")
-                    && table.contains("setting.headphone.microphone.name=");
+                    && table.contains("setting.headphone.microphone.name=")
+                    && table.contains("setting.santa_hat.tilted.name=")
+                    && table.contains("setting.santa_hat.tilted.description=")
+                    && table.contains("setting.mask.color.name=")
+                    && table.contains("setting.mask.color.description=")
+                    && table.contains("setting.mask.color.option.white=")
+                    && table.contains("setting.mask.color.option.black=")
+                    && table.contains("setting.mask.color.option.pink=")
+                    && table.contains("setting.mask.offset.name=")
+                    && table.contains("setting.mask.offset.description=")
+                    && table.contains("setting.sunglasses.lensColor.name=")
+                    && table.contains("setting.sunglasses.lensColor.description=")
+                    && table.contains("setting.sunglasses.lensColor.option.blue=")
+                    && table.contains("setting.sunglasses.lensColor.option.white=")
+                    && table.contains("setting.sunglasses.lensColor.option.black=")
+                    && table.contains("setting.sunglasses.lensColor.option.pink=");
         }
         check("cosmetics language keys are defined in all three languages", keysPresent);
         check("cosmetics navigation uses the planned localized display names",
@@ -943,6 +1421,25 @@ public final class PhiClientChecks {
                         .contains("category.cosmetics.title=饰品")
                         && readSource("src/main/resources/assets/phiclient/lang/ja_JP.lang")
                         .contains("category.cosmetics.title=コスメティック"));
+        check("new cosmetic names are localized in all three languages",
+                readSource("src/main/resources/assets/phiclient/lang/en_US.lang")
+                        .contains("cosmetic.christmas_hat.name=Santa Hat")
+                        && readSource("src/main/resources/assets/phiclient/lang/en_US.lang")
+                        .contains("cosmetic.mask.name=Face Mask")
+                        && readSource("src/main/resources/assets/phiclient/lang/en_US.lang")
+                        .contains("cosmetic.sunglasses.name=Sunglasses")
+                        && readSource("src/main/resources/assets/phiclient/lang/zh_CN.lang")
+                        .contains("cosmetic.christmas_hat.name=圣诞帽")
+                        && readSource("src/main/resources/assets/phiclient/lang/zh_CN.lang")
+                        .contains("cosmetic.mask.name=口罩")
+                        && readSource("src/main/resources/assets/phiclient/lang/zh_CN.lang")
+                        .contains("cosmetic.sunglasses.name=墨镜")
+                        && readSource("src/main/resources/assets/phiclient/lang/ja_JP.lang")
+                        .contains("cosmetic.christmas_hat.name=サンタハット")
+                        && readSource("src/main/resources/assets/phiclient/lang/ja_JP.lang")
+                        .contains("cosmetic.mask.name=フェイスマスク")
+                        && readSource("src/main/resources/assets/phiclient/lang/ja_JP.lang")
+                        .contains("cosmetic.sunglasses.name=サングラス"));
     }
 
     private static PhiCosmeticModel loadCosmeticModel(String json, boolean textureExists) {
@@ -966,6 +1463,361 @@ public final class PhiClientChecks {
                 return true;
             }
         };
+    }
+
+    private static boolean bundledCosmeticMatches(PhiCosmeticDefinition definition,
+                                                  String id, String nameKey, int renderOrder,
+                                                  String iconName) {
+        return definition != null
+                && id.equals(definition.getId())
+                && definition.getSlot() == PhiCosmeticSlot.HEAD
+                && nameKey.equals(definition.getNameKey())
+                && definition.getRenderOrder() == renderOrder
+                && definition.isHideWithHelmet()
+                && ("/assets/phiclient/cosmetics/" + id + "/model.json").equals(
+                definition.getModelResource())
+                && "phiclient".equals(definition.getTexture().getResourceDomain())
+                && ("textures/cosmetics/" + id + ".png").equals(
+                definition.getTexture().getResourcePath())
+                && ("/assets/phiclient/textures/cosmetics/" + id + ".png").equals(
+                definition.getTextureResource())
+                && ("/assets/phiclient/images/" + iconName).equals(
+                definition.getIconResource());
+    }
+
+    private static boolean normalizedLineIcon(String source) {
+        return source.contains("viewBox=\"0 0 24 24\"")
+                && source.contains("stroke=\"currentColor\"")
+                && source.contains("stroke-width=\"1.98\"")
+                && source.contains("stroke-linecap=\"round\"")
+                && source.contains("stroke-linejoin=\"round\"");
+    }
+
+    private static boolean normalizedFilledIcon(String source) {
+        return source.contains("viewBox=\"0 0 24 24\"")
+                && source.contains("fill=\"currentColor\"")
+                && source.contains("<path");
+    }
+
+    private static boolean simpleMaskOutline(String source) {
+        int firstPath = source.indexOf("<path");
+        int secondPath = source.indexOf("<path", firstPath + 1);
+        return firstPath >= 0 && secondPath < 0
+                && !source.contains("<circle")
+                && !source.contains("<line")
+                && !source.contains("<polyline")
+                && !source.contains("<polygon")
+                && !source.contains("<ellipse")
+                && source.contains(
+                "M5 8.5C8 7.5 9.5 7 12 7s4 .5 7 1.5v5c0 3-3.5 5.5-7 5.5"
+                        + "s-7-2.5-7-5.5Z")
+                && source.contains("M5 9a3 3 0 0 0 0 5.5")
+                && source.contains("M19 9a3 3 0 0 1 0 5.5")
+                && source.contains("m-10-3h6m-6 3h6");
+    }
+
+    private static boolean staticCosmeticModelMatches(PhiCosmeticDefinition definition,
+                                                      int parts, int boxes, int roots)
+            throws Exception {
+        PhiCosmeticModel model = definition != null ? definition.getModel() : null;
+        if (model == null || model.getAttachSlot() != PhiCosmeticSlot.HEAD
+                || model.getTextureWidth() != 64 || model.getTextureHeight() != 64
+                || model.getPartCount() != parts || model.getBoxCount() != boxes
+                || model.getRootParts().size() != roots
+                || model.getBoxCount(false) != boxes) {
+            return false;
+        }
+        Field rootField = PhiCosmeticModel.class.getDeclaredField("rootRenderers");
+        rootField.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        List<ModelRenderer> renderers = (List<ModelRenderer>) rootField.get(model);
+        if (renderers == null || renderers.size() != roots) {
+            return false;
+        }
+        int renderedBoxes = 0;
+        for (ModelRenderer renderer : renderers) {
+            renderedBoxes += rendererBoxCount(renderer);
+        }
+        return renderedBoxes == boxes;
+    }
+
+    private static boolean cosmeticRendererTreeMatches(PhiCosmeticModel model,
+                                                       String fieldName,
+                                                       boolean expectRotation)
+            throws Exception {
+        if (model == null) {
+            return false;
+        }
+        Field rootsField = PhiCosmeticModel.class.getDeclaredField(fieldName);
+        rootsField.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        List<ModelRenderer> roots = (List<ModelRenderer>) rootsField.get(model);
+        if (roots == null || roots.isEmpty()) {
+            return false;
+        }
+        int renderedBoxes = 0;
+        boolean allZero = true;
+        boolean anyRotated = false;
+        for (ModelRenderer root : roots) {
+            renderedBoxes += rendererBoxCount(root);
+            allZero &= rendererTreeAllRotationsZero(root);
+            anyRotated |= rendererTreeHasNonZeroRotation(root);
+        }
+        return renderedBoxes == model.getBoxCount()
+                && (expectRotation ? anyRotated : allZero);
+    }
+
+    private static boolean rendererTreeAllRotationsZero(ModelRenderer renderer) {
+        if (renderer == null) {
+            return true;
+        }
+        if (Math.abs(renderer.rotateAngleX) > 0.0001F
+                || Math.abs(renderer.rotateAngleY) > 0.0001F
+                || Math.abs(renderer.rotateAngleZ) > 0.0001F) {
+            return false;
+        }
+        if (renderer.childModels != null) {
+            for (ModelRenderer child : renderer.childModels) {
+                if (!rendererTreeAllRotationsZero(child)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean rendererTreeHasNonZeroRotation(ModelRenderer renderer) {
+        if (renderer == null) {
+            return false;
+        }
+        if (Math.abs(renderer.rotateAngleX) > 0.0001F
+                || Math.abs(renderer.rotateAngleY) > 0.0001F
+                || Math.abs(renderer.rotateAngleZ) > 0.0001F) {
+            return true;
+        }
+        if (renderer.childModels != null) {
+            for (ModelRenderer child : renderer.childModels) {
+                if (rendererTreeHasNonZeroRotation(child)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean approvedStaticCosmeticGeometryMatches(
+            PhiCosmeticDefinition christmasHat, PhiCosmeticDefinition mask,
+            PhiCosmeticDefinition sunglasses) {
+        if (christmasHat == null || mask == null || sunglasses == null) {
+            return false;
+        }
+
+        List<PhiCosmeticModel.Part> santaRoots =
+                christmasHat.getModel().getRootParts();
+        PhiCosmeticModel.Part brim =
+                findCosmeticPart(santaRoots, "brim");
+        boolean santaLayeredModel = brim != null
+                && near(brim.getRotationZ(), 0.0F)
+                && near(brim.getPivotY(), -8.0F)
+                && santaBrimCoversHeadShell(brim)
+                && santaTaperedCrownMatches(santaRoots);
+
+        boolean maskMatches = maskModelMatches(mask);
+
+        List<PhiCosmeticModel.Part> glassesRoots =
+                sunglasses.getModel().getRootParts();
+        PhiCosmeticModel.Part front =
+                findCosmeticPart(glassesRoots, "front");
+        PhiCosmeticModel.Part leftTemple =
+                findCosmeticPart(glassesRoots, "left_temple");
+        PhiCosmeticModel.Part rightTemple =
+                findCosmeticPart(glassesRoots, "right_temple");
+        boolean foreheadGlasses = front != null && leftTemple != null && rightTemple != null
+                && glassesRoots.size() == 3
+                && front.getBoxes().size() == 7
+                && near(front.getPivotY(), -7.8F)
+                && near(front.getPivotZ(), -4.5F)
+                && near(front.getRotationX(), -18.0F)
+                && near(front.getRotationZ(), 0.0F)
+                && glassesTempleRestsOnEar(leftTemple, -5.0F)
+                && glassesTempleRestsOnEar(rightTemple, 4.0F);
+        if (foreheadGlasses) {
+            PhiCosmeticModel.Box leftLens = front.getBoxes().get(5);
+            float lensTop = front.getPivotY() + leftLens.getOriginY();
+            float lensBottom = lensTop + leftLens.getHeight();
+            foreheadGlasses = near(lensTop, -8.4F)
+                    && near(lensBottom, -6.4F)
+                    && near(leftLens.getOriginZ(), -0.35F)
+                    && glassesLowerEdgeStaysOnForehead(front);
+        }
+        return santaLayeredModel && maskMatches && foreheadGlasses;
+    }
+
+    private static boolean santaBrimCoversHeadShell(PhiCosmeticModel.Part brim) {
+        if (brim.getBoxes().size() != 8) {
+            return false;
+        }
+        PhiCosmeticModel.Box front = brim.getBoxes().get(0);
+        PhiCosmeticModel.Box back = brim.getBoxes().get(1);
+        PhiCosmeticModel.Box leftFront = brim.getBoxes().get(2);
+        PhiCosmeticModel.Box leftMiddle = brim.getBoxes().get(3);
+        PhiCosmeticModel.Box leftBack = brim.getBoxes().get(4);
+        PhiCosmeticModel.Box rightFront = brim.getBoxes().get(5);
+        PhiCosmeticModel.Box rightMiddle = brim.getBoxes().get(6);
+        PhiCosmeticModel.Box rightBack = brim.getBoxes().get(7);
+        float worldTop = brim.getPivotY() + front.getOriginY();
+        float worldBottom = worldTop + front.getHeight();
+        return near(front.getOriginX(), -5.0F)
+                && near(front.getOriginY(), -1.0F)
+                && near(front.getOriginZ(), -5.0F)
+                && front.getWidth() == 10 && front.getHeight() == 2
+                && front.getDepth() == 1
+                && near(back.getOriginX(), -5.0F)
+                && near(back.getOriginZ(), 4.0F)
+                && back.getWidth() == 10 && back.getHeight() == 2
+                && back.getDepth() == 1
+                && sideSegmentMatches(leftFront, -5.0F, -4.0F, 2)
+                && sideSegmentMatches(leftMiddle, -5.0F, -2.0F, 4)
+                && sideSegmentMatches(leftBack, -5.0F, 2.0F, 2)
+                && sideSegmentMatches(rightFront, 4.0F, -4.0F, 2)
+                && sideSegmentMatches(rightMiddle, 4.0F, -2.0F, 4)
+                && sideSegmentMatches(rightBack, 4.0F, 2.0F, 2)
+                && worldTop <= -8.5F && near(worldBottom, -7.0F);
+    }
+
+    private static boolean sideSegmentMatches(PhiCosmeticModel.Box box, float originX,
+                                              float originZ, int depth) {
+        return near(box.getOriginX(), originX)
+                && near(box.getOriginY(), -1.0F)
+                && near(box.getOriginZ(), originZ)
+                && box.getWidth() == 1 && box.getHeight() == 2
+                && box.getDepth() == depth;
+    }
+
+    private static boolean santaTaperedCrownMatches(List<PhiCosmeticModel.Part> roots) {
+        PhiCosmeticModel.Part capBase = findCosmeticPart(roots, "cap_base");
+        PhiCosmeticModel.Part lower = findCosmeticPart(roots, "crown_lower");
+        PhiCosmeticModel.Part middle = findCosmeticPart(roots, "crown_middle");
+        PhiCosmeticModel.Part upper = findCosmeticPart(roots, "crown_upper");
+        PhiCosmeticModel.Part pom = findCosmeticPart(roots, "pom");
+        if (capBase == null || lower == null || middle == null
+                || upper == null || pom == null
+                || capBase.getBoxes().size() != 1
+                || lower.getBoxes().size() != 1
+                || middle.getBoxes().size() != 1
+                || upper.getBoxes().size() != 2
+                || pom.getBoxes().size() != 1) {
+            return false;
+        }
+        PhiCosmeticModel.Box shell = capBase.getBoxes().get(0);
+        float outerHalf = 4.5F + shell.getInflate();
+        boolean shellMatches = near(shell.getOriginX(), -4.5F)
+                && near(shell.getOriginY(), -10.0F)
+                && near(shell.getOriginZ(), -4.5F)
+                && shell.getWidth() == 9 && shell.getHeight() == 3 && shell.getDepth() == 9
+                && near(shell.getInflate(), 0.1F) && outerHalf > 4.5F
+                && capBase.getPivotY() + shell.getOriginY() <= -8.5F;
+
+        PhiCosmeticModel.Box lowerBox = lower.getBoxes().get(0);
+        PhiCosmeticModel.Box middleBox = middle.getBoxes().get(0);
+        PhiCosmeticModel.Box upperBox = upper.getBoxes().get(0);
+        PhiCosmeticModel.Box tipBox = upper.getBoxes().get(1);
+        PhiCosmeticModel.Box pomBox = pom.getBoxes().get(0);
+        boolean lowerMatches = "cap_base".equals(lower.getParentName())
+                && near(lower.getPivotY(), -10.0F)
+                && near(lower.getRotationZ(), -5.0F)
+                && boxMatches(lowerBox, -4.0F, -3.0F, -4.0F, 8, 3, 8);
+        boolean middleMatches = "crown_lower".equals(middle.getParentName())
+                && near(middle.getPivotY(), -3.0F)
+                && near(middle.getRotationZ(), -10.0F)
+                && boxMatches(middleBox, -3.0F, -3.0F, -3.0F, 6, 3, 6);
+        boolean upperMatches = "crown_middle".equals(upper.getParentName())
+                && near(upper.getPivotY(), -3.0F)
+                && near(upper.getRotationZ(), -16.0F)
+                && boxMatches(upperBox, -2.0F, -2.0F, -2.0F, 4, 2, 4)
+                && boxMatches(tipBox, -1.0F, -4.0F, -1.0F, 2, 2, 2);
+        boolean pomMatches = "crown_upper".equals(pom.getParentName())
+                && near(pom.getPivotY(), -4.0F)
+                && near(pom.getRotationZ(), -12.0F)
+                && boxMatches(pomBox, -1.5F, -2.0F, -1.5F, 3, 2, 3);
+        return shellMatches && lowerMatches && middleMatches && upperMatches && pomMatches
+                && near(lower.getRotationZ() + middle.getRotationZ()
+                + upper.getRotationZ(), -31.0F)
+                && near(lower.getRotationZ() + middle.getRotationZ()
+                + upper.getRotationZ() + pom.getRotationZ(), -43.0F);
+    }
+
+    private static boolean boxMatches(PhiCosmeticModel.Box box, float x, float y, float z,
+                                      int width, int height, int depth) {
+        return near(box.getOriginX(), x) && near(box.getOriginY(), y)
+                && near(box.getOriginZ(), z)
+                && box.getWidth() == width && box.getHeight() == height
+                && box.getDepth() == depth;
+    }
+
+    private static boolean maskModelMatches(PhiCosmeticDefinition mask) {
+        List<PhiCosmeticModel.Part> roots = mask.getModel().getRootParts();
+        PhiCosmeticModel.Part part = findCosmeticPart(roots, "face_mask");
+        if (roots.size() != 1 || part == null || part.getBoxes().size() != 6
+                || !near(part.getRotationZ(), 0.0F)) {
+            return false;
+        }
+        List<PhiCosmeticModel.Box> boxes = part.getBoxes();
+        return boxMatches(boxes.get(0), -4.0F, -2.0F, -4.8F, 8, 3, 1)
+                && boxMatches(boxes.get(1), -2.0F, -2.0F, -5.0F, 4, 1, 1)
+                && boxMatches(boxes.get(2), -5.0F, -2.0F, -4.6F, 1, 1, 8)
+                && boxMatches(boxes.get(3), -5.0F, 0.0F, -4.6F, 1, 1, 8)
+                && boxMatches(boxes.get(4), 4.0F, -2.0F, -4.6F, 1, 1, 8)
+                && boxMatches(boxes.get(5), 4.0F, 0.0F, -4.6F, 1, 1, 8);
+    }
+
+    private static boolean glassesTempleRestsOnEar(PhiCosmeticModel.Part temple,
+                                                  float expectedX) {
+        if (temple.getBoxes().size() != 2
+                || !near(temple.getPivotX(), 0.0F)
+                || !near(temple.getPivotY(), 0.0F)
+                || !near(temple.getRotationZ(), 0.0F)) {
+            return false;
+        }
+        PhiCosmeticModel.Box arm = temple.getBoxes().get(0);
+        PhiCosmeticModel.Box hinge = temple.getBoxes().get(1);
+        return near(arm.getOriginX(), expectedX)
+                && near(arm.getOriginY(), -5.5F)
+                && near(arm.getOriginZ(), -4.4F)
+                && arm.getWidth() == 1 && arm.getHeight() == 1 && arm.getDepth() == 8
+                && near(hinge.getOriginX(), expectedX)
+                && near(hinge.getOriginY(), -8.5F)
+                && near(hinge.getOriginZ(), -4.4F)
+                && hinge.getWidth() == 1 && hinge.getHeight() == 4
+                && hinge.getDepth() == 1
+                && hinge.getUvX() == 36 && hinge.getUvY() == 0;
+    }
+
+    private static boolean glassesLowerEdgeStaysOnForehead(PhiCosmeticModel.Part glasses) {
+        float radians = (float) Math.toRadians(glasses.getRotationX());
+        float sin = (float) Math.sin(radians);
+        float cos = (float) Math.cos(radians);
+        float lowestEdge = Float.NEGATIVE_INFINITY;
+        for (int index = 5; index <= 6; index++) {
+            PhiCosmeticModel.Box lens = glasses.getBoxes().get(index);
+            float top = lens.getOriginY();
+            float bottom = top + lens.getHeight();
+            float[] yValues = {top, bottom};
+            float front = lens.getOriginZ();
+            float back = front + lens.getDepth();
+            float[] zValues = {front, back};
+            for (float y : yValues) {
+                for (float z : zValues) {
+                    float rotatedBottom = glasses.getPivotY() + y * cos - z * sin;
+                    lowestEdge = Math.max(lowestEdge, rotatedBottom);
+                }
+            }
+        }
+        return lowestEdge <= -5.6F;
+    }
+
+    private static boolean near(float left, float right) {
+        return Math.abs(left - right) < 0.001F;
     }
 
     private static boolean headphoneHierarchyMatches(PhiCosmeticModel model) {
@@ -1057,6 +1909,51 @@ public final class PhiClientChecks {
             }
         }
         return colors.size();
+    }
+
+    private static boolean layeredTextureVariant(BufferedImage image) {
+        return image != null
+                && image.getWidth() == 64
+                && image.getHeight() == 64
+                && image.getRGB(63, 63) == 0x00000000
+                && distinctOpaqueColors(image) >= 8;
+    }
+
+    private static int[] averageOpaqueRgb(BufferedImage image) {
+        if (image == null) {
+            return new int[] {0, 0, 0};
+        }
+        long red = 0L;
+        long green = 0L;
+        long blue = 0L;
+        long count = 0L;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                int argb = image.getRGB(x, y);
+                if (((argb >>> 24) & 0xFF) == 0) {
+                    continue;
+                }
+                red += (argb >>> 16) & 0xFF;
+                green += (argb >>> 8) & 0xFF;
+                blue += argb & 0xFF;
+                count++;
+            }
+        }
+        if (count == 0L) {
+            return new int[] {0, 0, 0};
+        }
+        return new int[] {
+            (int) Math.round((double) red / count),
+            (int) Math.round((double) green / count),
+            (int) Math.round((double) blue / count)
+        };
+    }
+
+    private static double brightness(int[] rgb) {
+        if (rgb == null || rgb.length < 3) {
+            return 0.0D;
+        }
+        return (rgb[0] + rgb[1] + rgb[2]) / 3.0D;
     }
 
     private static int rendererBoxCount(ModelRenderer renderer) {
@@ -2893,7 +3790,11 @@ public final class PhiClientChecks {
         check("codec cosmetic fixture selects the headphone",
                 cosmetics.select(PhiCosmeticSlot.HEAD, PhiCosmeticCatalog.HEADPHONE_ID)
                         && cosmetics.setHeadphoneColorScheme(PhiCosmeticColorScheme.PINK)
-                        && cosmetics.setHeadphoneMicrophone(false));
+                        && cosmetics.setHeadphoneMicrophone(false)
+                        && cosmetics.setSantaHatTilted(false)
+                        && cosmetics.setFaceMaskColor(PhiMaskColor.BLACK)
+                        && cosmetics.setFaceMaskVerticalOffset(-1.5F)
+                        && cosmetics.setSunglassesLensColor(PhiSunglassesLensColor.PINK));
 
         PhiProfileSchema schema = PhiProfileSchema.capture(manager, cosmeticCatalog);
         PhiProfileSnapshot baseSnapshot = captureSnapshot(manager);
@@ -2916,6 +3817,10 @@ public final class PhiClientChecks {
                         && encoded.contains("\"slot.head\": \"headphone\"")
                         && encoded.contains("\"headphone.color\": \"pink\"")
                         && encoded.contains("\"headphone.microphone\": false")
+                        && encoded.contains("\"santa_hat.tilted\": false")
+                        && encoded.contains("\"mask.color\": \"black\"")
+                        && encoded.contains("\"mask.offset\": -1.5")
+                        && encoded.contains("\"sunglasses.lensColor\": \"pink\"")
                         && encoded.contains("\"minimumClientVersion\": \"0.5.0\""));
 
         List<String> notes = new ArrayList<String>();
@@ -2932,7 +3837,15 @@ public final class PhiClientChecks {
                         && decoded.getSnapshot().getCosmetics().getHeadphoneSettings()
                         .getColorScheme() == PhiCosmeticColorScheme.PINK
                         && !decoded.getSnapshot().getCosmetics().getHeadphoneSettings()
-                        .isMicrophoneEnabled());
+                        .isMicrophoneEnabled()
+                        && !decoded.getSnapshot().getCosmetics().getSantaHatSettings()
+                        .isTilted()
+                        && decoded.getSnapshot().getCosmetics().getFaceMaskSettings()
+                        .getColor() == PhiMaskColor.BLACK
+                        && near(decoded.getSnapshot().getCosmetics().getFaceMaskSettings()
+                        .getVerticalOffset(), -1.5F)
+                        && decoded.getSnapshot().getCosmetics().getSunglassesSettings()
+                        .getLensColor() == PhiSunglassesLensColor.PINK);
         PhiProfileSnapshot.ModuleState decodedServerIp =
                 decoded.getSnapshot().getModule(ServerIpModule.ID);
         check("Profile preserves HUD anchor gravity",
@@ -2944,12 +3857,36 @@ public final class PhiClientChecks {
                         && Math.abs(decodedServerIp.getPlacement().getAnchorYPosition()
                         - 0.16F) < 0.0001F);
 
+        boolean newCosmeticProfilesRoundTrip = true;
+        for (String id : Arrays.asList(PhiCosmeticCatalog.CHRISTMAS_HAT_ID,
+                PhiCosmeticCatalog.MASK_ID, PhiCosmeticCatalog.SUNGLASSES_ID)) {
+            PhiProfileSnapshot cosmeticSnapshot = new PhiProfileSnapshot(
+                    baseSnapshot.getSettings(), baseSnapshot.getModules(),
+                    PhiCosmeticSelection.of(PhiCosmeticSlot.HEAD, id));
+            PhiProfileDocument cosmeticDocument =
+                    new PhiProfileDocument(manifest, cosmeticSnapshot);
+            List<String> newNotes = new ArrayList<String>();
+            PhiProfileDocument newDecoded = codec.decode(
+                    codec.encode(cosmeticDocument).getBytes(StandardCharsets.UTF_8),
+                    schema, newNotes);
+            newCosmeticProfilesRoundTrip &= newDecoded != null
+                    && id.equals(newDecoded.getSnapshot().getCosmetics()
+                    .getSelectedId(PhiCosmeticSlot.HEAD))
+                    && newNotes.isEmpty();
+        }
+        check("Profile round-trips Santa hat, face mask and sunglasses selections",
+                newCosmeticProfilesRoundTrip);
+
         PhiProfileSnapshot noCosmetics = new PhiProfileSnapshot(baseSnapshot.getSettings(),
                 baseSnapshot.getModules(), PhiCosmeticSelection.none());
         PhiProfileDiff cosmeticDiff = PhiProfileDiff.between(noCosmetics, snapshot);
         boolean diffHead = false;
         boolean diffColor = false;
         boolean diffMicrophone = false;
+        boolean diffSantaTilt = false;
+        boolean diffMaskColor = false;
+        boolean diffMaskOffset = false;
+        boolean diffLensColor = false;
         for (PhiProfileDiff.Entry entry : cosmeticDiff.getEntries()) {
             if ("profile.diff.cosmetic_head".equals(entry.getLabelKey())
                     && entry.getKind() == PhiProfileDiff.ValueKind.COSMETIC
@@ -2968,10 +3905,39 @@ public final class PhiClientChecks {
                     && "true".equals(entry.getBefore())
                     && "false".equals(entry.getAfter())) {
                 diffMicrophone = true;
+            } else if ("setting.santa_hat.tilted.name".equals(entry.getLabelKey())
+                    && "cosmetic.christmas_hat.name".equals(entry.getOwnerKey())
+                    && entry.getKind() == PhiProfileDiff.ValueKind.BOOLEAN
+                    && "true".equals(entry.getBefore())
+                    && "false".equals(entry.getAfter())) {
+                diffSantaTilt = true;
+            } else if ("setting.mask.color.name".equals(entry.getLabelKey())
+                    && "cosmetic.mask.name".equals(entry.getOwnerKey())
+                    && entry.getKind() == PhiProfileDiff.ValueKind.CHOICE
+                    && "setting.mask.color.option.".equals(entry.getOptionKeyPrefix())
+                    && "white".equals(entry.getBefore())
+                    && "black".equals(entry.getAfter())) {
+                diffMaskColor = true;
+            } else if ("setting.mask.offset.name".equals(entry.getLabelKey())
+                    && "cosmetic.mask.name".equals(entry.getOwnerKey())
+                    && entry.getKind() == PhiProfileDiff.ValueKind.TEXT
+                    && "0.000".equals(entry.getBefore())
+                    && "-1.500".equals(entry.getAfter())) {
+                diffMaskOffset = true;
+            } else if ("setting.sunglasses.lensColor.name".equals(entry.getLabelKey())
+                    && "cosmetic.sunglasses.name".equals(entry.getOwnerKey())
+                    && entry.getKind() == PhiProfileDiff.ValueKind.CHOICE
+                    && "setting.sunglasses.lensColor.option.".equals(
+                    entry.getOptionKeyPrefix())
+                    && "blue".equals(entry.getBefore())
+                    && "pink".equals(entry.getAfter())) {
+                diffLensColor = true;
             }
         }
-        check("Profile diff reports cosmetic selection, color and microphone changes",
+        check("Profile diff reports cosmetic selection and headphone settings changes",
                 diffHead && diffColor && diffMicrophone);
+        check("Profile diff reports Santa hat, face mask and sunglasses settings",
+                diffSantaTilt && diffMaskColor && diffMaskOffset && diffLensColor);
 
         Map<String, PhiProfileSnapshot.ModuleState> changedModules =
                 new LinkedHashMap<String, PhiProfileSnapshot.ModuleState>(
@@ -3071,6 +4037,11 @@ public final class PhiClientChecks {
                         "\"headphone.color\": \"black\"")
                         .getBytes(StandardCharsets.UTF_8),
                 PhiProfileError.INVALID_CHECKSUM);
+        expectProfileError("Profile checksum covers the new cosmetic settings", codec, schema,
+                encoded.replace("\"mask.offset\": -1.5",
+                        "\"mask.offset\": -1.0")
+                        .getBytes(StandardCharsets.UTF_8),
+                PhiProfileError.INVALID_CHECKSUM);
         expectProfileError("Profile newer client requirement is rejected",
                 new PhiProfileCodec("0.3.3"), schema,
                 encoded.getBytes(StandardCharsets.UTF_8),
@@ -3095,10 +4066,49 @@ public final class PhiClientChecks {
                         "\"headphone.microphone\": \"no\"")
                         .getBytes(StandardCharsets.UTF_8),
                 PhiProfileError.INVALID_COSMETICS);
+        expectProfileError("Profile invalid Santa hat tilt value is rejected", codec, schema,
+                encoded.replace("\"santa_hat.tilted\": false",
+                        "\"santa_hat.tilted\": \"no\"")
+                        .getBytes(StandardCharsets.UTF_8),
+                PhiProfileError.INVALID_COSMETICS);
+        expectProfileError("Profile invalid mask color is rejected", codec, schema,
+                encoded.replace("\"mask.color\": \"black\"",
+                        "\"mask.color\": \"purple\"")
+                        .getBytes(StandardCharsets.UTF_8),
+                PhiProfileError.INVALID_COSMETICS);
+        expectProfileError("Profile out-of-range mask offset is rejected", codec, schema,
+                encoded.replace("\"mask.offset\": -1.5",
+                        "\"mask.offset\": 2.5")
+                        .getBytes(StandardCharsets.UTF_8),
+                PhiProfileError.INVALID_COSMETICS);
+        expectProfileError("Profile invalid sunglasses lens color is rejected", codec, schema,
+                encoded.replace("\"sunglasses.lensColor\": \"pink\"",
+                        "\"sunglasses.lensColor\": \"green\"")
+                        .getBytes(StandardCharsets.UTF_8),
+                PhiProfileError.INVALID_COSMETICS);
         expectProfileError("Profile cosmetics section requires every field", codec, schema,
                 encoded.replace("      \"slot.head\": \"headphone\",\n", "")
                         .getBytes(StandardCharsets.UTF_8),
                 PhiProfileError.INVALID_COSMETICS);
+
+        List<String> preSettingsNotes = new ArrayList<String>();
+        PhiCosmeticSelection preSettings = decodeCosmeticSectionForCheck(
+                "{\"slot.head\":\"mask\",\"headphone.color\":\"pink\","
+                        + "\"headphone.microphone\":false}",
+                schema, preSettingsNotes);
+        check("pre-setting v0.5.0 Profiles default new cosmetic fields",
+                preSettings != null
+                        && PhiCosmeticCatalog.MASK_ID.equals(
+                        preSettings.getSelectedId(PhiCosmeticSlot.HEAD))
+                        && preSettings.getHeadphoneSettings().getColorScheme()
+                        == PhiCosmeticColorScheme.PINK
+                        && !preSettings.getHeadphoneSettings().isMicrophoneEnabled()
+                        && preSettings.getSantaHatSettings().isTilted()
+                        && preSettings.getFaceMaskSettings().getColor() == PhiMaskColor.WHITE
+                        && near(preSettings.getFaceMaskSettings().getVerticalOffset(), 0.0F)
+                        && preSettings.getSunglassesSettings().getLensColor()
+                        == PhiSunglassesLensColor.BLUE
+                        && preSettingsNotes.isEmpty());
 
         PhiProfileManifest oldMinimum = PhiProfileManifest.create("Invalid Legacy Version",
                 "Cosmetics require 0.5.0", "0.4.0", "0.4.0");
@@ -3373,10 +4383,15 @@ public final class PhiClientChecks {
                     cosmetics.select(PhiCosmeticSlot.HEAD, PhiCosmeticSelection.NONE)
                             && cosmetics.setHeadphoneColorScheme(
                             PhiCosmeticColorScheme.BLACK)
-                            && cosmetics.setHeadphoneMicrophone(true));
+                            && cosmetics.setHeadphoneMicrophone(true)
+                            && cosmetics.setSantaHatTilted(true)
+                            && cosmetics.setFaceMaskColor(PhiMaskColor.PINK)
+                            && cosmetics.setFaceMaskVerticalOffset(1.5F)
+                            && cosmetics.setSunglassesLensColor(
+                            PhiSunglassesLensColor.BLACK));
             PhiProfilePlan cosmeticPlan = manager.prepareApply(cosmeticProfileId);
             PhiProfileApplicationResult cosmeticApplied = manager.apply(cosmeticPlan);
-            check("profile apply restores the cosmetic selection",
+            check("profile apply restores the cosmetic selection and every setting",
                     cosmeticApplied.isSuccess()
                             && cosmetics.getSelection().equals(
                             cosmeticCreated.getDocument().getSnapshot().getCosmetics()));
@@ -3389,7 +4404,12 @@ public final class PhiClientChecks {
                     cosmetics.select(PhiCosmeticSlot.HEAD, PhiCosmeticSelection.NONE)
                             && cosmetics.setHeadphoneColorScheme(
                             PhiCosmeticColorScheme.WHITE)
-                            && cosmetics.setHeadphoneMicrophone(true));
+                            && cosmetics.setHeadphoneMicrophone(true)
+                            && cosmetics.setSantaHatTilted(false)
+                            && cosmetics.setFaceMaskColor(PhiMaskColor.WHITE)
+                            && cosmetics.setFaceMaskVerticalOffset(-2.0F)
+                            && cosmetics.setSunglassesLensColor(
+                            PhiSunglassesLensColor.WHITE));
             PhiCosmeticSelection rollbackBefore = cosmetics.getSelection();
             PhiProfilePlan rollbackPlan = manager.prepareApply(cosmeticProfileId);
             File metadataFile = new File(root, "profiles.properties");
@@ -3451,6 +4471,20 @@ public final class PhiClientChecks {
         } catch (PhiProfileException exception) {
             check(name, exception.getError() == expected);
         }
+    }
+
+    private static PhiCosmeticSelection decodeCosmeticSectionForCheck(
+            String json, PhiProfileSchema schema, List<String> notes) throws Exception {
+        Method parseStrict = PhiProfileCodec.class.getDeclaredMethod(
+                "parseStrict", String.class);
+        parseStrict.setAccessible(true);
+        Object value = parseStrict.invoke(null, json);
+        Method decodeCosmetics = PhiProfileCodec.class.getDeclaredMethod(
+                "decodeCosmetics", parseStrict.getReturnType(), PhiProfileSchema.class,
+                List.class);
+        decodeCosmetics.setAccessible(true);
+        return (PhiCosmeticSelection) decodeCosmetics.invoke(
+                null, value, schema, notes);
     }
 
     private static void checkAccountSchema() throws Exception {

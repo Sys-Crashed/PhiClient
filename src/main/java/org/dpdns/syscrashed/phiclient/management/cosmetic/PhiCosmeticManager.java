@@ -121,6 +121,24 @@ public final class PhiCosmeticManager implements PhiLifecycle {
                 ? this.selection.getHeadphoneSettings() : PhiHeadphoneSettings.defaults();
     }
 
+    /** @return the immutable Santa hat settings from the active snapshot. */
+    public PhiSantaHatSettings getSantaHatSettings() {
+        return this.isReady()
+                ? this.selection.getSantaHatSettings() : PhiSantaHatSettings.defaults();
+    }
+
+    /** @return the immutable face mask settings from the active snapshot. */
+    public PhiFaceMaskSettings getFaceMaskSettings() {
+        return this.isReady()
+                ? this.selection.getFaceMaskSettings() : PhiFaceMaskSettings.defaults();
+    }
+
+    /** @return the immutable sunglasses settings from the active snapshot. */
+    public PhiSunglassesSettings getSunglassesSettings() {
+        return this.isReady()
+                ? this.selection.getSunglassesSettings() : PhiSunglassesSettings.defaults();
+    }
+
     /**
      * Persists a headphone color scheme before exposing it at runtime.
      *
@@ -162,13 +180,97 @@ public final class PhiCosmeticManager implements PhiLifecycle {
      * @return true when the requested settings are active or were saved successfully.
      */
     public boolean updateHeadphoneSettings(PhiHeadphoneSettings settings) {
+        if (settings == null) {
+            return false;
+        }
+        return updateSettings(this.getSettings().withHeadphoneSettings(settings));
+    }
+
+    /**
+     * Persists the requested Santa hat tilt state.
+     *
+     * @param tilted whether the authored skewed crown is enabled.
+     * @return true when the state is active or saved successfully.
+     */
+    public boolean setSantaHatTilted(boolean tilted) {
+        return updateSettings(getSettings().withSantaHatSettings(
+                getSantaHatSettings().withTilted(tilted)));
+    }
+
+    /** @return true when the default Santa hat settings are active or were saved. */
+    public boolean resetSantaHatSettings() {
+        return updateSettings(getSettings().withSantaHatSettings(
+                PhiSantaHatSettings.defaults()));
+    }
+
+    /**
+     * Persists the requested face mask color.
+     *
+     * @param color requested mask color.
+     * @return true when the state is active or saved successfully.
+     */
+    public boolean setFaceMaskColor(PhiMaskColor color) {
+        if (color == null) {
+            return false;
+        }
+        return updateSettings(getSettings().withFaceMaskSettings(
+                getFaceMaskSettings().withColor(color)));
+    }
+
+    /**
+     * Persists the requested face mask vertical offset in model pixels.
+     *
+     * @param verticalOffset negative upward, positive downward.
+     * @return true when the state is active or saved successfully.
+     */
+    public boolean setFaceMaskVerticalOffset(float verticalOffset) {
+        if (!isValidMaskOffset(verticalOffset)) {
+            return false;
+        }
+        return updateSettings(getSettings().withFaceMaskSettings(
+                getFaceMaskSettings().withVerticalOffset(verticalOffset)));
+    }
+
+    /** @return true when the default face mask settings are active or were saved. */
+    public boolean resetFaceMaskSettings() {
+        return updateSettings(getSettings().withFaceMaskSettings(
+                PhiFaceMaskSettings.defaults()));
+    }
+
+    /**
+     * Persists the requested sunglasses lens color.
+     *
+     * @param lensColor requested lens color.
+     * @return true when the state is active or saved successfully.
+     */
+    public boolean setSunglassesLensColor(PhiSunglassesLensColor lensColor) {
+        if (lensColor == null) {
+            return false;
+        }
+        return updateSettings(getSettings().withSunglassesSettings(
+                getSunglassesSettings().withLensColor(lensColor)));
+    }
+
+    /** @return true when the default sunglasses settings are active or were saved. */
+    public boolean resetSunglassesSettings() {
+        return updateSettings(getSettings().withSunglassesSettings(
+                PhiSunglassesSettings.defaults()));
+    }
+
+    /**
+     * Persists a complete per-cosmetic settings aggregate before exposing it at runtime.
+     *
+     * @param settings requested immutable settings.
+     * @return true when the settings are active or were saved successfully.
+     */
+    public boolean updateSettings(PhiCosmeticSettings settings) {
         if (!this.acceptingChanges || settings == null) {
             return false;
         }
-        if (this.selection.getHeadphoneSettings().equals(settings)) {
+        if (this.selection.getSettings().equals(settings)) {
             return true;
         }
-        PhiCosmeticSelection candidate = this.selection.withHeadphoneSettings(settings);
+        PhiCosmeticSelection candidate = this.selection.withSettings(settings);
         if (!this.config.save(candidate)) {
             return false;
         }
@@ -273,6 +375,16 @@ public final class PhiCosmeticManager implements PhiLifecycle {
 
     private boolean isReady() {
         return this.initialized && !this.shuttingDown;
+    }
+
+    private PhiCosmeticSettings getSettings() {
+        return this.isReady() ? this.selection.getSettings() : PhiCosmeticSettings.defaults();
+    }
+
+    private static boolean isValidMaskOffset(float offset) {
+        return !Float.isNaN(offset) && !Float.isInfinite(offset)
+                && offset >= PhiFaceMaskSettings.MIN_VERTICAL_OFFSET
+                && offset <= PhiFaceMaskSettings.MAX_VERTICAL_OFFSET;
     }
 
     private boolean isKnownSelection(PhiCosmeticSlot slot, String selectedId) {

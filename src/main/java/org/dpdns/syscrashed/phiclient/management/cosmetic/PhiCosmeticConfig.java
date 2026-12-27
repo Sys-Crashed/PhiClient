@@ -12,12 +12,12 @@ import org.dpdns.syscrashed.phiclient.utils.PhiConfigIO;
 import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 
 /**
- * Schema-2 storage for the local cosmetic selection and headphone settings (package
+ * Schema-3 storage for the local cosmetic selection and per-cosmetic settings (package
  * {@code org.dpdns.syscrashed.phiclient.management.cosmetic}).
  *
  * <p>The persisted file is {@code <game dir>/PhiClient/cosmetics.properties}. Missing files mean
- * "do not wear" with default headphone settings. Schema 1 files remain readable and gain the
- * default headphone settings; new writes use schema 2. Bad schema versions, malformed input,
+ * "do not wear" with default cosmetic settings. Schema 1 and schema 2 files remain readable and
+ * gain defaults for newer settings; new writes use schema 3. Bad schema versions, malformed input,
  * unknown properties, unknown slots and unknown or mismatched cosmetic identifiers fall back to an
  * empty selection with one English warning. Writes use the shared atomic UTF-8 properties
  * helper.</p>
@@ -25,7 +25,7 @@ import org.dpdns.syscrashed.phiclient.utils.PhiPaths;
 public final class PhiCosmeticConfig {
 
     /** Current configuration schema version. */
-    public static final int CURRENT_SCHEMA_VERSION = 2;
+    public static final int CURRENT_SCHEMA_VERSION = 3;
 
     /** Property key holding the schema version. */
     public static final String KEY_SCHEMA_VERSION = "schemaVersion";
@@ -38,6 +38,18 @@ public final class PhiCosmeticConfig {
 
     /** Property key holding whether the headphone microphone is visible. */
     public static final String KEY_HEADPHONE_MICROPHONE = "headphone.microphone";
+
+    /** Property key holding whether the Santa hat crown is skewed. */
+    public static final String KEY_SANTA_HAT_TILTED = "santa_hat.tilted";
+
+    /** Property key holding the face mask color. */
+    public static final String KEY_MASK_COLOR = "mask.color";
+
+    /** Property key holding the face mask vertical offset in model pixels. */
+    public static final String KEY_MASK_OFFSET = "mask.offset";
+
+    /** Property key holding the sunglasses lens color. */
+    public static final String KEY_SUNGLASSES_LENS_COLOR = "sunglasses.lensColor";
 
     private static final String LOG_PREFIX = "[Cosmetics] ";
     private static final String STORE_COMMENT = "PhiClient cosmetics configuration";
@@ -113,6 +125,12 @@ public final class PhiCosmeticConfig {
             allowed.add(KEY_HEADPHONE_COLOR);
             allowed.add(KEY_HEADPHONE_MICROPHONE);
         }
+        if (schemaVersion >= 3) {
+            allowed.add(KEY_SANTA_HAT_TILTED);
+            allowed.add(KEY_MASK_COLOR);
+            allowed.add(KEY_MASK_OFFSET);
+            allowed.add(KEY_SUNGLASSES_LENS_COLOR);
+        }
         Set<String> names = new TreeSet<String>(properties.stringPropertyNames());
         for (String name : names) {
             if (!allowed.contains(name)) {
@@ -148,10 +166,17 @@ public final class PhiCosmeticConfig {
             }
         }
 
+        PhiCosmeticSettings settings = PhiCosmeticSettings.defaults();
         if (schemaVersion >= 2) {
-            return selection.withHeadphoneSettings(loadHeadphoneSettings(properties));
+            settings = settings.withHeadphoneSettings(loadHeadphoneSettings(properties));
         }
-        return selection;
+        if (schemaVersion >= 3) {
+            settings = settings
+                    .withSantaHatSettings(loadSantaHatSettings(properties))
+                    .withFaceMaskSettings(loadFaceMaskSettings(properties))
+                    .withSunglassesSettings(loadSunglassesSettings(properties));
+        }
+        return selection.withSettings(settings);
     }
 
     /**
@@ -178,8 +203,81 @@ public final class PhiCosmeticConfig {
         properties.setProperty(KEY_HEADPHONE_COLOR, settings.getColorScheme().getId());
         properties.setProperty(KEY_HEADPHONE_MICROPHONE,
                 Boolean.toString(settings.isMicrophoneEnabled()));
+        PhiCosmeticSettings allSettings = selection.getSettings();
+        properties.setProperty(KEY_SANTA_HAT_TILTED,
+                Boolean.toString(allSettings.getSantaHatSettings().isTilted()));
+        PhiFaceMaskSettings mask = allSettings.getFaceMaskSettings();
+        properties.setProperty(KEY_MASK_COLOR, mask.getColor().getId());
+        properties.setProperty(KEY_MASK_OFFSET, Float.toString(mask.getVerticalOffset()));
+        properties.setProperty(KEY_SUNGLASSES_LENS_COLOR,
+                allSettings.getSunglassesSettings().getLensColor().getId());
         return PhiConfigIO.saveProperties(this.configFile, properties, STORE_COMMENT,
                 LOG_PREFIX);
+    }
+
+    private static PhiSantaHatSettings loadSantaHatSettings(Properties properties) {
+        String raw = properties.getProperty(KEY_SANTA_HAT_TILTED);
+        if (raw == null) {
+            return PhiSantaHatSettings.defaults();
+        }
+        String normalized = raw.trim();
+        if ("true".equalsIgnoreCase(normalized)) {
+            return new PhiSantaHatSettings(true);
+        }
+        if ("false".equalsIgnoreCase(normalized)) {
+            return new PhiSantaHatSettings(false);
+        }
+        PhiLogger.warn(LOG_PREFIX + "invalid Santa hat tilted value '" + raw
+                + "'; using default.");
+        return PhiSantaHatSettings.defaults();
+    }
+
+    private static PhiFaceMaskSettings loadFaceMaskSettings(Properties properties) {
+        PhiMaskColor color = PhiMaskColor.WHITE;
+        String rawColor = properties.getProperty(KEY_MASK_COLOR);
+        if (rawColor != null) {
+            PhiMaskColor parsed = PhiMaskColor.fromId(rawColor);
+            if (parsed == null) {
+                PhiLogger.warn(LOG_PREFIX + "invalid face mask color '" + rawColor
+                        + "'; using default.");
+            } else {
+                color = parsed;
+            }
+        }
+
+        float offset = PhiFaceMaskSettings.DEFAULT_VERTICAL_OFFSET;
+        String rawOffset = properties.getProperty(KEY_MASK_OFFSET);
+        if (rawOffset != null) {
+            try {
+                float parsed = Float.parseFloat(rawOffset.trim());
+                if (Float.isNaN(parsed) || Float.isInfinite(parsed)
+                        || parsed < PhiFaceMaskSettings.MIN_VERTICAL_OFFSET
+                        || parsed > PhiFaceMaskSettings.MAX_VERTICAL_OFFSET) {
+                    PhiLogger.warn(LOG_PREFIX + "invalid face mask offset '" + rawOffset
+                            + "'; using default.");
+                } else {
+                    offset = parsed;
+                }
+            } catch (NumberFormatException exception) {
+                PhiLogger.warn(LOG_PREFIX + "invalid face mask offset '" + rawOffset
+                        + "'; using default.");
+            }
+        }
+        return new PhiFaceMaskSettings(color, offset);
+    }
+
+    private static PhiSunglassesSettings loadSunglassesSettings(Properties properties) {
+        String raw = properties.getProperty(KEY_SUNGLASSES_LENS_COLOR);
+        if (raw == null) {
+            return PhiSunglassesSettings.defaults();
+        }
+        PhiSunglassesLensColor color = PhiSunglassesLensColor.fromId(raw);
+        if (color == null) {
+            PhiLogger.warn(LOG_PREFIX + "invalid sunglasses lens color '" + raw
+                    + "'; using default.");
+            return PhiSunglassesSettings.defaults();
+        }
+        return new PhiSunglassesSettings(color);
     }
 
     private static PhiHeadphoneSettings loadHeadphoneSettings(Properties properties) {

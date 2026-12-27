@@ -4,7 +4,7 @@ import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticManager;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSelection;
 
 /**
- * Semantic Profile adapter for the local cosmetic selection and headphone settings (package
+ * Semantic Profile adapter for the local cosmetic selection and per-cosmetic settings (package
  * {@code org.dpdns.syscrashed.phiclient.management.profile.section}).
  */
 public final class PhiProfileCosmeticsSection {

@@ -321,8 +321,7 @@ public class CosmeticsCategory extends PhiCategory {
     }
 
     private static boolean isConfigurable(PhiCosmeticDefinition definition) {
-        return definition != null
-                && PhiCosmeticCatalog.HEADPHONE_ID.equals(definition.getId());
+        return PhiCosmeticCatalog.isConfigurable(definition);
     }
 
     private static void showSaveFailure() {

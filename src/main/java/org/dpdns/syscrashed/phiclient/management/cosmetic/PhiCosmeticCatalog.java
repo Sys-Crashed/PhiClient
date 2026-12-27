@@ -29,7 +29,44 @@ public final class PhiCosmeticCatalog {
     /** Render priority of the bundled headphone. */
     public static final int HEADPHONE_RENDER_ORDER = 10;
 
+    /** Stable identifier of the bundled Santa hat. */
+    public static final String CHRISTMAS_HAT_ID = "christmas_hat";
+
+    /** Localization key of the bundled Santa hat name. */
+    public static final String CHRISTMAS_HAT_NAME_KEY = "cosmetic.christmas_hat.name";
+
+    /** Render priority of the bundled Santa hat. */
+    public static final int CHRISTMAS_HAT_RENDER_ORDER = 20;
+
+    /** Stable identifier of the bundled face mask. */
+    public static final String MASK_ID = "mask";
+
+    /** Localization key of the bundled face mask name. */
+    public static final String MASK_NAME_KEY = "cosmetic.mask.name";
+
+    /** Render priority of the bundled face mask. */
+    public static final int MASK_RENDER_ORDER = 30;
+
+    /** Stable identifier of the bundled sunglasses. */
+    public static final String SUNGLASSES_ID = "sunglasses";
+
+    /** Localization key of the bundled sunglasses name. */
+    public static final String SUNGLASSES_NAME_KEY = "cosmetic.sunglasses.name";
+
+    /** Render priority of the bundled sunglasses. */
+    public static final int SUNGLASSES_RENDER_ORDER = 40;
+
     private static final String LOG_PREFIX = "[Cosmetics] ";
+    private static final BuiltInCosmetic[] BUILT_INS = {
+        new BuiltInCosmetic(HEADPHONE_ID, HEADPHONE_NAME_KEY, HEADPHONE_RENDER_ORDER,
+                "/assets/phiclient/images/icon-cosmetics.svg"),
+        new BuiltInCosmetic(CHRISTMAS_HAT_ID, CHRISTMAS_HAT_NAME_KEY,
+                CHRISTMAS_HAT_RENDER_ORDER, "/assets/phiclient/images/icon-christmas-hat.svg"),
+        new BuiltInCosmetic(MASK_ID, MASK_NAME_KEY, MASK_RENDER_ORDER,
+                "/assets/phiclient/images/icon-face-mask.svg"),
+        new BuiltInCosmetic(SUNGLASSES_ID, SUNGLASSES_NAME_KEY, SUNGLASSES_RENDER_ORDER,
+                "/assets/phiclient/images/icon-sunglasses.svg")
+    };
     private static final PhiCosmeticCatalog BUILT_IN = buildBuiltIn();
 
     private final List<PhiCosmeticDefinition> definitions;
@@ -123,32 +160,68 @@ public final class PhiCosmeticCatalog {
         return id != null ? this.definitionsById.get(id) : null;
     }
 
+    /**
+     * @param definition a bundled cosmetic definition.
+     * @return true when the definition exposes a settings subpage.
+     */
+    public static boolean isConfigurable(PhiCosmeticDefinition definition) {
+        if (definition == null) {
+            return false;
+        }
+        String id = definition.getId();
+        return HEADPHONE_ID.equals(id) || CHRISTMAS_HAT_ID.equals(id)
+                || MASK_ID.equals(id) || SUNGLASSES_ID.equals(id);
+    }
+
     private static PhiCosmeticCatalog buildBuiltIn() {
         List<PhiCosmeticDefinition> definitions = new ArrayList<PhiCosmeticDefinition>();
-        try {
-            PhiCosmeticModelLoader.ResourceResolver resources =
-                    PhiCosmeticModelLoader.classpathResources(PhiCosmeticCatalog.class);
-            PhiCosmeticModel model = PhiCosmeticModelLoader.loadBundled(HEADPHONE_ID,
-                    resources, PhiCosmeticCatalog.class);
-            if (model == null) {
-                return new PhiCosmeticCatalog(definitions);
-            }
-
-            String modelResource = "/assets/phiclient/cosmetics/" + HEADPHONE_ID + "/model.json";
-            String iconResource = "/assets/phiclient/images/icon-cosmetics.svg";
-            if (!resources.exists(iconResource)) {
-                PhiLogger.warn(LOG_PREFIX + "omitted cosmetic '" + HEADPHONE_ID
-                        + "': missing icon resource " + iconResource);
-                return new PhiCosmeticCatalog(definitions);
-            }
-
-            definitions.add(new PhiCosmeticDefinition(HEADPHONE_ID, model.getAttachSlot(),
-                    HEADPHONE_NAME_KEY, HEADPHONE_RENDER_ORDER, true, modelResource,
-                    iconResource, model));
-        } catch (RuntimeException exception) {
-            PhiLogger.warn(LOG_PREFIX + "could not register built-in cosmetics: "
-                    + exception.getMessage());
+        PhiCosmeticModelLoader.ResourceResolver resources =
+                PhiCosmeticModelLoader.classpathResources(PhiCosmeticCatalog.class);
+        for (BuiltInCosmetic builtIn : BUILT_INS) {
+            registerBuiltIn(definitions, resources, builtIn);
         }
         return new PhiCosmeticCatalog(definitions);
+    }
+
+    private static void registerBuiltIn(List<PhiCosmeticDefinition> definitions,
+                                        PhiCosmeticModelLoader.ResourceResolver resources,
+                                        BuiltInCosmetic builtIn) {
+        try {
+            PhiCosmeticModel model = PhiCosmeticModelLoader.loadBundled(builtIn.id,
+                    resources, PhiCosmeticCatalog.class);
+            if (model == null) {
+                return;
+            }
+
+            String modelResource = "/assets/phiclient/cosmetics/" + builtIn.id + "/model.json";
+            if (!resources.exists(builtIn.iconResource)) {
+                PhiLogger.warn(LOG_PREFIX + "omitted cosmetic '" + builtIn.id
+                        + "': missing icon resource " + builtIn.iconResource);
+                return;
+            }
+
+            definitions.add(new PhiCosmeticDefinition(builtIn.id, model.getAttachSlot(),
+                    builtIn.nameKey, builtIn.renderOrder, true, modelResource,
+                    builtIn.iconResource, model));
+        } catch (RuntimeException exception) {
+            PhiLogger.warn(LOG_PREFIX + "omitted cosmetic '" + builtIn.id + "': "
+                    + exception.getMessage());
+        }
+    }
+
+    private static final class BuiltInCosmetic {
+
+        private final String id;
+        private final String nameKey;
+        private final String iconResource;
+        private final int renderOrder;
+
+        private BuiltInCosmetic(String id, String nameKey, int renderOrder,
+                                String iconResource) {
+            this.id = id;
+            this.nameKey = nameKey;
+            this.renderOrder = renderOrder;
+            this.iconResource = iconResource;
+        }
     }
 }
