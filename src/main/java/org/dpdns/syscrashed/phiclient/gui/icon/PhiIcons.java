@@ -77,6 +77,9 @@ public enum PhiIcons implements PhiIcon {
     /** Motion Blur module - the dedicated motion-trails icon. */
     MOTION_BLUR("icon-motion-blur.svg"),
 
+    /** Zoom module - exported Material Symbols Rounded {@code Icon.ZOOM_IN} glyph. */
+    ZOOM("icon-zoom.svg"),
+
     /** Back - Soar {@code Icon.BACK}. */
     BACK("icon-back.svg"),
 

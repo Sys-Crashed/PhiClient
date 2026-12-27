@@ -14,6 +14,7 @@ import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiSantaHatSettings;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiSunglassesSettings;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudPlacement;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiChoiceSetting;
+import org.dpdns.syscrashed.phiclient.management.module.setting.PhiKeybindSetting;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiSetting;
 
 /**
@@ -36,6 +37,7 @@ public final class PhiProfileDiff {
         VERTICAL_ANCHOR,
         COSMETIC,
         COSMETIC_COLOR,
+        KEYBIND,
         CHOICE
     }
 
@@ -214,6 +216,9 @@ public final class PhiProfileDiff {
                     if (optionPrefix != null) {
                         entries.add(new Entry(moduleLabel, settingLabel, null,
                                 optionPrefix, oldValue, newValue, ValueKind.CHOICE));
+                    } else if (isKeybindSetting(schema, moduleId, settingKey)) {
+                        entries.add(new Entry(moduleLabel, settingLabel, null,
+                                oldValue, newValue, ValueKind.KEYBIND));
                     } else {
                         entries.add(new Entry(moduleLabel, settingLabel, null,
                                 oldValue, newValue, valueKind(oldValue, newValue)));
@@ -346,6 +351,18 @@ public final class PhiProfileDiff {
             return null;
         }
         return "setting." + moduleId + "." + settingKey + ".option.";
+    }
+
+    private static boolean isKeybindSetting(PhiProfileSchema schema, String moduleId,
+                                            String settingKey) {
+        if (schema == null) {
+            return false;
+        }
+        PhiProfileSchema.ModuleDefinition definition = schema.getModule(moduleId);
+        if (definition == null) {
+            return false;
+        }
+        return definition.getSettings().get(settingKey) instanceof PhiKeybindSetting;
     }
 
     private static String formatFloat(float value) {

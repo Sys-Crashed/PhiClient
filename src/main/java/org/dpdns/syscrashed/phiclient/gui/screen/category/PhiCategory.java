@@ -255,6 +255,17 @@ public abstract class PhiCategory {
     }
 
     /**
+     * Reports whether the active page must receive a normally Hub-owned key press through
+     * {@link #keyTyped(char, int)} instead of letting the Hub close.
+     *
+     * @param keyCode the LWJGL key code.
+     * @return true when the page currently owns that key press.
+     */
+    public boolean claimsKeyPress(int keyCode) {
+        return false;
+    }
+
+    /**
      * Called when the hub leaves this page or begins closing it. Pages with uncommitted direct
      * manipulation can discard transient state here so no half-finished gesture survives a page
      * switch or shutdown of the hub.

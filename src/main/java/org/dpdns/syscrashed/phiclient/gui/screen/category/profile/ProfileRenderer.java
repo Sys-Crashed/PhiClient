@@ -12,6 +12,7 @@ import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticCatalog;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticColorScheme;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticDefinition;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiCosmeticSelection;
+import org.dpdns.syscrashed.phiclient.management.module.setting.PhiKeybindSetting;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileDiff;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileDocument;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileManager;
@@ -340,6 +341,25 @@ public final class ProfileRenderer {
             String id = scheme != null ? scheme.getId() : (raw != null ? raw : "");
             return PhiI18n.get("setting.headphone.color.option." + id);
         }
+        if (kind == PhiProfileDiff.ValueKind.KEYBIND) {
+            return formatKeybind(raw);
+        }
         return raw != null ? raw : "";
+    }
+
+    private static String formatKeybind(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        try {
+            int keyCode = Integer.parseInt(raw.trim());
+            if (keyCode == PhiKeybindSetting.UNBOUND) {
+                return PhiI18n.get("hud.keystroke.unbound");
+            }
+            String keyName = PhiKeybindSetting.keyNameFor(keyCode);
+            return keyName.isEmpty() ? PhiI18n.get("hud.keystroke.unbound") : keyName;
+        } catch (NumberFormatException exception) {
+            return raw;
+        }
     }
 }

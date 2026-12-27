@@ -43,6 +43,8 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.font.FontContextCheck;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleBrowserIcons;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleSettingControlMotionCheck;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleSettingsLayout;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ZoomKeybindCheck;
+import org.dpdns.syscrashed.phiclient.gui.screen.category.profile.ProfileRenderer;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.settings.SettingsGroup;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiMotionValueCheck;
 import org.dpdns.syscrashed.phiclient.gui.util.PhiPageTransition;
@@ -87,7 +89,9 @@ import org.dpdns.syscrashed.phiclient.management.module.impl.MotionBlurModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.OldAnimationsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.PingModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.ServerIpModule;
+import org.dpdns.syscrashed.phiclient.management.module.impl.ZoomModule;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiChoiceSetting;
+import org.dpdns.syscrashed.phiclient.management.module.setting.PhiKeybindSetting;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiNumberSetting;
 import org.dpdns.syscrashed.phiclient.management.music.LibraryView;
 import org.dpdns.syscrashed.phiclient.management.music.PhiMusicConfig;
@@ -125,6 +129,7 @@ import org.dpdns.syscrashed.phiclient.utils.RasterImages;
 import org.dpdns.syscrashed.phiclient.utils.IoUtils;
 import org.dpdns.syscrashed.phiclient.utils.animation.Direction;
 import org.lwjgl.BufferChecks;
+import org.lwjgl.input.Keyboard;
 
 import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.util.Session;
@@ -189,6 +194,9 @@ public final class PhiClientChecks {
 
         section("Motion Blur");
         checkMotionBlur();
+
+        section("Zoom model");
+        checkZoomModel();
 
         section("Music library safety");
         checkMusicLibrarySafety();
@@ -2056,10 +2064,10 @@ public final class PhiClientChecks {
                 : modules.getModules()) {
             registeredIds.add(module.getId());
         }
-        check("built-in module registry keeps nine modules in stable order",
+        check("built-in module registry keeps ten modules in stable order",
                 registeredIds.equals(Arrays.asList("fps", "cps", "fullbright", "keystroke",
                         ServerIpModule.ID, PingModule.ID, ArmorStatusModule.ID,
-                        OldAnimationsModule.ID, MotionBlurModule.ID)));
+                        OldAnimationsModule.ID, MotionBlurModule.ID, ZoomModule.ID)));
         String modulesIcon = readSource(
                 "src/main/resources/assets/phiclient/images/icon-modules.svg");
         check("modules category uses the puzzle icon resource",
@@ -2918,6 +2926,225 @@ public final class PhiClientChecks {
                     && layout.rowHeight() >= 26.0F * scale;
         }
         check("motion blur setting controls fit every supported row layout", controlsFit);
+    }
+
+    private static void checkZoomModel() throws Exception {
+        File root = Files.createTempDirectory("phiclient-check-zoom-model").toFile();
+        File configFile = new File(root, "modules.properties");
+        PhiModuleManager modules = new PhiModuleManager(new EventManager(),
+                new PhiModuleConfig(configFile));
+        modules.init();
+
+        org.dpdns.syscrashed.phiclient.management.module.PhiModule registered =
+                modules.getModule(ZoomModule.ID);
+        check("zoom module is registered", registered instanceof ZoomModule);
+        check("zoom belongs to the PLAYER category", registered != null
+                && registered.getCategory() == PhiModuleCategory.PLAYER);
+        check("zoom starts disabled", registered != null && !registered.isEnabled());
+        check("zoom is not a HUD catalog entry",
+                PhiHudCatalog.findByModuleId(ZoomModule.ID) == null);
+        check("zoom maps to the zoom-in icon",
+                ModuleBrowserIcons.iconFor(registered) == PhiIcons.ZOOM);
+        String zoomIcon = readSource("src/main/resources/assets/phiclient/images/"
+                + "icon-zoom.svg");
+        check("zoom icon reuses the exported Material Symbols glyph",
+                zoomIcon.contains("viewBox=\"0 0 1024 1024\"")
+                        && zoomIcon.contains("fill=\"currentColor\"")
+                        && zoomIcon.contains("M371.74 457.07"));
+
+        ZoomModule zoom = registered instanceof ZoomModule ? (ZoomModule) registered : null;
+        List<String> settingKeys = new ArrayList<String>();
+        if (zoom != null) {
+            for (org.dpdns.syscrashed.phiclient.management.module.setting.PhiSetting<?> setting
+                    : zoom.getSettings()) {
+                settingKeys.add(setting.getKey());
+            }
+        }
+        check("zoom exposes six settings in approved order",
+                settingKeys.equals(Arrays.asList(ZoomModule.SETTING_SCROLL,
+                        ZoomModule.SETTING_SMOOTH_ZOOM, ZoomModule.SETTING_ZOOM_SPEED,
+                        ZoomModule.SETTING_FACTOR, ZoomModule.SETTING_SMOOTH_CAMERA,
+                        ZoomModule.SETTING_KEYBIND)));
+        check("zoom defaults match the approved values",
+                zoom != null
+                        && !zoom.isScroll()
+                        && !zoom.isSmoothZoom()
+                        && Math.abs(zoom.getZoomSpeed() - 14.0F) < 0.0001F
+                        && Math.abs(zoom.getFactor() - 4.0F) < 0.0001F
+                        && zoom.isSmoothCamera()
+                        && zoom.getKeybindSetting().getKeyCode() == Keyboard.KEY_C);
+
+        PhiNumberSetting zoomSpeed = zoom != null
+                ? (PhiNumberSetting) zoom.getSetting(ZoomModule.SETTING_ZOOM_SPEED) : null;
+        PhiNumberSetting factor = zoom != null
+                ? (PhiNumberSetting) zoom.getSetting(ZoomModule.SETTING_FACTOR) : null;
+        check("zoom speed uses the integer 5-20 range",
+                zoomSpeed != null
+                        && Math.abs(zoomSpeed.getMinimum() - 5.0F) < 0.0001F
+                        && Math.abs(zoomSpeed.getMaximum() - 20.0F) < 0.0001F
+                        && Math.abs(zoomSpeed.getStep() - 1.0F) < 0.0001F
+                        && Math.abs(zoomSpeed.snap(14.0F) - 14.0F) < 0.0001F);
+        check("zoom factor uses the integer 2-15 range",
+                factor != null
+                        && Math.abs(factor.getMinimum() - 2.0F) < 0.0001F
+                        && Math.abs(factor.getMaximum() - 15.0F) < 0.0001F
+                        && Math.abs(factor.getStep() - 1.0F) < 0.0001F
+                        && Math.abs(factor.snap(4.0F) - 4.0F) < 0.0001F);
+
+        check("keybind codec, invalid fallback and capture routing hold",
+                ZoomKeybindCheck.keybindCodecAndCapture());
+        check("whole zoom settings format as integers", ZoomKeybindCheck.wholeNumberFormatting());
+        check("zoom setting controls fit nine viewport groups",
+                ZoomKeybindCheck.settingsGeometryFitsViewports());
+
+        Set<String> englishKeys = readLanguageKeys(projectRoot().resolve(
+                "src/main/resources/assets/phiclient/lang/en_US.lang"));
+        Set<String> chineseKeys = readLanguageKeys(projectRoot().resolve(
+                "src/main/resources/assets/phiclient/lang/zh_CN.lang"));
+        Set<String> japaneseKeys = readLanguageKeys(projectRoot().resolve(
+                "src/main/resources/assets/phiclient/lang/ja_JP.lang"));
+        List<String> requiredZoomKeys = Arrays.asList(
+                "module.zoom.name",
+                "module.zoom.description",
+                "setting.zoom.scroll.name",
+                "setting.zoom.scroll.description",
+                "setting.zoom.smoothZoom.name",
+                "setting.zoom.smoothZoom.description",
+                "setting.zoom.zoomSpeed.name",
+                "setting.zoom.zoomSpeed.description",
+                "setting.zoom.factor.name",
+                "setting.zoom.factor.description",
+                "setting.zoom.smoothCamera.name",
+                "setting.zoom.smoothCamera.description",
+                "setting.zoom.keybind.name",
+                "setting.zoom.keybind.description",
+                "modules.settings.keybind.capture",
+                "modules.settings.keybind.reserved");
+        check("zoom language keys are defined in all three languages",
+                englishKeys.containsAll(requiredZoomKeys)
+                        && chineseKeys.containsAll(requiredZoomKeys)
+                        && japaneseKeys.containsAll(requiredZoomKeys));
+
+        PhiProfileSchema schema = PhiProfileSchema.capture(modules,
+                PhiCosmeticCatalog.builtIn());
+        PhiProfileSnapshot defaultSnapshot = captureSnapshot(modules);
+        check("invalid keybind updates do not change the zoom setting",
+                !modules.setSettingValue(ZoomModule.ID, ZoomModule.SETTING_KEYBIND,
+                        Integer.toString(Keyboard.KEY_RSHIFT))
+                        && zoom != null
+                        && zoom.getKeybindSetting().getKeyCode() == Keyboard.KEY_C);
+        boolean configured = modules.setEnabled(registered, true)
+                && modules.setSettingValue(ZoomModule.ID, ZoomModule.SETTING_SCROLL, "true")
+                && modules.setSettingValue(ZoomModule.ID,
+                ZoomModule.SETTING_SMOOTH_ZOOM, "true")
+                && modules.setSettingValue(ZoomModule.ID,
+                ZoomModule.SETTING_ZOOM_SPEED, "18")
+                && modules.setSettingValue(ZoomModule.ID, ZoomModule.SETTING_FACTOR, "6")
+                && modules.setSettingValue(ZoomModule.ID,
+                ZoomModule.SETTING_SMOOTH_CAMERA, "false")
+                && modules.setSettingValue(ZoomModule.ID, ZoomModule.SETTING_KEYBIND,
+                Integer.toString(Keyboard.KEY_B));
+        check("zoom settings update and persist through the module manager",
+                configured && zoom != null && zoom.isScroll() && zoom.isSmoothZoom()
+                        && Math.abs(zoom.getZoomSpeed() - 18.0F) < 0.0001F
+                        && Math.abs(zoom.getFactor() - 6.0F) < 0.0001F
+                        && !zoom.isSmoothCamera()
+                        && zoom.getKeybindSetting().getKeyCode() == Keyboard.KEY_B);
+
+        PhiProfileSnapshot configuredSnapshot = captureSnapshot(modules);
+        PhiProfileDiff zoomDiff = PhiProfileDiff.between(
+                defaultSnapshot, configuredSnapshot, schema);
+        boolean keybindDiff = false;
+        for (PhiProfileDiff.Entry entry : zoomDiff.getEntries()) {
+            if ("setting.zoom.keybind.name".equals(entry.getLabelKey())
+                    && "module.zoom.name".equals(entry.getOwnerKey())
+                    && entry.getKind() == PhiProfileDiff.ValueKind.KEYBIND
+                    && Integer.toString(Keyboard.KEY_C).equals(entry.getBefore())
+                    && Integer.toString(Keyboard.KEY_B).equals(entry.getAfter())
+                    && "B".equals(ProfileRenderer.formatValue(entry, entry.getAfter()))) {
+                keybindDiff = true;
+            }
+        }
+        check("Profile diff renders keybinds with readable key names", keybindDiff);
+
+        PhiProfileCodec codec = new PhiProfileCodec(PhiClient.VERSION);
+        PhiProfileDocument document = new PhiProfileDocument(
+                PhiProfileManifest.create("Zoom Profile", "Zoom model check",
+                        PhiClient.VERSION, PhiClient.VERSION),
+                configuredSnapshot);
+        String encoded = codec.encode(document);
+        List<String> notes = new ArrayList<String>();
+        PhiProfileDocument decoded = codec.decode(
+                encoded.getBytes(StandardCharsets.UTF_8), schema, notes);
+        PhiProfileSnapshot.ModuleState decodedZoom =
+                decoded.getSnapshot().getModule(ZoomModule.ID);
+        check("Profile stores Zoom keybind as a stable integer",
+                encoded.contains("\"keybind\": \""
+                        + Integer.toString(Keyboard.KEY_B) + "\""));
+        check("Profile round-trips every Zoom setting",
+                decodedZoom != null
+                        && decodedZoom.isEnabled()
+                        && "true".equals(decodedZoom.getSettings().get(
+                        ZoomModule.SETTING_SCROLL))
+                        && "true".equals(decodedZoom.getSettings().get(
+                        ZoomModule.SETTING_SMOOTH_ZOOM))
+                        && "18.0".equals(decodedZoom.getSettings().get(
+                        ZoomModule.SETTING_ZOOM_SPEED))
+                        && "6.0".equals(decodedZoom.getSettings().get(ZoomModule.SETTING_FACTOR))
+                        && "false".equals(decodedZoom.getSettings().get(
+                        ZoomModule.SETTING_SMOOTH_CAMERA))
+                        && Integer.toString(Keyboard.KEY_B).equals(
+                        decodedZoom.getSettings().get(ZoomModule.SETTING_KEYBIND))
+                        && notes.isEmpty());
+
+        modules.shutdown();
+        PhiModuleManager reloaded = new PhiModuleManager(new EventManager(),
+                new PhiModuleConfig(configFile));
+        reloaded.init();
+        org.dpdns.syscrashed.phiclient.management.module.PhiModule reloadedRegistered =
+                reloaded.getModule(ZoomModule.ID);
+        ZoomModule reloadedZoom = reloadedRegistered instanceof ZoomModule
+                ? (ZoomModule) reloadedRegistered : null;
+        check("zoom module and settings survive reload",
+                reloadedZoom != null
+                        && reloadedRegistered.isEnabled()
+                        && reloadedZoom.isScroll()
+                        && reloadedZoom.isSmoothZoom()
+                        && Math.abs(reloadedZoom.getZoomSpeed() - 18.0F) < 0.0001F
+                        && Math.abs(reloadedZoom.getFactor() - 6.0F) < 0.0001F
+                        && !reloadedZoom.isSmoothCamera()
+                        && reloadedZoom.getKeybindSetting().getKeyCode() == Keyboard.KEY_B);
+        check("zoom reset restores every default",
+                reloaded.resetSettings(ZoomModule.ID)
+                        && reloadedZoom != null
+                        && !reloadedZoom.isScroll()
+                        && !reloadedZoom.isSmoothZoom()
+                        && Math.abs(reloadedZoom.getZoomSpeed() - 14.0F) < 0.0001F
+                        && Math.abs(reloadedZoom.getFactor() - 4.0F) < 0.0001F
+                        && reloadedZoom.isSmoothCamera()
+                        && reloadedZoom.getKeybindSetting().getKeyCode() == Keyboard.KEY_C);
+        reloaded.shutdown();
+
+        String settingsView = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "gui/screen/category/modules/ModuleSettingsView.java");
+        String modulesCategory = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "gui/screen/category/ModulesCategory.java");
+        String guiHub = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "gui/screen/GuiPhiHub.java");
+        check("settings page renders keybind rows and routes capture input",
+                settingsView.contains("new ModuleKeybindSettingRow")
+                        && settingsView.contains("public boolean keyTyped(")
+                        && settingsView.contains("isCapturingKeybind()")
+                        && modulesCategory.contains("this.settings.keyTyped(")
+                        && modulesCategory.contains("this.settings.cancelKeybindCapture()")
+                        && modulesCategory.contains("claimsKeyPress(int keyCode)")
+                        && guiHub.contains("this.currentCategory.claimsKeyPress(key)"));
+        String renderer = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "gui/screen/category/profile/ProfileRenderer.java");
+        check("Profile renderer formats keybind values from numeric codes",
+                renderer.contains("ValueKind.KEYBIND")
+                        && renderer.contains("formatKeybind(raw)")
+                        && renderer.contains("PhiKeybindSetting.keyNameFor(keyCode)"));
     }
 
     private static void checkHudAnchors() throws Exception {
@@ -4337,7 +4564,14 @@ public final class PhiClientChecks {
                         MotionBlurModule.SETTING_TYPE, "accum")
                         && modules.setSettingValue(MotionBlurModule.ID,
                         MotionBlurModule.SETTING_AMOUNT, "0.65")
-                        && modules.setEnabled(modules.getModule(MotionBlurModule.ID), true));
+                        && modules.setEnabled(modules.getModule(MotionBlurModule.ID), true)
+                        && modules.setSettingValue(ZoomModule.ID,
+                        ZoomModule.SETTING_SMOOTH_ZOOM, "true")
+                        && modules.setSettingValue(ZoomModule.ID,
+                        ZoomModule.SETTING_FACTOR, "6")
+                        && modules.setSettingValue(ZoomModule.ID,
+                        ZoomModule.SETTING_KEYBIND, Integer.toString(Keyboard.KEY_B))
+                        && modules.setEnabled(modules.getModule(ZoomModule.ID), true));
         PhiProfileSnapshot current = captureSnapshot(modules);
         Map<String, PhiProfileSnapshot.ModuleState> legacyModules =
                 new LinkedHashMap<String, PhiProfileSnapshot.ModuleState>();
@@ -4436,6 +4670,17 @@ public final class PhiClientChecks {
                             MotionBlurModule.SETTING_TYPE))
                             && "0.65".equals(motionBlurState.getSettings().get(
                             MotionBlurModule.SETTING_AMOUNT)));
+            PhiProfileSnapshot.ModuleState zoomState =
+                    legacyPlan.getCandidate().getModule(ZoomModule.ID);
+            check("legacy profile preserves current zoom state",
+                    zoomState != null
+                            && zoomState.isEnabled()
+                            && "true".equals(zoomState.getSettings().get(
+                            ZoomModule.SETTING_SMOOTH_ZOOM))
+                            && "6.0".equals(zoomState.getSettings().get(
+                            ZoomModule.SETTING_FACTOR))
+                            && Integer.toString(Keyboard.KEY_B).equals(
+                            zoomState.getSettings().get(ZoomModule.SETTING_KEYBIND)));
             check("legacy profile candidate defaults cosmetics to none",
                     legacyPlan.getCandidate().getCosmetics().equals(
                             PhiCosmeticSelection.none())

@@ -18,6 +18,7 @@ import org.dpdns.syscrashed.phiclient.management.module.PhiModule;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleManager;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiBooleanSetting;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiChoiceSetting;
+import org.dpdns.syscrashed.phiclient.management.module.setting.PhiKeybindSetting;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiNumberSetting;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiSetting;
 
@@ -26,10 +27,10 @@ import org.dpdns.syscrashed.phiclient.management.module.setting.PhiSetting;
  * (package {@code org.dpdns.syscrashed.phiclient.gui.screen.category.modules}).
  *
  * <p>The view owns the selected module's settings header and single-column setting rows (Boolean
- * switches, bounded number sliders and enum selectors). It is not a modal overlay: the parent
- * category slides it horizontally inside the existing content band. All mutations are routed
- * through {@link PhiModuleManager}, and the UI always mirrors the manager's authoritative state
- * after each action.</p>
+ * switches, bounded number sliders, enum selectors and keybind capture). It is not a modal overlay:
+ * the parent category slides it horizontally inside the existing content band. All mutations are
+ * routed through {@link PhiModuleManager}, and the UI always mirrors the manager's authoritative
+ * state after each action.</p>
  */
 public final class ModuleSettingsView {
 
@@ -172,6 +173,7 @@ public final class ModuleSettingsView {
             return;
         }
         if (mouseButton == 1) {
+            cancelKeybindCapture();
             requestBack();
             return;
         }
@@ -182,6 +184,7 @@ public final class ModuleSettingsView {
         if (insideRect(mouseX, mouseY, this.geometry.backButtonX(),
                 this.geometry.backButtonY(), this.geometry.backButtonSize(),
                 this.geometry.backButtonSize())) {
+            cancelKeybindCapture();
             if (this.backButton != null) {
                 this.backButton.mouseClicked(mouseX, mouseY, mouseButton);
             }
@@ -191,16 +194,19 @@ public final class ModuleSettingsView {
         if (this.resetButton != null && PhiSkew.contains(mouseX, mouseY,
                 this.geometry.resetX(), this.geometry.resetY(),
                 this.geometry.resetWidth(), this.geometry.resetHeight())) {
+            cancelKeybindCapture();
             this.resetButton.mouseClicked(mouseX, mouseY, mouseButton);
             return;
         }
 
         if (this.headerPower.contains(mouseX, mouseY)) {
+            cancelKeybindCapture();
             this.headerPower.mouseClicked(mouseX, mouseY, mouseButton);
             return;
         }
 
         if (!insideList(mouseX, mouseY) || this.rows.isEmpty()) {
+            cancelKeybindCapture();
             return;
         }
 
@@ -216,10 +222,12 @@ public final class ModuleSettingsView {
             positionRow(row, rowY);
             if (PhiSkew.contains(mouseX, mouseY, row.getX(), row.getY(),
                     row.getWidth(), row.getHeight())) {
+                cancelKeybindCaptureExcept(row);
                 row.mouseClicked(mouseX, mouseY, mouseButton);
                 return;
             }
         }
+        cancelKeybindCapture();
     }
 
     /**
@@ -254,6 +262,51 @@ public final class ModuleSettingsView {
         float stride = this.geometry.rowHeight() + this.geometry.rowGap();
         this.scrollState.wheelStep(notches * stride);
         return true;
+    }
+
+    /**
+     * Forwards a key event to the active keybind capture row.
+     *
+     * @param typedChar the typed character.
+     * @param keyCode   the LWJGL key code.
+     * @return true when a keybind row consumed the event.
+     */
+    public boolean keyTyped(char typedChar, int keyCode) {
+        for (ModuleSettingRow row : this.rows) {
+            if (row instanceof ModuleKeybindSettingRow
+                    && ((ModuleKeybindSettingRow) row).consumeKeyTyped(typedChar, keyCode)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @return true while one setting row is waiting for a key.
+     */
+    public boolean isCapturingKeybind() {
+        for (ModuleSettingRow row : this.rows) {
+            if (row instanceof ModuleKeybindSettingRow
+                    && ((ModuleKeybindSettingRow) row).isCapturing()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Cancels key capture without changing the stored binding.
+     *
+     * @return true when capture was active.
+     */
+    public boolean cancelKeybindCapture() {
+        boolean cancelled = false;
+        for (ModuleSettingRow row : this.rows) {
+            if (row instanceof ModuleKeybindSettingRow) {
+                cancelled |= ((ModuleKeybindSettingRow) row).cancelCapture();
+            }
+        }
+        return cancelled;
     }
 
     /**
@@ -303,6 +356,9 @@ public final class ModuleSettingsView {
             ModuleSettingRow row;
             if (setting instanceof PhiBooleanSetting) {
                 row = new ModuleSettingsRow(this.module, (PhiBooleanSetting) setting,
+                        this.uiScale, this.geometry.rowRadius());
+            } else if (setting instanceof PhiKeybindSetting) {
+                row = new ModuleKeybindSettingRow(this.module, (PhiKeybindSetting) setting,
                         this.uiScale, this.geometry.rowRadius());
             } else if (setting instanceof PhiNumberSetting) {
                 row = new ModuleNumberSettingRow(this.module, (PhiNumberSetting) setting,
@@ -481,6 +537,14 @@ public final class ModuleSettingsView {
     private void requestBack() {
         if (this.backListener != null) {
             this.backListener.onBackRequested();
+        }
+    }
+
+    private void cancelKeybindCaptureExcept(ModuleSettingRow activeRow) {
+        for (ModuleSettingRow row : this.rows) {
+            if (row != activeRow && row instanceof ModuleKeybindSettingRow) {
+                ((ModuleKeybindSettingRow) row).cancelCapture();
+            }
         }
     }
 

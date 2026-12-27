@@ -132,7 +132,7 @@ public final class ModuleNumberSettingRow extends ModuleSettingRow {
         nvg.drawGradientRoundedRect(handleX, handleY, handleDiameter, handleDiameter,
                 handleDiameter * 0.5F, gradientStart, gradientEnd);
 
-        String value = String.format(Locale.ROOT, "%.2f", this.previewValue);
+        String value = formatValue(this.setting, this.previewValue);
         float valueSize = VALUE_FONT_SIZE * this.uiScale;
         float valueY = trackY - VALUE_BASE_RISE * this.uiScale
                 - valueRise(this.uiScale, activeAmount);
@@ -238,5 +238,23 @@ public final class ModuleNumberSettingRow extends ModuleSettingRow {
 
     private static float clamp(float value, float minimum, float maximum) {
         return value < minimum ? minimum : (value > maximum ? maximum : value);
+    }
+
+    static String formatValue(PhiNumberSetting setting, float value) {
+        if (isWholeNumberSetting(setting)) {
+            return Integer.toString(Math.round(value));
+        }
+        return String.format(Locale.ROOT, "%.2f", value);
+    }
+
+    static boolean isWholeNumberSetting(PhiNumberSetting setting) {
+        return setting != null
+                && Math.abs(setting.getStep() - 1.0F) < 0.0001F
+                && isWhole(setting.getMinimum())
+                && isWhole(setting.getMaximum());
+    }
+
+    private static boolean isWhole(float value) {
+        return Math.abs(value - Math.rint(value)) < 0.0001F;
     }
 }

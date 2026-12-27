@@ -451,6 +451,9 @@ public class GuiPhiHub extends GuiScreen {
                     if (this.currentCategory.hasModalOverlay()) {
                         // ESC closes the open modal first, not the whole hub.
                         this.keyTyped('\0', key);
+                    } else if (this.currentCategory.claimsKeyPress(key)) {
+                        // An in-page capture owns Escape and cancels itself without closing the Hub.
+                        this.keyTyped('\0', key);
                     } else if (!this.currentCategory.handleBack()) {
                         close();
                     }
@@ -459,6 +462,10 @@ public class GuiPhiHub extends GuiScreen {
 
                 if (key == Keyboard.KEY_RSHIFT) {
                     if (pressed) {
+                        if (this.currentCategory.claimsKeyPress(key)) {
+                            this.keyTyped(Keyboard.getEventCharacter(), key);
+                            continue;
+                        }
                         if (!this.awaitingRightShiftRelease) {
                             close();
                             return;

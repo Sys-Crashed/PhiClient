@@ -150,6 +150,9 @@ public class ModulesCategory extends PhiCategory {
         if (this.settingsTransition.isRunning()) {
             return;
         }
+        if (this.settingsVisible && this.settings.keyTyped(typedChar, keyCode)) {
+            return;
+        }
         if (!this.settingsVisible) {
             this.browser.keyTyped(typedChar, keyCode);
         }
@@ -157,6 +160,9 @@ public class ModulesCategory extends PhiCategory {
 
     @Override
     public boolean handleBack() {
+        if (this.settingsVisible && this.settings.cancelKeybindCapture()) {
+            return true;
+        }
         if (this.browser.handleBack()) {
             return true;
         }
@@ -165,6 +171,11 @@ public class ModulesCategory extends PhiCategory {
             return true;
         }
         return this.settingsTransition.isRunning();
+    }
+
+    @Override
+    public boolean claimsKeyPress(int keyCode) {
+        return this.settingsVisible && this.settings.isCapturingKeybind();
     }
 
     @Override

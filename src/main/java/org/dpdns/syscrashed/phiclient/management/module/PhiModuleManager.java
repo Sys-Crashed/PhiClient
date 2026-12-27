@@ -23,6 +23,7 @@ import org.dpdns.syscrashed.phiclient.management.module.impl.MotionBlurModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.OldAnimationsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.PingModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.ServerIpModule;
+import org.dpdns.syscrashed.phiclient.management.module.impl.ZoomModule;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiSetting;
 
 /**
@@ -748,6 +749,7 @@ public final class PhiModuleManager implements PhiLifecycle {
         register(new ArmorStatusModule());
         register(new OldAnimationsModule());
         register(new MotionBlurModule());
+        register(new ZoomModule());
     }
 
     private void restoreSetting(PhiModule module, PhiSetting<?> setting, String previous) {

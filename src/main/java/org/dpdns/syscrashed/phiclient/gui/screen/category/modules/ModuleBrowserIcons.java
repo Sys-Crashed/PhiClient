@@ -53,6 +53,9 @@ public final class ModuleBrowserIcons {
         if ("motion-blur".equals(id)) {
             return PhiIcons.MOTION_BLUR;
         }
+        if ("zoom".equals(id)) {
+            return PhiIcons.ZOOM;
+        }
         return PhiIcons.MODULES;
     }
 }
