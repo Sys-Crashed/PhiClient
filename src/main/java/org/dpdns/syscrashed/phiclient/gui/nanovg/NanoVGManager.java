@@ -77,6 +77,24 @@ public final class NanoVGManager implements NvgScope.State {
         return this.lifecycle.getContext();
     }
 
+    /**
+     * Resolves a logical stroke width while keeping the minimum stroke at one physical pixel.
+     *
+     * @param logicalWidth the proportional stroke width in logical GUI coordinates.
+     * @return the logical width to pass to NanoVG.
+     */
+    public float resolveStrokeWidth(float logicalWidth) {
+        return resolveStrokeWidth(logicalWidth, this.lifecycle.getContentScale());
+    }
+
+    static float resolveStrokeWidth(float logicalWidth, float contentScale) {
+        float scale = Float.isNaN(contentScale) || Float.isInfinite(contentScale)
+                || contentScale <= 0.0F ? 1.0F : contentScale;
+        float width = Float.isNaN(logicalWidth) || Float.isInfinite(logicalWidth)
+                || logicalWidth <= 0.0F ? 0.0F : logicalWidth;
+        return Math.max(1.0F / scale, width);
+    }
+
     public void shutdown() {
         this.lifecycle.shutdown();
     }

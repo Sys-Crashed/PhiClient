@@ -60,6 +60,6 @@ public final class PhiCheckIcon implements PhiIcon {
             nvg.lineTo(bx + (cx - bx) * t, by + (cy - by) * t);
         }
 
-        nvg.strokePath(color, Math.max(1.0F, size * 0.11F));
+        nvg.strokePath(color, nvg.resolveStrokeWidth(size * 0.11F));
     }
 }

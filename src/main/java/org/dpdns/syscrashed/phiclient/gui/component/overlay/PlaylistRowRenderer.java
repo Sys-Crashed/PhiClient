@@ -161,13 +161,14 @@ public final class PlaylistRowRenderer {
         float radius = size * 0.25F;
         if (checked) {
             nvg.drawRoundedRect(x, y, size, size, radius, PhiTheme.accent());
-            float w = Math.max(1.0F, size * 0.13F);
+            float w = nvg.resolveStrokeWidth(size * 0.13F);
             nvg.drawLine(x + size * 0.24F, y + size * 0.52F, x + size * 0.42F, y + size * 0.70F,
                     PhiTheme.textPrimary(), w);
             nvg.drawLine(x + size * 0.42F, y + size * 0.70F, x + size * 0.78F, y + size * 0.30F,
                     PhiTheme.textPrimary(), w);
         } else {
-            nvg.drawRoundedRectOutline(x, y, size, size, radius, Math.max(1.0F, size * 0.10F), color);
+            nvg.drawRoundedRectOutline(x, y, size, size, radius,
+                    nvg.resolveStrokeWidth(size * 0.10F), color);
         }
     }
 

@@ -34,12 +34,14 @@ public final class NvgDensityCheck {
             int displayHeight = resolution[1];
             for (int guiScale : GUI_SCALES) {
                 int factor = scaleFactor(displayWidth, displayHeight, guiScale, false);
-                double scaledWidth = (double) displayWidth / factor;
-                double scaledHeight = (double) displayHeight / factor;
-                int guiWidth = (int) Math.ceil(scaledWidth);
+                int guiWidth = (int) Math.ceil((double) displayWidth / factor);
+                int guiHeight = (int) Math.ceil((double) displayHeight / factor);
                 float contentScale = NvgContextLifecycle.contentScaleFor(
-                        displayWidth, displayHeight, scaledWidth, scaledHeight);
-                if (Math.abs(contentScale - factor) > 0.0001F) {
+                        displayWidth, displayHeight, guiWidth, guiHeight);
+                float expectedScale = Math.min(
+                        (float) displayWidth / (float) guiWidth,
+                        (float) displayHeight / (float) guiHeight);
+                if (Math.abs(contentScale - expectedScale) > 0.0001F) {
                     return false;
                 }
 
@@ -51,6 +53,74 @@ public final class NvgDensityCheck {
                     if (Math.abs(textureEdge - physicalDrawEdge) > 1.0F) {
                         return false;
                     }
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Verifies that the 2560x1440 automatic GUI scale keeps the full density through NanoVG's
+     * device-pixel-ratio path instead of the transform font-scale path capped at four.
+     *
+     * @return true when the automatic density is greater than four and reaches the framebuffer.
+     */
+    public static boolean highDensityAvoidsTransformFontCap() {
+        int displayWidth = 2560;
+        int displayHeight = 1440;
+        int factor = scaleFactor(displayWidth, displayHeight, 0, false);
+        int guiWidth = (int) Math.ceil((double) displayWidth / factor);
+        int guiHeight = (int) Math.ceil((double) displayHeight / factor);
+        float contentScale = NvgContextLifecycle.contentScaleFor(
+                displayWidth, displayHeight, guiWidth, guiHeight);
+        return factor == 6 && guiWidth == 427 && guiHeight == 240
+                && contentScale > 5.99F && contentScale <= 6.0F;
+    }
+
+    /**
+     * Verifies that vector check and cross strokes keep a physical-pixel thickness budget instead of
+     * turning the minimum logical width into a GUI-scale-dependent physical width.
+     *
+     * @return true when toggle and playlist checkbox strokes match one physical-pixel flooring
+     *         across the resolution and GUI-scale matrix.
+     */
+    public static boolean vectorStrokeWidthsStayPhysical() {
+        for (int[] resolution : RESOLUTIONS) {
+            int displayWidth = resolution[0];
+            int displayHeight = resolution[1];
+            for (int guiScale : GUI_SCALES) {
+                int factor = scaleFactor(displayWidth, displayHeight, guiScale, false);
+                int guiWidth = (int) Math.ceil((double) displayWidth / factor);
+                int guiHeight = (int) Math.ceil((double) displayHeight / factor);
+                float contentScale = NvgContextLifecycle.contentScaleFor(
+                        displayWidth, displayHeight, guiWidth, guiHeight);
+                float uiScale = PhiMetrics.uiScale(guiWidth);
+
+                float toggleHeight = 22.0F * uiScale;
+                float trackHeight = toggleHeight * 0.88F;
+                float checkPhysical = NanoVGManager.resolveStrokeWidth(
+                        trackHeight * 0.60F * 0.11F, contentScale) * contentScale;
+                float crossPhysical = NanoVGManager.resolveStrokeWidth(
+                        trackHeight * 0.40F * 0.11F, contentScale) * contentScale;
+                float expectedCheck = Math.max(1.0F,
+                        trackHeight * 0.60F * 0.11F * contentScale);
+                float expectedCross = Math.max(1.0F,
+                        trackHeight * 0.40F * 0.11F * contentScale);
+                if (Math.abs(checkPhysical - expectedCheck) > 0.0001F
+                        || Math.abs(crossPhysical - expectedCross) > 0.0001F) {
+                    return false;
+                }
+
+                float checkboxSize = 16.0F * uiScale;
+                float checkboxLine = NanoVGManager.resolveStrokeWidth(
+                        checkboxSize * 0.13F, contentScale) * contentScale;
+                float checkboxOutline = NanoVGManager.resolveStrokeWidth(
+                        checkboxSize * 0.10F, contentScale) * contentScale;
+                if (Math.abs(checkboxLine - Math.max(1.0F,
+                        checkboxSize * 0.13F * contentScale)) > 0.0001F
+                        || Math.abs(checkboxOutline - Math.max(1.0F,
+                        checkboxSize * 0.10F * contentScale)) > 0.0001F) {
+                    return false;
                 }
             }
         }

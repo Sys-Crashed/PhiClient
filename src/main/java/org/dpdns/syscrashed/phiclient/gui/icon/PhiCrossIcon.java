@@ -18,7 +18,7 @@ public final class PhiCrossIcon implements PhiIcon {
         }
 
         float half = size * 0.5F;
-        float lineWidth = Math.max(1.0F, size * 0.11F);
+        float lineWidth = nvg.resolveStrokeWidth(size * 0.11F);
         nvg.drawLine(centerX - half, centerY - half,
                 centerX + half, centerY + half, color, lineWidth);
         nvg.drawLine(centerX - half, centerY + half,

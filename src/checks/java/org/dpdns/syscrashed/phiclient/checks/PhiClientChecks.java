@@ -3477,6 +3477,10 @@ public final class PhiClientChecks {
     private static void checkNanoVgPixelDensity() throws Exception {
         check("icon texture density matches physical draw size across GUI scales",
                 NvgDensityCheck.iconDensityMatchesPhysicalDraw());
+        check("NanoVG keeps high-density glyph scale out of the four-times transform cap",
+                NvgDensityCheck.highDensityAvoidsTransformFontCap());
+        check("vector check and cross strokes keep physical thickness across GUI scales",
+                NvgDensityCheck.vectorStrokeWidthsStayPhysical());
         check("density epoch advances for framebuffer and GUI scale changes",
                 NvgDensityCheck.densityEpochAdvances());
         String shapes = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/nanovg/"
@@ -3493,8 +3497,12 @@ public final class PhiClientChecks {
         check("NanoVG frame uses the shared effective content scale",
                 lifecycle.contains("public float getContentScale()")
                         && lifecycle.contains("public int getDensityEpoch()")
-                        && lifecycle.contains("NanoVG.nvgScale(this.context, this.contentScale,"
-                        + " this.contentScale)"));
+                        && lifecycle.contains(
+                        "GL11.glViewport(0, 0, this.mc.displayWidth, this.mc.displayHeight)")
+                        && lifecycle.contains(
+                        "NanoVG.nvgBeginFrame(this.context, frameWidth, frameHeight,"
+                                + " devicePixelRatio)")
+                        && !lifecycle.contains("NanoVG.nvgScale("));
 
         String icon = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/icon/"
                 + "PhiSvgIcon.java");
@@ -3515,6 +3523,20 @@ public final class PhiClientChecks {
                         && text.contains("this.warmGlyphs.clear();")
                         && text.contains("this.widthCache.clear();")
                         && text.contains("this.limitCache.clear();"));
+
+        String checkIcon = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/icon/"
+                + "PhiCheckIcon.java");
+        String crossIcon = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/icon/"
+                + "PhiCrossIcon.java");
+        String playlistRows = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/"
+                + "component/overlay/PlaylistRowRenderer.java");
+        check("vector check and cross paths share the physical stroke-width resolver",
+                checkIcon.contains("nvg.resolveStrokeWidth(size * 0.11F)")
+                        && crossIcon.contains("nvg.resolveStrokeWidth(size * 0.11F)")
+                        && playlistRows.contains("nvg.resolveStrokeWidth(size * 0.13F)")
+                        && playlistRows.contains("nvg.resolveStrokeWidth(size * 0.10F)")
+                        && !checkIcon.contains("Math.max(1.0F")
+                        && !crossIcon.contains("Math.max(1.0F"));
     }
 
     private static void checkIconWorkflow() throws Exception {

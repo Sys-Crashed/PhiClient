@@ -46,9 +46,10 @@ import net.minecraft.client.gui.ScaledResolution;
  *       shader.</li>
  * </ol>
  *
- * <p>The other details: the GL2 backend is used (MC 1.8.9's context is GL2 level); drawing is sized
- * in physical pixels (displayWidth / displayHeight) then scaled via {@code nvgScale}, so business
- * code can use the GuiScreen {@code width / height} coordinate space directly.</p>
+ * <p>The other details: the GL2 backend is used (MC 1.8.9's context is GL2 level); NanoVG receives
+ * the scaled GuiScreen dimensions and the physical device-pixel ratio while GL keeps the full
+ * physical viewport. Business code therefore uses the GuiScreen {@code width / height} coordinate
+ * space directly, and glyphs, anti-aliasing and image caches all share one physical-pixel budget.</p>
  */
 public final class NvgContextLifecycle {
 
@@ -224,7 +225,7 @@ public final class NvgContextLifecycle {
             this.cachedGuiScale = guiScale;
             this.cachedUnicode = unicode;
             this.contentScale = contentScaleFor(displayWidth, displayHeight,
-                    resolution.getScaledWidth_double(), resolution.getScaledHeight_double());
+                    resolution.getScaledWidth(), resolution.getScaledHeight());
         }
     }
 
@@ -234,18 +235,17 @@ public final class NvgContextLifecycle {
      *
      * @param displayWidth    framebuffer width in physical pixels.
      * @param displayHeight   framebuffer height in physical pixels.
-     * @param scaledWidth     scaled GuiScreen width before ceiling.
-     * @param scaledHeight    scaled GuiScreen height before ceiling.
+     * @param scaledWidth     scaled GuiScreen width used by the frame viewport.
+     * @param scaledHeight    scaled GuiScreen height used by the frame viewport.
      * @return the positive physical-pixel density.
      */
     static float contentScaleFor(int displayWidth, int displayHeight,
-                                 double scaledWidth, double scaledHeight) {
-        if (displayWidth <= 0 || displayHeight <= 0
-                || !(scaledWidth > 0.0D) || !(scaledHeight > 0.0D)) {
+                                 int scaledWidth, int scaledHeight) {
+        if (displayWidth <= 0 || displayHeight <= 0 || scaledWidth <= 0 || scaledHeight <= 0) {
             return 1.0F;
         }
-        float widthScale = (float) (displayWidth / scaledWidth);
-        float heightScale = (float) (displayHeight / scaledHeight);
+        float widthScale = (float) displayWidth / (float) scaledWidth;
+        float heightScale = (float) displayHeight / (float) scaledHeight;
         float scale = Math.min(widthScale, heightScale);
         return Float.isNaN(scale) || Float.isInfinite(scale) || scale <= 0.0F ? 1.0F : scale;
     }
@@ -297,8 +297,8 @@ public final class NvgContextLifecycle {
     }
 
     /**
-     * Wraps a NanoVG frame: save GL state -&gt; beginFrame -&gt; (optional scale by GuiScreen density)
-     * -&gt; run the task -&gt; endFrame -&gt; restore GL state.
+     * Wraps a NanoVG frame: save GL state -&gt; beginFrame with the shared density -&gt; run the task
+     * -&gt; endFrame -&gt; restore GL state.
      *
      * @param task  the actual drawing logic (coordinates use the GuiScreen width/height space).
      * @param scale whether to scale to physical pixels (GUI screens always pass true).
@@ -317,15 +317,20 @@ public final class NvgContextLifecycle {
 
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushClientAttrib(GL_CLIENT_ALL_ATTRIB_BITS);
+        // NanoVG derives font raster scale from the current transform and clamps that factor to 4.
+        // Keep the physical GL viewport, draw in logical GUI coordinates and pass the full density
+        // through devicePixelRatio instead; this keeps high GUI scales crisp without nvgScale.
+        GL11.glViewport(0, 0, this.mc.displayWidth, this.mc.displayHeight);
 
         boolean frameBegun = false;
         try {
-            NanoVG.nvgBeginFrame(this.context, this.mc.displayWidth, this.mc.displayHeight, 1.0F);
+            float frameWidth = scale
+                    ? this.cachedScaledResolution.getScaledWidth() : this.mc.displayWidth;
+            float frameHeight = scale
+                    ? this.cachedScaledResolution.getScaledHeight() : this.mc.displayHeight;
+            float devicePixelRatio = scale ? this.contentScale : 1.0F;
+            NanoVG.nvgBeginFrame(this.context, frameWidth, frameHeight, devicePixelRatio);
             frameBegun = true;
-
-            if (scale) {
-                NanoVG.nvgScale(this.context, this.contentScale, this.contentScale);
-            }
 
             task.run();
 
