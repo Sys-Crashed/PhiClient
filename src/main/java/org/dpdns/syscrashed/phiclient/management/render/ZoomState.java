@@ -206,6 +206,18 @@ public final class ZoomState {
         return isFinite(multiplier) ? multiplier : 1.0F;
     }
 
+    /**
+     * Reports whether a rendered FOV change widens the view and can expose chunks that were
+     * absent from the previous visible render list.
+     *
+     * @param previous previous rendered FOV multiplier.
+     * @param current  current rendered FOV multiplier.
+     * @return true when the view widened by a meaningful amount.
+     */
+    public static boolean widensView(float previous, float current) {
+        return isFinite(previous) && isFinite(current) && current > previous + 0.00001F;
+    }
+
     /** @return true while the binding is held. */
     public boolean isActive() {
         return this.active;

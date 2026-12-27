@@ -210,6 +210,37 @@ public final class ZoomStateCheck {
         return close(defensive.getCurrentFactor(), 1.0F);
     }
 
+    /**
+     * Verifies release and wheel-out transitions request visibility refreshes while zoom-in and
+     * unchanged frames do not.
+     *
+     * @return true when widening decisions match the restored-chunk contract.
+     */
+    public static boolean wideningRefreshesVisibility() {
+        ZoomState state = new ZoomState(1.0F, 0L);
+        state.beginForDivisor(4.0F);
+        for (int frame = 1; frame <= 200; frame++) {
+            state.updateAnimation(true, 14.0F, frame * 16000000L);
+        }
+        state.release();
+        float previous = state.getFovMultiplier(true);
+        int wideningFrames = 0;
+        for (int frame = 201; frame <= 400; frame++) {
+            state.updateAnimation(true, 14.0F, frame * 16000000L);
+            float current = state.getFovMultiplier(true);
+            if (ZoomState.widensView(previous, current)) {
+                wideningFrames++;
+            }
+            previous = current;
+        }
+        return wideningFrames > 0
+                && ZoomState.widensView(0.25F, 0.5F)
+                && !ZoomState.widensView(0.5F, 0.25F)
+                && !ZoomState.widensView(0.5F, 0.5F)
+                && !ZoomState.widensView(Float.NaN, 1.0F)
+                && close(state.getFovMultiplier(true), 1.0F);
+    }
+
     private static boolean close(float actual, float expected) {
         return Math.abs(actual - expected) < 0.0001F;
     }

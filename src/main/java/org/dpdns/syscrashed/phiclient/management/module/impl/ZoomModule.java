@@ -71,6 +71,7 @@ public final class ZoomModule extends PhiModule {
     private final PhiBooleanSetting smoothCamera;
     private final PhiKeybindSetting keybind;
     private final ZoomState state = new ZoomState();
+    private float lastRenderedFactor = 1.0F;
 
     /**
      * Creates the Zoom module with the approved setting order and defaults.
@@ -152,13 +153,12 @@ public final class ZoomModule extends PhiModule {
     public void onRenderFrame(EventRenderFrame event) {
         Minecraft minecraft = Minecraft.getMinecraft();
         boolean shouldZoom = this.isEnabled() && this.keybind.isKeyDown();
-        boolean factorChanged = false;
 
         if (shouldZoom && !this.state.isActive()) {
-            factorChanged = this.state.beginForDivisor(this.factor.getFloatValue());
+            this.state.beginForDivisor(this.factor.getFloatValue());
             syncSmoothCamera(minecraft);
         } else if (!shouldZoom && this.state.isActive()) {
-            factorChanged = this.state.release();
+            this.state.release();
             syncSmoothCamera(minecraft);
         }
 
@@ -167,11 +167,14 @@ public final class ZoomModule extends PhiModule {
         } else {
             restoreSmoothCamera(minecraft);
         }
-        this.state.updateAnimation(this.smoothZoom.getValue().booleanValue(),
+        boolean smooth = this.smoothZoom.getValue().booleanValue();
+        this.state.updateAnimation(smooth,
                 this.zoomSpeed.getFloatValue(), System.nanoTime());
-        if (factorChanged) {
+        float multiplier = this.state.getFovMultiplier(smooth);
+        if (ZoomState.widensView(this.lastRenderedFactor, multiplier)) {
             markEntitiesDirty(minecraft);
         }
+        this.lastRenderedFactor = multiplier;
     }
 
     /**
@@ -188,9 +191,7 @@ public final class ZoomModule extends PhiModule {
         }
 
         event.cancel();
-        if (this.state.scroll(event.getWheel())) {
-            markEntitiesDirty(Minecraft.getMinecraft());
-        }
+        this.state.scroll(event.getWheel());
     }
 
     @Override
@@ -198,9 +199,11 @@ public final class ZoomModule extends PhiModule {
         Minecraft minecraft = Minecraft.getMinecraft();
         boolean dirty = this.state.isActive()
                 || Float.compare(this.state.getCurrentFactor(), 1.0F) != 0
+                || Float.compare(this.lastRenderedFactor, 1.0F) != 0
                 || this.state.hasSmoothCameraOverride();
         restoreSmoothCamera(minecraft);
         this.state.reset(System.nanoTime());
+        this.lastRenderedFactor = 1.0F;
         if (dirty) {
             markEntitiesDirty(minecraft);
         }
@@ -210,9 +213,7 @@ public final class ZoomModule extends PhiModule {
     protected void onSettingChanged(PhiSetting<?> setting) {
         Minecraft minecraft = Minecraft.getMinecraft();
         if (SETTING_FACTOR.equals(setting.getKey()) && this.state.isActive()) {
-            if (this.state.setCurrentFactor(1.0F / this.factor.getFloatValue())) {
-                markEntitiesDirty(minecraft);
-            }
+            this.state.setCurrentFactor(1.0F / this.factor.getFloatValue());
         } else if (SETTING_SMOOTH_CAMERA.equals(setting.getKey())) {
             syncSmoothCamera(minecraft);
         } else if (SETTING_SMOOTH_ZOOM.equals(setting.getKey())
@@ -227,9 +228,11 @@ public final class ZoomModule extends PhiModule {
         Minecraft minecraft = Minecraft.getMinecraft();
         boolean dirty = this.state.isActive()
                 || Float.compare(this.state.getCurrentFactor(), 1.0F) != 0
+                || Float.compare(this.lastRenderedFactor, 1.0F) != 0
                 || this.state.hasSmoothCameraOverride();
         restoreSmoothCamera(minecraft);
         this.state.reset(System.nanoTime());
+        this.lastRenderedFactor = 1.0F;
         if (dirty) {
             markEntitiesDirty(minecraft);
         }

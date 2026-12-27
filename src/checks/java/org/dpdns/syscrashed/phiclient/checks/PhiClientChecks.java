@@ -3165,6 +3165,8 @@ public final class PhiClientChecks {
                 ZoomStateCheck.fovStaysUprightAcrossRange());
         check("zoom sub-millisecond frames advance smoothly",
                 ZoomStateCheck.subMillisecondFramesAdvanceSmoothly());
+        check("zoom widening frames refresh visible chunks",
+                ZoomStateCheck.wideningRefreshesVisibility());
 
         final boolean[] observed = {false};
         final int[] wheel = {0};
@@ -3218,7 +3220,10 @@ public final class PhiClientChecks {
                         && zoomModule.contains("event.cancel()")
                         && zoomModule.contains("this.state.updateAnimation(")
                         && zoomModule.contains("System.nanoTime()")
-                        && !zoomModule.contains("System.currentTimeMillis()"));
+                        && !zoomModule.contains("System.currentTimeMillis()")
+                        && zoomModule.contains(
+                        "ZoomState.widensView(this.lastRenderedFactor, multiplier)")
+                        && zoomModule.contains("this.lastRenderedFactor = multiplier"));
         check("zoom runtime temporarily owns and restores smooth camera",
                 zoomModule.contains("captureSmoothCamera(minecraft.gameSettings.smoothCamera)")
                         && zoomModule.contains("minecraft.gameSettings.smoothCamera = true")
@@ -3229,9 +3234,11 @@ public final class PhiClientChecks {
                         && zoomModule.contains("this.state.reset(System.nanoTime())")
                         && occurrences(zoomModule, "restoreSmoothCamera(") >= 4
                         && !zoomModule.contains("saveGameSettings"));
-        check("zoom FOV changes mark world entity lists dirty",
+        check("zoom FOV widening marks world entity lists dirty",
                 zoomModule.contains("minecraft.renderGlobal.setDisplayListEntitiesDirty()")
-                        && zoomModule.contains("markEntitiesDirty(Minecraft.getMinecraft())"));
+                        && zoomModule.contains(
+                        "if (ZoomState.widensView(this.lastRenderedFactor, multiplier))")
+                        && zoomModule.contains("this.lastRenderedFactor = multiplier"));
 
         String mouseMixin = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
                 + "injection/mixin/mixins/MixinMinecraftMouse.java");
