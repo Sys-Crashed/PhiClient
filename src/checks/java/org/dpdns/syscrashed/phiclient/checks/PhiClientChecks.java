@@ -74,6 +74,8 @@ import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiSantaHatSettings;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiSunglassesLensColor;
 import org.dpdns.syscrashed.phiclient.management.cosmetic.PhiSunglassesSettings;
 import org.dpdns.syscrashed.phiclient.management.event.EventManager;
+import org.dpdns.syscrashed.phiclient.management.event.EventTarget;
+import org.dpdns.syscrashed.phiclient.management.event.impl.EventMouseScroll;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorX;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudAnchorY;
 import org.dpdns.syscrashed.phiclient.management.hud.PhiHudCatalog;
@@ -114,6 +116,7 @@ import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileSchema;
 import org.dpdns.syscrashed.phiclient.management.profile.PhiProfileSnapshot;
 import org.dpdns.syscrashed.phiclient.management.profile.ProfileCompatibilityCheckSupport;
 import org.dpdns.syscrashed.phiclient.management.render.OldAnimationStateCheck;
+import org.dpdns.syscrashed.phiclient.management.render.ZoomStateCheck;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiThemeConfig;
 import org.dpdns.syscrashed.phiclient.management.settings.PhiUserSettings;
 import org.dpdns.syscrashed.phiclient.management.settings.PerformanceBooleanCheck;
@@ -197,6 +200,9 @@ public final class PhiClientChecks {
 
         section("Zoom model");
         checkZoomModel();
+
+        section("Zoom runtime");
+        checkZoomRuntime();
 
         section("Music library safety");
         checkMusicLibrarySafety();
@@ -3145,6 +3151,97 @@ public final class PhiClientChecks {
                 renderer.contains("ValueKind.KEYBIND")
                         && renderer.contains("formatKeybind(raw)")
                         && renderer.contains("PhiKeybindSetting.keyNameFor(keyCode)"));
+    }
+
+    private static void checkZoomRuntime() throws Exception {
+        check("zoom wheel direction, step and bounds hold",
+                ZoomStateCheck.scrollDirectionsAndBounds());
+        check("zoom smooth animation uses injected time and target snap",
+                ZoomStateCheck.smoothCurveUsesInjectedTime());
+        check("zoom animation speed is capped", ZoomStateCheck.speedIsCappedAndSnaps());
+        check("zoom release and reset restore transient state",
+                ZoomStateCheck.releaseAndResetRestore());
+
+        final boolean[] observed = {false};
+        final int[] wheel = {0};
+        final Object listener = new Object() {
+            @EventTarget
+            public void onMouseScroll(EventMouseScroll event) {
+                observed[0] = true;
+                wheel[0] = event.getWheel();
+                event.cancel();
+            }
+        };
+        EventManager eventManager = PhiClient.getInstance().getEventManager();
+        eventManager.register(listener);
+        EventMouseScroll scrollEvent = new EventMouseScroll(120);
+        try {
+            scrollEvent.call();
+        } finally {
+            eventManager.unregister(listener);
+        }
+        check("mouse scroll event dispatches and carries raw cancellation",
+                observed[0] && wheel[0] == 120 && scrollEvent.isCancelled());
+
+        File root = Files.createTempDirectory("phiclient-check-zoom-runtime").toFile();
+        PhiModuleManager modules = new PhiModuleManager(new EventManager(),
+                new PhiModuleConfig(new File(root, "modules.properties")));
+        modules.init();
+        org.dpdns.syscrashed.phiclient.management.module.PhiModule registered =
+                modules.getModule(ZoomModule.ID);
+        boolean lifecycle = modules.setEnabled(registered, true)
+                && registered.isEnabled()
+                && modules.setEnabled(registered, false)
+                && !registered.isEnabled()
+                && registered instanceof ZoomModule
+                && Math.abs(((ZoomModule) registered).getCurrentFactor() - 1.0F) < 0.0001F;
+        modules.shutdown();
+        check("zoom lifecycle registers, prepares and cleans up", lifecycle);
+
+        String zoomModule = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "management/module/impl/ZoomModule.java");
+        check("zoom runtime connects key state, event tick and wheel input",
+                zoomModule.contains("@EventTarget")
+                        && zoomModule.contains("public void onTick(EventTick event)")
+                        && zoomModule.contains("this.keybind.isKeyDown()")
+                        && zoomModule.contains("this.state.begin(")
+                        && zoomModule.contains("this.state.release()")
+                        && zoomModule.contains("public void onScroll(EventMouseScroll event)")
+                        && zoomModule.contains("event.cancel()")
+                        && zoomModule.contains("this.state.updateAnimation("));
+        check("zoom runtime temporarily owns and restores smooth camera",
+                zoomModule.contains("captureSmoothCamera(minecraft.gameSettings.smoothCamera)")
+                        && zoomModule.contains("minecraft.gameSettings.smoothCamera = true")
+                        && zoomModule.contains("minecraft.gameSettings.smoothCamera = "
+                        + "this.state.getPreviousSmoothCamera()")
+                        && zoomModule.contains("protected void onSettingChanged(")
+                        && zoomModule.contains("protected void onCleanup()")
+                        && zoomModule.contains("this.state.reset(System.currentTimeMillis())")
+                        && occurrences(zoomModule, "restoreSmoothCamera(") >= 4
+                        && !zoomModule.contains("saveGameSettings"));
+        check("zoom FOV changes mark world entity lists dirty",
+                zoomModule.contains("minecraft.renderGlobal.setDisplayListEntitiesDirty()")
+                        && zoomModule.contains("markEntitiesDirty(Minecraft.getMinecraft())"));
+
+        String mouseMixin = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "injection/mixin/mixins/MixinMinecraftMouse.java");
+        check("mouse mixin adds wheel cancellation while preserving CPS observation",
+                mouseMixin.contains("target = \"Lorg/lwjgl/input/Mouse;getEventDWheel()I\"")
+                        && mouseMixin.contains("new EventMouseScroll(wheel)")
+                        && mouseMixin.contains("event.isCancelled() ? 0 : wheel")
+                        && mouseMixin.contains("new EventMousePress(button)")
+                        && occurrences(mouseMixin, "Mouse.next()") == 1);
+        String rendererMixin = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
+                + "injection/mixin/mixins/MixinEntityRenderer.java");
+        check("entity renderer applies the active zoom multiplier at FOV return",
+                rendererMixin.contains("method = \"getFOVModifier\"")
+                        && rendererMixin.contains("ZoomModule.getActive()")
+                        && rendererMixin.contains("module.getFovMultiplier()")
+                        && rendererMixin.contains("cir.setReturnValue("));
+        String mixinConfig = readSource("src/main/resources/mixins.phiclient.json");
+        check("zoom mixins remain registered",
+                mixinConfig.contains("\"MixinMinecraftMouse\"")
+                        && mixinConfig.contains("\"MixinEntityRenderer\""));
     }
 
     private static void checkHudAnchors() throws Exception {

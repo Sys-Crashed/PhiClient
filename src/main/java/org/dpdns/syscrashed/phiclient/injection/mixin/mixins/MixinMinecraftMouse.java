@@ -1,6 +1,7 @@
 package org.dpdns.syscrashed.phiclient.injection.mixin.mixins;
 
 import org.dpdns.syscrashed.phiclient.management.event.impl.EventMousePress;
+import org.dpdns.syscrashed.phiclient.management.event.impl.EventMouseScroll;
 import org.lwjgl.input.Mouse;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -12,10 +13,10 @@ import net.minecraft.client.Minecraft;
  * Non-consuming physical mouse-press observation (package
  * {@code org.dpdns.syscrashed.phiclient.injection.mixin.mixins}).
  *
- * <p>Redirects the single {@link Mouse#next()} call in {@code Minecraft#runTick}. The redirect
- * invokes the original method exactly once, dispatches {@link EventMousePress} for button-down
- * edges and returns the original boolean unchanged. It never cancels, replaces or reorders the
- * LWJGL event queue.</p>
+ * <p>Redirects the single {@link Mouse#next()} call in {@code Minecraft#runTick} to observe
+ * button-down edges, and redirects {@link Mouse#getEventDWheel()} so modules may consume a wheel
+ * gesture while the event is current. The event queue is never advanced or reordered, and scroll
+ * values are returned unchanged unless a listener explicitly cancels the event.</p>
  */
 @Mixin(Minecraft.class)
 public abstract class MixinMinecraftMouse {
@@ -38,5 +39,21 @@ public abstract class MixinMinecraftMouse {
             }
         }
         return hasNext;
+    }
+
+    /**
+     * Dispatches the current wheel value and suppresses only explicitly cancelled scrolls.
+     *
+     * @return the original wheel delta, or zero when a listener cancelled it.
+     */
+    @Redirect(
+            method = "runTick",
+            at = @At(value = "INVOKE", target = "Lorg/lwjgl/input/Mouse;getEventDWheel()I")
+    )
+    private int phi$observeMouseScroll() {
+        int wheel = Mouse.getEventDWheel();
+        EventMouseScroll event = new EventMouseScroll(wheel);
+        event.call();
+        return event.isCancelled() ? 0 : wheel;
     }
 }

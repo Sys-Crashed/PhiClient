@@ -6,6 +6,7 @@ import net.minecraft.entity.Entity;
 
 import org.dpdns.syscrashed.phiclient.management.module.impl.MotionBlurModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.OldAnimationsModule;
+import org.dpdns.syscrashed.phiclient.management.module.impl.ZoomModule;
 import org.dpdns.syscrashed.phiclient.management.perf.PhiPerfProbe;
 import org.dpdns.syscrashed.phiclient.management.render.MotionBlurRenderer;
 import org.dpdns.syscrashed.phiclient.management.render.OldAnimationSneakState;
@@ -15,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Measurement-only mixin onto vanilla {@link EntityRenderer}
@@ -81,6 +83,23 @@ public class MixinEntityRenderer {
         MotionBlurModule module = MotionBlurModule.getActive();
         if (module != null && module.getMode() == MotionBlurModule.Mode.SHADER) {
             MotionBlurRenderer.get().render(partialTicks, module.getAmount());
+        }
+    }
+
+    /**
+     * Multiplies the vanilla FOV result by the active Zoom multiplier without changing the
+     * player's saved FOV setting.
+     *
+     * @param partialTicks  the frame interpolation value.
+     * @param useFOVSetting whether the vanilla calculation uses the FOV setting.
+     * @param cir           the vanilla return value.
+     */
+    @Inject(method = "getFOVModifier", at = @At("RETURN"), cancellable = true)
+    private void phi$applyZoomFov(float partialTicks, boolean useFOVSetting,
+            CallbackInfoReturnable<Float> cir) {
+        ZoomModule module = ZoomModule.getActive();
+        if (module != null) {
+            cir.setReturnValue(cir.getReturnValue().floatValue() * module.getFovMultiplier());
         }
     }
 
