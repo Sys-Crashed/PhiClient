@@ -37,17 +37,18 @@ public final class ImeInput {
         if (!Display.isActive()) {
             return;
         }
+        if (!Win32ImeBridge.hasCaret()) {
+            return;
+        }
         int caretGuiX = Win32ImeBridge.getCaretGuiX();
 
-        if (caretGuiX >= 0) {
-            // GUI coordinates scale to pixels with displayWidth / width (the screen is scaled by MC).
-            double scaleX = (double) mc.displayWidth / guiWidth;
-            double scaleY = (double) mc.displayHeight / guiHeight;
+        // GUI coordinates scale to pixels with displayWidth / width (the screen is scaled by MC).
+        double scaleX = (double) mc.displayWidth / guiWidth;
+        double scaleY = (double) mc.displayHeight / guiHeight;
 
-            Win32ImeBridge.setCaretScreenPosition(
-                    Display.getX() + (int) Math.round(caretGuiX * scaleX),
-                    Display.getY() + (int) Math.round(Win32ImeBridge.getCaretGuiY() * scaleY));
-        }
+        Win32ImeBridge.setCaretScreenPosition(
+                Display.getX() + (int) Math.round(caretGuiX * scaleX),
+                Display.getY() + (int) Math.round(Win32ImeBridge.getCaretGuiY() * scaleY));
 
         String committed = Win32ImeBridge.pollCommittedText();
 

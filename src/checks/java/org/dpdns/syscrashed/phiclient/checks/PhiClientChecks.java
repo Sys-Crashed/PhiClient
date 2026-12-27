@@ -225,6 +225,9 @@ public final class PhiClientChecks {
         section("IME safety");
         checkImeSafety();
 
+        section("Title screen input lifecycle");
+        checkTitleScreenInputLifecycle();
+
         section("Native file dialog fallback");
         checkFileDialogFallback();
 
@@ -3497,6 +3500,10 @@ public final class PhiClientChecks {
                 + "win32/Win32ImeBridge.java");
         check("IME input requires an active game display",
                 input.contains("Display.isActive()"));
+        int focusGate = input.indexOf("Win32ImeBridge.hasCaret()");
+        int poll = input.indexOf("Win32ImeBridge.pollCommittedText()");
+        check("IME polling requires a focused text field",
+                focusGate >= 0 && poll > focusGate);
         check("IME bridge verifies the foreground process",
                 bridge.contains("GetWindowThreadProcessId")
                         && bridge.contains("GetCurrentProcessId")
@@ -3504,6 +3511,41 @@ public final class PhiClientChecks {
         check("IME result memory is reused",
                 bridge.contains("ReusableMemory")
                         && !bridge.contains("new Memory(Math.max"));
+        check("IME bridge exposes focused caret state",
+                bridge.contains("public static boolean hasCaret()"));
+    }
+
+    private static void checkTitleScreenInputLifecycle() throws Exception {
+        String title = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/screen/"
+                + "GuiPhiTitleScreen.java");
+        check("title screen keeps global shortcut dispatch through GuiScreen",
+                title.contains("super.handleInput();")
+                        && !title.contains("Keyboard.next()")
+                        && !title.contains("dispatchKeypresses"));
+        check("title screen does not duplicate mouse event iteration",
+                title.contains("public void handleMouseInput()")
+                        && !title.contains("while (Mouse.next())"));
+        int standardInput = title.indexOf("super.handleInput();");
+        int imeDispatch = title.indexOf("this.dispatchImeInput();");
+        check("title screen polls IME after standard input completes",
+                standardInput >= 0 && imeDispatch > standardInput);
+        check("title screen skips IME without text focus",
+                title.contains("!Win32ImeBridge.hasCaret()"));
+        check("title screen skips IME on fullscreen and resize frames",
+                title.contains("Display.isFullscreen()")
+                        && title.contains("this.imeSkipPending = true")
+                        && title.contains("this.resolution = null;"));
+        int initStart = title.indexOf("public void initGui()");
+        String initBody = initStart >= 0 ? title.substring(initStart) : "";
+        int initializedGuard = initBody.indexOf("if (this.initialized)");
+        int openedAt = initBody.indexOf("this.openedAt = System.currentTimeMillis();");
+        check("title screen initGui keeps fade and scene state on re-entry",
+                initializedGuard >= 0 && openedAt > initializedGuard
+                        && initBody.indexOf("this.imeSkipPending = true") > initializedGuard);
+        check("title screen clears IME caret when closed",
+                title.contains("Win32ImeBridge.setCaretGuiPosition(-1, -1)")
+                        && title.contains(
+                        "Win32ImeBridge.setCaretScreenPosition(Integer.MIN_VALUE, Integer.MIN_VALUE)"));
     }
 
     private static void checkFileDialogFallback() throws Exception {

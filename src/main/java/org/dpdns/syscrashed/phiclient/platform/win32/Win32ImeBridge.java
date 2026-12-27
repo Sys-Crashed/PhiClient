@@ -268,6 +268,13 @@ public final class Win32ImeBridge {
     }
 
     /**
+     * @return true when a focused text field currently reports a valid caret in GUI coordinates.
+     */
+    public static boolean hasCaret() {
+        return caretGuiX >= 0 && caretGuiY >= 0;
+    }
+
+    /**
      * @return the last reported caret y in GUI coordinates, or -1.
      */
     public static int getCaretGuiY() {

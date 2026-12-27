@@ -25,8 +25,9 @@ import org.dpdns.syscrashed.phiclient.management.account.PhiAccount;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountManager;
 import org.dpdns.syscrashed.phiclient.management.account.PhiAccountType;
 import org.dpdns.syscrashed.phiclient.management.title.PhiTitleBackgroundLibrary;
-import org.lwjgl.input.Keyboard;
+import org.dpdns.syscrashed.phiclient.platform.win32.Win32ImeBridge;
 import org.lwjgl.input.Mouse;
+import org.lwjgl.opengl.Display;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
@@ -131,6 +132,14 @@ public class GuiPhiTitleScreen extends GuiScreen {
 
     /** True once the screen has been laid out; initGui also runs on a resize/fullscreen toggle. */
     private boolean initialized;
+
+    /** Set by a repeated initGui so the resize/fullscreen frame does not touch Win32 IME state. */
+    private boolean imeSkipPending;
+
+    /** Last display geometry observed by the IME poll, or -1 before the first input frame. */
+    private int imeDisplayWidth = -1;
+    private int imeDisplayHeight = -1;
+    private boolean imeFullscreen;
 
     /**
      * True while the account setup is forced (no confirmed account yet): the account panel is the
@@ -268,9 +277,15 @@ public class GuiPhiTitleScreen extends GuiScreen {
 
     @Override
     public void initGui() {
+        super.initGui();
+
         // Fullscreen and window resizes call initGui again. Re-running the scene setup would replay
         // the entrance fade and drop the focus of the account field, so only the first layout does it.
         if (this.initialized) {
+            // The display size is already updated by GuiScreen#setWorldAndResolution. Drop the
+            // cached scaled resolution and skip Win32 IME polling for this transition frame.
+            this.resolution = null;
+            this.imeSkipPending = true;
             return;
         }
 
@@ -574,74 +589,84 @@ public class GuiPhiTitleScreen extends GuiScreen {
         super.keyTyped(typedChar, keyCode);
     }
 
-    /**
-     * Dispatches the mouse and the keyboard events to the title screen.
-     *
-     * <p>The vanilla screen does not deliver the wheel to a screen without a list, so the events are
-     * polled here: the wheel is forwarded to the background picker, the buttons are dispatched to
-     * {@link #mouseClicked(int, int, int)} and the keys to {@link #keyTyped(char, int)}.</p>
-     *
-     * @throws IOException never thrown, kept for the signature of the base class.
-     */
     @Override
     public void onGuiClosed() {
         this.library.shutdown();
+        Win32ImeBridge.setCaretGuiPosition(-1, -1);
+        Win32ImeBridge.setCaretScreenPosition(Integer.MIN_VALUE, Integer.MIN_VALUE);
         super.onGuiClosed();
     }
 
     @Override
     public void handleInput() throws IOException {
-        if (Mouse.isCreated()) {
-            int scaledWidth = (int) getScaledWidth();
-            int scaledHeight = (int) getScaledHeight();
+        // Reuse GuiScreen's standard input lifecycle. Its handleKeyboardInput() delivers each key
+        // through keyTyped() and dispatches global shortcuts (F11 fullscreen, F2 screenshot) once.
+        super.handleInput();
+        this.dispatchImeInput();
+    }
 
-            while (Mouse.next()) {
-                int button = Mouse.getEventButton();
-                int x = Mouse.getEventX() * scaledWidth / this.mc.displayWidth;
-                int y = scaledHeight - Mouse.getEventY() * scaledHeight / this.mc.displayHeight - 1;
-
-                if (button == -1) {
-                    // A wheel event (the button index is -1 for those). The background picker and
-                    // the current scene both listen to it; only the one under the pointer reacts.
-                    int wheel = Mouse.getEventDWheel();
-
-                    if (wheel != 0) {
-                        float notches = -wheel / WHEEL_DELTA_PER_NOTCH;
-
-                        this.panel.onWheel(notches, x, y);
-
-                        if (this.currentScene != null) {
-                            this.currentScene.onWheel(notches, x, y);
-                        }
-                    }
-
-                    continue;
-                }
-
-                if (Mouse.getEventButtonState()) {
-                    this.mouseClicked(x, y, button);
-                } else {
-                    this.mouseReleased(x, y, button);
-                }
-            }
+    /**
+     * Handles the wheel that vanilla GuiScreen does not forward and delegates every button event to
+     * the standard mouse lifecycle.
+     *
+     * @throws IOException propagated from {@link GuiScreen#handleMouseInput()}.
+     */
+    @Override
+    public void handleMouseInput() throws IOException {
+        int button = Mouse.getEventButton();
+        if (button != -1) {
+            super.handleMouseInput();
+            return;
         }
 
-        if (Keyboard.isCreated()) {
-            while (Keyboard.next()) {
-                if (Keyboard.getEventKeyState()) {
-                    this.keyTyped(Keyboard.getEventCharacter(), Keyboard.getEventKey());
-                }
-
-                // Vanilla GuiScreen#handleKeyboardInput forwards the current event to Minecraft so
-                // global shortcuts keep working (F11 fullscreen, F2 screenshot, ...). This screen
-                // polls the keyboard itself, so that dispatch has to be repeated here.
-                this.mc.dispatchKeypresses();
-            }
+        int wheel = Mouse.getEventDWheel();
+        if (wheel == 0) {
+            return;
         }
 
-        // IME: LWJGL 2 in 1.8.9 never delivers WM_IME_* characters, so CJK text committed by the
-        // input method is polled from Imm32 and fed through the regular key path.
+        int x = Mouse.getEventX() * this.width / this.mc.displayWidth;
+        int y = this.height - Mouse.getEventY() * this.height / this.mc.displayHeight - 1;
+        float notches = -wheel / WHEEL_DELTA_PER_NOTCH;
+        this.panel.onWheel(notches, x, y);
+        if (this.currentScene != null) {
+            this.currentScene.onWheel(notches, x, y);
+        }
+    }
+
+    /**
+     * Polls IME input only after the standard input pass, with a focused text field and stable
+     * display geometry.
+     */
+    private void dispatchImeInput() {
+        if (this.imeSkipPending) {
+            this.imeSkipPending = false;
+            this.rememberImeGeometry();
+            return;
+        }
+
+        int displayWidth = this.mc.displayWidth;
+        int displayHeight = this.mc.displayHeight;
+        boolean fullscreen = Display.isFullscreen();
+        boolean geometryChanged = this.imeDisplayWidth >= 0
+                && (this.imeDisplayWidth != displayWidth
+                || this.imeDisplayHeight != displayHeight
+                || this.imeFullscreen != fullscreen);
+        this.imeDisplayWidth = displayWidth;
+        this.imeDisplayHeight = displayHeight;
+        this.imeFullscreen = fullscreen;
+        if (geometryChanged || !Win32ImeBridge.hasCaret()) {
+            return;
+        }
+
+        // LWJGL 2 in 1.8.9 never delivers WM_IME_* characters, so committed CJK text is polled
+        // from Imm32 and fed through the regular key path.
         ImeInput.dispatch(this.mc, this.width, this.height, this::typeCommitted);
+    }
+
+    private void rememberImeGeometry() {
+        this.imeDisplayWidth = this.mc.displayWidth;
+        this.imeDisplayHeight = this.mc.displayHeight;
+        this.imeFullscreen = Display.isFullscreen();
     }
 
     /**
