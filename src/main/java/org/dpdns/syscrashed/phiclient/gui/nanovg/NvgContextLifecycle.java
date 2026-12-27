@@ -73,6 +73,13 @@ public final class NvgContextLifecycle {
     private int cachedDisplayWidth = -1;
     private int cachedDisplayHeight = -1;
     private int cachedGuiScale = -1;
+    private boolean cachedUnicode;
+
+    /** Physical pixels covered by one logical GuiScreen coordinate for the current frame. */
+    private float contentScale = 1.0F;
+
+    /** Increments whenever the physical-pixel mapping changes; cache keys include it. */
+    private int densityEpoch = 1;
 
     /** True when the creation failed (it is never retried). */
     private boolean failed;
@@ -194,26 +201,108 @@ public final class NvgContextLifecycle {
     }
 
     /**
-     * Wraps a NanoVG frame: save GL state -&gt; beginFrame -&gt; (optional scale by GuiScreen factor) -&gt;
-     * run the task -&gt; endFrame -&gt; restore GL state.
-     *
-     * @param task  the actual drawing logic (coordinates use the GuiScreen width/height space).
-     * @param scale whether to scale by the {@link ScaledResolution} factor (GUI screens always pass true).
+     * Refreshes the physical-pixel density and advances the density epoch when the mapping changed.
      */
-    private ScaledResolution scaledResolution() {
+    private void refreshDensity() {
+        int displayWidth = this.mc.displayWidth;
+        int displayHeight = this.mc.displayHeight;
         int guiScale = this.mc.gameSettings.guiScale;
+        boolean unicode = this.mc.isUnicode();
         if (this.cachedScaledResolution == null
-                || this.cachedDisplayWidth != this.mc.displayWidth
-                || this.cachedDisplayHeight != this.mc.displayHeight
-                || this.cachedGuiScale != guiScale) {
-            this.cachedScaledResolution = new ScaledResolution(this.mc);
-            this.cachedDisplayWidth = this.mc.displayWidth;
-            this.cachedDisplayHeight = this.mc.displayHeight;
+                || this.cachedDisplayWidth != displayWidth
+                || this.cachedDisplayHeight != displayHeight
+                || this.cachedGuiScale != guiScale
+                || this.cachedUnicode != unicode) {
+            boolean hadCache = this.cachedScaledResolution != null;
+            this.densityEpoch = nextDensityEpoch(this.densityEpoch, hadCache,
+                    this.cachedDisplayWidth, this.cachedDisplayHeight, this.cachedUnicode,
+                    this.cachedGuiScale, displayWidth, displayHeight, unicode, guiScale);
+            ScaledResolution resolution = new ScaledResolution(this.mc);
+            this.cachedScaledResolution = resolution;
+            this.cachedDisplayWidth = displayWidth;
+            this.cachedDisplayHeight = displayHeight;
             this.cachedGuiScale = guiScale;
+            this.cachedUnicode = unicode;
+            this.contentScale = contentScaleFor(displayWidth, displayHeight,
+                    resolution.getScaledWidth_double(), resolution.getScaledHeight_double());
         }
-        return this.cachedScaledResolution;
     }
 
+    /**
+     * Resolves the physical pixels per logical coordinate from both the display framebuffer and
+     * Minecraft's scaled-resolution dimensions.
+     *
+     * @param displayWidth    framebuffer width in physical pixels.
+     * @param displayHeight   framebuffer height in physical pixels.
+     * @param scaledWidth     scaled GuiScreen width before ceiling.
+     * @param scaledHeight    scaled GuiScreen height before ceiling.
+     * @return the positive physical-pixel density.
+     */
+    static float contentScaleFor(int displayWidth, int displayHeight,
+                                 double scaledWidth, double scaledHeight) {
+        if (displayWidth <= 0 || displayHeight <= 0
+                || !(scaledWidth > 0.0D) || !(scaledHeight > 0.0D)) {
+            return 1.0F;
+        }
+        float widthScale = (float) (displayWidth / scaledWidth);
+        float heightScale = (float) (displayHeight / scaledHeight);
+        float scale = Math.min(widthScale, heightScale);
+        return Float.isNaN(scale) || Float.isInfinite(scale) || scale <= 0.0F ? 1.0F : scale;
+    }
+
+    /**
+     * Computes the density epoch after one display observation.
+     *
+     * @param currentEpoch       the previous epoch.
+     * @param hadCache           whether a previous display observation exists.
+     * @param previousWidth      previous framebuffer width.
+     * @param previousHeight     previous framebuffer height.
+     * @param previousUnicode    previous forced-Unicode state.
+     * @param previousGuiScale   previous configured GUI scale.
+     * @param displayWidth       current framebuffer width.
+     * @param displayHeight      current framebuffer height.
+     * @param unicode            current forced-Unicode state.
+     * @param guiScale           current configured GUI scale.
+     * @return the stable or incremented positive epoch.
+     */
+    static int nextDensityEpoch(int currentEpoch, boolean hadCache,
+                                int previousWidth, int previousHeight, boolean previousUnicode,
+                                int previousGuiScale, int displayWidth, int displayHeight,
+                                boolean unicode, int guiScale) {
+        int epoch = Math.max(1, currentEpoch);
+        if (!hadCache) {
+            return epoch;
+        }
+        boolean changed = previousWidth != displayWidth
+                || previousHeight != displayHeight
+                || previousUnicode != unicode
+                || previousGuiScale != guiScale;
+        return changed ? epoch + 1 : epoch;
+    }
+
+    /**
+     * @return the physical-pixel density used by the current logical coordinate space.
+     */
+    public float getContentScale() {
+        refreshDensity();
+        return this.contentScale;
+    }
+
+    /**
+     * @return the cache epoch for the current physical-pixel mapping.
+     */
+    public int getDensityEpoch() {
+        refreshDensity();
+        return this.densityEpoch;
+    }
+
+    /**
+     * Wraps a NanoVG frame: save GL state -&gt; beginFrame -&gt; (optional scale by GuiScreen density)
+     * -&gt; run the task -&gt; endFrame -&gt; restore GL state.
+     *
+     * @param task  the actual drawing logic (coordinates use the GuiScreen width/height space).
+     * @param scale whether to scale to physical pixels (GUI screens always pass true).
+     */
     public void setupAndDraw(Runnable task, boolean scale) {
         if (task == null || !ensureReady()) {
             return;
@@ -221,7 +310,7 @@ public final class NvgContextLifecycle {
 
         PhiPerfProbe.get().countSetupAndDraw();
 
-        ScaledResolution sr = scaledResolution();
+        refreshDensity();
 
         int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
@@ -235,7 +324,7 @@ public final class NvgContextLifecycle {
             frameBegun = true;
 
             if (scale) {
-                NanoVG.nvgScale(this.context, sr.getScaleFactor(), sr.getScaleFactor());
+                NanoVG.nvgScale(this.context, this.contentScale, this.contentScale);
             }
 
             task.run();

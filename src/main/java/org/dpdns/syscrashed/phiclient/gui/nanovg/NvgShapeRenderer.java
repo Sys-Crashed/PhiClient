@@ -76,7 +76,7 @@ public final class NvgShapeRenderer implements NvgScope.State {
                 }
             };
 
-    /** Bounded LRU of NanoVG images rasterized from SVG resources. */
+    /** Bounded LRU of NanoVG images rasterized from SVG resources at the current density. */
     private static final int SVG_CACHE_LIMIT = 512;
     private final java.util.Map<String, Integer> svgCache =
             new java.util.LinkedHashMap<String, Integer>(128, 0.75F, true) {
@@ -539,22 +539,25 @@ public final class NvgShapeRenderer implements NvgScope.State {
     }
 
     /**
-     * Rasterizes an SVG resource of the class path into a NanoVG image and returns its handle. The
-     * shapes of the SVG are painted with the given color; the image is cached until the NanoVG
-     * context is destroyed.
+     * Rasterizes an SVG resource of the class path into a NanoVG image and returns its handle.
+     * The input size is expressed in logical GUI coordinates; the texture is rasterized at the
+     * current physical-pixel density so its texels map one-to-one to the final screen pixels.
+     * The shapes of the SVG are painted with the given color.
      *
      * @param resourcePath the absolute path of the resource (for example {@code /assets/x/y.svg}).
-     * @param size         the edge length the SVG is rasterized with.
+     * @param size         the logical GUI edge length the SVG is drawn with.
      * @param tint         the ARGB color the shapes of the SVG are painted with.
      * @return the NanoVG image handle (0 on failure).
      */
     public int getSvgImage(String resourcePath, float size, int tint) {
         // Theme and hover colors are interpolated every frame. Quantize both the baked RGB and the
-        // rasterization size so a continuous animation uses a bounded number of textures; opacity is
-        // still applied at draw time.
-        int cacheSize = Math.max(1, Math.round(size));
+        // physical texture edge so a continuous animation uses a bounded number of textures;
+        // opacity is still applied at draw time.
+        float contentScale = this.lifecycle.getContentScale();
+        int densityEpoch = this.lifecycle.getDensityEpoch();
+        int textureEdge = svgRasterEdge(size, contentScale);
         int rgb = quantizeSvgTint(tint);
-        String key = resourcePath + "-" + cacheSize + "-" + rgb;
+        String key = svgCacheKey(resourcePath, textureEdge, densityEpoch, rgb);
 
         Integer cached = this.svgCache.get(key);
         if (cached != null) {
@@ -571,9 +574,9 @@ public final class NvgShapeRenderer implements NvgScope.State {
             return 0;
         }
 
-        float scale = cacheSize / Math.max(1.0F, Math.max(parsed.width(), parsed.height()));
-        int width = Math.max(1, (int) (parsed.width() * scale));
-        int height = Math.max(1, (int) (parsed.height() * scale));
+        float scale = textureEdge / Math.max(1.0F, Math.max(parsed.width(), parsed.height()));
+        int width = Math.max(1, Math.round(parsed.width() * scale));
+        int height = Math.max(1, Math.round(parsed.height() * scale));
 
         ByteBuffer pixels = MemoryUtil.memAlloc(width * height * 4);
         int image = 0;
@@ -605,6 +608,35 @@ public final class NvgShapeRenderer implements NvgScope.State {
         }
 
         return image;
+    }
+
+    /**
+     * Converts a logical GUI edge to the physical texture edge used for rasterization.
+     *
+     * @param logicalSize  the logical GUI edge length.
+     * @param contentScale physical pixels per logical GUI coordinate.
+     * @return the positive texture edge in physical pixels.
+     */
+    static int svgRasterEdge(float logicalSize, float contentScale) {
+        if (Float.isNaN(logicalSize) || Float.isInfinite(logicalSize) || logicalSize <= 0.0F
+                || Float.isNaN(contentScale) || Float.isInfinite(contentScale)
+                || contentScale <= 0.0F) {
+            return 1;
+        }
+        return Math.max(1, Math.round(logicalSize * contentScale));
+    }
+
+    /**
+     * Builds an SVG cache key that includes the final texture edge and density epoch.
+     *
+     * @param resourcePath the SVG resource path.
+     * @param textureEdge  final raster texture edge in physical pixels.
+     * @param densityEpoch physical-pixel mapping epoch.
+     * @param rgb          quantized RGB tint.
+     * @return the cache key.
+     */
+    static String svgCacheKey(String resourcePath, int textureEdge, int densityEpoch, int rgb) {
+        return resourcePath + "-" + textureEdge + "-" + densityEpoch + "-" + rgb;
     }
 
     /**

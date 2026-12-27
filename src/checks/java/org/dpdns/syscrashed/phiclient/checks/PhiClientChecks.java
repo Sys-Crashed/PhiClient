@@ -37,6 +37,7 @@ import org.dpdns.syscrashed.phiclient.gui.hud.ServerIpHudCheck;
 import org.dpdns.syscrashed.phiclient.gui.hud.PhiHudGlRenderer;
 import org.dpdns.syscrashed.phiclient.gui.hud.PhiHudRendererRegistry;
 import org.dpdns.syscrashed.phiclient.gui.hud.editor.HudEditorDragCheck;
+import org.dpdns.syscrashed.phiclient.gui.nanovg.NvgDensityCheck;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.TextBoundaryCheck;
 import org.dpdns.syscrashed.phiclient.gui.nanovg.font.FontContextCheck;
 import org.dpdns.syscrashed.phiclient.gui.screen.category.modules.ModuleBrowserIcons;
@@ -218,6 +219,9 @@ public final class PhiClientChecks {
 
         section("Fonts, text and textures");
         checkFontsAndText();
+
+        section("NanoVG pixel density");
+        checkNanoVgPixelDensity();
 
         section("Icon normalization workflow");
         checkIconWorkflow();
@@ -3468,6 +3472,49 @@ public final class PhiClientChecks {
                         + " Fonts.REGULAR, width)")
                         && !accountScene.contains("FittedText.draw(nvg, this"
                         + ".microsoftErrorText("));
+    }
+
+    private static void checkNanoVgPixelDensity() throws Exception {
+        check("icon texture density matches physical draw size across GUI scales",
+                NvgDensityCheck.iconDensityMatchesPhysicalDraw());
+        check("density epoch advances for framebuffer and GUI scale changes",
+                NvgDensityCheck.densityEpochAdvances());
+        String shapes = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/nanovg/"
+                + "NvgShapeRenderer.java");
+        check("SVG cache key includes texture edge and density epoch",
+                NvgDensityCheck.svgCacheKeysSeparateDensity()
+                        && shapes.contains("this.lifecycle.getContentScale()")
+                        && shapes.contains("this.lifecycle.getDensityEpoch()")
+                        && shapes.contains(
+                        "svgCacheKey(resourcePath, textureEdge, densityEpoch, rgb)"));
+
+        String lifecycle = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/"
+                + "nanovg/NvgContextLifecycle.java");
+        check("NanoVG frame uses the shared effective content scale",
+                lifecycle.contains("public float getContentScale()")
+                        && lifecycle.contains("public int getDensityEpoch()")
+                        && lifecycle.contains("NanoVG.nvgScale(this.context, this.contentScale,"
+                        + " this.contentScale)"));
+
+        String icon = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/icon/"
+                + "PhiSvgIcon.java");
+        String icons = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/icon/"
+                + "PhiIcons.java");
+        check("SVG icon callers keep logical sizes without fixed oversampling",
+                !icon.contains("OVERSAMPLE")
+                        && icon.contains("getSvgImage(this.resourcePath, size, color)")
+                        && !icons.contains("size * 2.0F")
+                        && icons.contains("getSvgImage(GITHUB_MARK, size, color)")
+                        && icons.contains("getSvgImage(CLOUD_OFFLINE, size, color)"));
+
+        String text = readSource("src/main/java/org/dpdns/syscrashed/phiclient/gui/nanovg/"
+                + "NvgTextRenderer.java");
+        check("NanoVG text caches reset when the density epoch changes",
+                occurrences(text, "this.syncDensityEpoch();") >= 3
+                        && text.contains("int currentEpoch = this.lifecycle.getDensityEpoch();")
+                        && text.contains("this.warmGlyphs.clear();")
+                        && text.contains("this.widthCache.clear();")
+                        && text.contains("this.limitCache.clear();"));
     }
 
     private static void checkIconWorkflow() throws Exception {

@@ -58,6 +58,9 @@ public final class NvgTextRenderer {
      */
     private final Map<String, Set<Long>> warmGlyphs = new HashMap<String, Set<Long>>();
 
+    /** Last physical-pixel density epoch observed by the glyph and measurement caches. */
+    private int densityEpoch = -1;
+
     private static final int TEXT_CACHE_LIMIT = 4096;
 
     /** Bounded LRU cache for measured widths, keyed by font, size and text. */
@@ -136,6 +139,7 @@ public final class NvgTextRenderer {
         if (text == null || text.isEmpty() || font == null || !font.isLoaded()) {
             return;
         }
+        this.syncDensityEpoch();
 
         if (this.hasNewGlyph(text, size, font)) {
             // The first pass creates the glyph in the atlas, the second one draws it correctly.
@@ -198,6 +202,7 @@ public final class NvgTextRenderer {
         if (text == null || text.isEmpty() || font == null || !font.isLoaded()) {
             return 0.0F;
         }
+        this.syncDensityEpoch();
 
         String key = textKey(text, size, font);
         Float cached = this.widthCache.get(key);
@@ -230,6 +235,7 @@ public final class NvgTextRenderer {
         if (text == null || text.isEmpty() || maxWidth <= 0.0F) {
             return "";
         }
+        this.syncDensityEpoch();
 
         String key = textKey(text, size, font) + '\u0000' + Float.floatToIntBits(maxWidth);
         String cached = this.limitCache.get(key);
@@ -272,6 +278,21 @@ public final class NvgTextRenderer {
 
         this.limitCache.put(key, result);
         return result;
+    }
+
+    /**
+     * Drops glyph-warming and measurement caches when the physical-pixel density changed. The
+     * existing two-pass draw path then warms every glyph again at the new scale on the first frame.
+     */
+    private void syncDensityEpoch() {
+        int currentEpoch = this.lifecycle.getDensityEpoch();
+        if (currentEpoch == this.densityEpoch) {
+            return;
+        }
+        this.densityEpoch = currentEpoch;
+        this.warmGlyphs.clear();
+        this.widthCache.clear();
+        this.limitCache.clear();
     }
 
     private static String textKey(String text, float size, Font font) {

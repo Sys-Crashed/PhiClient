@@ -18,9 +18,6 @@ import org.dpdns.syscrashed.phiclient.gui.nanovg.NanoVGManager;
  */
 public class PhiSvgIcon implements PhiIcon {
 
-    /** The SVG is rasterized with this factor of the drawn size, so it stays crisp. */
-    private static final float OVERSAMPLE = 2.0F;
-
     /** The path of the resource (for example {@code /assets/phiclient/images/sun.svg}). */
     private final String resourcePath;
 
@@ -37,7 +34,7 @@ public class PhiSvgIcon implements PhiIcon {
             return;
         }
 
-        int image = nvg.getSvgImage(this.resourcePath, size * OVERSAMPLE, color);
+        int image = nvg.getSvgImage(this.resourcePath, size, color);
 
         if (image == 0) {
             return;

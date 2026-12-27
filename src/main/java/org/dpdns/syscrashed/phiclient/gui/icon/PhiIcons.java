@@ -111,7 +111,7 @@ public enum PhiIcons implements PhiIcon {
     GITHUB(null) {
         @Override
         public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            int image = nvg.getSvgImage(GITHUB_MARK, size * 2.0F, color);
+            int image = nvg.getSvgImage(GITHUB_MARK, size, color);
 
             if (image == 0) {
                 return;
@@ -176,13 +176,12 @@ public enum PhiIcons implements PhiIcon {
     OFFLINE(null) {
         @Override
         public void draw(NanoVGManager nvg, float centerX, float centerY, float size, int color) {
-            int image = nvg.getSvgImage(CLOUD_OFFLINE, size * 2.0F, color);
+            int image = nvg.getSvgImage(CLOUD_OFFLINE, size, color);
 
             if (image == 0) {
                 return;
             }
 
-            float texture = size * 2.0F;
             float opacity = ((color >>> 24) & 0xFF) / 255.0F;
 
             // The shapes of the mark are a square of 18 of the 24 pixels of the view box, so the
@@ -198,10 +197,12 @@ public enum PhiIcons implements PhiIcon {
             // screen at the same time.
             float top = centerY - drawn * 0.5F + size * CLOUD_OFFLINE_OPTICAL_OFFSET;
 
+            // Region and texture coordinates share normalized 0..1 units; drawImageRegion uses
+            // their ratios, so no fixed 2x texture size needs to be assumed here.
             nvg.drawImageRegion(image, centerX - drawn * 0.5F, top, drawn, drawn, 0.0F,
-                    texture * CLOUD_OFFLINE_PADDING, texture * CLOUD_OFFLINE_PADDING,
-                    texture * CLOUD_OFFLINE_CONTENT, texture * CLOUD_OFFLINE_CONTENT,
-                    texture, texture, opacity);
+                    CLOUD_OFFLINE_PADDING, CLOUD_OFFLINE_PADDING,
+                    CLOUD_OFFLINE_CONTENT, CLOUD_OFFLINE_CONTENT,
+                    1.0F, 1.0F, opacity);
         }
     };
 
