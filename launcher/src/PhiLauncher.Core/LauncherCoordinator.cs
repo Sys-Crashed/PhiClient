@@ -11,7 +11,7 @@ namespace PhiLauncher.Core
 {
     public static class FeedEndpoints
     {
-        public const string GhProxyPrefix = "https://gh-proxy.org/";
+        public const string GhProxyPrefix = "https://v4.gh-proxy.org/";
         public const string OfficialClientFeed =
             "https://raw.githubusercontent.com/Sys-Crashed/PhiClient/launcher-feed/client/stable.json";
         public const string OfficialLauncherFeed =

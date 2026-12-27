@@ -174,7 +174,7 @@ namespace PhiLauncher.Core.Tests
 
             suite.Run("ghproxy is the default transport and mirror templates change only the prefix", delegate
             {
-                TestSuite.Equal("https://gh-proxy.org/", FeedEndpoints.GhProxyPrefix,
+                TestSuite.Equal("https://v4.gh-proxy.org/", FeedEndpoints.GhProxyPrefix,
                         "default ghproxy endpoint");
                 string official = "https://github.com/Sys-Crashed/PhiClient/releases/download/v1/client.zip";
                 TestSuite.Equal(FeedEndpoints.GhProxyPrefix + official,

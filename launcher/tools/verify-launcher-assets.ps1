@@ -156,7 +156,7 @@ if ($match.Success -and $match.Groups[1].Value.Trim() -ne $publicKeyFile) {
     Add-Failure 'Embedded feed public key differs from launcher/keys/feed-public.xml.'
 }
 $coordinatorSource = Read-Utf8 (Join-Path $repo 'launcher\src\PhiLauncher.Core\LauncherCoordinator.cs')
-Assert-True ($coordinatorSource.IndexOf('GhProxyPrefix = "https://gh-proxy.org/"', [StringComparison]::Ordinal) -ge 0) 'Default ghproxy endpoint changed.'
+Assert-True ($coordinatorSource.IndexOf('GhProxyPrefix = "https://v4.gh-proxy.org/"', [StringComparison]::Ordinal) -ge 0) 'Default ghproxy endpoint changed.'
 Assert-True ($coordinatorSource.IndexOf('DefaultClientFeed = GhProxyPrefix + OfficialClientFeed', [StringComparison]::Ordinal) -ge 0) 'Client feed must default through ghproxy.'
 Assert-True ($coordinatorSource.IndexOf('DefaultLauncherFeed = GhProxyPrefix + OfficialLauncherFeed', [StringComparison]::Ordinal) -ge 0) 'Launcher feed must default through ghproxy.'
 Assert-True ($coordinatorSource.IndexOf('ClientFeedUrl = FeedEndpoints.DefaultClientFeed', [StringComparison]::Ordinal) -ge 0) 'Launcher startup must use the mirrored client feed.'

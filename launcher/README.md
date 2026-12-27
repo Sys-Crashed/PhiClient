@@ -153,7 +153,7 @@ never commit it. Feed signatures cover the signed manifest fields and remain
 independent of the selected download mirror.
 
 By default, signed Client/Launcher feed checks and GitHub Release asset
-downloads are transported through the `https://gh-proxy.org/` ghproxy prefix
+downloads are transported through the `https://v4.gh-proxy.org/` ghproxy prefix
 for faster access from mainland China. The signed feed still contains the
 canonical GitHub URLs; ghproxy changes only the transport prefix, while RSA
 signature, size, and SHA-256 verification remain authoritative. Existing
