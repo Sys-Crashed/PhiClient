@@ -52,6 +52,11 @@ public abstract class MixinMinecraftMouse {
     )
     private int phi$observeMouseScroll() {
         int wheel = Mouse.getEventDWheel();
+        // Minecraft polls the wheel for every queued mouse event, including movement. Avoid an
+        // allocation and event-bus dispatch for the overwhelmingly common zero-delta case.
+        if (wheel == 0) {
+            return 0;
+        }
         EventMouseScroll event = new EventMouseScroll(wheel);
         event.call();
         return event.isCancelled() ? 0 : wheel;

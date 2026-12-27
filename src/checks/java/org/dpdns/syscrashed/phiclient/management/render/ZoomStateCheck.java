@@ -55,13 +55,13 @@ public final class ZoomStateCheck {
     public static boolean smoothCurveUsesInjectedTime() {
         ZoomState state = new ZoomState(1.0F, 0L);
         state.beginForDivisor(4.0F);
-        state.updateAnimation(true, 5.0F, 16L);
+        state.updateAnimation(true, 5.0F, 16000000L);
         if (!close(state.getAnimationValue(), 0.958F)
                 || !close(state.getFovMultiplier(true), 0.958F)
                 || !close(state.getFovMultiplier(false), 0.25F)) {
             return false;
         }
-        state.updateAnimation(true, 5.0F, 32L);
+        state.updateAnimation(true, 5.0F, 32000000L);
         if (!close(state.getAnimationValue(), 0.918352F)) {
             return false;
         }
@@ -70,7 +70,7 @@ public final class ZoomStateCheck {
         zoomIn.beginForDivisor(4.0F);
         float previous = zoomIn.getAnimationValue();
         for (int frame = 1; frame <= 200; frame++) {
-            zoomIn.updateAnimation(true, 14.0F, frame * 16L);
+            zoomIn.updateAnimation(true, 14.0F, frame * 16000000L);
             float value = zoomIn.getAnimationValue();
             if (value > previous + 0.00001F || value < 0.25F - 0.00001F) {
                 return false;
@@ -84,7 +84,7 @@ public final class ZoomStateCheck {
         zoomIn.release();
         previous = zoomIn.getAnimationValue();
         for (int frame = 201; frame <= 400; frame++) {
-            zoomIn.updateAnimation(true, 14.0F, frame * 16L);
+            zoomIn.updateAnimation(true, 14.0F, frame * 16000000L);
             float value = zoomIn.getAnimationValue();
             if (value < previous - 0.00001F || value > 1.0F + 0.00001F) {
                 return false;
@@ -97,7 +97,7 @@ public final class ZoomStateCheck {
         }
 
         zoomIn.beginForDivisor(4.0F);
-        zoomIn.updateAnimation(false, 5.0F, 6400L);
+        zoomIn.updateAnimation(false, 5.0F, 6400000000L);
         return close(zoomIn.getFovMultiplier(false), 0.25F)
                 && close(zoomIn.getAnimationValue(), 0.25F);
     }
@@ -112,12 +112,12 @@ public final class ZoomStateCheck {
         ZoomState extreme = new ZoomState(1.0F, 0L);
         capped.beginForDivisor(4.0F);
         extreme.beginForDivisor(4.0F);
-        capped.updateAnimation(true, ZoomState.MAX_ANIMATION_SPEED, 16L);
-        extreme.updateAnimation(true, 100.0F, 16L);
+        capped.updateAnimation(true, ZoomState.MAX_ANIMATION_SPEED, 16000000L);
+        extreme.updateAnimation(true, 100.0F, 16000000L);
         return close(capped.getAnimationValue(), extreme.getAnimationValue())
-                && close(ZoomState.calculateCompensation(1.0F, 1.01F, 0.1D, 16L),
+                && close(ZoomState.calculateCompensation(1.0F, 1.01F, 0.1D, 16.0D),
                 1.0F)
-                && close(ZoomState.calculateCompensation(1.0F, 0.5F, 0.2D, 16L),
+                && close(ZoomState.calculateCompensation(1.0F, 0.5F, 0.2D, 16.0D),
                 0.564F);
     }
 
@@ -153,6 +153,27 @@ public final class ZoomStateCheck {
                 && close(state.getFovMultiplier(true), 1.0F)
                 && !state.hasSmoothCameraOverride()
                 && !state.getPreviousSmoothCamera();
+    }
+
+    /**
+     * Verifies sub-millisecond animation timestamps advance every rendered frame instead of
+     * remaining flat until a coarse wall-clock tick arrives.
+     *
+     * @return true when a 500 FPS-style sequence changes smoothly on every frame.
+     */
+    public static boolean subMillisecondFramesAdvanceSmoothly() {
+        ZoomState state = new ZoomState(1.0F, 0L);
+        state.beginForDivisor(4.0F);
+        float previous = state.getAnimationValue();
+        for (int frame = 1; frame <= 600; frame++) {
+            state.updateAnimation(true, 14.0F, frame * 2100000L);
+            float value = state.getAnimationValue();
+            if (!(value < previous) || value < 0.25F - 0.00001F) {
+                return false;
+            }
+            previous = value;
+        }
+        return close(state.getAnimationValue(), 0.25F);
     }
 
     /**

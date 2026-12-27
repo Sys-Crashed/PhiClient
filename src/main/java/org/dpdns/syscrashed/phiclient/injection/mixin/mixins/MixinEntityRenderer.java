@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.EntityRenderer;
 import net.minecraft.entity.Entity;
 
+import org.dpdns.syscrashed.phiclient.management.event.impl.EventRenderFrame;
 import org.dpdns.syscrashed.phiclient.management.module.impl.MotionBlurModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.OldAnimationsModule;
 import org.dpdns.syscrashed.phiclient.management.module.impl.ZoomModule;
@@ -46,6 +47,7 @@ public class MixinEntityRenderer {
     private void phi$renderStart(float partialTicks, long nanoTime, CallbackInfo ci) {
         MotionBlurRenderer.get().beginFrame();
         PhiPerfProbe.get().markRenderStart();
+        new EventRenderFrame().call();
     }
 
     @Inject(method = "updateCameraAndRender", at = @At("RETURN"))

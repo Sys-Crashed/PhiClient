@@ -28,7 +28,7 @@ public final class ZoomState {
     private boolean active;
     private float currentFactor = 1.0F;
     private float animationValue;
-    private long lastUpdateMs;
+    private long lastUpdateNanos;
     private boolean smoothCameraCaptured;
     private boolean previousSmoothCamera;
 
@@ -36,18 +36,18 @@ public final class ZoomState {
      * Creates state using the standard zero-origin animation start and current wall time.
      */
     public ZoomState() {
-        this(0.0F, System.currentTimeMillis());
+        this(0.0F, System.nanoTime());
     }
 
     /**
      * Creates state with explicit animation and clock origins.
      *
      * @param initialAnimation the initial animated FOV multiplier.
-     * @param nowMs             the initial animation timestamp.
+     * @param nowNanos          the initial animation timestamp.
      */
-    public ZoomState(float initialAnimation, long nowMs) {
+    public ZoomState(float initialAnimation, long nowNanos) {
         this.animationValue = isFinite(initialAnimation) ? initialAnimation : 1.0F;
-        this.lastUpdateMs = nowMs;
+        this.lastUpdateNanos = nowNanos;
     }
 
     /**
@@ -124,17 +124,18 @@ public final class ZoomState {
      *
      * @param smoothZoom whether animation is enabled.
      * @param speed      the configured smooth transition speed.
-     * @param nowMs      the current wall-clock timestamp.
+     * @param nowNanos   the current monotonic timestamp.
      */
-    public void updateAnimation(boolean smoothZoom, float speed, long nowMs) {
+    public void updateAnimation(boolean smoothZoom, float speed, long nowNanos) {
         if (!smoothZoom) {
             this.animationValue = this.currentFactor;
-            this.lastUpdateMs = nowMs;
+            this.lastUpdateNanos = nowNanos;
             return;
         }
 
-        long deltaMs = nowMs >= this.lastUpdateMs ? nowMs - this.lastUpdateMs : 0L;
-        this.lastUpdateMs = nowMs;
+        double deltaMs = nowNanos >= this.lastUpdateNanos
+                ? (nowNanos - this.lastUpdateNanos) / 1000000.0D : 0.0D;
+        this.lastUpdateNanos = nowNanos;
         float clampedSpeed = isFinite(speed)
                 ? clamp(speed, 0.0F, MAX_ANIMATION_SPEED) : 0.0F;
         double deltaValue = 0.0D;
@@ -152,16 +153,16 @@ public final class ZoomState {
      * @param target  the desired multiplier.
      * @param current the current multiplier.
      * @param speed   the frame-scaled compensation speed.
-     * @param deltaMs elapsed milliseconds.
+     * @param deltaMs elapsed milliseconds, including fractional sub-millisecond time.
      * @return the compensated multiplier, never crossing the target.
      */
     public static float calculateCompensation(float target, float current, double speed,
-                                              long deltaMs) {
+                                              double deltaMs) {
         if (!isFinite(target) || !isFinite(current) || !isFinite(speed) || speed <= 0.0D) {
             return current;
         }
 
-        double delta = Math.max(0L, deltaMs);
+        double delta = Math.max(0.0D, deltaMs);
         double add = delta * (speed / 50.0D);
         float difference = current - target;
         if (difference > speed) {
@@ -245,13 +246,13 @@ public final class ZoomState {
     /**
      * Restores every transient value to its disabled state.
      *
-     * @param nowMs the animation timestamp used after the reset.
+     * @param nowNanos the animation timestamp used after the reset.
      */
-    public void reset(long nowMs) {
+    public void reset(long nowNanos) {
         this.active = false;
         this.currentFactor = 1.0F;
         this.animationValue = 1.0F;
-        this.lastUpdateMs = nowMs;
+        this.lastUpdateNanos = nowNanos;
         this.smoothCameraCaptured = false;
         this.previousSmoothCamera = false;
     }

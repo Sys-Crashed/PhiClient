@@ -3,7 +3,7 @@ package org.dpdns.syscrashed.phiclient.management.module.impl;
 import org.dpdns.syscrashed.phiclient.PhiClient;
 import org.dpdns.syscrashed.phiclient.management.event.EventTarget;
 import org.dpdns.syscrashed.phiclient.management.event.impl.EventMouseScroll;
-import org.dpdns.syscrashed.phiclient.management.event.impl.EventTick;
+import org.dpdns.syscrashed.phiclient.management.event.impl.EventRenderFrame;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModule;
 import org.dpdns.syscrashed.phiclient.management.module.PhiModuleCategory;
 import org.dpdns.syscrashed.phiclient.management.module.setting.PhiBooleanSetting;
@@ -144,12 +144,12 @@ public final class ZoomModule extends PhiModule {
     }
 
     /**
-     * Samples the bound key once per game frame and updates transient camera state.
+     * Samples the bound key once per rendered frame and updates transient camera state.
      *
-     * @param event the frame tick event.
+     * @param event the render-frame event.
      */
     @EventTarget
-    public void onTick(EventTick event) {
+    public void onRenderFrame(EventRenderFrame event) {
         Minecraft minecraft = Minecraft.getMinecraft();
         boolean shouldZoom = this.isEnabled() && this.keybind.isKeyDown();
         boolean factorChanged = false;
@@ -168,7 +168,7 @@ public final class ZoomModule extends PhiModule {
             restoreSmoothCamera(minecraft);
         }
         this.state.updateAnimation(this.smoothZoom.getValue().booleanValue(),
-                this.zoomSpeed.getFloatValue(), System.currentTimeMillis());
+                this.zoomSpeed.getFloatValue(), System.nanoTime());
         if (factorChanged) {
             markEntitiesDirty(minecraft);
         }
@@ -200,7 +200,7 @@ public final class ZoomModule extends PhiModule {
                 || Float.compare(this.state.getCurrentFactor(), 1.0F) != 0
                 || this.state.hasSmoothCameraOverride();
         restoreSmoothCamera(minecraft);
-        this.state.reset(System.currentTimeMillis());
+        this.state.reset(System.nanoTime());
         if (dirty) {
             markEntitiesDirty(minecraft);
         }
@@ -218,7 +218,7 @@ public final class ZoomModule extends PhiModule {
         } else if (SETTING_SMOOTH_ZOOM.equals(setting.getKey())
                 || SETTING_ZOOM_SPEED.equals(setting.getKey())) {
             this.state.updateAnimation(this.smoothZoom.getValue().booleanValue(),
-                    this.zoomSpeed.getFloatValue(), System.currentTimeMillis());
+                    this.zoomSpeed.getFloatValue(), System.nanoTime());
         }
     }
 
@@ -229,7 +229,7 @@ public final class ZoomModule extends PhiModule {
                 || Float.compare(this.state.getCurrentFactor(), 1.0F) != 0
                 || this.state.hasSmoothCameraOverride();
         restoreSmoothCamera(minecraft);
-        this.state.reset(System.currentTimeMillis());
+        this.state.reset(System.nanoTime());
         if (dirty) {
             markEntitiesDirty(minecraft);
         }

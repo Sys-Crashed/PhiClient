@@ -3163,6 +3163,8 @@ public final class PhiClientChecks {
                 ZoomStateCheck.releaseAndResetRestore());
         check("zoom FOV stays upright across the configured divisor range",
                 ZoomStateCheck.fovStaysUprightAcrossRange());
+        check("zoom sub-millisecond frames advance smoothly",
+                ZoomStateCheck.subMillisecondFramesAdvanceSmoothly());
 
         final boolean[] observed = {false};
         final int[] wheel = {0};
@@ -3202,9 +3204,11 @@ public final class PhiClientChecks {
 
         String zoomModule = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
                 + "management/module/impl/ZoomModule.java");
-        check("zoom runtime connects key state, event tick and wheel input",
+        check("zoom runtime connects key state, render frames and wheel input",
                 zoomModule.contains("@EventTarget")
-                        && zoomModule.contains("public void onTick(EventTick event)")
+                        && zoomModule.contains(
+                        "public void onRenderFrame(EventRenderFrame event)")
+                        && !zoomModule.contains("public void onTick(EventTick event)")
                         && zoomModule.contains("this.keybind.isKeyDown()")
                         && zoomModule.contains(
                         "this.state.beginForDivisor(this.factor.getFloatValue())")
@@ -3212,7 +3216,9 @@ public final class PhiClientChecks {
                         && zoomModule.contains("this.state.release()")
                         && zoomModule.contains("public void onScroll(EventMouseScroll event)")
                         && zoomModule.contains("event.cancel()")
-                        && zoomModule.contains("this.state.updateAnimation("));
+                        && zoomModule.contains("this.state.updateAnimation(")
+                        && zoomModule.contains("System.nanoTime()")
+                        && !zoomModule.contains("System.currentTimeMillis()"));
         check("zoom runtime temporarily owns and restores smooth camera",
                 zoomModule.contains("captureSmoothCamera(minecraft.gameSettings.smoothCamera)")
                         && zoomModule.contains("minecraft.gameSettings.smoothCamera = true")
@@ -3220,7 +3226,7 @@ public final class PhiClientChecks {
                         + "this.state.getPreviousSmoothCamera()")
                         && zoomModule.contains("protected void onSettingChanged(")
                         && zoomModule.contains("protected void onCleanup()")
-                        && zoomModule.contains("this.state.reset(System.currentTimeMillis())")
+                        && zoomModule.contains("this.state.reset(System.nanoTime())")
                         && occurrences(zoomModule, "restoreSmoothCamera(") >= 4
                         && !zoomModule.contains("saveGameSettings"));
         check("zoom FOV changes mark world entity lists dirty",
@@ -3233,12 +3239,16 @@ public final class PhiClientChecks {
                 mouseMixin.contains("target = \"Lorg/lwjgl/input/Mouse;getEventDWheel()I\"")
                         && mouseMixin.contains("new EventMouseScroll(wheel)")
                         && mouseMixin.contains("event.isCancelled() ? 0 : wheel")
+                        && mouseMixin.contains("if (wheel == 0)")
+                        && mouseMixin.indexOf("if (wheel == 0)")
+                        < mouseMixin.indexOf("new EventMouseScroll(wheel)")
                         && mouseMixin.contains("new EventMousePress(button)")
                         && occurrences(mouseMixin, "Mouse.next()") == 1);
         String rendererMixin = readSource("src/main/java/org/dpdns/syscrashed/phiclient/"
                 + "injection/mixin/mixins/MixinEntityRenderer.java");
         check("entity renderer applies the active zoom multiplier at FOV return",
                 rendererMixin.contains("method = \"getFOVModifier\"")
+                        && rendererMixin.contains("new EventRenderFrame().call()")
                         && rendererMixin.contains("ZoomModule.getActive()")
                         && rendererMixin.contains("module.getFovMultiplier()")
                         && rendererMixin.contains("cir.setReturnValue("));
