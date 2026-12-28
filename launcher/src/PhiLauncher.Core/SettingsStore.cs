@@ -38,7 +38,6 @@ namespace PhiLauncher.Core
                 { "checkOnStartup", settings.CheckOnStartup },
                 { "autoDownload", settings.AutoDownload },
                 { "autoUpdate", settings.AutoUpdate },
-                { "mirrorSource", settings.MirrorSource },
                 { "localReleaseDirectory", settings.LocalReleaseDirectory }
             };
         }
@@ -117,18 +116,6 @@ namespace PhiLauncher.Core
                 warning("Invalid automatic download mode; using ask.");
             }
 
-            string mirrorSource = JsonAccess.OptionalString(root, "mirrorSource",
-                    defaults.MirrorSource).Trim();
-            if (MirrorSources.IsKnownSelection(mirrorSource))
-            {
-                result.MirrorSource = MirrorSources.NormalizeSelection(mirrorSource);
-            }
-            else
-            {
-                if (warning != null) warning("Invalid mirror source '" + mirrorSource
-                        + "'; using automatic selection.");
-                result.MirrorSource = MirrorSources.AutoId;
-            }
             result.LocalReleaseDirectory = JsonAccess.OptionalString(root, "localReleaseDirectory",
                     string.Empty).Trim();
             return result;

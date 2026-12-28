@@ -34,7 +34,7 @@ namespace PhiLauncher.Core.Tests
                 InstallTransactionEngine engine = new InstallTransactionEngine(paths, logger, downloads, store,
                         new SystemClock());
                 string source = string.IsNullOrWhiteSpace(mirrorSource)
-                        ? MirrorSources.AutoId : mirrorSource;
+                        ? MirrorSources.GitHubId : mirrorSource;
                 ActiveState state = engine.ApplyAsync(feed, source, false, new PauseController(), null,
                         CancellationToken.None).GetAwaiter().GetResult();
                 VerificationReport verification = new InstallationVerifier(paths).Verify(state);

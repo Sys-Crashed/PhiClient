@@ -10,7 +10,6 @@ namespace PhiLauncher.Core
     /// <summary>Defines the supported GitHub transports used by the Launcher.</summary>
     public static class MirrorSources
     {
-        public const string AutoId = "auto";
         public const string GitHubId = "github";
         public const string GhProxyId = "gh-proxy";
         public const string GhProxyV4Id = "gh-proxy-v4";
@@ -20,7 +19,7 @@ namespace PhiLauncher.Core
         public const string GhProxyV4Prefix = "https://v4.gh-proxy.org/";
         public const string GhFastPrefix = "https://ghfast.top/";
 
-        private static readonly string[] ManualOrder = new string[]
+        private static readonly string[] CandidateOrder = new string[]
         {
             GitHubId,
             GhProxyId,
@@ -28,67 +27,17 @@ namespace PhiLauncher.Core
             GhFastId
         };
 
-        private static readonly string[] SelectorOrder = new string[]
+        /// <summary>Gets the concrete sources probed by automatic selection.</summary>
+        public static IList<string> CandidateIds
         {
-            AutoId,
-            GitHubId,
-            GhProxyId,
-            GhProxyV4Id,
-            GhFastId
-        };
-
-        /// <summary>Gets the manual mirror sources in their stable display order.</summary>
-        public static IList<string> ManualIds
-        {
-            get { return Array.AsReadOnly(ManualOrder); }
-        }
-
-        /// <summary>Gets the selector entries in their stable display order.</summary>
-        public static IList<string> SelectorIds
-        {
-            get { return Array.AsReadOnly(SelectorOrder); }
-        }
-
-        /// <summary>Maps an invalid or missing value to the automatic selection mode.</summary>
-        public static string NormalizeSelection(string value)
-        {
-            string trimmed = (value ?? string.Empty).Trim();
-            for (int i = 0; i < SelectorOrder.Length; i++)
-            {
-                if (string.Equals(SelectorOrder[i], trimmed, StringComparison.Ordinal))
-                    return SelectorOrder[i];
-            }
-            return AutoId;
-        }
-
-        /// <summary>Returns whether a value is one of the persisted selector choices.</summary>
-        public static bool IsKnownSelection(string value)
-        {
-            string trimmed = (value ?? string.Empty).Trim();
-            return SelectorOrder.Contains(trimmed, StringComparer.Ordinal);
-        }
-
-        /// <summary>Returns whether a value names a concrete transport rather than auto mode.</summary>
-        public static bool IsManualSource(string value)
-        {
-            string trimmed = (value ?? string.Empty).Trim();
-            return ManualOrder.Contains(trimmed, StringComparer.Ordinal);
-        }
-
-        /// <summary>Resolves the effective concrete source for the persisted selection.</summary>
-        public static string ResolveEffective(string configured, string automaticWinner)
-        {
-            string normalized = NormalizeSelection(configured);
-            if (!string.Equals(normalized, AutoId, StringComparison.Ordinal)) return normalized;
-            return IsManualSource(automaticWinner) ? automaticWinner.Trim() : GitHubId;
+            get { return Array.AsReadOnly(CandidateOrder); }
         }
 
         /// <summary>Rewrites supported GitHub HTTPS URLs while leaving all other URLs direct.</summary>
         public static string ResolveUrl(string officialUrl, string sourceId)
         {
             if (string.IsNullOrWhiteSpace(officialUrl)) return officialUrl ?? string.Empty;
-            string concrete = ResolveEffective(sourceId, GitHubId);
-            string prefix = PrefixFor(concrete);
+            string prefix = PrefixFor((sourceId ?? string.Empty).Trim());
             if (prefix.Length == 0 || !UsesGitHubMirror(officialUrl)) return officialUrl;
             return prefix + officialUrl;
         }
@@ -169,7 +118,7 @@ namespace PhiLauncher.Core
         public async Task<MirrorSelectionResult> SelectFastestAsync(CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            IList<string> candidates = MirrorSources.ManualIds;
+            IList<string> candidates = MirrorSources.CandidateIds;
             Task<MirrorLatencySample>[] tasks = new Task<MirrorLatencySample>[candidates.Count];
             for (int i = 0; i < candidates.Count; i++)
             {

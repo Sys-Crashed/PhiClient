@@ -150,17 +150,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\launcher\tools\build-clien
 The public verification key is `launcher/keys/feed-public.xml`. The matching
 private key is ignored at `launcher/.local/feed-private.xml`; back it up and
 never commit it. Feed signatures cover the signed manifest fields and remain
-independent of the selected download mirror.
+independent of the active download mirror.
 
-The Settings page exposes an automatic mirror mode plus four concrete sources:
-GitHub direct, `gh-proxy`, `gh-proxy` v4, and `ghfast.top`. Automatic mode is
-the default and probes all four transports in parallel on Launcher startup,
-then uses the lowest-latency healthy source for signed Client/Launcher feed
-checks and GitHub Release asset downloads. The signed feed still contains the
-canonical GitHub URLs; mirrors change only the transport address, while RSA
-signature, size, and SHA-256 verification remain authoritative.
-`--client-feed` and `--launcher-feed` remain explicit endpoint overrides and
-are never rewritten by the mirror selector.
+The Launcher has no mirror selection UI. Before its first network operation in
+each process, it probes GitHub direct, `gh-proxy`, `gh-proxy` v4, and
+`ghfast.top` in parallel, then uses the lowest-latency healthy source for
+signed Client/Launcher feed checks and GitHub Release asset downloads. The
+selected route is kept in process memory only and is not persisted. The signed
+feed still contains the canonical GitHub URLs; mirrors change only the
+transport address, while RSA signature, size, and SHA-256 verification remain
+authoritative. `--client-feed` and `--launcher-feed` remain explicit endpoint
+overrides and are never rewritten by automatic mirror routing.
 
 Published Launcher update sources:
 

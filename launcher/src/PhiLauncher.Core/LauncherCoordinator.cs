@@ -60,7 +60,6 @@ namespace PhiLauncher.Core
         private string resolvedAutomaticMirror = MirrorSources.GitHubId;
         private bool automaticMirrorResolved;
         private bool automaticMirrorProbing;
-        private long mirrorSelectionGeneration;
         private LauncherSettings settings;
 
         public LauncherPaths Paths { get; private set; }
@@ -103,8 +102,7 @@ namespace PhiLauncher.Core
             {
                 lock (mirrorGate)
                 {
-                    return MirrorSources.ResolveEffective(settings.MirrorSource,
-                            resolvedAutomaticMirror);
+                    return automaticMirrorResolved ? resolvedAutomaticMirror : MirrorSources.GitHubId;
                 }
             }
         }
@@ -185,16 +183,10 @@ namespace PhiLauncher.Core
         public bool TrySaveSettings(LauncherSettings updated, out string error)
         {
             LauncherSettings normalized = (updated ?? new LauncherSettings()).Clone();
-            normalized.MirrorSource = MirrorSources.NormalizeSelection(normalized.MirrorSource);
-            string previousMirror = MirrorSources.NormalizeSelection(settings.MirrorSource);
             bool saved = SettingsStore.TrySave(normalized, out error);
             if (saved)
             {
                 settings = normalized.Clone();
-                if (!string.Equals(previousMirror, settings.MirrorSource, StringComparison.Ordinal))
-                {
-                    InvalidateAutomaticMirror();
-                }
                 if (!string.IsNullOrWhiteSpace(settings.LocalReleaseDirectory)
                         && ReleaseLayoutValidator.IsReleaseDirectory(settings.LocalReleaseDirectory))
                 {
@@ -204,57 +196,35 @@ namespace PhiLauncher.Core
             return saved;
         }
 
-        /// <summary>Forces automatic mode to probe all mirrors again on its next use.</summary>
-        public void RefreshAutomaticMirrorSelection()
-        {
-            InvalidateAutomaticMirror();
-        }
-
-        /// <summary>Resolves the current mirror source, probing all candidates in automatic mode.</summary>
+        /// <summary>Resolves the runtime mirror once by probing all candidates before network use.</summary>
         public async Task<string> EnsureMirrorSourceResolvedAsync(CancellationToken cancellationToken)
         {
             lock (mirrorGate)
             {
-                string configured = MirrorSources.NormalizeSelection(settings.MirrorSource);
-                if (!string.Equals(configured, MirrorSources.AutoId, StringComparison.Ordinal))
-                    return configured;
                 if (automaticMirrorResolved) return resolvedAutomaticMirror;
             }
 
             await mirrorProbeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                long generation;
                 lock (mirrorGate)
                 {
-                    string configured = MirrorSources.NormalizeSelection(settings.MirrorSource);
-                    if (!string.Equals(configured, MirrorSources.AutoId, StringComparison.Ordinal))
-                        return configured;
                     if (automaticMirrorResolved) return resolvedAutomaticMirror;
-                    generation = mirrorSelectionGeneration;
                     automaticMirrorProbing = true;
                 }
 
                 MirrorSelectionResult result = await mirrorProbe.SelectFastestAsync(cancellationToken)
                         .ConfigureAwait(false);
-                string winner = MirrorSources.IsManualSource(result.SelectedSourceId)
-                        ? result.SelectedSourceId : MirrorSources.GitHubId;
-                string effective;
+                string winner = MirrorSources.CandidateIds.Contains(result.SelectedSourceId,
+                        StringComparer.Ordinal) ? result.SelectedSourceId : MirrorSources.GitHubId;
                 lock (mirrorGate)
                 {
-                    if (generation == mirrorSelectionGeneration
-                            && string.Equals(MirrorSources.NormalizeSelection(settings.MirrorSource),
-                                    MirrorSources.AutoId, StringComparison.Ordinal))
-                    {
-                        resolvedAutomaticMirror = winner;
-                        automaticMirrorResolved = true;
-                    }
+                    resolvedAutomaticMirror = winner;
+                    automaticMirrorResolved = true;
                     automaticMirrorProbing = false;
-                    effective = MirrorSources.ResolveEffective(settings.MirrorSource,
-                            resolvedAutomaticMirror);
                 }
                 Logger.Info("Automatic mirror selection: " + winner + " (" + DescribeProbe(result) + ")");
-                return effective;
+                return winner;
             }
             catch
             {
@@ -271,7 +241,6 @@ namespace PhiLauncher.Core
         {
             lock (mirrorGate)
             {
-                mirrorSelectionGeneration++;
                 resolvedAutomaticMirror = MirrorSources.GitHubId;
                 automaticMirrorResolved = false;
                 automaticMirrorProbing = false;
@@ -552,7 +521,6 @@ namespace PhiLauncher.Core
             text.AppendLine("Java mode: " + settings.JavaMode);
             text.AppendLine("Debug console: " + settings.DebugConsole);
             text.AppendLine("GPU preference: " + settings.GpuPreference);
-            text.AppendLine("Mirror source: " + MirrorSources.NormalizeSelection(settings.MirrorSource));
             string automaticMirror = ResolvedAutomaticMirrorId;
             text.AppendLine("Automatic mirror result: "
                     + (automaticMirror.Length == 0 ? "pending" : automaticMirror));

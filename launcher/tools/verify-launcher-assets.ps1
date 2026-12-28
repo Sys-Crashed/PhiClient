@@ -100,8 +100,6 @@ Assert-True ($coreMetrics.IndexOf('ContentPadding = 20.0', [StringComparison]::O
 Assert-True ($coreMetrics.IndexOf('MainButtonWidth = 284.0', [StringComparison]::Ordinal) -ge 0) 'Main button width changed.'
 Assert-True ($coreMetrics.IndexOf('CardInnerPadding = 14.0', [StringComparison]::Ordinal) -ge 0) 'Settings card inner padding changed.'
 Assert-True ($coreMetrics.IndexOf('SettingsStatusTop = 398.0', [StringComparison]::Ordinal) -ge 0) 'Settings page footer changed.'
-Assert-True ($coreMetrics.IndexOf('SettingsMirrorTop = 438.0', [StringComparison]::Ordinal) -ge 0) 'Mirror selector position changed.'
-Assert-True ($coreMetrics.IndexOf('SettingsMirrorHeight = 34.0', [StringComparison]::Ordinal) -ge 0) 'Mirror selector height changed.'
 Assert-True ($coreMetrics.IndexOf('MemoryMinimumGb = 1', [StringComparison]::Ordinal) -ge 0) 'Memory minimum changed.'
 Assert-True ($coreMetrics.IndexOf('MemoryMaximumGb = 16', [StringComparison]::Ordinal) -ge 0) 'Memory maximum changed.'
 
@@ -159,7 +157,7 @@ if ($match.Success -and $match.Groups[1].Value.Trim() -ne $publicKeyFile) {
 }
 $coordinatorSource = Read-Utf8 (Join-Path $repo 'launcher\src\PhiLauncher.Core\LauncherCoordinator.cs')
 $mirrorSource = Read-Utf8 (Join-Path $repo 'launcher\src\PhiLauncher.Core\MirrorSources.cs')
-Assert-True ($mirrorSource.IndexOf('AutoId = "auto"', [StringComparison]::Ordinal) -ge 0) 'Automatic mirror mode is missing.'
+Assert-True ($mirrorSource.IndexOf('CandidateIds', [StringComparison]::Ordinal) -ge 0) 'Automatic mirror candidate catalog is missing.'
 Assert-True ($mirrorSource.IndexOf('GitHubId = "github"', [StringComparison]::Ordinal) -ge 0) 'GitHub direct mirror is missing.'
 Assert-True ($mirrorSource.IndexOf('GhProxyId = "gh-proxy"', [StringComparison]::Ordinal) -ge 0) 'gh-proxy mirror is missing.'
 Assert-True ($mirrorSource.IndexOf('GhProxyV4Id = "gh-proxy-v4"', [StringComparison]::Ordinal) -ge 0) 'gh-proxy v4 mirror is missing.'
@@ -175,6 +173,9 @@ Assert-True ($coordinatorSource.IndexOf('catch (OperationCanceledException)', [S
 $downloadSource = Read-Utf8 (Join-Path $repo 'launcher\src\PhiLauncher.Core\DownloadManager.cs')
 Assert-True ($feedsSource.IndexOf('Func<string> feedUrlProvider', [StringComparison]::Ordinal) -ge 0) 'Feed clients must resolve their mirror when each request starts.'
 Assert-True ($downloadSource.IndexOf('MirrorSources.ResolveUrl(officialUrl, mirrorSource)', [StringComparison]::Ordinal) -ge 0) 'Pack downloads must use the selected mirror resolver.'
+$settingsSchemaSource = Read-Utf8 (Join-Path $repo 'launcher\schema\settings.schema.json')
+Assert-True ($settingsSchemaSource.IndexOf('mirrorTemplate', [StringComparison]::Ordinal) -lt 0) 'Legacy mirrorTemplate must stay removed from settings schema.'
+Assert-True ($settingsSchemaSource.IndexOf('mirrorSource', [StringComparison]::Ordinal) -lt 0) 'Mirror routing must stay out of persisted settings.'
 
 $controls = Read-Utf8 (Join-Path $launcherSource 'CompactControls.cs')
 $appResources = Read-Utf8 (Join-Path $launcherSource 'AppResources.cs')
@@ -292,12 +293,9 @@ Assert-True ($window.IndexOf('PhiNumberSlider', [StringComparison]::Ordinal) -ge
 Assert-True ($window.IndexOf('MacMemorySlider', [StringComparison]::Ordinal) -lt 0) 'Legacy memory slider must stay removed.'
 Assert-True ($window.IndexOf('PhiToggleSwitch', [StringComparison]::Ordinal) -ge 0) 'GPU and auto-update PhiClient switches are missing.'
 Assert-True ($window.IndexOf('MacToggleSwitch', [StringComparison]::Ordinal) -lt 0) 'GPU and auto-update switches must not use the old macOS pill.'
-Assert-True ($window.IndexOf('BuildMirrorSelector()', [StringComparison]::Ordinal) -ge 0) 'Mirror selector builder is missing.'
-Assert-True ($window.IndexOf('MirrorSources.SelectorIds', [StringComparison]::Ordinal) -ge 0) 'Mirror choices must come from the shared source catalog.'
-Assert-True ($window.IndexOf('OnMirrorOptionSelected', [StringComparison]::Ordinal) -ge 0) 'Mirror selection handler is missing.'
-Assert-True ($window.IndexOf('RefreshAutomaticMirrorSelection()', [StringComparison]::Ordinal) -ge 0) 'Automatic mirror re-probe action is missing.'
-Assert-True ($window.IndexOf('mirrorButton.IsEnabled = settingsEnabled', [StringComparison]::Ordinal) -ge 0) 'Mirror selector must disable during active operations.'
-Assert-True ($window.IndexOf('if (e.Key == Key.Escape && mirrorMenuOpen)', [StringComparison]::Ordinal) -ge 0) 'Escape must close the mirror menu first.'
+Assert-True ($window.IndexOf('BuildMirrorSelector', [StringComparison]::Ordinal) -lt 0) 'Mirror selector UI must stay removed.'
+Assert-True ($window.IndexOf('MirrorSources', [StringComparison]::Ordinal) -lt 0) 'Mirror routing must stay out of Launcher UI.'
+Assert-True ($window.IndexOf('mirrorButton', [StringComparison]::Ordinal) -lt 0) 'Mirror button UI must stay removed.'
 Assert-True ($window.IndexOf('ComboBox', [StringComparison]::Ordinal) -lt 0) 'Mirror choices must not use a native ComboBox.'
 Assert-True ($window.IndexOf('mirrorTemplate', [StringComparison]::Ordinal) -lt 0) 'Legacy mirror template UI must stay removed.'
 Assert-True ($window.IndexOf('zoomLight', [StringComparison]::Ordinal) -lt 0) 'Maximize traffic light must stay removed from the window.'

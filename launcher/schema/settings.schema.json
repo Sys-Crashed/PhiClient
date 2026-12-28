@@ -19,7 +19,6 @@
     "checkOnStartup": { "type": "boolean" },
     "autoDownload": { "enum": ["ask", "notify", "auto"] },
     "autoUpdate": { "type": "boolean" },
-    "mirrorSource": { "enum": ["auto", "github", "gh-proxy", "gh-proxy-v4", "ghfast"] },
     "localReleaseDirectory": { "type": "string" }
   }
 }

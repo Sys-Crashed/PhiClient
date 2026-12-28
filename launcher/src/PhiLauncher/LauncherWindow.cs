@@ -71,15 +71,11 @@ namespace PhiLauncher
         private CompactButton launchButton;
         private CompactButton settingsButton;
         private CompactButton backButton;
-        private CompactButton mirrorButton;
         private PhiNumberSlider memorySlider;
         private PhiToggleSwitch gpuToggle;
         private PhiToggleSwitch autoUpdateToggle;
         private CompactProgressBar progressBar;
         private CompactProgressBar settingsProgressBar;
-        private Canvas mirrorMenuOverlay;
-        private readonly Dictionary<string, CompactButton> mirrorOptionButtons =
-                new Dictionary<string, CompactButton>(StringComparer.Ordinal);
         private MacTrafficLight closeLight;
         private MacTrafficLight minimizeLight;
         private Forms.NotifyIcon trayIcon;
@@ -98,7 +94,6 @@ namespace PhiLauncher
         private bool closing;
         private bool returnAfterGameExit;
         private bool settingsOpen;
-        private bool mirrorMenuOpen;
         private bool pageTransitioning;
         private bool pageFrameSubscribed;
         private double pagePosition;
@@ -393,7 +388,6 @@ namespace PhiLauncher
             Ui.Place(settingsPage, settingsProgressBar, 32.0,
                     CompactLauncherMetrics.SettingsProgressTop, 260.0,
                     CompactLauncherMetrics.SettingsProgressHeight);
-            BuildMirrorSelector();
         }
 
         private void BuildUpdateCard()
@@ -498,184 +492,8 @@ namespace PhiLauncher
                     96.0, 64.0, 24.0);
         }
 
-        private void BuildMirrorSelector()
-        {
-            mirrorButton = new CompactButton
-            {
-                Text = PhiStrings.Get("settings.mirror.current.auto_pending"),
-                Primary = false,
-                FontSize = 12.0,
-                CornerRadius = 9.0
-            };
-            mirrorButton.Clicked += delegate { ToggleMirrorMenu(); };
-            Ui.Place(settingsPage, mirrorButton, CompactLauncherMetrics.ContentPadding,
-                    CompactLauncherMetrics.SettingsMirrorTop, CompactLauncherMetrics.CardWidth,
-                    CompactLauncherMetrics.SettingsMirrorHeight);
-
-            mirrorMenuOverlay = new Canvas
-            {
-                Width = CompactLauncherMetrics.WindowWidth,
-                Height = CompactLauncherMetrics.WindowHeight,
-                Background = Brushes.Transparent,
-                Visibility = Visibility.Collapsed
-            };
-            mirrorMenuOverlay.MouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e)
-            {
-                CloseMirrorMenu();
-                e.Handled = true;
-            };
-            settingsPage.Children.Add(mirrorMenuOverlay);
-
-            RoundedPanel menu = new RoundedPanel
-            {
-                FillSelector = p => p.Level2,
-                CornerRadius = CompactLauncherMetrics.CardCornerRadius,
-                SurfaceOpacity = 1.0
-            };
-            Canvas content = new Canvas
-            {
-                Width = CompactLauncherMetrics.CardWidth,
-                Height = CompactLauncherMetrics.MirrorMenuHeight
-            };
-            menu.Child = content;
-            Ui.Place(mirrorMenuOverlay, menu, CompactLauncherMetrics.ContentPadding,
-                    CompactLauncherMetrics.MirrorMenuTop, CompactLauncherMetrics.CardWidth,
-                    CompactLauncherMetrics.MirrorMenuHeight);
-
-            double innerWidth = CompactLauncherMetrics.CardWidth
-                    - CompactLauncherMetrics.MirrorMenuPadding * 2.0;
-            int index = 0;
-            foreach (string sourceId in MirrorSources.SelectorIds)
-            {
-                string capturedId = sourceId;
-                CompactButton option = new CompactButton
-                {
-                    Text = MirrorOptionLabel(capturedId),
-                    Primary = false,
-                    FontSize = 12.0,
-                    CornerRadius = 8.0
-                };
-                option.Clicked += delegate { OnMirrorOptionSelected(capturedId); };
-                double top = CompactLauncherMetrics.MirrorMenuPadding
-                        + index * (CompactLauncherMetrics.MirrorMenuRowHeight
-                                + CompactLauncherMetrics.MirrorMenuRowGap);
-                Ui.Place(content, option, CompactLauncherMetrics.MirrorMenuPadding, top,
-                        innerWidth, CompactLauncherMetrics.MirrorMenuRowHeight);
-                mirrorOptionButtons[capturedId] = option;
-                index++;
-            }
-        }
-
-        private static string MirrorOptionLabel(string sourceId)
-        {
-            return PhiStrings.Get("settings.mirror.option." + sourceId);
-        }
-
-        private void ToggleMirrorMenu()
-        {
-            if (mirrorMenuOpen)
-            {
-                CloseMirrorMenu();
-            }
-            else
-            {
-                OpenMirrorMenu();
-            }
-        }
-
-        private void OpenMirrorMenu()
-        {
-            if (mirrorMenuOpen || mirrorButton == null || !mirrorButton.IsEnabled) return;
-            mirrorMenuOpen = true;
-            RefreshMirrorMenu();
-            mirrorMenuOverlay.Visibility = Visibility.Visible;
-        }
-
-        private void CloseMirrorMenu()
-        {
-            mirrorMenuOpen = false;
-            if (mirrorMenuOverlay != null) mirrorMenuOverlay.Visibility = Visibility.Collapsed;
-        }
-
-        private void RefreshMirrorMenu()
-        {
-            string selected = MirrorSources.NormalizeSelection(Coordinator.Settings.MirrorSource);
-            foreach (KeyValuePair<string, CompactButton> pair in mirrorOptionButtons)
-            {
-                pair.Value.Text = MirrorOptionLabel(pair.Key);
-                pair.Value.Primary = string.Equals(pair.Key, selected, StringComparison.Ordinal);
-            }
-        }
-
-        private void RefreshMirrorView()
-        {
-            if (mirrorButton == null) return;
-            string selected = MirrorSources.NormalizeSelection(Coordinator.Settings.MirrorSource);
-            string text;
-            if (string.Equals(selected, MirrorSources.AutoId, StringComparison.Ordinal))
-            {
-                string resolved = Coordinator.ResolvedAutomaticMirrorId;
-                if (resolved.Length > 0)
-                {
-                    text = PhiStrings.Format("settings.mirror.current.auto_resolved",
-                            MirrorOptionLabel(resolved));
-                }
-                else if (Coordinator.AutomaticMirrorProbeInProgress)
-                {
-                    text = PhiStrings.Get("settings.mirror.current.auto_probing");
-                }
-                else
-                {
-                    text = PhiStrings.Get("settings.mirror.current.auto_pending");
-                }
-            }
-            else
-            {
-                text = PhiStrings.Format("settings.mirror.current", MirrorOptionLabel(selected));
-            }
-            mirrorButton.SetContentAnimated(text, string.Empty);
-            mirrorButton.ToolTip = PhiStrings.Get("settings.mirror.desc");
-            if (mirrorMenuOpen) RefreshMirrorMenu();
-        }
-
-        private void OnMirrorOptionSelected(string sourceId)
-        {
-            if (suppressControlEvents) return;
-            string selected = MirrorSources.NormalizeSelection(sourceId);
-            string previous = MirrorSources.NormalizeSelection(Coordinator.Settings.MirrorSource);
-            LauncherSettings next = Coordinator.Settings;
-            next.MirrorSource = selected;
-            string error;
-            if (!Coordinator.TrySaveSettings(next, out error))
-            {
-                CloseMirrorMenu();
-                RefreshMirrorView();
-                SetSettingsStatus(PhiStrings.Get("toast.settings_failed"), true, error);
-                return;
-            }
-            CloseMirrorMenu();
-            if (string.Equals(selected, MirrorSources.AutoId, StringComparison.Ordinal)
-                    && string.Equals(previous, MirrorSources.AutoId, StringComparison.Ordinal))
-            {
-                Coordinator.RefreshAutomaticMirrorSelection();
-            }
-            RefreshMirrorView();
-            if (string.Equals(selected, MirrorSources.AutoId, StringComparison.Ordinal))
-                RunDetached(PrepareAutomaticMirrorAsync);
-            SetSettingsStatus(string.Empty, false, string.Empty);
-        }
-
-        private async Task PrepareAutomaticMirrorAsync()
-        {
-            Task<string> probe = Coordinator.EnsureMirrorSourceResolvedAsync(CancellationToken.None);
-            RefreshMirrorView();
-            await probe;
-            if (!closing && !Dispatcher.HasShutdownStarted) RefreshMirrorView();
-        }
-
         private void OpenSettings(bool open, bool immediate)
         {
-            if (!open) CloseMirrorMenu();
             if (settingsOpen == open && !pageTransitioning
                     && Math.Abs(pagePosition - (open ? 1.0 : 0.0)) < 0.0001)
             {
@@ -765,12 +583,6 @@ namespace PhiLauncher
 
         private void OnPreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Escape && mirrorMenuOpen)
-            {
-                CloseMirrorMenu();
-                e.Handled = true;
-                return;
-            }
             if (e.Key == Key.Escape && settingsOpen && !pageTransitioning)
             {
                 OpenSettings(false, false);
@@ -803,15 +615,6 @@ namespace PhiLauncher
                 await Task.Run(delegate { Coordinator.RefreshLocalState(StateMachine); });
                 initialLocalRefreshFinished = true;
                 RefreshView();
-            }
-            if (string.Equals(MirrorSources.NormalizeSelection(Coordinator.Settings.MirrorSource),
-                    MirrorSources.AutoId, StringComparison.Ordinal))
-            {
-                Task<string> probe = Coordinator.EnsureMirrorSourceResolvedAsync(CancellationToken.None);
-                RefreshMirrorView();
-                await probe;
-                if (closing) return;
-                RefreshMirrorView();
             }
             if (!startupCheckStarted && Coordinator.Settings.AutoUpdate)
             {
@@ -956,9 +759,6 @@ namespace PhiLauncher
             gpuToggle.Opacity = settingsEnabled ? 1.0 : 0.48;
             autoUpdateToggle.IsEnabled = settingsEnabled;
             autoUpdateToggle.Opacity = settingsEnabled ? 1.0 : 0.48;
-            mirrorButton.IsEnabled = settingsEnabled;
-            if (!settingsEnabled) CloseMirrorMenu();
-            RefreshMirrorView();
 
             string statusKey = string.IsNullOrEmpty(snapshot.StatusMessage)
                     ? "status.preparing" : snapshot.StatusMessage;
@@ -1582,11 +1382,6 @@ namespace PhiLauncher
                     RefreshView();
                     RenderSnapshot(Path.Combine(outputDirectory,
                             "launcher-" + language + "-" + theme + "-settings.png"));
-                    OpenMirrorMenu();
-                    InvalidateVisualTree(designCanvas);
-                    RenderSnapshot(Path.Combine(outputDirectory,
-                            "launcher-" + language + "-" + theme + "-settings-mirror.png"));
-                    CloseMirrorMenu();
                 }
             }
             OpenSettings(false, true);

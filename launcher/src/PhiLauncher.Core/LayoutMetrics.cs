@@ -45,12 +45,6 @@ namespace PhiLauncher.Core
         public const double SettingsStatusHeight = 20.0;
         public const double SettingsProgressTop = 424.0;
         public const double SettingsProgressHeight = 4.0;
-        public const double SettingsMirrorTop = 438.0;
-        public const double SettingsMirrorHeight = 34.0;
-        public const double MirrorMenuTop = 256.0;
-        public const double MirrorMenuPadding = 6.0;
-        public const double MirrorMenuRowHeight = 30.0;
-        public const double MirrorMenuRowGap = 2.0;
 
         public const double CardCornerRadius = 12.0;
         public const double CardInnerPadding = 14.0;
@@ -67,16 +61,6 @@ namespace PhiLauncher.Core
         public static double CardWidth
         {
             get { return WindowWidth - ContentPadding * 2.0; }
-        }
-
-        public static double MirrorMenuHeight
-        {
-            get
-            {
-                int count = MirrorSources.SelectorIds.Count;
-                return MirrorMenuPadding * 2.0 + count * MirrorMenuRowHeight
-                        + Math.Max(0, count - 1) * MirrorMenuRowGap;
-            }
         }
 
         public static double TrafficLightX(int index)

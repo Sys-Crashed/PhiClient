@@ -176,26 +176,19 @@ namespace PhiLauncher.Core.Tests
             {
                 TestSuite.SequenceEqual(new string[]
                         {
-                            MirrorSources.AutoId,
                             MirrorSources.GitHubId,
                             MirrorSources.GhProxyId,
                             MirrorSources.GhProxyV4Id,
                             MirrorSources.GhFastId
-                        }, MirrorSources.SelectorIds, "selector source order");
-                TestSuite.SequenceEqual(new string[]
-                        {
-                            MirrorSources.GitHubId,
-                            MirrorSources.GhProxyId,
-                            MirrorSources.GhProxyV4Id,
-                            MirrorSources.GhFastId
-                        }, MirrorSources.ManualIds, "probed source order");
-                TestSuite.False(MirrorSources.IsKnownSelection("jsdelivr"),
-                        "temporarily removed jsDelivr must not remain selectable");
-                TestSuite.Equal(MirrorSources.AutoId, MirrorSources.NormalizeSelection("jsdelivr"),
-                        "removed or unknown sources must fall back to automatic mode");
+                        }, MirrorSources.CandidateIds, "automatic probe candidate order");
+                TestSuite.False(MirrorSources.CandidateIds.Contains("jsdelivr",
+                        StringComparer.Ordinal),
+                        "temporarily removed jsDelivr must not remain a candidate");
 
                 string asset = "https://github.com/Sys-Crashed/PhiClient/releases/download/v1/client.zip";
                 string feed = FeedEndpoints.OfficialClientFeed;
+                TestSuite.Equal(asset, MirrorSources.ResolveUrl(asset, "jsdelivr"),
+                        "removed sources must leave URLs direct");
                 TestSuite.Equal(asset, MirrorSources.ResolveUrl(asset, MirrorSources.GitHubId),
                         "GitHub direct must preserve release assets");
                 TestSuite.Equal(feed, MirrorSources.ResolveUrl(feed, MirrorSources.GitHubId),
@@ -240,7 +233,7 @@ namespace PhiLauncher.Core.Tests
                     MirrorLatencyProbe probe = new MirrorLatencyProbe(probeUrl, 1000, 1024,
                             delegate(string url, CancellationToken token)
                             {
-                                string source = MirrorSources.ManualIds.First(id =>
+                                string source = MirrorSources.CandidateIds.First(id =>
                                         MirrorSources.ResolveUrl(probeUrl, id) == url);
                                 if (source == MirrorSources.GitHubId)
                                     throw new InvalidOperationException("direct source failed");
@@ -269,7 +262,7 @@ namespace PhiLauncher.Core.Tests
                 });
             });
 
-            suite.Run("automatic mirror resolution follows settings changes without restart", delegate
+            suite.Run("automatic mirror resolution is cached for the Launcher process", delegate
             {
                 TestSuite.RunAsync(async delegate
                 {
@@ -295,32 +288,28 @@ namespace PhiLauncher.Core.Tests
                             ExecutablePath = Path.Combine(temp.Root, "app", "PhiLauncher.exe"),
                             ForcePortable = true
                         }, new SystemClock(), probe);
-                        TestSuite.Equal(MirrorSources.AutoId, coordinator.Settings.MirrorSource,
-                                "fresh settings must use automatic mode");
+                        TestSuite.Equal(MirrorSources.GitHubId, coordinator.EffectiveMirrorSourceId,
+                                "unresolved automatic route must report the direct fallback");
                         string first = await coordinator.EnsureMirrorSourceResolvedAsync(CancellationToken.None);
                         TestSuite.Equal(MirrorSources.GhFastId, first, "automatic result must be used");
                         TestSuite.Equal(MirrorSources.GhFastId, coordinator.ResolvedAutomaticMirrorId,
                                 "resolved auto source must be exposed");
+                        TestSuite.Equal(MirrorSources.GhFastId, coordinator.EffectiveMirrorSourceId,
+                                "resolved source must become effective");
                         TestSuite.Equal(4, probeCalls, "one automatic pass probes four concrete sources");
 
-                        LauncherSettings manual = coordinator.Settings;
-                        manual.MirrorSource = MirrorSources.GhProxyId;
-                        string error;
-                        TestSuite.True(coordinator.TrySaveSettings(manual, out error),
-                                "manual mirror setting must save");
-                        TestSuite.Equal(MirrorSources.GhProxyId, coordinator.EffectiveMirrorSourceId,
-                                "manual source must override the automatic result");
-                        TestSuite.Equal(string.Empty, coordinator.ResolvedAutomaticMirrorId,
-                                "manual selection must clear the cached automatic result");
-
-                        LauncherSettings automatic = coordinator.Settings;
-                        automatic.MirrorSource = MirrorSources.AutoId;
-                        TestSuite.True(coordinator.TrySaveSettings(automatic, out error),
-                                "automatic mirror setting must save");
                         string second = await coordinator.EnsureMirrorSourceResolvedAsync(CancellationToken.None);
                         TestSuite.Equal(MirrorSources.GhFastId, second,
-                                "returning to automatic must probe again");
-                        TestSuite.Equal(8, probeCalls, "second automatic pass must run after invalidation");
+                                "resolved route must remain stable for the process");
+                        TestSuite.Equal(4, probeCalls, "cached route must not probe again");
+
+                        coordinator.ReloadSettings();
+                        TestSuite.Equal(string.Empty, coordinator.ResolvedAutomaticMirrorId,
+                                "settings reload must clear the runtime route");
+                        string third = await coordinator.EnsureMirrorSourceResolvedAsync(CancellationToken.None);
+                        TestSuite.Equal(MirrorSources.GhFastId, third,
+                                "reloaded runtime must probe automatically again");
+                        TestSuite.Equal(8, probeCalls, "second automatic pass must probe four sources");
                     }
                 });
             });
@@ -405,13 +394,10 @@ namespace PhiLauncher.Core.Tests
                 LauncherSettings settings = SettingsCodec.FromJson(
                         File.ReadAllBytes(Path.Combine(fixtures, "settings-valid.json")), null);
                 TestSuite.Equal(2, settings.SchemaVersion, "settings fixture schema version");
-                TestSuite.Equal(MirrorSources.AutoId, settings.MirrorSource,
-                        "settings fixture mirror source");
                 string settingsSchema = File.ReadAllText(Path.Combine(schema, "settings.schema.json"), Encoding.UTF8);
-                TestSuite.True(settingsSchema.Contains("\"mirrorSource\""),
-                        "settings schema must expose mirrorSource");
-                TestSuite.False(settingsSchema.Contains("mirrorTemplate"),
-                        "settings schema must remove mirrorTemplate");
+                TestSuite.False(settingsSchema.Contains("mirrorTemplate")
+                        || settingsSchema.Contains("mirrorSource"),
+                        "settings schema must not persist mirror routing");
             });
 
             suite.Run("settings defaults and atomic persistence", delegate
@@ -427,8 +413,6 @@ namespace PhiLauncher.Core.Tests
                     TestSuite.Equal("light", defaults.Theme, "theme default");
                     TestSuite.Equal("zh_CN", defaults.Language, "language default");
                     TestSuite.Equal("ask", defaults.AutoDownload, "automatic download default");
-                    TestSuite.Equal(MirrorSources.AutoId, defaults.MirrorSource,
-                            "automatic mirror selection default");
                     TestSuite.True(defaults.CheckOnStartup, "startup checks default on");
                     TestSuite.True(defaults.AutoUpdate, "automatic update defaults to enabled");
 
@@ -437,7 +421,6 @@ namespace PhiLauncher.Core.Tests
                     defaults.Theme = "dark";
                     defaults.Language = "ja_JP";
                     defaults.AutoUpdate = false;
-                    defaults.MirrorSource = MirrorSources.GhFastId;
                     defaults.LocalReleaseDirectory = @"C:\Legacy\PhiClient";
                     store.Save(defaults);
                     TestSuite.True(File.Exists(temp.Paths.SettingsFile), "settings file must be written");
@@ -449,15 +432,12 @@ namespace PhiLauncher.Core.Tests
                     TestSuite.Equal("dark", reloaded.Theme, "theme must reload");
                     TestSuite.Equal("ja_JP", reloaded.Language, "language must reload");
                     TestSuite.Equal(false, reloaded.AutoUpdate, "auto-update flag must reload");
-                    TestSuite.Equal(MirrorSources.GhFastId, reloaded.MirrorSource,
-                            "mirror source must reload");
                     TestSuite.Equal(@"C:\Legacy\PhiClient", reloaded.LocalReleaseDirectory,
                             "legacy release path must reload");
                     string savedJson = File.ReadAllText(temp.Paths.SettingsFile, Encoding.UTF8);
-                    TestSuite.False(savedJson.Contains("mirrorTemplate"),
-                            "legacy mirror template field must be removed");
-                    TestSuite.True(savedJson.Contains("\"mirrorSource\""),
-                            "schema 2 must persist mirrorSource");
+                    TestSuite.False(savedJson.Contains("mirrorTemplate")
+                            || savedJson.Contains("mirrorSource"),
+                            "mirror routing must remain runtime-only");
                     LauncherSettings restored = store.RestoreDefaults();
                     TestSuite.Equal(2, restored.MemoryGb, "restore defaults must reset memory");
                 }
@@ -473,18 +453,16 @@ namespace PhiLauncher.Core.Tests
                             delegate(string warning) { warnings.Add(warning); });
                     TestSuite.Equal(4, migrated.MemoryGb, "schema-zero values must migrate");
                     TestSuite.Equal(2, migrated.SchemaVersion, "schema-zero must migrate to schema 2");
-                    TestSuite.Equal(MirrorSources.AutoId, migrated.MirrorSource,
-                            "schema-zero must default to automatic mirrors");
                     TestSuite.True(warnings.Count > 0, "migration must emit a warning");
                     LauncherSettings arbitraryMemory = SettingsCodec.FromJson(
                             Encoding.UTF8.GetBytes("{\"schemaVersion\":1,\"memoryGb\":5,"
                                     + "\"mirrorTemplate\":\"https://mirror.example/{file}\"}"), null);
                     TestSuite.Equal(5, arbitraryMemory.MemoryGb,
                             "memory slider must accept every integer from 1 to 16 GB");
-                    TestSuite.Equal(MirrorSources.AutoId, arbitraryMemory.MirrorSource,
-                            "schema 1 must migrate to automatic mirrors");
-                    TestSuite.False(SettingsCodec.ToJson(arbitraryMemory).Contains("mirrorTemplate"),
-                            "migrated schema 2 output must discard mirrorTemplate");
+                    string migratedJson = SettingsCodec.ToJson(arbitraryMemory);
+                    TestSuite.False(migratedJson.Contains("mirrorTemplate")
+                            || migratedJson.Contains("mirrorSource"),
+                            "migrated schema 2 output must discard mirror routing settings");
 
                     File.WriteAllText(temp.Paths.SettingsFile, "{not valid json", new UTF8Encoding(false));
                     SettingsStore store = new SettingsStore(temp.Paths, temp.Logger);
@@ -504,7 +482,7 @@ namespace PhiLauncher.Core.Tests
                 string json = "{"
                         + "\"schemaVersion\":2,\"language\":\"fr_FR\",\"theme\":\"neon\",\"memoryGb\":99,"
                         + "\"javaMode\":\"remote\",\"gpuPreference\":\"always\",\"autoDownload\":\"later\","
-                        + "\"updateChannel\":\"nightly\",\"mirrorSource\":\"jsdelivr\"}";
+                        + "\"updateChannel\":\"nightly\"}";
                 LauncherSettings parsed = SettingsCodec.FromJson(Encoding.UTF8.GetBytes(json),
                         delegate(string warning) { warnings.Add(warning); });
                 TestSuite.Equal("zh_CN", parsed.Language, "invalid language fallback");
@@ -514,8 +492,6 @@ namespace PhiLauncher.Core.Tests
                 TestSuite.Equal("undecided", parsed.GpuPreference, "invalid GPU state fallback");
                 TestSuite.Equal("ask", parsed.AutoDownload, "invalid auto-download fallback");
                 TestSuite.Equal("stable", parsed.UpdateChannel, "invalid channel fallback");
-                TestSuite.Equal(MirrorSources.AutoId, parsed.MirrorSource,
-                        "removed mirror source must fall back to automatic");
                 TestSuite.True(warnings.Count >= 7, "every invalid field should emit a warning");
             });
 
