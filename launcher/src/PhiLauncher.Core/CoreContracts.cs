@@ -256,12 +256,12 @@ namespace PhiLauncher.Core
         public bool CheckOnStartup { get; set; }
         public string AutoDownload { get; set; }
         public bool AutoUpdate { get; set; }
-        public string MirrorTemplate { get; set; }
+        public string MirrorSource { get; set; }
         public string LocalReleaseDirectory { get; set; }
 
         public LauncherSettings()
         {
-            SchemaVersion = 1;
+            SchemaVersion = SettingsCodec.CurrentSchemaVersion;
             Language = "zh_CN";
             Theme = "light";
             MemoryGb = 2;
@@ -274,7 +274,7 @@ namespace PhiLauncher.Core
             CheckOnStartup = true;
             AutoDownload = "ask";
             AutoUpdate = true;
-            MirrorTemplate = string.Empty;
+            MirrorSource = MirrorSources.AutoId;
             LocalReleaseDirectory = string.Empty;
         }
 
@@ -295,7 +295,7 @@ namespace PhiLauncher.Core
                 CheckOnStartup = CheckOnStartup,
                 AutoDownload = AutoDownload,
                 AutoUpdate = AutoUpdate,
-                MirrorTemplate = MirrorTemplate,
+                MirrorSource = MirrorSource,
                 LocalReleaseDirectory = LocalReleaseDirectory
             };
         }

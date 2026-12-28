@@ -518,39 +518,6 @@ namespace PhiLauncher.Core
             return absolute.AbsoluteUri;
         }
 
-        public static string ApplyMirror(string officialUrl, string template)
-        {
-            if (string.IsNullOrWhiteSpace(template))
-            {
-                return UseGhProxyByDefault(officialUrl)
-                        ? FeedEndpoints.GhProxyPrefix + officialUrl : officialUrl;
-            }
-            string trimmed = template.Trim();
-            if (trimmed.IndexOf('\r') >= 0 || trimmed.IndexOf('\n') >= 0)
-                throw new FormatException("Mirror template contains a newline.");
-            string fileName = Path.GetFileName(new Uri(officialUrl).AbsolutePath);
-            string result = trimmed.Contains("{url}")
-                    ? trimmed.Replace("{url}", officialUrl)
-                    : trimmed.Contains("{file}")
-                        ? trimmed.Replace("{file}", fileName)
-                        : trimmed.TrimEnd('/') + "/" + fileName;
-            Uri uri;
-            if (!Uri.TryCreate(result, UriKind.Absolute, out uri))
-                throw new FormatException("Mirror template produced an invalid URL.");
-            ValidateScheme(uri);
-            return uri.AbsoluteUri;
-        }
-
-        private static bool UseGhProxyByDefault(string officialUrl)
-        {
-            Uri uri;
-            if (!Uri.TryCreate(officialUrl, UriKind.Absolute, out uri)) return false;
-            if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-                return false;
-            return string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(uri.Host, "raw.githubusercontent.com", StringComparison.OrdinalIgnoreCase);
-        }
-
         private static void ValidateScheme(Uri uri)
         {
             if (!uri.IsFile && !string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
@@ -660,15 +627,22 @@ namespace PhiLauncher.Core
         private readonly LauncherPaths paths;
         private readonly FileLogger logger;
         private readonly string publicKeyXml;
-        private readonly string feedUrl;
+        private readonly Func<string> feedUrlProvider;
 
         public bool LastResultUsedCache { get; private set; }
 
         public ClientFeedClient(LauncherPaths paths, FileLogger logger, string feedUrl, string publicKeyXml)
+                : this(paths, logger, FixedProvider(feedUrl), publicKeyXml)
+        {
+        }
+
+        public ClientFeedClient(LauncherPaths paths, FileLogger logger, Func<string> feedUrlProvider,
+                string publicKeyXml)
         {
             this.paths = paths;
             this.logger = logger;
-            this.feedUrl = feedUrl;
+            if (feedUrlProvider == null) throw new ArgumentNullException("feedUrlProvider");
+            this.feedUrlProvider = feedUrlProvider;
             this.publicKeyXml = publicKeyXml ?? FeedPublicKey.ProductionXml;
         }
 
@@ -678,6 +652,7 @@ namespace PhiLauncher.Core
             string cacheFile = paths.FeedCacheFile(LauncherConstants.StableChannel, "client");
             try
             {
+                string feedUrl = feedUrlProvider();
                 byte[] data = await BoundedWebReader.ReadAllBytesAsync(feedUrl,
                         LauncherConstants.DefaultHttpTimeoutMs, LauncherConstants.MaxFeedBytes,
                         cancellationToken).ConfigureAwait(false);
@@ -716,6 +691,11 @@ namespace PhiLauncher.Core
                 throw;
             }
         }
+
+        private static Func<string> FixedProvider(string feedUrl)
+        {
+            return delegate { return feedUrl; };
+        }
     }
 
     /// <summary>Fetches and caches signed launcher feeds with verified offline fallback.</summary>
@@ -724,15 +704,22 @@ namespace PhiLauncher.Core
         private readonly LauncherPaths paths;
         private readonly FileLogger logger;
         private readonly string publicKeyXml;
-        private readonly string feedUrl;
+        private readonly Func<string> feedUrlProvider;
 
         public bool LastResultUsedCache { get; private set; }
 
         public LauncherFeedClient(LauncherPaths paths, FileLogger logger, string feedUrl, string publicKeyXml)
+                : this(paths, logger, FixedProvider(feedUrl), publicKeyXml)
+        {
+        }
+
+        public LauncherFeedClient(LauncherPaths paths, FileLogger logger, Func<string> feedUrlProvider,
+                string publicKeyXml)
         {
             this.paths = paths;
             this.logger = logger;
-            this.feedUrl = feedUrl;
+            if (feedUrlProvider == null) throw new ArgumentNullException("feedUrlProvider");
+            this.feedUrlProvider = feedUrlProvider;
             this.publicKeyXml = publicKeyXml ?? FeedPublicKey.ProductionXml;
         }
 
@@ -742,6 +729,7 @@ namespace PhiLauncher.Core
             string cacheFile = paths.FeedCacheFile(LauncherConstants.StableChannel, "launcher");
             try
             {
+                string feedUrl = feedUrlProvider();
                 byte[] data = await BoundedWebReader.ReadAllBytesAsync(feedUrl,
                         LauncherConstants.DefaultHttpTimeoutMs, LauncherConstants.MaxFeedBytes,
                         cancellationToken).ConfigureAwait(false);
@@ -779,6 +767,11 @@ namespace PhiLauncher.Core
                 }
                 throw;
             }
+        }
+
+        private static Func<string> FixedProvider(string feedUrl)
+        {
+            return delegate { return feedUrl; };
         }
     }
 }

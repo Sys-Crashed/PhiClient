@@ -519,6 +519,19 @@ namespace PhiLauncher.Core.Tests
                 HashSet<string> known = new HashSet<string>(baseline.Keys, StringComparer.Ordinal);
                 TestSuite.True(known.Contains("tray.show") && known.Contains("tray.exit"),
                         "tray actions must be localized");
+                foreach (string sourceId in MirrorSources.SelectorIds)
+                {
+                    TestSuite.True(known.Contains("settings.mirror.option." + sourceId),
+                            "mirror option translation missing: " + sourceId);
+                }
+                TestSuite.True(known.Contains("settings.mirror.current")
+                        && known.Contains("settings.mirror.current.auto_pending")
+                        && known.Contains("settings.mirror.current.auto_probing")
+                        && known.Contains("settings.mirror.current.auto_resolved"),
+                        "automatic mirror status translations must exist");
+                TestSuite.False(known.Contains("settings.mirror.placeholder")
+                        || known.Contains("settings.mirror.note"),
+                        "legacy custom mirror template translations must stay removed");
                 string[] prefixes = new string[]
                 {
                     "home.", "settings.", "status.", "toast.", "nav.", "dialog.", "common.",
@@ -642,6 +655,18 @@ namespace PhiLauncher.Core.Tests
                         + CompactLauncherMetrics.SettingsProgressHeight
                         <= CompactLauncherMetrics.WindowHeight,
                         "settings progress must fit inside the portrait window");
+                TestSuite.True(CompactLauncherMetrics.SettingsMirrorTop
+                        >= CompactLauncherMetrics.SettingsProgressTop
+                            + CompactLauncherMetrics.SettingsProgressHeight + 6.0,
+                        "mirror selector must stay below the settings progress bar");
+                TestSuite.True(CompactLauncherMetrics.SettingsMirrorTop
+                        + CompactLauncherMetrics.SettingsMirrorHeight
+                        <= CompactLauncherMetrics.WindowHeight - 10.0,
+                        "mirror selector must fit inside the portrait window");
+                TestSuite.True(CompactLauncherMetrics.MirrorMenuTop
+                        + CompactLauncherMetrics.MirrorMenuHeight
+                        <= CompactLauncherMetrics.SettingsMirrorTop - 8.0,
+                        "mirror menu must open above the selector without overlap");
                 TestSuite.Equal(1, CompactLauncherMetrics.MemoryMinimumGb, "memory slider minimum");
                 TestSuite.Equal(16, CompactLauncherMetrics.MemoryMaximumGb, "memory slider maximum");
                 TestSuite.Equal(2, CompactLauncherMetrics.TrafficLightCount,
@@ -922,8 +947,16 @@ namespace PhiLauncher.Core.Tests
                         && settingsSource.Contains("memorySlider")
                         && settingsSource.Contains("gpuToggle")
                         && settingsSource.Contains("autoUpdateToggle")
+                        && settingsSource.Contains("mirrorButton")
+                        && settingsSource.Contains("mirrorMenuOverlay")
+                        && settingsSource.Contains("MirrorSources.SelectorIds")
+                        && settingsSource.Contains("OnMirrorOptionSelected")
                         && settingsSource.Contains("backButton"),
                         "check updates and all settings must live on the settings page");
+                TestSuite.False(window.Contains("mirrorTemplate"),
+                        "legacy custom mirror template UI must stay removed");
+                TestSuite.False(window.Contains("ComboBox"),
+                        "mirror choices must use the compact themed menu rather than a native ComboBox");
                 TestSuite.False(settingsSource.Contains("launchButton"),
                         "the launch action must stay on the main page");
                 int treeStart = window.IndexOf("private void BuildDesignTree()", StringComparison.Ordinal);
@@ -943,6 +976,12 @@ namespace PhiLauncher.Core.Tests
                         && window.Contains("SetSettingsStatus")
                         && window.Contains("bool showMainStatus = transientShowOnMain"),
                         "settings-only status must never leak onto the main page");
+                TestSuite.True(window.Contains("mirrorButton.IsEnabled = settingsEnabled")
+                        && window.Contains("RefreshMirrorView()")
+                        && window.Contains("RefreshAutomaticMirrorSelection()")
+                        && window.Contains("EnsureMirrorSourceResolvedAsync")
+                        && window.Contains("if (e.Key == Key.Escape && mirrorMenuOpen)"),
+                        "mirror selection must refresh, probe automatically, disable during operations, and close on Escape");
                 int gpuStart = window.IndexOf("private void OnGpuToggled()", StringComparison.Ordinal);
                 int autoStart = window.IndexOf("private void OnAutoUpdateToggled()", StringComparison.Ordinal);
                 int javaStart = window.IndexOf("private JavaProbeResult ResolveConfiguredJava", StringComparison.Ordinal);

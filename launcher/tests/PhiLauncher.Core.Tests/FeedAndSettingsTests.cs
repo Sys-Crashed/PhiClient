@@ -172,42 +172,195 @@ namespace PhiLauncher.Core.Tests
                 }
             });
 
-            suite.Run("ghproxy is the default transport and mirror templates change only the prefix", delegate
+            suite.Run("built-in mirrors resolve GitHub URLs and keep other sources direct", delegate
             {
-                TestSuite.Equal("https://v4.gh-proxy.org/", FeedEndpoints.GhProxyPrefix,
-                        "default ghproxy endpoint");
-                string official = "https://github.com/Sys-Crashed/PhiClient/releases/download/v1/client.zip";
-                TestSuite.Equal(FeedEndpoints.GhProxyPrefix + official,
-                        FeedUrls.ApplyMirror(official, string.Empty),
-                        "GitHub downloads must use ghproxy when no custom mirror is configured");
-                TestSuite.Equal(FeedEndpoints.GhProxyPrefix + FeedEndpoints.OfficialClientFeed,
-                        FeedUrls.ApplyMirror(FeedEndpoints.OfficialClientFeed, string.Empty),
-                        "raw GitHub feeds must use ghproxy by default");
+                TestSuite.SequenceEqual(new string[]
+                        {
+                            MirrorSources.AutoId,
+                            MirrorSources.GitHubId,
+                            MirrorSources.GhProxyId,
+                            MirrorSources.GhProxyV4Id,
+                            MirrorSources.GhFastId
+                        }, MirrorSources.SelectorIds, "selector source order");
+                TestSuite.SequenceEqual(new string[]
+                        {
+                            MirrorSources.GitHubId,
+                            MirrorSources.GhProxyId,
+                            MirrorSources.GhProxyV4Id,
+                            MirrorSources.GhFastId
+                        }, MirrorSources.ManualIds, "probed source order");
+                TestSuite.False(MirrorSources.IsKnownSelection("jsdelivr"),
+                        "temporarily removed jsDelivr must not remain selectable");
+                TestSuite.Equal(MirrorSources.AutoId, MirrorSources.NormalizeSelection("jsdelivr"),
+                        "removed or unknown sources must fall back to automatic mode");
+
+                string asset = "https://github.com/Sys-Crashed/PhiClient/releases/download/v1/client.zip";
+                string feed = FeedEndpoints.OfficialClientFeed;
+                TestSuite.Equal(asset, MirrorSources.ResolveUrl(asset, MirrorSources.GitHubId),
+                        "GitHub direct must preserve release assets");
+                TestSuite.Equal(feed, MirrorSources.ResolveUrl(feed, MirrorSources.GitHubId),
+                        "GitHub direct must preserve raw feeds");
+                TestSuite.Equal("https://gh-proxy.org/" + asset,
+                        MirrorSources.ResolveUrl(asset, MirrorSources.GhProxyId),
+                        "gh-proxy release prefix");
+                TestSuite.Equal("https://gh-proxy.org/" + feed,
+                        MirrorSources.ResolveUrl(feed, MirrorSources.GhProxyId),
+                        "gh-proxy raw prefix");
+                TestSuite.Equal("https://v4.gh-proxy.org/" + asset,
+                        MirrorSources.ResolveUrl(asset, MirrorSources.GhProxyV4Id),
+                        "gh-proxy v4 release prefix");
+                TestSuite.Equal("https://v4.gh-proxy.org/" + feed,
+                        MirrorSources.ResolveUrl(feed, MirrorSources.GhProxyV4Id),
+                        "gh-proxy v4 raw prefix");
+                TestSuite.Equal("https://ghfast.top/" + asset,
+                        MirrorSources.ResolveUrl(asset, MirrorSources.GhFastId),
+                        "ghfast release prefix");
+                TestSuite.Equal("https://ghfast.top/" + feed,
+                        MirrorSources.ResolveUrl(feed, MirrorSources.GhFastId),
+                        "ghfast raw prefix");
                 TestSuite.Equal("https://example.invalid/file.zip",
-                        FeedUrls.ApplyMirror("https://example.invalid/file.zip", string.Empty),
+                        MirrorSources.ResolveUrl("https://example.invalid/file.zip", MirrorSources.GhFastId),
                         "non-GitHub sources must remain direct");
-                TestSuite.Equal(new Uri(Path.Combine(Path.GetTempPath(), "client.zip")).AbsoluteUri,
-                        FeedUrls.ApplyMirror(new Uri(Path.Combine(Path.GetTempPath(), "client.zip")).AbsoluteUri,
-                                string.Empty),
-                        "local file test sources must remain direct");
-                TestSuite.Equal(official, FeedUrls.ApplyMirror(official, "{url}"),
-                        "explicit url template must be able to restore a direct URL");
+                string local = new Uri(Path.Combine(Path.GetTempPath(), "client.zip")).AbsoluteUri;
+                TestSuite.Equal(local, MirrorSources.ResolveUrl(local, MirrorSources.GhProxyV4Id),
+                        "local file sources must remain direct");
 
                 LauncherStartupOptions options = new LauncherStartupOptions();
-                TestSuite.Equal(FeedEndpoints.GhProxyPrefix + FeedEndpoints.OfficialClientFeed,
-                        options.ClientFeedUrl, "default client feed must use ghproxy");
-                TestSuite.Equal(FeedEndpoints.GhProxyPrefix + FeedEndpoints.OfficialLauncherFeed,
-                        options.LauncherFeedUrl, "default launcher feed must use ghproxy");
+                TestSuite.Equal(string.Empty, options.ClientFeedUrl,
+                        "default client feed must be resolved dynamically");
+                TestSuite.Equal(string.Empty, options.LauncherFeedUrl,
+                        "default launcher feed must be resolved dynamically");
+            });
 
-                string mirrored = FeedUrls.ApplyMirror(official, "https://mirror.example/cache/{file}");
-                TestSuite.Equal("https://mirror.example/cache/client.zip", mirrored,
-                        "file placeholder must only change the prefix");
-                string templated = FeedUrls.ApplyMirror(official, "https://mirror.example/?source={url}");
-                TestSuite.True(templated.StartsWith("https://mirror.example/?source=", StringComparison.Ordinal),
-                        "url placeholder must be supported");
-                TestSuite.Throws<FormatException>(
-                        delegate { FeedUrls.ApplyMirror(official, "ftp://mirror.example/client.zip"); },
-                        "unsupported mirror schemes must be rejected");
+            suite.Run("automatic mirror probe selects the lowest latency healthy source", delegate
+            {
+                TestSuite.RunAsync(async delegate
+                {
+                    string probeUrl = "https://raw.githubusercontent.com/Sys-Crashed/PhiClient/launcher-feed/launcher/stable.json";
+                    MirrorLatencyProbe probe = new MirrorLatencyProbe(probeUrl, 1000, 1024,
+                            delegate(string url, CancellationToken token)
+                            {
+                                string source = MirrorSources.ManualIds.First(id =>
+                                        MirrorSources.ResolveUrl(probeUrl, id) == url);
+                                if (source == MirrorSources.GitHubId)
+                                    throw new InvalidOperationException("direct source failed");
+                                int delay = source == MirrorSources.GhFastId ? 10
+                                        : source == MirrorSources.GhProxyV4Id ? 60 : 30;
+                                return Task.Delay(delay, token).ContinueWith(delegate
+                                {
+                                    return Encoding.UTF8.GetBytes("{\"probe\":true}");
+                                }, token);
+                            });
+                    MirrorSelectionResult result = await probe.SelectFastestAsync(CancellationToken.None);
+                    TestSuite.Equal(MirrorSources.GhFastId, result.SelectedSourceId,
+                            "fastest successful source must win");
+                    TestSuite.False(result.UsedFallback, "healthy candidate must not use fallback");
+                    TestSuite.Equal(4, result.Samples.Count, "probe must measure every concrete source");
+
+                    MirrorLatencyProbe failing = new MirrorLatencyProbe(probeUrl, 1000, 1024,
+                            delegate(string url, CancellationToken token)
+                            {
+                                throw new InvalidOperationException("unreachable");
+                            });
+                    MirrorSelectionResult fallback = await failing.SelectFastestAsync(CancellationToken.None);
+                    TestSuite.Equal(MirrorSources.GitHubId, fallback.SelectedSourceId,
+                            "all-failed probe must fall back to GitHub direct");
+                    TestSuite.True(fallback.UsedFallback, "all-failed probe must report fallback");
+                });
+            });
+
+            suite.Run("automatic mirror resolution follows settings changes without restart", delegate
+            {
+                TestSuite.RunAsync(async delegate
+                {
+                    using (TempWorkspace temp = suite.CreateWorkspace("mirror-resolution"))
+                    {
+                        int probeCalls = 0;
+                        string probeUrl = "https://raw.githubusercontent.com/Sys-Crashed/PhiClient/launcher-feed/launcher/stable.json";
+                        MirrorLatencyProbe probe = new MirrorLatencyProbe(probeUrl, 1000, 1024,
+                                delegate(string url, CancellationToken token)
+                                {
+                                    Interlocked.Increment(ref probeCalls);
+                                    if (url == MirrorSources.ResolveUrl(probeUrl, MirrorSources.GhFastId))
+                                    {
+                                        return Task.Delay(5, token).ContinueWith(delegate
+                                        {
+                                            return Encoding.UTF8.GetBytes("{\"winner\":\"ghfast\"}");
+                                        }, token);
+                                    }
+                                    throw new InvalidOperationException("slow probe");
+                                });
+                        LauncherCoordinator coordinator = new LauncherCoordinator(new LauncherStartupOptions
+                        {
+                            ExecutablePath = Path.Combine(temp.Root, "app", "PhiLauncher.exe"),
+                            ForcePortable = true
+                        }, new SystemClock(), probe);
+                        TestSuite.Equal(MirrorSources.AutoId, coordinator.Settings.MirrorSource,
+                                "fresh settings must use automatic mode");
+                        string first = await coordinator.EnsureMirrorSourceResolvedAsync(CancellationToken.None);
+                        TestSuite.Equal(MirrorSources.GhFastId, first, "automatic result must be used");
+                        TestSuite.Equal(MirrorSources.GhFastId, coordinator.ResolvedAutomaticMirrorId,
+                                "resolved auto source must be exposed");
+                        TestSuite.Equal(4, probeCalls, "one automatic pass probes four concrete sources");
+
+                        LauncherSettings manual = coordinator.Settings;
+                        manual.MirrorSource = MirrorSources.GhProxyId;
+                        string error;
+                        TestSuite.True(coordinator.TrySaveSettings(manual, out error),
+                                "manual mirror setting must save");
+                        TestSuite.Equal(MirrorSources.GhProxyId, coordinator.EffectiveMirrorSourceId,
+                                "manual source must override the automatic result");
+                        TestSuite.Equal(string.Empty, coordinator.ResolvedAutomaticMirrorId,
+                                "manual selection must clear the cached automatic result");
+
+                        LauncherSettings automatic = coordinator.Settings;
+                        automatic.MirrorSource = MirrorSources.AutoId;
+                        TestSuite.True(coordinator.TrySaveSettings(automatic, out error),
+                                "automatic mirror setting must save");
+                        string second = await coordinator.EnsureMirrorSourceResolvedAsync(CancellationToken.None);
+                        TestSuite.Equal(MirrorSources.GhFastId, second,
+                                "returning to automatic must probe again");
+                        TestSuite.Equal(8, probeCalls, "second automatic pass must run after invalidation");
+                    }
+                });
+            });
+
+            suite.Run("feed clients resolve a changing mirror provider on every request", delegate
+            {
+                TestSuite.RunAsync(async delegate
+                {
+                    using (TempWorkspace temp = suite.CreateWorkspace("feed-dynamic"))
+                    {
+                        string served = Path.Combine(temp.Root, "served");
+                        Directory.CreateDirectory(served);
+                        string firstFile = Path.Combine(temp.Root, "first.json");
+                        string secondFile = Path.Combine(temp.Root, "second.json");
+                        foreach (KeyValuePair<string, string> item in new Dictionary<string, string>
+                                {
+                                    { firstFile, "0.5.1" },
+                                    { secondFile, "0.5.2" }
+                                })
+                        {
+                            ClientFeed feed = suite.CreateFeed(item.Value, "https://example.invalid/",
+                                    "Dynamic feed.");
+                            PackManifest pack = suite.AddPack(feed, served, "client-" + item.Value,
+                                    item.Value, "minecraft",
+                                    new Dictionary<string, byte[]> { { "PhiClient.jar", Encoding.UTF8.GetBytes("jar") } });
+                            feed.Classpath.Add(new ClasspathEntry { PackId = pack.Id, Path = "PhiClient.jar" });
+                            feed.Signature = FeedSigner.SignClient(feed, suite.TestPrivateKeyXml);
+                            File.WriteAllText(item.Key, FeedCodec.ClientToJson(feed), new UTF8Encoding(false));
+                        }
+                        string current = new Uri(firstFile).AbsoluteUri;
+                        ClientFeedClient client = new ClientFeedClient(temp.Paths, temp.Logger,
+                                delegate { return current; }, suite.TestPublicKeyXml);
+                        ClientFeed first = await client.GetAsync(CancellationToken.None);
+                        TestSuite.Equal("0.5.1", first.ClientVersion, "first dynamic feed version");
+                        current = new Uri(secondFile).AbsoluteUri;
+                        ClientFeed second = await client.GetAsync(CancellationToken.None);
+                        TestSuite.Equal("0.5.2", second.ClientVersion,
+                                "provider changes must take effect without rebuilding the client");
+                    }
+                });
             });
 
             suite.Run("production feed public key is valid and synchronized", delegate
@@ -249,6 +402,16 @@ namespace PhiLauncher.Core.Tests
                 TestSuite.True(PhiVersion.Parse(launcher.LauncherVersion).CompareTo(
                         PhiVersion.Parse(LauncherConstants.LauncherVersion)) >= 0,
                         "fixture launcher version must be valid");
+                LauncherSettings settings = SettingsCodec.FromJson(
+                        File.ReadAllBytes(Path.Combine(fixtures, "settings-valid.json")), null);
+                TestSuite.Equal(2, settings.SchemaVersion, "settings fixture schema version");
+                TestSuite.Equal(MirrorSources.AutoId, settings.MirrorSource,
+                        "settings fixture mirror source");
+                string settingsSchema = File.ReadAllText(Path.Combine(schema, "settings.schema.json"), Encoding.UTF8);
+                TestSuite.True(settingsSchema.Contains("\"mirrorSource\""),
+                        "settings schema must expose mirrorSource");
+                TestSuite.False(settingsSchema.Contains("mirrorTemplate"),
+                        "settings schema must remove mirrorTemplate");
             });
 
             suite.Run("settings defaults and atomic persistence", delegate
@@ -257,13 +420,15 @@ namespace PhiLauncher.Core.Tests
                 {
                     SettingsStore store = new SettingsStore(temp.Paths, temp.Logger);
                     LauncherSettings defaults = store.Load();
-                    TestSuite.Equal(1, defaults.SchemaVersion, "settings schema version");
+                    TestSuite.Equal(2, defaults.SchemaVersion, "settings schema version");
                     TestSuite.Equal(2, defaults.MemoryGb, "default memory must be 2 GB");
                     TestSuite.Equal("bundled", defaults.JavaMode, "default Java mode");
                     TestSuite.Equal(false, defaults.DebugConsole, "debug console default");
                     TestSuite.Equal("light", defaults.Theme, "theme default");
                     TestSuite.Equal("zh_CN", defaults.Language, "language default");
                     TestSuite.Equal("ask", defaults.AutoDownload, "automatic download default");
+                    TestSuite.Equal(MirrorSources.AutoId, defaults.MirrorSource,
+                            "automatic mirror selection default");
                     TestSuite.True(defaults.CheckOnStartup, "startup checks default on");
                     TestSuite.True(defaults.AutoUpdate, "automatic update defaults to enabled");
 
@@ -272,6 +437,7 @@ namespace PhiLauncher.Core.Tests
                     defaults.Theme = "dark";
                     defaults.Language = "ja_JP";
                     defaults.AutoUpdate = false;
+                    defaults.MirrorSource = MirrorSources.GhFastId;
                     defaults.LocalReleaseDirectory = @"C:\Legacy\PhiClient";
                     store.Save(defaults);
                     TestSuite.True(File.Exists(temp.Paths.SettingsFile), "settings file must be written");
@@ -283,8 +449,15 @@ namespace PhiLauncher.Core.Tests
                     TestSuite.Equal("dark", reloaded.Theme, "theme must reload");
                     TestSuite.Equal("ja_JP", reloaded.Language, "language must reload");
                     TestSuite.Equal(false, reloaded.AutoUpdate, "auto-update flag must reload");
+                    TestSuite.Equal(MirrorSources.GhFastId, reloaded.MirrorSource,
+                            "mirror source must reload");
                     TestSuite.Equal(@"C:\Legacy\PhiClient", reloaded.LocalReleaseDirectory,
                             "legacy release path must reload");
+                    string savedJson = File.ReadAllText(temp.Paths.SettingsFile, Encoding.UTF8);
+                    TestSuite.False(savedJson.Contains("mirrorTemplate"),
+                            "legacy mirror template field must be removed");
+                    TestSuite.True(savedJson.Contains("\"mirrorSource\""),
+                            "schema 2 must persist mirrorSource");
                     LauncherSettings restored = store.RestoreDefaults();
                     TestSuite.Equal(2, restored.MemoryGb, "restore defaults must reset memory");
                 }
@@ -299,11 +472,19 @@ namespace PhiLauncher.Core.Tests
                             Encoding.UTF8.GetBytes("{\"memoryGb\":4,\"theme\":\"dark\"}"),
                             delegate(string warning) { warnings.Add(warning); });
                     TestSuite.Equal(4, migrated.MemoryGb, "schema-zero values must migrate");
+                    TestSuite.Equal(2, migrated.SchemaVersion, "schema-zero must migrate to schema 2");
+                    TestSuite.Equal(MirrorSources.AutoId, migrated.MirrorSource,
+                            "schema-zero must default to automatic mirrors");
                     TestSuite.True(warnings.Count > 0, "migration must emit a warning");
                     LauncherSettings arbitraryMemory = SettingsCodec.FromJson(
-                            Encoding.UTF8.GetBytes("{\"schemaVersion\":1,\"memoryGb\":5}"), null);
+                            Encoding.UTF8.GetBytes("{\"schemaVersion\":1,\"memoryGb\":5,"
+                                    + "\"mirrorTemplate\":\"https://mirror.example/{file}\"}"), null);
                     TestSuite.Equal(5, arbitraryMemory.MemoryGb,
                             "memory slider must accept every integer from 1 to 16 GB");
+                    TestSuite.Equal(MirrorSources.AutoId, arbitraryMemory.MirrorSource,
+                            "schema 1 must migrate to automatic mirrors");
+                    TestSuite.False(SettingsCodec.ToJson(arbitraryMemory).Contains("mirrorTemplate"),
+                            "migrated schema 2 output must discard mirrorTemplate");
 
                     File.WriteAllText(temp.Paths.SettingsFile, "{not valid json", new UTF8Encoding(false));
                     SettingsStore store = new SettingsStore(temp.Paths, temp.Logger);
@@ -321,9 +502,9 @@ namespace PhiLauncher.Core.Tests
             {
                 List<string> warnings = new List<string>();
                 string json = "{"
-                        + "\"schemaVersion\":1,\"language\":\"fr_FR\",\"theme\":\"neon\",\"memoryGb\":99,"
+                        + "\"schemaVersion\":2,\"language\":\"fr_FR\",\"theme\":\"neon\",\"memoryGb\":99,"
                         + "\"javaMode\":\"remote\",\"gpuPreference\":\"always\",\"autoDownload\":\"later\","
-                        + "\"updateChannel\":\"nightly\",\"mirrorTemplate\":\"https://mirror.example/{file}\"}";
+                        + "\"updateChannel\":\"nightly\",\"mirrorSource\":\"jsdelivr\"}";
                 LauncherSettings parsed = SettingsCodec.FromJson(Encoding.UTF8.GetBytes(json),
                         delegate(string warning) { warnings.Add(warning); });
                 TestSuite.Equal("zh_CN", parsed.Language, "invalid language fallback");
@@ -333,9 +514,9 @@ namespace PhiLauncher.Core.Tests
                 TestSuite.Equal("undecided", parsed.GpuPreference, "invalid GPU state fallback");
                 TestSuite.Equal("ask", parsed.AutoDownload, "invalid auto-download fallback");
                 TestSuite.Equal("stable", parsed.UpdateChannel, "invalid channel fallback");
-                TestSuite.Equal("https://mirror.example/{file}", parsed.MirrorTemplate,
-                        "valid mirror template must be preserved");
-                TestSuite.True(warnings.Count >= 6, "every invalid field should emit a warning");
+                TestSuite.Equal(MirrorSources.AutoId, parsed.MirrorSource,
+                        "removed mirror source must fall back to automatic");
+                TestSuite.True(warnings.Count >= 7, "every invalid field should emit a warning");
             });
 
             suite.Run("settings save failure preserves previous file and reports error", delegate

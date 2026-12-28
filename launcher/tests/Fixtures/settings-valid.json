@@ -10,8 +10,8 @@
   "language": "en_US",
   "localReleaseDirectory": "C:\\Users\\Player\\PhiClient",
   "memoryGb": 4,
-  "mirrorTemplate": "",
-  "schemaVersion": 1,
+  "mirrorSource": "auto",
+  "schemaVersion": 2,
   "theme": "dark",
   "updateChannel": "stable"
 }

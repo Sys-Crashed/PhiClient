@@ -11,8 +11,10 @@ namespace PhiLauncher.Core.Tests
     /// <summary>End-to-end smoke verifier for a real generated client feed and pack directory.</summary>
     public static class PackSmoke
     {
-        public static int Run(string feedPath, string publicKeyPath, string packsDirectory, string mirrorTemplate)
+        public static int Run(string feedPath, string publicKeyPath, string packsDirectory, string mirrorSource)
         {
+            if (!Directory.Exists(packsDirectory))
+                throw new DirectoryNotFoundException("Generated pack directory was not found: " + packsDirectory);
             ClientFeed feed = FeedCodec.ParseClient(File.ReadAllBytes(feedPath),
                     File.ReadAllText(publicKeyPath), true);
             string tempRoot = Path.Combine(Path.GetTempPath(),
@@ -31,11 +33,9 @@ namespace PhiLauncher.Core.Tests
                 ActiveStateStore store = new ActiveStateStore(paths, logger);
                 InstallTransactionEngine engine = new InstallTransactionEngine(paths, logger, downloads, store,
                         new SystemClock());
-                string template = string.IsNullOrWhiteSpace(mirrorTemplate)
-                        ? new Uri(Path.GetFullPath(packsDirectory).TrimEnd('\\') + Path.DirectorySeparatorChar).AbsoluteUri
-                            + "{file}"
-                        : mirrorTemplate;
-                ActiveState state = engine.ApplyAsync(feed, template, false, new PauseController(), null,
+                string source = string.IsNullOrWhiteSpace(mirrorSource)
+                        ? MirrorSources.AutoId : mirrorSource;
+                ActiveState state = engine.ApplyAsync(feed, source, false, new PauseController(), null,
                         CancellationToken.None).GetAwaiter().GetResult();
                 VerificationReport verification = new InstallationVerifier(paths).Verify(state);
                 if (!verification.IsValid)

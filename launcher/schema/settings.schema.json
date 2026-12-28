@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": ["schemaVersion"],
   "properties": {
-    "schemaVersion": { "const": 1 },
+    "schemaVersion": { "const": 2 },
     "language": { "enum": ["zh_CN", "en_US", "ja_JP"] },
     "theme": { "enum": ["light", "dark"] },
     "memoryGb": { "type": "integer", "minimum": 1, "maximum": 16 },
@@ -19,7 +19,7 @@
     "checkOnStartup": { "type": "boolean" },
     "autoDownload": { "enum": ["ask", "notify", "auto"] },
     "autoUpdate": { "type": "boolean" },
-    "mirrorTemplate": { "type": "string", "maxLength": 512 },
+    "mirrorSource": { "enum": ["auto", "github", "gh-proxy", "gh-proxy-v4", "ghfast"] },
     "localReleaseDirectory": { "type": "string" }
   }
 }

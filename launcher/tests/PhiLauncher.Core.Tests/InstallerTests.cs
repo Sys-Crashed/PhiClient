@@ -223,7 +223,7 @@ namespace PhiLauncher.Core.Tests
                             string cache = manager.CachePath(pack);
                             string partial = cache + ".part";
                             File.WriteAllBytes(partial, payload.Take(65536).ToArray());
-                            string result = await manager.DownloadPackAsync(pack, server.Url, string.Empty,
+                            string result = await manager.DownloadPackAsync(pack, server.Url, MirrorSources.GitHubId,
                                     new PauseController(), null, CancellationToken.None);
                             TestSuite.Equal(cache, result, "download must return the verified cache path");
                             TestSuite.Equal(sha, HashUtil.Sha256File(result), "resumed bytes must hash correctly");
@@ -257,7 +257,7 @@ namespace PhiLauncher.Core.Tests
                             DownloadException firstError = await TestSuite.ThrowsAsync<DownloadException>(
                                     delegate
                                     {
-                                        return manager.DownloadPackAsync(pack, server.Url, string.Empty,
+                                        return manager.DownloadPackAsync(pack, server.Url, MirrorSources.GitHubId,
                                                 new PauseController(), null, CancellationToken.None);
                                     },
                                     "short response must fail validation");
@@ -268,7 +268,7 @@ namespace PhiLauncher.Core.Tests
                                     + "; error=" + firstError.Message + "; files="
                                     + string.Join(",", Directory.GetFiles(manager.DownloadsDirectory)));
                             server.CloseAfterBytes = -1;
-                            string result = await manager.DownloadPackAsync(pack, server.Url, string.Empty,
+                            string result = await manager.DownloadPackAsync(pack, server.Url, MirrorSources.GitHubId,
                                     new PauseController(), null, CancellationToken.None);
                             TestSuite.Equal(pack.Sha256, HashUtil.Sha256File(result),
                                     "retry must resume and finish the download");
@@ -296,7 +296,7 @@ namespace PhiLauncher.Core.Tests
                             CollectingProgress<DownloadProgress> progress =
                                     new CollectingProgress<DownloadProgress>();
                             DownloadManager manager = new DownloadManager(temp.Paths, temp.Logger);
-                            string result = await manager.DownloadPackAsync(pack, server.Url, string.Empty,
+                            string result = await manager.DownloadPackAsync(pack, server.Url, MirrorSources.GitHubId,
                                     new PauseController(), progress, CancellationToken.None);
                             DownloadProgress[] reports = progress.Snapshot();
                             TestSuite.Equal(pack.Sha256, HashUtil.Sha256File(result),
@@ -333,7 +333,7 @@ namespace PhiLauncher.Core.Tests
                             await TestSuite.ThrowsAsync<DownloadException>(
                                     delegate
                                     {
-                                        return manager.DownloadPackAsync(pack, server.Url, string.Empty,
+                                        return manager.DownloadPackAsync(pack, server.Url, MirrorSources.GitHubId,
                                                 new PauseController(), null, CancellationToken.None);
                                     },
                                     "wrong SHA-256 must fail");
@@ -348,7 +348,7 @@ namespace PhiLauncher.Core.Tests
                             await TestSuite.ThrowsAsync<DownloadException>(
                                     delegate
                                     {
-                                        return blocked.DownloadPackAsync(pack, server.Url, string.Empty,
+                                        return blocked.DownloadPackAsync(pack, server.Url, MirrorSources.GitHubId,
                                                 new PauseController(), null, CancellationToken.None);
                                     },
                                     "insufficient disk space must fail");
@@ -391,7 +391,7 @@ namespace PhiLauncher.Core.Tests
                                 await TestSuite.ThrowsAsync<OperationCanceledException>(
                                         delegate
                                         {
-                                            return manager.DownloadPackAsync(pack, server.Url, string.Empty,
+                                            return manager.DownloadPackAsync(pack, server.Url, MirrorSources.GitHubId,
                                                     new PauseController(), null, cancel.Token);
                                         },
                                         "cancelled HTTP download must stop");

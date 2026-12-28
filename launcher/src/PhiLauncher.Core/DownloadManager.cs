@@ -67,12 +67,12 @@ namespace PhiLauncher.Core
         }
 
         public async System.Threading.Tasks.Task<string> DownloadPackAsync(PackManifest pack,
-                string officialUrl, string mirrorTemplate, PauseController pause,
+                string officialUrl, string mirrorSource, PauseController pause,
                 IProgress<DownloadProgress> progress, CancellationToken cancellationToken)
         {
             if (pack == null) throw new ArgumentNullException("pack");
             if (string.IsNullOrWhiteSpace(officialUrl)) throw new DownloadException("Pack URL is empty.");
-            string sourceUrl = FeedUrls.ApplyMirror(officialUrl, mirrorTemplate);
+            string sourceUrl = MirrorSources.ResolveUrl(officialUrl, mirrorSource);
             Directory.CreateDirectory(DownloadsDirectory);
             string finalPath = CachePath(pack);
             string partialPath = finalPath + ".part";

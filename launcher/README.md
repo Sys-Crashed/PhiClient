@@ -130,7 +130,7 @@ Development switches:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\launcher\tools\package-launcher.ps1
 ```
 
-This rebuilds Release, runs the 41 automated check groups, verifies assets and
+This rebuilds Release, runs the 44 automated check groups, verifies assets and
 theme/font/public-key consistency, produces a signed Launcher feed, and writes:
 
 ```text
@@ -152,14 +152,15 @@ private key is ignored at `launcher/.local/feed-private.xml`; back it up and
 never commit it. Feed signatures cover the signed manifest fields and remain
 independent of the selected download mirror.
 
-By default, signed Client/Launcher feed checks and GitHub Release asset
-downloads are transported through the `https://v4.gh-proxy.org/` ghproxy prefix
-for faster access from mainland China. The signed feed still contains the
-canonical GitHub URLs; ghproxy changes only the transport prefix, while RSA
-signature, size, and SHA-256 verification remain authoritative. Existing
-configs with an empty `mirrorTemplate` use ghproxy automatically. A custom
-`mirrorTemplate` overrides the pack download prefix, and `"{url}"` restores a
-direct URL. `--client-feed` and `--launcher-feed` can override feed endpoints.
+The Settings page exposes an automatic mirror mode plus four concrete sources:
+GitHub direct, `gh-proxy`, `gh-proxy` v4, and `ghfast.top`. Automatic mode is
+the default and probes all four transports in parallel on Launcher startup,
+then uses the lowest-latency healthy source for signed Client/Launcher feed
+checks and GitHub Release asset downloads. The signed feed still contains the
+canonical GitHub URLs; mirrors change only the transport address, while RSA
+signature, size, and SHA-256 verification remain authoritative.
+`--client-feed` and `--launcher-feed` remain explicit endpoint overrides and
+are never rewritten by the mirror selector.
 
 Published Launcher update sources:
 

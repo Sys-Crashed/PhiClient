@@ -10,7 +10,7 @@ namespace PhiLauncher.Core
     /// <summary>Serializes versioned launcher settings and validates every persisted field.</summary>
     public static class SettingsCodec
     {
-        public const int CurrentSchemaVersion = 1;
+        public const int CurrentSchemaVersion = 2;
         private static readonly string[] Languages = new string[] { "zh_CN", "en_US", "ja_JP" };
         private static readonly string[] JavaModes = new string[] { "bundled", "custom", "system" };
         private static readonly string[] GpuModes = new string[] { "undecided", "enabled", "disabled" };
@@ -38,7 +38,7 @@ namespace PhiLauncher.Core
                 { "checkOnStartup", settings.CheckOnStartup },
                 { "autoDownload", settings.AutoDownload },
                 { "autoUpdate", settings.AutoUpdate },
-                { "mirrorTemplate", settings.MirrorTemplate },
+                { "mirrorSource", settings.MirrorSource },
                 { "localReleaseDirectory", settings.LocalReleaseDirectory }
             };
         }
@@ -55,7 +55,11 @@ namespace PhiLauncher.Core
             int schema = JsonAccess.OptionalInt(root, "schemaVersion", 0);
             if (schema == 0)
             {
-                if (warning != null) warning("Settings file has no schemaVersion; migrating to schema 1.");
+                if (warning != null) warning("Settings file has no schemaVersion; migrating to schema 2.");
+            }
+            else if (schema == 1)
+            {
+                if (warning != null) warning("Settings file uses schema 1; migrating to schema 2.");
             }
             else if (schema != CurrentSchemaVersion)
             {
@@ -113,13 +117,18 @@ namespace PhiLauncher.Core
                 warning("Invalid automatic download mode; using ask.");
             }
 
-            string mirror = JsonAccess.OptionalString(root, "mirrorTemplate", string.Empty).Trim();
-            if (mirror.Length > 512 || mirror.IndexOfAny(new char[] { '\r', '\n', '\0' }) >= 0)
+            string mirrorSource = JsonAccess.OptionalString(root, "mirrorSource",
+                    defaults.MirrorSource).Trim();
+            if (MirrorSources.IsKnownSelection(mirrorSource))
             {
-                if (warning != null) warning("Invalid mirror template; clearing it.");
-                mirror = string.Empty;
+                result.MirrorSource = MirrorSources.NormalizeSelection(mirrorSource);
             }
-            result.MirrorTemplate = mirror;
+            else
+            {
+                if (warning != null) warning("Invalid mirror source '" + mirrorSource
+                        + "'; using automatic selection.");
+                result.MirrorSource = MirrorSources.AutoId;
+            }
             result.LocalReleaseDirectory = JsonAccess.OptionalString(root, "localReleaseDirectory",
                     string.Empty).Trim();
             return result;

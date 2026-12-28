@@ -11,13 +11,10 @@ namespace PhiLauncher.Core
 {
     public static class FeedEndpoints
     {
-        public const string GhProxyPrefix = "https://v4.gh-proxy.org/";
         public const string OfficialClientFeed =
             "https://raw.githubusercontent.com/Sys-Crashed/PhiClient/launcher-feed/client/stable.json";
         public const string OfficialLauncherFeed =
             "https://raw.githubusercontent.com/Sys-Crashed/PhiClient/launcher-feed/launcher/stable.json";
-        public const string DefaultClientFeed = GhProxyPrefix + OfficialClientFeed;
-        public const string DefaultLauncherFeed = GhProxyPrefix + OfficialLauncherFeed;
         public const string ProjectHome = "https://github.com/Sys-Crashed/PhiClient";
         public const string LicenseUrl = "https://github.com/Sys-Crashed/PhiClient/blob/main/LICENSE";
     }
@@ -36,8 +33,8 @@ namespace PhiLauncher.Core
         {
             ExecutablePath = string.Empty;
             ExplicitReleaseDirectory = string.Empty;
-            ClientFeedUrl = FeedEndpoints.DefaultClientFeed;
-            LauncherFeedUrl = FeedEndpoints.DefaultLauncherFeed;
+            ClientFeedUrl = string.Empty;
+            LauncherFeedUrl = string.Empty;
             PublicKeyXml = FeedPublicKey.ProductionXml;
         }
     }
@@ -57,6 +54,13 @@ namespace PhiLauncher.Core
     {
         private readonly LauncherStartupOptions options;
         private readonly IClock clock;
+        private readonly MirrorLatencyProbe mirrorProbe;
+        private readonly object mirrorGate = new object();
+        private readonly SemaphoreSlim mirrorProbeGate = new SemaphoreSlim(1, 1);
+        private string resolvedAutomaticMirror = MirrorSources.GitHubId;
+        private bool automaticMirrorResolved;
+        private bool automaticMirrorProbing;
+        private long mirrorSelectionGeneration;
         private LauncherSettings settings;
 
         public LauncherPaths Paths { get; private set; }
@@ -74,15 +78,55 @@ namespace PhiLauncher.Core
         public LauncherFeedClient LauncherFeedClient { get; private set; }
         public string LocalReleaseDirectory { get; private set; }
         public LauncherSettings Settings { get { return settings.Clone(); } }
+        public string ResolvedAutomaticMirrorId
+        {
+            get
+            {
+                lock (mirrorGate)
+                {
+                    return automaticMirrorResolved ? resolvedAutomaticMirror : string.Empty;
+                }
+            }
+        }
+
+        public bool AutomaticMirrorProbeInProgress
+        {
+            get
+            {
+                lock (mirrorGate) { return automaticMirrorProbing; }
+            }
+        }
+
+        public string EffectiveMirrorSourceId
+        {
+            get
+            {
+                lock (mirrorGate)
+                {
+                    return MirrorSources.ResolveEffective(settings.MirrorSource,
+                            resolvedAutomaticMirror);
+                }
+            }
+        }
 
         public event EventHandler<ProcessExitedEventArgs> ProcessExited;
 
-        public LauncherCoordinator(LauncherStartupOptions options) : this(options, new SystemClock()) { }
+        public LauncherCoordinator(LauncherStartupOptions options)
+                : this(options, new SystemClock(), new MirrorLatencyProbe())
+        {
+        }
 
         public LauncherCoordinator(LauncherStartupOptions options, IClock clock)
+                : this(options, clock, new MirrorLatencyProbe())
+        {
+        }
+
+        public LauncherCoordinator(LauncherStartupOptions options, IClock clock,
+                MirrorLatencyProbe mirrorProbe)
         {
             this.options = options ?? new LauncherStartupOptions();
             this.clock = clock ?? new SystemClock();
+            this.mirrorProbe = mirrorProbe ?? new MirrorLatencyProbe();
             string executable = string.IsNullOrWhiteSpace(this.options.ExecutablePath)
                     ? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "PhiLauncher.exe")
                     : Path.GetFullPath(this.options.ExecutablePath);
@@ -108,9 +152,19 @@ namespace PhiLauncher.Core
             };
             SelfUpdate = new SelfUpdateService(Paths, Logger, Downloads, string.Empty);
             ClientFeedClient = new ClientFeedClient(Paths, Logger,
-                    this.options.ClientFeedUrl, this.options.PublicKeyXml);
+                    delegate
+                    {
+                        return ResolveFeedUrl(this.options.ClientFeedUrl,
+                                FeedEndpoints.OfficialClientFeed);
+                    },
+                    this.options.PublicKeyXml);
             LauncherFeedClient = new LauncherFeedClient(Paths, Logger,
-                    this.options.LauncherFeedUrl, this.options.PublicKeyXml);
+                    delegate
+                    {
+                        return ResolveFeedUrl(this.options.LauncherFeedUrl,
+                                FeedEndpoints.OfficialLauncherFeed);
+                    },
+                    this.options.PublicKeyXml);
             LocalReleaseDirectory = ExistingReleaseLocator.Find(this.options.ExplicitReleaseDirectory,
                     Path.GetDirectoryName(executable));
             if (string.IsNullOrWhiteSpace(LocalReleaseDirectory)
@@ -124,15 +178,23 @@ namespace PhiLauncher.Core
         public LauncherSettings ReloadSettings()
         {
             settings = SettingsStore.Load();
+            InvalidateAutomaticMirror();
             return settings.Clone();
         }
 
         public bool TrySaveSettings(LauncherSettings updated, out string error)
         {
-            bool saved = SettingsStore.TrySave(updated, out error);
+            LauncherSettings normalized = (updated ?? new LauncherSettings()).Clone();
+            normalized.MirrorSource = MirrorSources.NormalizeSelection(normalized.MirrorSource);
+            string previousMirror = MirrorSources.NormalizeSelection(settings.MirrorSource);
+            bool saved = SettingsStore.TrySave(normalized, out error);
             if (saved)
             {
-                settings = updated.Clone();
+                settings = normalized.Clone();
+                if (!string.Equals(previousMirror, settings.MirrorSource, StringComparison.Ordinal))
+                {
+                    InvalidateAutomaticMirror();
+                }
                 if (!string.IsNullOrWhiteSpace(settings.LocalReleaseDirectory)
                         && ReleaseLayoutValidator.IsReleaseDirectory(settings.LocalReleaseDirectory))
                 {
@@ -140,6 +202,109 @@ namespace PhiLauncher.Core
                 }
             }
             return saved;
+        }
+
+        /// <summary>Forces automatic mode to probe all mirrors again on its next use.</summary>
+        public void RefreshAutomaticMirrorSelection()
+        {
+            InvalidateAutomaticMirror();
+        }
+
+        /// <summary>Resolves the current mirror source, probing all candidates in automatic mode.</summary>
+        public async Task<string> EnsureMirrorSourceResolvedAsync(CancellationToken cancellationToken)
+        {
+            lock (mirrorGate)
+            {
+                string configured = MirrorSources.NormalizeSelection(settings.MirrorSource);
+                if (!string.Equals(configured, MirrorSources.AutoId, StringComparison.Ordinal))
+                    return configured;
+                if (automaticMirrorResolved) return resolvedAutomaticMirror;
+            }
+
+            await mirrorProbeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                long generation;
+                lock (mirrorGate)
+                {
+                    string configured = MirrorSources.NormalizeSelection(settings.MirrorSource);
+                    if (!string.Equals(configured, MirrorSources.AutoId, StringComparison.Ordinal))
+                        return configured;
+                    if (automaticMirrorResolved) return resolvedAutomaticMirror;
+                    generation = mirrorSelectionGeneration;
+                    automaticMirrorProbing = true;
+                }
+
+                MirrorSelectionResult result = await mirrorProbe.SelectFastestAsync(cancellationToken)
+                        .ConfigureAwait(false);
+                string winner = MirrorSources.IsManualSource(result.SelectedSourceId)
+                        ? result.SelectedSourceId : MirrorSources.GitHubId;
+                string effective;
+                lock (mirrorGate)
+                {
+                    if (generation == mirrorSelectionGeneration
+                            && string.Equals(MirrorSources.NormalizeSelection(settings.MirrorSource),
+                                    MirrorSources.AutoId, StringComparison.Ordinal))
+                    {
+                        resolvedAutomaticMirror = winner;
+                        automaticMirrorResolved = true;
+                    }
+                    automaticMirrorProbing = false;
+                    effective = MirrorSources.ResolveEffective(settings.MirrorSource,
+                            resolvedAutomaticMirror);
+                }
+                Logger.Info("Automatic mirror selection: " + winner + " (" + DescribeProbe(result) + ")");
+                return effective;
+            }
+            catch
+            {
+                lock (mirrorGate) { automaticMirrorProbing = false; }
+                throw;
+            }
+            finally
+            {
+                mirrorProbeGate.Release();
+            }
+        }
+
+        private void InvalidateAutomaticMirror()
+        {
+            lock (mirrorGate)
+            {
+                mirrorSelectionGeneration++;
+                resolvedAutomaticMirror = MirrorSources.GitHubId;
+                automaticMirrorResolved = false;
+                automaticMirrorProbing = false;
+            }
+        }
+
+        private string ResolveFeedUrl(string explicitUrl, string officialUrl)
+        {
+            if (!string.IsNullOrWhiteSpace(explicitUrl)) return explicitUrl.Trim();
+            return MirrorSources.ResolveUrl(officialUrl, EffectiveMirrorSourceId);
+        }
+
+        private static string DescribeProbe(MirrorSelectionResult result)
+        {
+            StringBuilder builder = new StringBuilder();
+            if (result.Samples != null)
+            {
+                foreach (MirrorLatencySample sample in result.Samples)
+                {
+                    if (builder.Length > 0) builder.Append(", ");
+                    builder.Append(sample.SourceId).Append('=');
+                    if (sample.Succeeded)
+                    {
+                        builder.Append(sample.Elapsed.TotalMilliseconds.ToString("0",
+                                CultureInfo.InvariantCulture)).Append("ms");
+                    }
+                    else
+                    {
+                        builder.Append("failed");
+                    }
+                }
+            }
+            return builder.ToString();
         }
 
         public bool RefreshLocalState(UpdateStateMachine machine)
@@ -178,6 +343,7 @@ namespace PhiLauncher.Core
             UpdateCheckResult result = new UpdateCheckResult();
             try
             {
+                await EnsureMirrorSourceResolvedAsync(cancellationToken).ConfigureAwait(false);
                 result.ClientFeed = await ClientFeedClient.GetAsync(cancellationToken).ConfigureAwait(false);
                 result.UsedOfflineCache = ClientFeedClient.LastResultUsedCache;
             }
@@ -235,7 +401,9 @@ namespace PhiLauncher.Core
             IProgress<OperationProgress> bridge = new OperationProgressBridge(machine, progress);
             try
             {
-                ActiveState state = await Transactions.ApplyAsync(feed, settings.MirrorTemplate,
+                string mirrorSource = await EnsureMirrorSourceResolvedAsync(cancellationToken)
+                        .ConfigureAwait(false);
+                ActiveState state = await Transactions.ApplyAsync(feed, mirrorSource,
                         forceRedownload, pause, bridge, cancellationToken).ConfigureAwait(false);
                 bool verified = Verifier.Verify(state.Active).IsValid;
                 machine.CompleteOperation(state, verified);
@@ -261,7 +429,9 @@ namespace PhiLauncher.Core
             IProgress<OperationProgress> bridge = new OperationProgressBridge(machine, progress);
             try
             {
-                await Transactions.PrecacheAsync(feed, settings.MirrorTemplate, pause, bridge,
+                string mirrorSource = await EnsureMirrorSourceResolvedAsync(cancellationToken)
+                        .ConfigureAwait(false);
+                await Transactions.PrecacheAsync(feed, mirrorSource, pause, bridge,
                         cancellationToken).ConfigureAwait(false);
                 machine.CompletePrecache();
             }
@@ -382,7 +552,11 @@ namespace PhiLauncher.Core
             text.AppendLine("Java mode: " + settings.JavaMode);
             text.AppendLine("Debug console: " + settings.DebugConsole);
             text.AppendLine("GPU preference: " + settings.GpuPreference);
-            text.AppendLine("Mirror configured: " + !string.IsNullOrWhiteSpace(settings.MirrorTemplate));
+            text.AppendLine("Mirror source: " + MirrorSources.NormalizeSelection(settings.MirrorSource));
+            string automaticMirror = ResolvedAutomaticMirrorId;
+            text.AppendLine("Automatic mirror result: "
+                    + (automaticMirror.Length == 0 ? "pending" : automaticMirror));
+            text.AppendLine("Effective mirror source: " + EffectiveMirrorSourceId);
             if (active != null && active.Active != null)
             {
                 text.AppendLine("Active client: " + active.Active.ClientVersion);

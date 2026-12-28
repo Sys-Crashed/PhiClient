@@ -215,7 +215,7 @@ namespace PhiLauncher.Core
             this.stagingFreeSpace = stagingFreeSpace ?? GetFreeSpace;
         }
 
-        public async Task<ActiveState> ApplyAsync(ClientFeed feed, string mirrorTemplate, bool forceRedownload,
+        public async Task<ActiveState> ApplyAsync(ClientFeed feed, string mirrorSource, bool forceRedownload,
                 PauseController pause, IProgress<OperationProgress> progress, CancellationToken cancellationToken)
         {
             if (feed == null) throw new ArgumentNullException("feed");
@@ -249,7 +249,7 @@ namespace PhiLauncher.Core
             {
                 Task[] tasks = acquire.Select(delegate(PackManifest pack, int index)
                 {
-                    return DownloadPackWithConcurrencyAsync(pack, index, feed, mirrorTemplate, concurrency,
+                    return DownloadPackWithConcurrencyAsync(pack, index, feed, mirrorSource, concurrency,
                             archives, perPackBytes, plan.TotalDownloadBytes, 5.0, 60.0, pause, progress,
                             cancellationToken);
                 }).ToArray();
@@ -351,13 +351,13 @@ namespace PhiLauncher.Core
             }
         }
 
-        public Task<ActiveState> RepairAsync(ClientFeed feed, string mirrorTemplate, PauseController pause,
+        public Task<ActiveState> RepairAsync(ClientFeed feed, string mirrorSource, PauseController pause,
                 IProgress<OperationProgress> progress, CancellationToken cancellationToken)
         {
-            return ApplyAsync(feed, mirrorTemplate, false, pause, progress, cancellationToken);
+            return ApplyAsync(feed, mirrorSource, false, pause, progress, cancellationToken);
         }
 
-        public async Task PrecacheAsync(ClientFeed feed, string mirrorTemplate, PauseController pause,
+        public async Task PrecacheAsync(ClientFeed feed, string mirrorSource, PauseController pause,
                 IProgress<OperationProgress> progress, CancellationToken cancellationToken)
         {
             if (feed == null) throw new ArgumentNullException("feed");
@@ -384,7 +384,7 @@ namespace PhiLauncher.Core
             {
                 Task[] tasks = acquire.Select(delegate(PackManifest pack, int index)
                 {
-                    return DownloadPackWithConcurrencyAsync(pack, index, feed, mirrorTemplate, concurrency,
+                    return DownloadPackWithConcurrencyAsync(pack, index, feed, mirrorSource, concurrency,
                             archives, perPackBytes, plan.TotalDownloadBytes, 2.0, 98.0, pause, progress,
                             cancellationToken);
                 }).ToArray();
@@ -452,7 +452,7 @@ namespace PhiLauncher.Core
         }
 
         private async Task DownloadPackWithConcurrencyAsync(PackManifest pack, int index, ClientFeed feed,
-                string mirrorTemplate, SemaphoreSlim concurrency, string[] archives,
+                string mirrorSource, SemaphoreSlim concurrency, string[] archives,
                 ConcurrentDictionary<string, long> perPackBytes, long totalBytes, double basePercent,
                 double spanPercent, PauseController pause, IProgress<OperationProgress> progress,
                 CancellationToken cancellationToken)
@@ -473,7 +473,7 @@ namespace PhiLauncher.Core
                     Report(progress, ProgressStage.Download, basePercent + downloadPercent, pack.Id, aggregate,
                             totalBytes, speed, eta, "downloading");
                 });
-                string archive = await downloads.DownloadPackAsync(pack, official, mirrorTemplate, pause,
+                string archive = await downloads.DownloadPackAsync(pack, official, mirrorSource, pause,
                         packProgress, cancellationToken).ConfigureAwait(false);
                 archives[index] = archive;
                 perPackBytes[pack.Id] = pack.Size;

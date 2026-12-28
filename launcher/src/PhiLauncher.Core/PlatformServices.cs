@@ -624,7 +624,7 @@ namespace PhiLauncher.Core
             };
         }
 
-        public async Task<string> DownloadAsync(SelfUpdatePlan plan, string mirrorTemplate,
+        public async Task<string> DownloadAsync(SelfUpdatePlan plan, string mirrorSource,
                 PauseController pause, IProgress<DownloadProgress> progress, CancellationToken cancellationToken)
         {
             if (plan == null) throw new ArgumentNullException("plan");
@@ -640,7 +640,7 @@ namespace PhiLauncher.Core
                 ExtractDir = "launcher"
             };
             string official = FeedUrls.Resolve(feedBaseUrl, feed.DownloadUrl);
-            string cached = await downloads.DownloadPackAsync(download, official, mirrorTemplate, pause,
+            string cached = await downloads.DownloadPackAsync(download, official, mirrorSource, pause,
                     progress, cancellationToken).ConfigureAwait(false);
             Directory.CreateDirectory(Path.GetDirectoryName(plan.StagedExecutable));
             string temp = plan.StagedExecutable + "." + Guid.NewGuid().ToString("N") + ".tmp";
