@@ -167,7 +167,7 @@ Published Launcher update sources:
 - signed stable feeds: `launcher-feed` branch, `client/stable.json` and
   `launcher/stable.json`;
 - Client pack assets: GitHub Release `launcher-client-v0.5.2`.
-- Launcher executable: GitHub Release `launcher-v0.1.1`.
+- Launcher executable: GitHub Release `launcher-v0.1.2`.
 
 ## Measured verification (2026-12-27)
 
