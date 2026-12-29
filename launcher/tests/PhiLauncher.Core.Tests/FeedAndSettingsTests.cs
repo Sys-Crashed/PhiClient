@@ -314,6 +314,91 @@ namespace PhiLauncher.Core.Tests
                 });
             });
 
+            suite.Run("launcher updates are checked before Minecraft client feeds", delegate
+            {
+                TestSuite.RunAsync(async delegate
+                {
+                    using (TempWorkspace temp = suite.CreateWorkspace("launcher-priority"))
+                    {
+                        string launcherFeedPath = Path.Combine(temp.Root, "launcher-update.json");
+                        LauncherFeed launcherFeed = new LauncherFeed
+                        {
+                            SchemaVersion = 1,
+                            Channel = "stable",
+                            LauncherVersion = "0.1.3",
+                            MinimumVersion = "0.1.0",
+                            PublishedAt = "2026-12-29T12:00:00Z",
+                            DownloadUrl = "https://example.invalid/PhiLauncher.exe",
+                            Size = 1024,
+                            Sha256 = new string('a', 64),
+                            ReleaseNotes = new Dictionary<string, string>
+                            {
+                                { "en_US", "Launcher update." },
+                                { "zh_CN", "Launcher update." },
+                                { "ja_JP", "Launcher update." }
+                            }
+                        };
+                        launcherFeed.Signature = FeedSigner.SignLauncher(launcherFeed,
+                                suite.TestPrivateKeyXml);
+                        File.WriteAllText(launcherFeedPath, FeedCodec.LauncherToJson(launcherFeed),
+                                new UTF8Encoding(false));
+                        MirrorLatencyProbe probe = new MirrorLatencyProbe(
+                                FeedEndpoints.OfficialLauncherFeed, 1000, 1024,
+                                delegate(string url, CancellationToken token)
+                                {
+                                    return Task.FromResult(Encoding.UTF8.GetBytes("{}"));
+                                });
+                        LauncherCoordinator coordinator = new LauncherCoordinator(new LauncherStartupOptions
+                        {
+                            ExecutablePath = Path.Combine(temp.Root, "app", "PhiLauncher.exe"),
+                            ForcePortable = true,
+                            PublicKeyXml = suite.TestPublicKeyXml,
+                            LauncherFeedUrl = new Uri(launcherFeedPath).AbsoluteUri,
+                            ClientFeedUrl = "file:///missing-client-feed.json"
+                        }, new SystemClock(), probe);
+                        UpdateStateMachine machine = new UpdateStateMachine();
+                        UpdateCheckResult priority = await coordinator.CheckUpdatesAsync(machine,
+                                CancellationToken.None);
+                        TestSuite.True(priority.LauncherUpdate != null
+                                && priority.LauncherUpdate.UpdateAvailable,
+                                "newer Launcher feed must win before the Client feed is requested");
+                        TestSuite.True(priority.ClientFeed == null,
+                                "Minecraft Client feed must not be checked when Launcher updates first");
+                        TestSuite.False(priority.Offline,
+                                "missing client feed must not block a pending Launcher update");
+                        TestSuite.Equal(UpdateState.NotInstalled, machine.Snapshot.State,
+                                "Launcher-first short circuit must leave the update machine usable");
+
+                        string clientFeedPath = Path.Combine(temp.Root, "client-current.json");
+                        string served = Path.Combine(temp.Root, "served");
+                        Directory.CreateDirectory(served);
+                        ClientFeed clientFeed = suite.CreateFeed("0.5.2", "https://example.invalid/",
+                                "Current client.");
+                        PackManifest pack = suite.AddPack(clientFeed, served, "client-priority", "0.5.2",
+                                "minecraft",
+                                new Dictionary<string, byte[]> { { "PhiClient.jar", Encoding.UTF8.GetBytes("jar") } });
+                        clientFeed.Classpath.Add(new ClasspathEntry { PackId = pack.Id, Path = "PhiClient.jar" });
+                        clientFeed.Signature = FeedSigner.SignClient(clientFeed, suite.TestPrivateKeyXml);
+                        File.WriteAllText(clientFeedPath, FeedCodec.ClientToJson(clientFeed),
+                                new UTF8Encoding(false));
+                        LauncherCoordinator fallback = new LauncherCoordinator(new LauncherStartupOptions
+                        {
+                            ExecutablePath = Path.Combine(temp.Root, "app2", "PhiLauncher.exe"),
+                            ForcePortable = true,
+                            PublicKeyXml = suite.TestPublicKeyXml,
+                            LauncherFeedUrl = new Uri(Path.Combine(temp.Root, "missing-launcher.json")).AbsoluteUri,
+                            ClientFeedUrl = new Uri(clientFeedPath).AbsoluteUri
+                        }, new SystemClock(), probe);
+                        UpdateCheckResult client = await fallback.CheckUpdatesAsync(new UpdateStateMachine(),
+                                CancellationToken.None);
+                        TestSuite.True(!string.IsNullOrEmpty(client.LauncherFeedError),
+                                "Launcher feed failure must be recorded");
+                        TestSuite.True(client.ClientFeed != null && client.ClientFeed.ClientVersion == "0.5.2",
+                                "Minecraft checks must continue when no Launcher update is available");
+                    }
+                });
+            });
+
             suite.Run("feed clients resolve a changing mirror provider on every request", delegate
             {
                 TestSuite.RunAsync(async delegate

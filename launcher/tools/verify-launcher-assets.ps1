@@ -327,6 +327,9 @@ Assert-True ($window.IndexOf('ReadyToastHoldMs = 1000.0', [StringComparison]::Or
 Assert-True ($window.IndexOf('result.LauncherUpdate != null && result.LauncherUpdate.UpdateAvailable', [StringComparison]::Ordinal) -ge 0) 'Update checks must apply signed Launcher updates.'
 Assert-True ($window.IndexOf('Coordinator.PrepareLauncherSelfUpdateAsync(', [StringComparison]::Ordinal) -ge 0) 'Launcher update download must use the verified staging flow.'
 Assert-True ($window.IndexOf('Coordinator.StartLauncherSelfUpdate(', [StringComparison]::Ordinal) -ge 0) 'Launcher update must start the replacement helper.'
+$launcherPriority = $window.IndexOf('if (result.LauncherUpdate != null && result.LauncherUpdate.UpdateAvailable)', [StringComparison]::Ordinal)
+$clientPriority = $window.IndexOf('if (result.Offline || result.ClientFeed == null)', [StringComparison]::Ordinal)
+Assert-True ($launcherPriority -ge 0 -and $clientPriority -gt $launcherPriority) 'Launcher self-update must be handled before Minecraft client updates.'
 $readyToastStart = $window.IndexOf('private void ShowReadyToastIfReady()', [StringComparison]::Ordinal)
 $transientStart = if ($readyToastStart -ge 0) { $window.IndexOf('private void SetTransientStatus(', $readyToastStart, [StringComparison]::Ordinal) } else { -1 }
 Assert-True ($readyToastStart -ge 0 -and $transientStart -gt $readyToastStart) 'Ready toast helper must remain regression-checkable.'

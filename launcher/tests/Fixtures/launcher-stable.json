@@ -1,7 +1,7 @@
 {
   "channel": "stable",
-  "downloadUrl": "https://github.com/Sys-Crashed/PhiClient/releases/download/launcher-v0.1.1/PhiLauncher.exe",
-  "launcherVersion": "0.1.1",
+  "downloadUrl": "https://github.com/Sys-Crashed/PhiClient/releases/download/launcher-v0.1.2/PhiLauncher.exe",
+  "launcherVersion": "0.1.2",
   "minimumVersion": "0.1.0",
   "publishedAt": "2026-12-27T12:00:00Z",
   "releaseNotes": {
@@ -10,7 +10,7 @@
     "zh_CN": "首个 WPF 启动器，支持校验更新、修复、回滚与自更新。"
   },
   "schemaVersion": 1,
-  "sha256": "6b1f013938e8eac76e9eacbac7a33ae69c7087bc2527f3315e0140e03af412dc",
-  "signature": "fEFK6ccCGZ8sBRr97DRK8dWiLVzQc3mYyTXIt96b3cIRrXurLRK2diFWOIkn8/Z7XlzYKA8LJtR10cWBQ7nHEwB3tv30/haayQJCB6BiUdL5nd9LEdkTyeMarosDV9I+F76llr4IzCOboEdmqWKl/SEjwExDa+M2pOiK5EQ91C9yMPx3qYMPPsv4kE+aOrXNOfFe0BS/UrURz1lOQwSoEt4hlO8AeARlX4DyUeilw4YuHEh1+QG8PjKFc7UF9Ocla4VZMsytkeykbSKJ8LUMpvbpnUX/lBqw9Q6lwvespGP+3sS+VuMRbsVXrLCsHdCblrNSQgD/PwJql7MLVTf0/w==",
+  "sha256": "8df0c35bbc40c32c161fb0adfe7066d948d6cd930f2bbd75a0626b4abc8319cd",
+  "signature": "APdvUOXGdbsbQKq0ul0dvL0VwUyTtlFrdWXDr49HmlPHTPQUfz/U4sYOMHwaoXUH5OwNNUyZSuqSerOguyotTcYKFGqM0g6dWHf9vHDZLWUGqFdCY7447SnwoJoo6KxykbvSEBjHpOUo4mreW6vEz+HkL9wSFQDH3jeci8rkcJGRF8sVfuIxwJIe9JCmYSTHQTI+gB5ibI2JNi0O7/vPijl5tD4nmDfKr9Mto6eounhM3BN0anUhIuFZI6UZDo6uFdM61OhbExsM3luJ+HcAp1EcfBHoxMMmV/PRH9BmOuBWWUhsTGq74iZPayzmO9v8nIX1n+k74q4d1dpkFzj24A==",
   "size": 10586112
 }

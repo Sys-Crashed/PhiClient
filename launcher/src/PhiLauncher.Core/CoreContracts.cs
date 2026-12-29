@@ -8,7 +8,7 @@ namespace PhiLauncher.Core
     public static class LauncherConstants
     {
         public const string ProductName = "PhiClient Launcher";
-        public const string LauncherVersion = "0.1.1";
+        public const string LauncherVersion = "0.1.2";
         public const string ClientVersion = "0.6.0";
         public const string MinecraftVersion = "1.8.9";
         public const string StableChannel = "stable";

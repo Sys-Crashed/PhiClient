@@ -1085,19 +1085,6 @@ namespace PhiLauncher
                 UpdateCheckResult result = await Coordinator.CheckUpdatesAsync(StateMachine,
                         cancellation.Token);
                 lastCheck = result;
-                if (result.Offline || result.ClientFeed == null) return;
-                StateSnapshot snapshot = StateMachine.Snapshot;
-                if (snapshot.IsInstalled && snapshot.IsUpdateAvailable)
-                {
-                    await ApplyWithActiveAsync(result.ClientFeed, LauncherOperation.Update,
-                            false, false, cancellation.Token);
-                }
-                else if (snapshot.IsInstalled && snapshot.State == UpdateState.Failed
-                        && snapshot.StatusMessage == "status.repair_required")
-                {
-                    await ApplyWithActiveAsync(result.ClientFeed, LauncherOperation.Repair,
-                            false, false, cancellation.Token);
-                }
                 if (result.LauncherUpdate != null && result.LauncherUpdate.UpdateAvailable)
                 {
                     IProgress<OperationProgress> progress = new Progress<OperationProgress>(
@@ -1116,6 +1103,19 @@ namespace PhiLauncher
                         Close();
                     }));
                     return;
+                }
+                if (result.Offline || result.ClientFeed == null) return;
+                StateSnapshot snapshot = StateMachine.Snapshot;
+                if (snapshot.IsInstalled && snapshot.IsUpdateAvailable)
+                {
+                    await ApplyWithActiveAsync(result.ClientFeed, LauncherOperation.Update,
+                            false, false, cancellation.Token);
+                }
+                else if (snapshot.IsInstalled && snapshot.State == UpdateState.Failed
+                        && snapshot.StatusMessage == "status.repair_required")
+                {
+                    await ApplyWithActiveAsync(result.ClientFeed, LauncherOperation.Repair,
+                            false, false, cancellation.Token);
                 }
             }
             catch (OperationCanceledException)

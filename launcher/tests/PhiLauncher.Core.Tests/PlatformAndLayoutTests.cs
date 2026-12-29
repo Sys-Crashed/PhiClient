@@ -1015,6 +1015,13 @@ namespace PhiLauncher.Core.Tests
                         && window.Contains("Coordinator.StartLauncherSelfUpdate(")
                         && window.Contains("Dispatcher.BeginInvoke(new Action(delegate"),
                         "signed launcher updates must download, start the hidden helper, and close the old process");
+                int launcherPriority = window.IndexOf(
+                        "if (result.LauncherUpdate != null && result.LauncherUpdate.UpdateAvailable)",
+                        StringComparison.Ordinal);
+                int clientCheckResult = window.IndexOf(
+                        "if (result.Offline || result.ClientFeed == null)", StringComparison.Ordinal);
+                TestSuite.True(launcherPriority >= 0 && clientCheckResult > launcherPriority,
+                        "Launcher self-update must be handled before Minecraft client updates");
                 TestSuite.True(window.Contains("transientShowOnMain")
                         && window.Contains("SetSettingsStatus")
                         && window.Contains("bool showMainStatus = transientShowOnMain"),

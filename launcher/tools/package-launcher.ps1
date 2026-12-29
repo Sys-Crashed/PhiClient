@@ -59,7 +59,7 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
     $constants = [IO.File]::ReadAllText((Join-Path $repo 'launcher\src\PhiLauncher.Core\CoreContracts.cs'))
     $match = [regex]::Match($constants, 'LauncherVersion\s*=\s*"([^"]+)"')
     if ($match.Success) { $Version = $match.Groups[1].Value }
-    if ([string]::IsNullOrWhiteSpace($Version)) { $Version = '0.1.1' }
+    if ([string]::IsNullOrWhiteSpace($Version)) { $Version = '0.1.2' }
 }
 
 $sourceExe = Join-Path $repo "launcher\build\bin\$Configuration\Launcher\PhiLauncher.exe"

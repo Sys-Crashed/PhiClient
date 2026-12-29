@@ -314,31 +314,22 @@ namespace PhiLauncher.Core
             try
             {
                 await EnsureMirrorSourceResolvedAsync(cancellationToken).ConfigureAwait(false);
-                result.ClientFeed = await ClientFeedClient.GetAsync(cancellationToken).ConfigureAwait(false);
-                result.UsedOfflineCache = ClientFeedClient.LastResultUsedCache;
             }
             catch (OperationCanceledException)
             {
                 throw;
             }
-            catch (FeedFetchException error)
-            {
-                result.Offline = true;
-                machine.SetOffline(error.Message, verified);
-                Logger.Warn("Client update check is offline: " + error.Message);
-                return result;
-            }
             catch (Exception error)
             {
-                machine.FailOperation("Client feed verification failed: " + error.Message);
-                Logger.Error("Client feed verification failed.", error);
+                machine.FailOperation("Automatic mirror selection failed: " + error.Message);
+                Logger.Error("Automatic mirror selection failed.", error);
                 throw;
             }
 
             try
             {
                 result.LauncherFeed = await LauncherFeedClient.GetAsync(cancellationToken).ConfigureAwait(false);
-                result.UsedOfflineCache = result.UsedOfflineCache || LauncherFeedClient.LastResultUsedCache;
+                result.UsedOfflineCache = LauncherFeedClient.LastResultUsedCache;
                 try
                 {
                     result.LauncherUpdate = SelfUpdate.Check(result.LauncherFeed, options.ExecutablePath);
@@ -357,6 +348,35 @@ namespace PhiLauncher.Core
             {
                 result.LauncherFeedError = launcherFeedError.Message;
                 Logger.Warn("Launcher feed unavailable: " + launcherFeedError.Message);
+            }
+
+            if (result.LauncherUpdate != null && result.LauncherUpdate.UpdateAvailable)
+            {
+                machine.CompleteCheck(null, verified);
+                return result;
+            }
+
+            try
+            {
+                result.ClientFeed = await ClientFeedClient.GetAsync(cancellationToken).ConfigureAwait(false);
+                result.UsedOfflineCache = result.UsedOfflineCache || ClientFeedClient.LastResultUsedCache;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (FeedFetchException error)
+            {
+                result.Offline = true;
+                machine.SetOffline(error.Message, verified);
+                Logger.Warn("Client update check is offline: " + error.Message);
+                return result;
+            }
+            catch (Exception error)
+            {
+                machine.FailOperation("Client feed verification failed: " + error.Message);
+                Logger.Error("Client feed verification failed.", error);
+                throw;
             }
 
             machine.CompleteCheck(result.ClientFeed, verified);

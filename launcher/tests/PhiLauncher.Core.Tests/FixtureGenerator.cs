@@ -70,9 +70,9 @@ namespace PhiLauncher.Core.Tests
                 LauncherVersion = LauncherConstants.LauncherVersion,
                 MinimumVersion = "0.1.0",
                 PublishedAt = "2026-12-27T12:00:00Z",
-                DownloadUrl = "https://github.com/Sys-Crashed/PhiClient/releases/download/launcher-v0.1.1/PhiLauncher.exe",
+                DownloadUrl = "https://github.com/Sys-Crashed/PhiClient/releases/download/launcher-v0.1.2/PhiLauncher.exe",
                 Size = 10586112,
-                Sha256 = HashUtil.Sha256Hex("fixture-PhiLauncher-0.1.1"),
+                Sha256 = HashUtil.Sha256Hex("fixture-PhiLauncher-0.1.2"),
                 ReleaseNotes = new Dictionary<string, string>
                 {
                     { "en_US", "Initial WPF launcher with verified packs, repair, rollback, and self-update." },
