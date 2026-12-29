@@ -1098,6 +1098,25 @@ namespace PhiLauncher
                     await ApplyWithActiveAsync(result.ClientFeed, LauncherOperation.Repair,
                             false, false, cancellation.Token);
                 }
+                if (result.LauncherUpdate != null && result.LauncherUpdate.UpdateAvailable)
+                {
+                    IProgress<OperationProgress> progress = new Progress<OperationProgress>(
+                            delegate(OperationProgress value)
+                            {
+                                lastProgress = value;
+                                if (!Dispatcher.HasShutdownStarted) RefreshView();
+                            });
+                    await Coordinator.PrepareLauncherSelfUpdateAsync(StateMachine, result.LauncherUpdate,
+                            activePause, progress, cancellation.Token);
+                    Coordinator.StartLauncherSelfUpdate(result.LauncherUpdate);
+                    DispatcherOperation closeOperation = Dispatcher.BeginInvoke(new Action(delegate
+                    {
+                        if (closing) return;
+                        closing = true;
+                        Close();
+                    }));
+                    return;
+                }
             }
             catch (OperationCanceledException)
             {

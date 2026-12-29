@@ -235,6 +235,21 @@ namespace PhiLauncher.Core
             Raise();
         }
 
+        public void CompleteSelfUpdate()
+        {
+            busy = false;
+            running = false;
+            pauseSupported = false;
+            snapshot.Operation = LauncherOperation.None;
+            snapshot.ProgressPercent = 100.0;
+            snapshot.Stage = ProgressStage.Complete;
+            snapshot.State = UpdateState.Completed;
+            snapshot.StatusMessage = "status.operation_complete";
+            snapshot.ErrorDetail = string.Empty;
+            ApplyFlags();
+            Raise();
+        }
+
         public void FailOperation(string detail)
         {
             busy = false;

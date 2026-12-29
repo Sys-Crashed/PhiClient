@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -417,6 +418,66 @@ namespace PhiLauncher.Core
             }
         }
 
+        public async Task<string> PrepareLauncherSelfUpdateAsync(UpdateStateMachine machine,
+                SelfUpdatePlan plan, PauseController pause, IProgress<OperationProgress> progress,
+                CancellationToken cancellationToken)
+        {
+            if (plan == null) throw new ArgumentNullException("plan");
+            machine.BeginOperation(LauncherOperation.SelfUpdate, true);
+            IProgress<OperationProgress> bridge = new OperationProgressBridge(machine, progress);
+            try
+            {
+                string mirrorSource = await EnsureMirrorSourceResolvedAsync(cancellationToken)
+                        .ConfigureAwait(false);
+                IProgress<DownloadProgress> downloadProgress = new DownloadProgressBridge(bridge);
+                string staged = await SelfUpdate.DownloadAsync(plan, mirrorSource, pause, downloadProgress,
+                        cancellationToken).ConfigureAwait(false);
+                bridge.Report(new OperationProgress
+                {
+                    Stage = ProgressStage.Activate,
+                    Percent = 99.0,
+                    CurrentPack = "PhiLauncher",
+                    DownloadedBytes = plan.Feed.Size,
+                    TotalBytes = plan.Feed.Size,
+                    Message = "activating"
+                });
+                machine.CompleteSelfUpdate();
+                return staged;
+            }
+            catch (OperationCanceledException)
+            {
+                machine.CancelOperation();
+                throw;
+            }
+            catch (Exception error)
+            {
+                machine.FailOperation(error.Message);
+                Logger.Error("Launcher self-update download failed.", error);
+                throw;
+            }
+        }
+
+        public void StartLauncherSelfUpdate(SelfUpdatePlan plan)
+        {
+            if (plan == null) throw new ArgumentNullException("plan");
+            if (!plan.UpdateAvailable) return;
+            if (!File.Exists(plan.StagedExecutable))
+                throw new LauncherException("Staged launcher executable was not found.");
+            IList<string> helperArguments = SelfUpdate.BuildHelperArguments(plan,
+                    Process.GetCurrentProcess().Id);
+            ProcessStartInfo start = new ProcessStartInfo
+            {
+                FileName = plan.StagedExecutable,
+                Arguments = ProcessSupervisor.QuoteArguments(helperArguments),
+                WorkingDirectory = Path.GetDirectoryName(plan.StagedExecutable),
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden
+            };
+            Process.Start(start);
+            Logger.Info("Launcher self-update helper started for v" + plan.Feed.LauncherVersion + ".");
+        }
+
         public ActiveState Rollback(UpdateStateMachine machine)
         {
             machine.BeginOperation(LauncherOperation.Rollback, false);
@@ -594,6 +655,33 @@ namespace PhiLauncher.Core
             {
                 machine.UpdateProgress(value.Stage, value.Percent, value.Message);
                 if (inner != null) inner.Report(value);
+            }
+        }
+
+        private sealed class DownloadProgressBridge : IProgress<DownloadProgress>
+        {
+            private readonly IProgress<OperationProgress> inner;
+
+            public DownloadProgressBridge(IProgress<OperationProgress> inner)
+            {
+                this.inner = inner;
+            }
+
+            public void Report(DownloadProgress value)
+            {
+                double percent = value.TotalBytes <= 0L ? 0.0
+                        : Math.Min(98.0, value.BytesReceived * 98.0 / value.TotalBytes);
+                inner.Report(new OperationProgress
+                {
+                    Stage = ProgressStage.Download,
+                    Percent = percent,
+                    CurrentPack = value.PackId,
+                    DownloadedBytes = value.BytesReceived,
+                    TotalBytes = value.TotalBytes,
+                    BytesPerSecond = value.BytesPerSecond,
+                    Eta = value.Eta,
+                    Message = "downloading"
+                });
             }
         }
     }

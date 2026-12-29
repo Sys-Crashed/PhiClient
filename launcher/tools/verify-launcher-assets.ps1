@@ -173,6 +173,8 @@ Assert-True ($coordinatorSource.IndexOf('catch (OperationCanceledException)', [S
 $downloadSource = Read-Utf8 (Join-Path $repo 'launcher\src\PhiLauncher.Core\DownloadManager.cs')
 Assert-True ($feedsSource.IndexOf('Func<string> feedUrlProvider', [StringComparison]::Ordinal) -ge 0) 'Feed clients must resolve their mirror when each request starts.'
 Assert-True ($downloadSource.IndexOf('MirrorSources.ResolveUrl(officialUrl, mirrorSource)', [StringComparison]::Ordinal) -ge 0) 'Pack downloads must use the selected mirror resolver.'
+Assert-True ($coordinatorSource.IndexOf('PrepareLauncherSelfUpdateAsync', [StringComparison]::Ordinal) -ge 0) 'Launcher self-update download orchestration is missing.'
+Assert-True ($coordinatorSource.IndexOf('StartLauncherSelfUpdate', [StringComparison]::Ordinal) -ge 0) 'Launcher self-update helper launch is missing.'
 $settingsSchemaSource = Read-Utf8 (Join-Path $repo 'launcher\schema\settings.schema.json')
 Assert-True ($settingsSchemaSource.IndexOf('mirrorTemplate', [StringComparison]::Ordinal) -lt 0) 'Legacy mirrorTemplate must stay removed from settings schema.'
 Assert-True ($settingsSchemaSource.IndexOf('mirrorSource', [StringComparison]::Ordinal) -lt 0) 'Mirror routing must stay out of persisted settings.'
@@ -322,6 +324,9 @@ Assert-True ($window.IndexOf('statusText.SetVisibleAnimated(showMainStatus)', [S
 Assert-True ($window.IndexOf('settingsStatusText.SetVisibleAnimated(showSettingsStatus)', [StringComparison]::Ordinal) -ge 0) 'Settings status visibility must animate.'
 Assert-True ($window.IndexOf('checkButton.SetContentAnimated(', [StringComparison]::Ordinal) -ge 0 -and $window.IndexOf('launchButton.SetContentAnimated(', [StringComparison]::Ordinal) -ge 0) 'Primary action content switches must animate.'
 Assert-True ($window.IndexOf('ReadyToastHoldMs = 1000.0', [StringComparison]::Ordinal) -ge 0) 'Ready toast hold duration changed.'
+Assert-True ($window.IndexOf('result.LauncherUpdate != null && result.LauncherUpdate.UpdateAvailable', [StringComparison]::Ordinal) -ge 0) 'Update checks must apply signed Launcher updates.'
+Assert-True ($window.IndexOf('Coordinator.PrepareLauncherSelfUpdateAsync(', [StringComparison]::Ordinal) -ge 0) 'Launcher update download must use the verified staging flow.'
+Assert-True ($window.IndexOf('Coordinator.StartLauncherSelfUpdate(', [StringComparison]::Ordinal) -ge 0) 'Launcher update must start the replacement helper.'
 $readyToastStart = $window.IndexOf('private void ShowReadyToastIfReady()', [StringComparison]::Ordinal)
 $transientStart = if ($readyToastStart -ge 0) { $window.IndexOf('private void SetTransientStatus(', $readyToastStart, [StringComparison]::Ordinal) } else { -1 }
 Assert-True ($readyToastStart -ge 0 -and $transientStart -gt $readyToastStart) 'Ready toast helper must remain regression-checkable.'

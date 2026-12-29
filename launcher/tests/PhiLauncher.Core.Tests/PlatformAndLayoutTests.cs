@@ -396,6 +396,67 @@ namespace PhiLauncher.Core.Tests
                 }
             });
 
+            suite.Run("self update downloads verified executable and applies helper replacement", delegate
+            {
+                using (TempWorkspace temp = suite.CreateWorkspace("self-update-download"))
+                {
+                    byte[] payload = Encoding.UTF8.GetBytes("downloaded launcher executable");
+                    string target = Path.Combine(temp.Root, "app", "PhiLauncher.exe");
+                    Directory.CreateDirectory(Path.GetDirectoryName(target));
+                    byte[] previous = Encoding.UTF8.GetBytes("previous launcher executable");
+                    File.WriteAllBytes(target, previous);
+                    using (LoopbackHttpServer server = new LoopbackHttpServer(payload))
+                    {
+                        LauncherFeed feed = new LauncherFeed
+                        {
+                            SchemaVersion = 1,
+                            Channel = "stable",
+                            LauncherVersion = "0.2.0",
+                            MinimumVersion = "0.1.0",
+                            PublishedAt = "2026-12-29T12:00:00Z",
+                            DownloadUrl = server.Url,
+                            Size = payload.Length,
+                            Sha256 = HashUtil.Sha256Hex(payload),
+                            ReleaseNotes = new Dictionary<string, string>
+                            {
+                                { "en_US", "Self update." },
+                                { "zh_CN", "Self update." },
+                                { "ja_JP", "Self update." }
+                            }
+                        };
+                        SelfUpdateService service = new SelfUpdateService(temp.Paths, temp.Logger,
+                                new DownloadManager(temp.Paths, temp.Logger), string.Empty);
+                        SelfUpdatePlan plan = service.Check(feed, target);
+                        string staged = service.DownloadAsync(plan, MirrorSources.GitHubId,
+                                new PauseController(), null, CancellationToken.None).GetAwaiter().GetResult();
+                        TestSuite.Equal(plan.StagedExecutable, staged, "staged self-update path");
+                        TestSuite.SequenceEqual(payload, File.ReadAllBytes(staged),
+                                "downloaded launcher bytes must match the signed feed");
+                        TestSuite.SequenceEqual(previous, File.ReadAllBytes(target),
+                                "download must not replace the running launcher before helper activation");
+
+                        UpdateStateMachine machine = new UpdateStateMachine();
+                        machine.BeginOperation(LauncherOperation.SelfUpdate, true);
+                        machine.UpdateProgress(ProgressStage.Download, 50.0, "downloading");
+                        machine.CompleteSelfUpdate();
+                        TestSuite.Equal(UpdateState.Completed, machine.Snapshot.State,
+                                "self-update state must complete before restart");
+                        TestSuite.Equal(100.0, machine.Snapshot.ProgressPercent,
+                                "self-update completion must report full progress");
+
+                        SelfUpdateService.RunHelper(new UpdateHelperOptions
+                        {
+                            SourcePath = staged,
+                            TargetPath = target,
+                            WaitProcessId = 0,
+                            Restart = false
+                        }, temp.Logger);
+                        TestSuite.SequenceEqual(payload, File.ReadAllBytes(target),
+                                "helper must activate the verified launcher executable");
+                    }
+                }
+            });
+
             suite.Run("update state machine covers all lifecycle branches", delegate
             {
                 using (TempWorkspace temp = suite.CreateWorkspace("state-machine"))
@@ -949,6 +1010,11 @@ namespace PhiLauncher.Core.Tests
                         "the title bar overlay must be added after both page canvases");
                 TestSuite.True(settingsSource.Contains("settingsTitle.IsHitTestVisible = false"),
                         "the full-width settings heading must not intercept clicks on the Back button");
+                TestSuite.True(window.Contains("result.LauncherUpdate != null && result.LauncherUpdate.UpdateAvailable")
+                        && window.Contains("Coordinator.PrepareLauncherSelfUpdateAsync(")
+                        && window.Contains("Coordinator.StartLauncherSelfUpdate(")
+                        && window.Contains("Dispatcher.BeginInvoke(new Action(delegate"),
+                        "signed launcher updates must download, start the hidden helper, and close the old process");
                 TestSuite.True(window.Contains("transientShowOnMain")
                         && window.Contains("SetSettingsStatus")
                         && window.Contains("bool showMainStatus = transientShowOnMain"),

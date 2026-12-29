@@ -130,7 +130,7 @@ Development switches:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\launcher\tools\package-launcher.ps1
 ```
 
-This rebuilds Release, runs the 44 automated check groups, verifies assets and
+This rebuilds Release, runs the 45 automated check groups, verifies assets and
 theme/font/public-key consistency, produces a signed Launcher feed, and writes:
 
 ```text
@@ -167,7 +167,7 @@ Published Launcher update sources:
 - signed stable feeds: `launcher-feed` branch, `client/stable.json` and
   `launcher/stable.json`;
 - Client pack assets: GitHub Release `launcher-client-v0.5.2`.
-- Launcher executable: GitHub Release `launcher-v0.1.0`.
+- Launcher executable: GitHub Release `launcher-v0.1.1`.
 
 ## Measured verification (2026-12-27)
 
