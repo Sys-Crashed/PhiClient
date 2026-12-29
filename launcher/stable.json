@@ -1,16 +1,16 @@
 {
     "schemaVersion":  1,
     "channel":  "stable",
-    "launcherVersion":  "0.1.0",
+    "launcherVersion":  "0.1.1",
     "minimumVersion":  "0.1.0",
-    "publishedAt":  "2026-12-27T12:35:59Z",
-    "downloadUrl":  "https://github.com/Sys-Crashed/PhiClient/releases/download/launcher-v0.1.0/PhiLauncher.exe",
-    "size":  10510336,
-    "sha256":  "1ea769d5542a7c2adc0d31868455dd006855e80cee152cd5f88b4d5506bde687",
+    "publishedAt":  "2026-12-29T11:37:27Z",
+    "downloadUrl":  "https://github.com/Sys-Crashed/PhiClient/releases/download/launcher-v0.1.1/PhiLauncher.exe",
+    "size":  10522624,
+    "sha256":  "28c2e0c6a5fbb40b72de63ed5e4233f95f88589784b3c7a08158ff1ff6d7309f",
     "releaseNotes":  {
-                         "en_US":  "PhiClient Launcher 0.1.0 - initial compact Windows launcher release.",
-                         "zh_CN":  "PhiClient Launcher 0.1.0 - 首个精简 Windows 启动器正式版。",
-                         "ja_JP":  "PhiClient Launcher 0.1.0 - 軽量 Windows Launcher の初回リリースです。"
+                         "en_US":  "PhiClient Launcher 0.1.1 - automatic mirror latency probing, signed Launcher self-update activation, and settings schema cleanup.",
+                         "zh_CN":  "PhiClient 启动器 0.1.1：新增自动镜像延迟探测并选择最快线路，接通签名自更新下载与原子替换流程，并清理旧镜像模板配置。",
+                         "ja_JP":  "PhiClient ランチャー 0.1.1：ミラー遅延の自動計測と最速ルート選択、署名付き自己更新のダウンロードと原子的な置換を追加し、旧ミラーテンプレート設定を削除しました。"
                      },
-    "signature":  "fHO2YLLefcXsjLV2BjpgzdHbXrsTLXCFdmwIOFvpFyq8eF1E+hFfPdVhvp0LLAZqoGRObW0a4urSf460uW6a6HTGw9TVDrmc3rqMS5tA3CT18t6/FxBbgl5I8YGp8jOiYQ0PJQSfEME90SqWJMFeQfOv6ZOQRLAHPP7UTrnSvut4hRzB1CEWRL0rXOSbV9tcGilHHNh4GpU0ginIkGrbKSobjLv2wxTK6YBhNHETrhmVQZc4txtUCAre004XeevUu0zC1EzkprEM0inLOqeYXSnlLzEtieSNQwNrdwlH3r5nLpMCEHezmGTJntoMDU9Rwl2JUKMhDk2/ImwNiWuuVA=="
+    "signature":  "LZNkRCR9utuC0GTjbY5VPnVNAGmcz9dXcnclvhLxRo/L39L9wCfqw6lUfND5/FTftNedhTJzR0oBsDUUG75K7JPsgzmTx7lgbkdxdvOSqYJQzArXB5R1Wc39XZ19dPZjL97tELIkXLJ5nKyGJyk0r8i0MCav+JMZK/uP+zr4WHVlvD6vIrEo3j4LtQH6ApIQ0+YjrnckfTCRi0R+nwkPedOdVM8pIbhvmODXxG2/7rSSYrbNscTSoxPXXsqABhe0YG+k2xlXTLRb7wSmznfwcLdC93raRO2b670x7Ib7ewxfGPi7chx+gC8gshFOIFlLEoRKQFpc/+CWtqbQD4PwLg=="
 }
