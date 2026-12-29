@@ -1,16 +1,16 @@
 {
     "schemaVersion":  1,
     "channel":  "stable",
-    "launcherVersion":  "0.1.1",
+    "launcherVersion":  "0.1.2",
     "minimumVersion":  "0.1.0",
-    "publishedAt":  "2026-12-29T11:37:27Z",
-    "downloadUrl":  "https://github.com/Sys-Crashed/PhiClient/releases/download/launcher-v0.1.1/PhiLauncher.exe",
-    "size":  10522624,
-    "sha256":  "28c2e0c6a5fbb40b72de63ed5e4233f95f88589784b3c7a08158ff1ff6d7309f",
+    "publishedAt":  "2026-12-29T12:02:44Z",
+    "downloadUrl":  "https://github.com/Sys-Crashed/PhiClient/releases/download/launcher-v0.1.2/PhiLauncher.exe",
+    "size":  10523136,
+    "sha256":  "ab969648a02f72c497b221510e9d468b55e00129082f2a8c9da11a331d482540",
     "releaseNotes":  {
-                         "en_US":  "PhiClient Launcher 0.1.1 - automatic mirror latency probing, signed Launcher self-update activation, and settings schema cleanup.",
-                         "zh_CN":  "PhiClient 启动器 0.1.1：新增自动镜像延迟探测并选择最快线路，接通签名自更新下载与原子替换流程，并清理旧镜像模板配置。",
-                         "ja_JP":  "PhiClient ランチャー 0.1.1：ミラー遅延の自動計測と最速ルート選択、署名付き自己更新のダウンロードと原子的な置換を追加し、旧ミラーテンプレート設定を削除しました。"
+                         "en_US":  "PhiClient Launcher 0.1.2 - Launcher updates now run before Minecraft checks, so the Launcher self-updates and restarts before Minecraft/Client updates are evaluated.",
+                         "zh_CN":  "PhiClient 启动器 0.1.2：调整更新优先级，先检查并完成 Launcher 自更新，重启后再检查 Minecraft/Client；同时保留自动镜像测速与完整自更新校验。",
+                         "ja_JP":  "PhiClient ランチャー 0.1.2：更新確認の優先順位を変更し、Minecraft/Client より先にランチャーを自己更新して再起動します。自動ミラー計測と署名検証も維持します。"
                      },
-    "signature":  "LZNkRCR9utuC0GTjbY5VPnVNAGmcz9dXcnclvhLxRo/L39L9wCfqw6lUfND5/FTftNedhTJzR0oBsDUUG75K7JPsgzmTx7lgbkdxdvOSqYJQzArXB5R1Wc39XZ19dPZjL97tELIkXLJ5nKyGJyk0r8i0MCav+JMZK/uP+zr4WHVlvD6vIrEo3j4LtQH6ApIQ0+YjrnckfTCRi0R+nwkPedOdVM8pIbhvmODXxG2/7rSSYrbNscTSoxPXXsqABhe0YG+k2xlXTLRb7wSmznfwcLdC93raRO2b670x7Ib7ewxfGPi7chx+gC8gshFOIFlLEoRKQFpc/+CWtqbQD4PwLg=="
+    "signature":  "4cJS7zFeNMmLPItCpf2GscEye5m2mmr7bopNT2IoZG4puDsGsgTpKg/TaDUgSCFbN6Zs6jI+PQYyPVViazbruYYcBYoOLz49laTOHGcnNDKZingEYk7sdvqXsCCTIeTBJ4dcLL/eggVBG6wDSFO0Qawce7SKhcQ7htU+TxPpVhUV3rhReWIQcu9Xyj2RNw+5TRbpyIlSWttoTOvQv1oPnKt9j/XJFAA8UUdwtlrrQ/fd40mBKE03VDCOPjRGc21gAXBnEFoEYKz9LyoHbu9AJCr7jQ+P7ubIj8FsiXfi7wWD5IROq1cPqTnbGp2vytusII4CsSQFFp3s9Zj5RnO9Bg=="
 }
